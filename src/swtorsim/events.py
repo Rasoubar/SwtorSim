@@ -361,6 +361,12 @@ def schedule_next_decision(player, target, sim) -> None:
         if hasattr(player, "get_next_action_time")
         else max(sim.current_time, getattr(player, "next_gcd", sim.current_time))
     )
+    rotation = getattr(player, "rotation", None)
+    if _is_busy(player) and hasattr(rotation, "next_clip_wake"):
+        # A clippable step wakes the moment its clip window opens, even before the GCD hand-off time.
+        wake = rotation.next_clip_wake(player, sim)
+        if wake is not None and sim.current_time <= wake < target_time:
+            target_time = wake
     generation = _decision_generation(player) + 1
     player._decision_gen = generation
     sim.schedule_absolute(target_time, PlayerReady(player, target, generation))
@@ -626,6 +632,11 @@ class PlayerReady(Event):
         else:
             if sim.current_time < self.player.next_gcd:
                 target_time = max(sim.current_time, self.player.next_gcd)
+                rotation = self.player.rotation
+                if _is_busy(self.player) and hasattr(rotation, "next_clip_wake"):
+                    wake = rotation.next_clip_wake(self.player, sim)
+                    if wake is not None and sim.current_time < wake < target_time:
+                        target_time = wake
                 sim.schedule_absolute(target_time, PlayerReady(self.player, self.target, self.generation))
             else:
                 is_busy_action = (
@@ -643,7 +654,14 @@ class PlayerReady(Event):
                             step_info=self._get_step_diagnostic(),
                             resource_current=resource_val,
                         )
-                sim.schedule_relative(0.1, PlayerReady(self.player, self.target, self.generation))
+                resume_at = sim.current_time + 0.1
+                rotation = self.player.rotation
+                if is_busy_action and hasattr(rotation, "next_clip_wake"):
+                    # A clippable step wakes exactly when its clip window opens, not up to 0.1s later.
+                    wake = rotation.next_clip_wake(self.player, sim)
+                    if wake is not None:
+                        resume_at = max(sim.current_time, min(resume_at, wake))
+                sim.schedule_absolute(resume_at, PlayerReady(self.player, self.target, self.generation))
 
 class EffectExpire(Event):
     """Handles the expiration of player buffs."""

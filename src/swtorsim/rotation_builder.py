@@ -754,6 +754,20 @@ CONDITION_METADATA = [
 KNOWN_RULE_KEYS = {item["key"] for item in CONDITION_METADATA}
 
 
+def normalize_clip(raw: Any) -> dict[str, Any] | None:
+    """Canonical ``clip`` policy of a step (``None`` when absent): only the keys that were set are kept."""
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, Any] = {}
+    if raw.get("channel_min_ticks") is not None:
+        out["channel_min_ticks"] = max(0, int(raw["channel_min_ticks"]))
+    if raw.get("cast_min_progress") is not None:
+        out["cast_min_progress"] = max(0.0, float(raw["cast_min_progress"]))
+    if raw.get("rules"):
+        out["rules"] = dict(raw["rules"])
+    return out
+
+
 def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list[str]]:
     """
     Normalizes loaded rotation steps and repairs common hand-authored JSON issues
@@ -783,6 +797,8 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
             }
             if lead_val is not None:
                 norm_fixed["lead_time"] = float(lead_val)
+            if (clip := normalize_clip(step.get("clip"))) is not None:
+                norm_fixed["clip"] = clip
             normalized.append(norm_fixed)
         elif step_type == "optional":
             rules = dict(step.get("rules") or {})
@@ -801,6 +817,8 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
             }
             if lead_val is not None:
                 norm_step["lead_time"] = float(lead_val)
+            if (clip := normalize_clip(step.get("clip"))) is not None:
+                norm_step["clip"] = clip
             normalized.append(norm_step)
         elif step_type == "priority_block":
             block_name = str(step.get("name") or f"Priority Block {idx + 1}")
@@ -824,6 +842,8 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
                 lead_val = item.get("lead_time") if "lead_time" in item else item.get("pre_cast_offset")
                 if lead_val is not None:
                     entry["lead_time"] = float(lead_val)
+                if (clip := normalize_clip(item.get("clip"))) is not None:
+                    entry["clip"] = clip
                 clean_pool.append(entry)
             norm_block: dict[str, Any] = {
                 "type": "priority_block",
@@ -886,6 +906,8 @@ def normalize_weave_steps(raw: Any) -> list[dict[str, Any]]:
         lead_val = entry.get("lead_time") if "lead_time" in entry else entry.get("pre_cast_offset")
         if lead_val is not None:
             out["lead_time"] = float(lead_val)
+        if (clip := normalize_clip(entry.get("clip"))) is not None:
+            out["clip"] = clip
         clean.append(out)
     return clean
 

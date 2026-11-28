@@ -19,6 +19,76 @@ def resolve_default_lead_time(steps_config) -> float:
     return value if value is not None and value >= 0.0 else DEFAULT_OFF_GCD_LEAD_TIME
 
 
+def parse_clip_policy(raw) -> dict | None:
+    """Normalizes a step's optional ``clip`` field; ``None`` (no clipping) unless it is an object.
+
+    ``channel_min_ticks``: ticks that must have landed before a channel may be clipped.
+    ``cast_min_progress``: fraction of the cast time that must have elapsed before a cast may be cancelled
+    (1.0 or more: never). ``rules``: extra step-style rules that must pass. Omitted thresholds are 0.
+    """
+    if not isinstance(raw, dict):
+        return None
+    ticks = raw.get("channel_min_ticks")
+    progress = raw.get("cast_min_progress")
+    return {
+        "channel_min_ticks": max(0, int(ticks)) if ticks is not None else 0,
+        "cast_min_progress": max(0.0, float(progress)) if progress is not None else 0.0,
+        "rules": dict(raw.get("rules") or {}),
+    }
+
+
+def _clip_timing(policy, player, now: float) -> tuple[bool, float | None]:
+    """(window_open, wake_time) for the player's cast or channel in flight.
+
+    ``wake_time`` is when the window opens when that moment is known (``None`` if open, unreachable or idle).
+    """
+    channel = getattr(player, "active_channel", None)
+    if channel is not None:
+        need = min(policy["channel_min_ticks"], channel.total_ticks)
+        if channel.current_tick >= need:
+            return True, None
+        started = getattr(channel, "started_at", None)
+        return False, (started + need * channel.tick_interval) if started is not None else None
+    if getattr(player, "active_cast", None) is not None:
+        started = getattr(player, "active_cast_started_at", None)
+        duration = getattr(player, "active_cast_duration", 0.0)
+        if started is None or duration <= 0.0:
+            return True, None
+        fraction = policy["cast_min_progress"]
+        if fraction >= 1.0:
+            return False, None
+        opens_at = started + fraction * duration
+        if now >= opens_at - 1e-6:
+            return True, None
+        return False, opens_at
+    return False, None
+
+
+def clip_allowed(policy, player, target, sim) -> bool:
+    """True when the player is mid cast/channel and ``policy`` lets this step interrupt it right now."""
+    if policy is None:
+        return False
+    open_now, _ = _clip_timing(policy, player, sim.current_time)
+    return open_now and validate_all(policy["rules"], player, target, sim)
+
+
+def clip_wake_time(policy, player, sim) -> float | None:
+    """Time the policy's timing window opens, or ``None`` (no policy, already open, unknown or unreachable)."""
+    if policy is None:
+        return None
+    return _clip_timing(policy, player, sim.current_time)[1]
+
+
+def _is_busy(player) -> bool:
+    """True while the player has a cast bar or channel in flight."""
+    return getattr(player, "active_channel", None) is not None or getattr(player, "active_cast", None) is not None
+
+
+def _clip_kw(allow_clip: bool) -> dict:
+    """Extra ``cast`` / ``can_cast`` keyword: only passed when clipping, so plain calls stay unchanged."""
+    return {"allow_clip": True} if allow_clip else {}
+
+
 class Rotation:
     """Evaluates an ordered sequence of opener and looping priority/fixed/optional ability steps."""
 
@@ -47,7 +117,9 @@ class Rotation:
         for step_data in raw_list:
             if step_data["type"] == "fixed":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
-                self.sequence.append(FixedAbilityStep(step_data["ability_id"], lead_time=lead))
+                self.sequence.append(
+                    FixedAbilityStep(step_data["ability_id"], lead_time=lead, clip=step_data.get("clip"))
+                )
             elif step_data["type"] == "priority_block":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
                 self.sequence.append(PriorityBlockStep(step_data["name"], step_data["pool"], lead_time=lead))
@@ -58,6 +130,7 @@ class Rotation:
                         step_data["ability_id"],
                         step_data.get("rules", {}),
                         lead_time=lead,
+                        clip=step_data.get("clip"),
                     )
                 )
             elif step_data["type"] == "loop_anchor": #discriminates rotation from opener if applicable
@@ -71,7 +144,9 @@ class Rotation:
             if not isinstance(entry, dict) or not entry.get("ability_id"):
                 continue
             lead = entry.get("lead_time") if "lead_time" in entry else entry.get("pre_cast_offset")
-            self.weave.append(OptionalAbilityStep(entry["ability_id"], entry.get("rules", {}), lead_time=lead))
+            self.weave.append(
+                OptionalAbilityStep(entry["ability_id"], entry.get("rules", {}), lead_time=lead, clip=entry.get("clip"))
+            )
 
     def pending_weave_step(self):
         """The weave entry to try before the current sequence step, or None (opener, or all tried)."""
@@ -126,6 +201,29 @@ class Rotation:
 
         return 0.0
 
+    def next_clip_wake(self, player, sim) -> float | None:
+        """Earliest time a clip window of the step being evaluated opens, or ``None``.
+
+        Lets the busy-poll in ``PlayerReady`` wake exactly at that moment instead of up to 0.1s later.
+        """
+        if self.current_step >= len(self.sequence):
+            return None
+        step = self.pending_weave_step() or self.sequence[self.current_step]
+        if isinstance(step, PriorityBlockStep):
+            candidates = [(opt.get("ability_id"), pol) for opt, pol in zip(step.pool, step.clip_policies)]
+        else:
+            candidates = [(getattr(step, "ability_id", None), getattr(step, "clip", None))]
+        wakes = []
+        for ability_id, policy in candidates:
+            wake = clip_wake_time(policy, player, sim)
+            if wake is None:
+                continue
+            ability = player.ability_db.get(ability_id) if ability_id else None
+            if ability is None or getattr(ability, "triggers_gcd", True):
+                wake = max(wake, getattr(player, "next_gcd", 0.0))  # an on-GCD ability cannot clip before the GCD ends
+            wakes.append(wake)
+        return min(wakes) if wakes else None
+
     def evaluate(self, player, target, sim) -> bool:
         """Evaluates the current step in the sequence.
         Returns:
@@ -155,9 +253,10 @@ class Rotation:
 class FixedAbilityStep:
     """Mandatory rotation step that blocks until its target ability is successfully cast."""
 
-    def __init__(self, ability_id, lead_time: float | None = None):
+    def __init__(self, ability_id, lead_time: float | None = None, clip=None):
         self.ability_id = ability_id
         self.lead_time = float(lead_time) if lead_time is not None else None
+        self.clip = parse_clip_policy(clip)
 
     def evaluate(self, player, target, sim) -> bool:
         """Mandatory step. Resolves (returns True) if the ability casts successfully.
@@ -169,10 +268,9 @@ class FixedAbilityStep:
         ability = player.ability_db.get(self.ability_id)
         if is_early and (not ability or getattr(ability, "triggers_gcd", True)):
             return False
-        if ability and ability.can_cast(player, target, sim):
-            return ability.cast(player, target, sim)
-        if is_early:
-            return False
+        allow_clip = _is_busy(player) and clip_allowed(self.clip, player, target, sim)
+        if ability and ability.can_cast(player, target, sim, **_clip_kw(allow_clip)):
+            return ability.cast(player, target, sim, **_clip_kw(allow_clip))
         return False
 
 
@@ -183,6 +281,7 @@ class PriorityBlockStep:
         self.name = name
         self.pool = pool
         self.lead_time = float(lead_time) if lead_time is not None else None
+        self.clip_policies = [parse_clip_policy(option.get("clip")) for option in pool]
 
     def evaluate(self, player, target, sim) -> bool:
         """Mandatory block step. Resolves if any valid priority option casts successfully."""
@@ -191,22 +290,24 @@ class PriorityBlockStep:
 
         # Fast path when no diagnostic tracer is attached
         if tracer is None:
-            for option in self.pool:
+            for option, clip in zip(self.pool, self.clip_policies):
                 wanna_cast = validate_all(option.get("rules", {}), player, target, sim)
                 if wanna_cast:
                     ability = player.ability_db.get(option["ability_id"])
                     # If we are early (before next_gcd), only off-GCD abilities can be cast
                     if is_early and (not ability or getattr(ability, "triggers_gcd", True)):
                         continue
-                    if ability and ability.cast(player, target, sim):
+                    allow_clip = _is_busy(player) and clip_allowed(clip, player, target, sim)
+                    if ability and ability.cast(player, target, sim, **_clip_kw(allow_clip)):
                         return True
             return False
 
         # Diagnostic path when tracer is active
         candidates_trace = []
-        for option in self.pool:
+        for option, clip in zip(self.pool, self.clip_policies):
             wanna_cast = validate_all(option.get("rules", {}), player, target, sim)
             ability = player.ability_db.get(option["ability_id"])
+            allow_clip = _is_busy(player) and clip_allowed(clip, player, target, sim)
             ability_name = ability.name if ability else option["ability_id"]
             if not wanna_cast:
                 candidates_trace.append({
@@ -228,12 +329,12 @@ class PriorityBlockStep:
                 continue
             if ability:
                 can_cast, reason = (
-                    ability.check_cast_eligibility(player, target, sim)
+                    ability.check_cast_eligibility(player, target, sim, **_clip_kw(allow_clip))
                     if hasattr(ability, "check_cast_eligibility")
-                    else (ability.can_cast(player, target, sim), "Ready")
+                    else (ability.can_cast(player, target, sim, **_clip_kw(allow_clip)), "Ready")
                 )
                 if can_cast:
-                    if ability.cast(player, target, sim):
+                    if ability.cast(player, target, sim, **_clip_kw(allow_clip)):
                         candidates_trace.append({
                             "ability": ability_name,
                             "rules_passed": True,
@@ -285,10 +386,11 @@ class PriorityBlockStep:
 class OptionalAbilityStep:
     """Non-blocking step (typically off-GCD buffs/adrenals) that attempts to cast and advances."""
 
-    def __init__(self, ability_id, rules=None, lead_time: float | None = None):
+    def __init__(self, ability_id, rules=None, lead_time: float | None = None, clip=None):
         self.ability_id = ability_id
         self.rules = rules if rules is not None else {}
         self.lead_time = float(lead_time) if lead_time is not None else None
+        self.clip = parse_clip_policy(clip)
 
     def evaluate(self, player, target, sim) -> bool:
         """Non-blocking step. Tries to cast if rules allow.
@@ -311,14 +413,17 @@ class OptionalAbilityStep:
         reason = None
         wanna_cast = validate_all(self.rules, player, target, sim=sim)
         if wanna_cast:
-            if is_channeling_or_casting and (not ability or not getattr(ability, "allow_clip", False)):
+            allow_clip = is_channeling_or_casting and (
+                clip_allowed(self.clip, player, target, sim) or bool(ability and getattr(ability, "allow_clip", False))
+            )
+            if is_channeling_or_casting and not allow_clip:
                 return False
             if is_early and (not ability or getattr(ability, "triggers_gcd", True)):
                 return False
-            if ability and ability.can_cast(player, target, sim):
+            if ability and ability.can_cast(player, target, sim, **_clip_kw(allow_clip)):
                 if tracer is not None:
                     self._trace(tracer, sim, ability, True, True, "Cast initiated", self.ability_id)
-                ability.cast(player, target, sim)
+                ability.cast(player, target, sim, **_clip_kw(allow_clip))
                 return True
             if tracer is not None and not should_wait:
                 if ability and hasattr(ability, "check_cast_eligibility"):

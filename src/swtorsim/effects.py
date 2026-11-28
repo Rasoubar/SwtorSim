@@ -221,6 +221,7 @@ class ActiveChannel:
         self.caster = caster
         self.target = target
         self.is_finished = False
+        self.started_at: Optional[float] = None  # sim time the channel began (clip gate)
         self.attached_effects: list = []
 
 

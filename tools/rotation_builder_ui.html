@@ -2603,6 +2603,47 @@ function updatePoolRowLeadTime(idx, rIdx, val) {
   renderRightPanel();
 }
 
+// Cast / channel clipping: a step's optional `clip` policy lets it interrupt the cast or channel in flight
+// ({channel_min_ticks, cast_min_progress, rules}; see rotation.py parse_clip_policy). `rules` stay in the JSON.
+function clipHolder(scope, idx, rIdx) {
+  if (scope === "weave") return weaveSteps[idx];
+  const step = rotationSteps[idx];
+  return scope === "pool" ? (step && step.pool && step.pool[rIdx]) : step;
+}
+
+function updateClip(scope, idx, rIdx, field, value) {
+  const holder = clipHolder(scope, idx, rIdx);
+  if (!holder) return;
+  if (field === "enabled") {
+    if (value) holder.clip = holder.clip || {}; else delete holder.clip;
+  } else {
+    holder.clip = holder.clip || {};
+    const num = parseFloat(value);
+    if (!isFinite(num) || num < 0) {
+      delete holder.clip[field];
+    } else if (field === "channel_min_ticks") {
+      holder.clip[field] = Math.floor(num);
+    } else {
+      holder.clip[field] = Math.min(num, 1);
+    }
+  }
+  renderTimeline();
+  renderRightPanel();
+}
+
+function clipControlsHtml(holder, scope, idx, rIdx) {
+  const clip = holder && holder.clip;
+  const args = `'${scope}', ${idx}, ${rIdx === null || rIdx === undefined ? "null" : rIdx}`;
+  const box = `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="Clip previous: this step may interrupt the cast or channel still in progress from an earlier step. The interrupted ability's GCD and cooldown are not refunded; ticks already dealt stay.">
+      <input type="checkbox" ${clip ? "checked" : ""} onchange="updateClip(${args}, 'enabled', this.checked)">Clip previous</label>`;
+  if (!clip) return box;
+  const input = (field, title, value, step, max, width) => `<label style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="${title}">${field.label}
+      <input type="number" min="0" ${max !== null ? `max="${max}"` : ""} step="${step}" style="width:${width}px;padding:1px 4px;font-size:11px;" value="${value !== undefined ? value : ""}" placeholder="0" onchange="updateClip(${args}, '${field.key}', this.value)"></label>`;
+  return box
+    + input({ label: "after tick", key: "channel_min_ticks" }, "If the previous ability is a channel: clip it only once this many of its ticks have landed (empty = 0)", clip.channel_min_ticks, 1, null, 44)
+    + input({ label: "cast %", key: "cast_min_progress" }, "If the previous ability is a timed cast: cancel it only once this fraction of its cast time has passed (0.5 = half; 1 = never; empty = 0)", clip.cast_min_progress, 0.05, 1, 52);
+}
+
 function rotationFileData() {
   if (!preCombatSteps.length && !hasPullGate() && !weaveSteps.length && defaultLeadTime === null) return rotationSteps;
   const data = {};
@@ -2946,6 +2987,7 @@ function renderWeave() {
         <label title="How long before the GCD ends an off-GCD ability may fire (empty = rotation default lead)">lead
           <input type="number" min="0" step="0.05" ${leadInputAttrs(entry.lead_time, effectiveDefaultLead())} style="width:54px;" onchange="updateWeaveStep(${idx}, 'lead_time', this.value)">s
         </label>
+        ${clipControlsHtml(entry, "weave", idx, null)}
         ${onGcd ? '<span class="badge badge-sub30" title="This ability uses the GCD: it will take a whole GCD in front of the next loop step whenever it is ready">uses GCD</span>' : ""}
         <span class="pc-spacer"></span>
         <button class="btn-sm" title="Higher priority" onclick="moveWeaveStep(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
@@ -3004,6 +3046,7 @@ function changeStepType(idx, newType) {
     const rules = step.rules ? JSON.parse(JSON.stringify(step.rules)) : {};
     const poolRow = { ability_id: ablId, rules: rules };
     if (step.lead_time !== undefined) poolRow.lead_time = step.lead_time;
+    if (step.clip) poolRow.clip = JSON.parse(JSON.stringify(step.clip));
     rotationSteps[idx] = {
       type: "priority_block",
       name: `Priority Window ${idx + 1}`,
@@ -3024,6 +3067,8 @@ function changeStepType(idx, newType) {
       ability_id: ablId
     };
     if (step.lead_time !== undefined) newStep.lead_time = step.lead_time;
+    const keptClip = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].clip) : step.clip;
+    if (keptClip) newStep.clip = JSON.parse(JSON.stringify(keptClip));
     rotationSteps[idx] = newStep;
     if (activeBlockIndex === idx) activeBlockIndex = null;
     showToast(`Converted Step #${idx + 1} to Fixed Cast.`);
@@ -3047,6 +3092,8 @@ function changeStepType(idx, newType) {
       rules: rules
     };
     if (leadTime !== undefined) newStep.lead_time = leadTime;
+    const keptClip = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].clip) : step.clip;
+    if (keptClip) newStep.clip = JSON.parse(JSON.stringify(keptClip));
     rotationSteps[idx] = newStep;
     if (activeBlockIndex === idx) activeBlockIndex = null;
     showToast(`Converted Step #${idx + 1} to Optional Step.`);
@@ -3981,6 +4028,7 @@ function renderTimeline() {
             ${iconHtml}
             ${selectHtml}
             ${offGcdControlsHtml}
+            ${clipControlsHtml(step, "step", idx, null)}
           </div>
           <div style="display:flex;gap:4px;">
             <button class="btn-sm" onclick="moveStep(${idx}, -1)" title="Move Up">&uarr;</button>
@@ -4047,6 +4095,7 @@ function renderTimeline() {
             ${iconHtml}
             ${selectHtml}
             ${offGcdControlsHtml}
+            ${clipControlsHtml(step, "step", idx, null)}
           </div>
           <div style="display:flex;gap:4px;">
             <button class="btn-sm" onclick="saveStepToTemplates(${idx})" title="Save to Clipboard">Save Template</button>
@@ -4127,6 +4176,7 @@ function renderTimeline() {
                   ${selectHtml}
                   ${sub30Pill}
                   ${rowOffGcdBadge}
+                  ${clipControlsHtml(row, "pool", idx, rIdx)}
                 </div>
                 ${renderRulesHtml(row.rules || {}, idx, rIdx)}
               </div>
@@ -4827,6 +4877,7 @@ function vizMapApplyCommand(msg) {
         // Same upgrade as dropping an ability on the middle of a step card in the editor.
         const first = { ability_id: step.ability_id, rules: step.rules ? JSON.parse(JSON.stringify(step.rules)) : {} };
         if (step.lead_time !== undefined) first.lead_time = step.lead_time;
+        if (step.clip) first.clip = JSON.parse(JSON.stringify(step.clip));
         rotationSteps[msg.step] = { type: "priority_block", name: `Priority Window ${msg.step + 1}`, pool: [first, row] };
       } else {
         return false;
@@ -4859,6 +4910,7 @@ function vizMapApplyCommand(msg) {
         ? { type: "optional", ability_id: row.ability_id, rules: row.rules || {} }
         : { type: "fixed", ability_id: row.ability_id };
       if (row.lead_time !== undefined) step.lead_time = row.lead_time;
+      if (row.clip) step.clip = JSON.parse(JSON.stringify(row.clip));
       rotationSteps.splice(msg.at, 0, step);
       vizMapShiftActiveBlock(msg.at, 1);
       const srcIdx = msg.fromStep + (msg.at <= msg.fromStep ? 1 : 0);

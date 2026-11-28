@@ -1850,6 +1850,8 @@ class Ability:
             elif act_type == "cast" and act_dur > 0.0 and is_timed_cast:
                 caster.active_cast = self
                 caster.is_casting = True
+                caster.active_cast_started_at = sim.current_time
+                caster.active_cast_duration = scaled_cast_time
                 from src.swtorsim.events import CastFinishEvent
                 sim.schedule_absolute(
                     sim.current_time + scaled_cast_time,
@@ -1940,6 +1942,7 @@ class Ability:
             caster=caster,
             target=ability_target,
         )
+        channel.started_at = sim.current_time if sim is not None else None
         caster.active_channel = channel
         caster.is_channeling = True
 

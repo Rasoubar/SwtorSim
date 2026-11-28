@@ -36,6 +36,8 @@ class Entity:
         self.is_channeling = False
         self.active_cast = None
         self.is_casting = False
+        self.active_cast_started_at = None  # sim time / scaled duration of the timed cast in flight (clip gate)
+        self.active_cast_duration = 0.0
         self._base_immunities = set()
 
     @property
