@@ -1476,6 +1476,10 @@
           </select>
         </div>
       </div>
+      <div style="display:inline-flex;align-items:stretch;height:40px;flex-shrink:0;margin-left:auto;">
+        <button class="mode-tab-btn" id="btnTimingOptions" onclick="toggleTimingOptions()" title="Show the per-step Lead inputs (seconds before the GCD ends that an off-GCD ability fires). The rotation-wide default stays in the toolbar below.">Show Leads</button>
+        <button class="mode-tab-btn" id="btnClipOptions" onclick="toggleClipOptions()" title="Show the 'Clip previous' controls on every step (a step may interrupt the cast or channel still running from an earlier step)">Clipping options</button>
+      </div>
     </div>
 
     <div class="timeline-toolbar">
@@ -1615,6 +1619,8 @@ let currentLoadout = {
 
 let rotationSteps = [];
 let preCombatSteps = []; // [{ability, target?, wait_for_cooldown?} | {swap_tactical} | {wait} | {wait_until, max_wait?}]
+let timingEditMode = false; // "Show Leads" button: show the per-step Lead inputs (else only a badge on steps with their own lead)
+let clipEditMode = false; // "Clipping options" button: show the per-step "Clip previous" controls (else only a badge on steps that use it)
 let weaveSteps = []; // loop-only "always weave": [{ability_id, rules, lead_time?}] tried before every loop step
 let dryRunWeaveJson = "[]"; // JSON of weaveSteps at the time of the last dry-run (stale detection)
 let dryRunDefaultLead = null; // defaultLeadTime at the time of the last dry-run (stale detection)
@@ -2631,8 +2637,46 @@ function updateClip(scope, idx, rIdx, field, value) {
   renderRightPanel();
 }
 
+function toggleTimingOptions() {
+  timingEditMode = !timingEditMode;
+  const btn = document.getElementById("btnTimingOptions");
+  if (btn) btn.classList.toggle("active", timingEditMode);
+  renderTimeline();
+  renderRightPanel();
+}
+
+// Per-step Lead control. Button off: only a badge when the step has its own lead (clicking it opens the inputs).
+function leadControlHtml(lead, inputAttrs, onchangeJs, title, labelStyle, inputStyle) {
+  if (!timingEditMode) {
+    const own = lead !== undefined && lead !== null && lead !== "";
+    return own
+      ? `<span class="badge badge-offgcd" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleTimingOptions()" title="Own lead time. Click to edit.">lead ${Number(lead)}s</span>`
+      : "";
+  }
+  return `<label style="${labelStyle}" title="${title}" onclick="event.stopPropagation()">Lead:
+    <input type="number" step="0.05" min="0" max="1.5" style="${inputStyle}" ${inputAttrs} onchange="${onchangeJs}">s
+  </label>`;
+}
+
+function toggleClipOptions() {
+  clipEditMode = !clipEditMode;
+  const btn = document.getElementById("btnClipOptions");
+  if (btn) btn.classList.toggle("active", clipEditMode);
+  renderTimeline();
+  renderRightPanel();
+}
+
 function clipControlsHtml(holder, scope, idx, rIdx) {
   const clip = holder && holder.clip;
+  if (!clipEditMode) {
+    if (!clip) return "";
+    // Steps that use clip stay visible with the button off; clicking the badge opens the controls.
+    const parts = [];
+    if (clip.channel_min_ticks) parts.push(`after tick ${clip.channel_min_ticks}`);
+    if (clip.cast_min_progress) parts.push(`cast ${Math.round(clip.cast_min_progress * 100)}%`);
+    if (clip.rules && Object.keys(clip.rules).length) parts.push("rules");
+    return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleClipOptions()" title="Clip previous: this step may interrupt the cast or channel still in progress. Click to edit.">clip previous${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
+  }
   const args = `'${scope}', ${idx}, ${rIdx === null || rIdx === undefined ? "null" : rIdx}`;
   const box = `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="Clip previous: this step may interrupt the cast or channel still in progress from an earlier step. The interrupted ability's GCD and cooldown are not refunded; ticks already dealt stay.">
       <input type="checkbox" ${clip ? "checked" : ""} onchange="updateClip(${args}, 'enabled', this.checked)">Clip previous</label>`;
@@ -2984,9 +3028,7 @@ function renderWeave() {
         ${panelAbilityIconHtml(entry.ability_id)}
         <select style="max-width:230px;" onchange="updateWeaveStep(${idx}, 'ability_id', this.value)">${opts}</select>
         ${renderScopedRulesHtml(entry.rules || {}, "weave", idx)}
-        <label title="How long before the GCD ends an off-GCD ability may fire (empty = rotation default lead)">lead
-          <input type="number" min="0" step="0.05" ${leadInputAttrs(entry.lead_time, effectiveDefaultLead())} style="width:54px;" onchange="updateWeaveStep(${idx}, 'lead_time', this.value)">s
-        </label>
+        ${leadControlHtml(entry.lead_time, leadInputAttrs(entry.lead_time, effectiveDefaultLead()), `updateWeaveStep(${idx}, 'lead_time', this.value)`, "How long before the GCD ends an off-GCD ability may fire (empty = rotation default lead)", "", "width:54px;")}
         ${clipControlsHtml(entry, "weave", idx, null)}
         ${onGcd ? '<span class="badge badge-sub30" title="This ability uses the GCD: it will take a whole GCD in front of the next loop step whenever it is ready">uses GCD</span>' : ""}
         <span class="pc-spacer"></span>
@@ -3996,10 +4038,7 @@ function renderTimeline() {
       );
       const offGcdControlsHtml = isOffGcd ? `
         <span class="badge badge-offgcd" title="Off-GCD: Casts early before next GCD">Off-GCD (Early Weave)</span>
-        <label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" title="Seconds to pre-cast before next GCD finishes (empty = rotation default lead, 0 to disable)">
-          Lead:
-          <input type="number" step="0.05" min="0" max="1.5" style="width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);" ${leadInputAttrs(step.lead_time, effectiveDefaultLead())} onchange="updateStepLeadTime(${idx}, this.value)">s
-        </label>
+        ${leadControlHtml(step.lead_time, leadInputAttrs(step.lead_time, effectiveDefaultLead()), `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes (empty = rotation default lead, 0 to disable)", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
       ` : "";
 
       const sub30HelperRowHtml = isSub30Mode ? `
@@ -4054,15 +4093,9 @@ function renderTimeline() {
       );
       const offGcdControlsHtml = isOffGcd ? `
         <span class="badge badge-offgcd" title="Off-GCD: Casts early before next GCD">Off-GCD (Early Weave)</span>
-        <label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" title="Seconds to pre-cast before next GCD finishes (empty = rotation default lead, 0 to disable)">
-          Lead:
-          <input type="number" step="0.05" min="0" max="1.5" style="width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);" ${leadInputAttrs(step.lead_time, effectiveDefaultLead())} onchange="updateStepLeadTime(${idx}, this.value)">s
-        </label>
+        ${leadControlHtml(step.lead_time, leadInputAttrs(step.lead_time, effectiveDefaultLead()), `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes (empty = rotation default lead, 0 to disable)", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
       ` : `
-        <label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" title="Seconds to pre-cast before next GCD finishes">
-          Lead:
-          <input type="number" step="0.05" min="0" max="1.5" style="width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);" value="${step.lead_time !== undefined ? step.lead_time : 0}" onchange="updateStepLeadTime(${idx}, this.value)">s
-        </label>
+        ${leadControlHtml(step.lead_time, `value="${step.lead_time !== undefined ? step.lead_time : 0}"`, `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
       `;
 
       const sub30HelperRowHtml = isSub30Mode ? `
@@ -4152,9 +4185,7 @@ function renderTimeline() {
           const blockLead = (step.lead_time !== undefined && step.lead_time !== null) ? Number(step.lead_time) : effectiveDefaultLead();
           const rowOffGcdBadge = isRowOffGcd ? `
             <span class="badge badge-offgcd" style="font-size:10px;padding:1px 4px;margin-left:4px;" title="Off-GCD Ability: will be evaluated early before next GCD">Off-GCD (Early Weave)</span>
-            <label class="control-label" style="margin:0 0 0 4px;font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;" title="Seconds before GCD ends to weave this off-GCD ability">Lead:
-              <input type="number" step="0.05" min="0" max="1.5" style="width:48px;padding:1px 4px;font-size:11px;" ${leadInputAttrs(row.lead_time, blockLead)} onclick="event.stopPropagation()" onchange="updatePoolRowLeadTime(${idx}, ${rIdx}, this.value)" />s
-            </label>` : "";
+            ${leadControlHtml(row.lead_time, leadInputAttrs(row.lead_time, blockLead), `updatePoolRowLeadTime(${idx}, ${rIdx}, this.value)`, "Seconds before GCD ends to weave this off-GCD ability", "margin:0 0 0 4px;font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:3px;", "width:48px;padding:1px 4px;font-size:11px;")}` : "";
 
           const sub30RowClass = isRowSub30 ? " sub30-row-highlight" : "";
           const sub30Pill = isRowSub30 ? `
