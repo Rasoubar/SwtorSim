@@ -138,3 +138,38 @@ class BreakdownCastIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExecuteMinMaxHitTests(unittest.TestCase):
+    """The sub-30% breakdown rows carry their own min/max hit (TEST mode)."""
+
+    def test_execute_rows_have_phase_min_max_hit(self):
+        from src.swtorsim import web_gui
+        from src.swtorsim.config_load import load_from_run_config
+        from src.swtorsim.run_config import load_run_config
+
+        prev = os.getcwd()
+        os.chdir(rotation_builder.SWTORSIM_ROOT)
+        try:
+            cfg = load_run_config("data/run_config/Marksmanship.json", environment="live")
+            cfg.duration = 20
+            cfg.dummy_hp = 400000
+            inputs = load_from_run_config(cfg)
+            sim_inputs = {
+                "rotation_config": inputs.rotation_config,
+                "stats_config": inputs.stats_config,
+                "loadout_blueprints": inputs.loadout_blueprints,
+                "debuff_module": inputs.debuff_module,
+            }
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = web_gui._run_single_test_detailed(cfg, sim_inputs)
+        finally:
+            os.chdir(prev)
+        rows = result["execute_breakdown"]
+        self.assertTrue(rows, "fight never reached the sub-30% phase")
+        full = {r["name"]: r for r in result["breakdown"]}
+        for r in rows:
+            self.assertIn("min_hit", r, r["name"])
+            self.assertGreater(r["max_hit"], 0.0, r["name"])
+            self.assertLessEqual(r["min_hit"], r["max_hit"], r["name"])
+            self.assertLessEqual(r["max_hit"], full[r["name"]]["max_hit"], r["name"])

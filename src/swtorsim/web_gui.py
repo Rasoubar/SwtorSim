@@ -851,6 +851,7 @@ def _run_single_test_detailed(
     stdout_buf = io.StringIO()
     combat_events: list[dict[str, Any]] = []
     ability_extra: dict[str, dict[str, Any]] = {}
+    execute_extra: dict[str, dict[str, Any]] = {}
     miss_counts: dict[str, int] = {}
 
     with redirect_stdout(stdout_buf):
@@ -927,6 +928,8 @@ def _run_single_test_detailed(
             attack_type: int = None,
             damage_type: int = None,
         ):
+            # Same sub-30% test the tracker uses for its execute breakdown
+            in_execute = bool(tgt and getattr(tgt, "hp_ratio", 1.0) <= 0.30)
             orig_log_damage(
                 ability_name,
                 dmg_value,
@@ -936,14 +939,15 @@ def _run_single_test_detailed(
                 attack_type=attack_type,
                 damage_type=damage_type,
             )
-            ex = ability_extra.setdefault(
-                ability_name,
-                {"min_hit": float("inf"), "max_hit": 0.0},
-            )
-            if dmg_value < ex["min_hit"]:
-                ex["min_hit"] = dmg_value
-            if dmg_value > ex["max_hit"]:
-                ex["max_hit"] = dmg_value
+            for store in (ability_extra, execute_extra) if in_execute else (ability_extra,):
+                ex = store.setdefault(
+                    ability_name,
+                    {"min_hit": float("inf"), "max_hit": 0.0},
+                )
+                if dmg_value < ex["min_hit"]:
+                    ex["min_hit"] = dmg_value
+                if dmg_value > ex["max_hit"]:
+                    ex["max_hit"] = dmg_value
 
             new_hp = max(0.0, float(tgt.hp) - float(dmg_value))
             hp_pct = round((new_hp / float(tgt.max_hp)) * 100.0, 1) if tgt.max_hp > 0 else 0.0
@@ -1049,7 +1053,7 @@ def _run_single_test_detailed(
     total_damage = float(sim.tracker.total_damage)
     dps = total_damage / fight_duration if fight_duration > 0 else 0.0
 
-    for ex in ability_extra.values():
+    for ex in (*ability_extra.values(), *execute_extra.values()):
         if ex["min_hit"] == float("inf"):
             ex["min_hit"] = 0.0
 
@@ -1072,6 +1076,7 @@ def _run_single_test_detailed(
             sim.tracker.execute_breakdown,
             exec_dur,
             exec_total_dmg,
+            extra_stats=execute_extra,
             iterations=1,
             cast_counts=sim.tracker.execute_cast_counts,
         )
