@@ -16,6 +16,21 @@ from src.swtorsim.combat_curves import (
 from src.swtorsim.combat_math import calc_dr
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
 
+# Crowd-control tags the operation training dummy's in-game buff grants immunity to (Grant Immunity actions).
+DUMMY_IMMUNITY_TAGS = frozenset({
+    "tag.abl.debuff.banish",
+    "tag.abl.debuff.knockdown",
+    "tag.abl.debuff.physics",
+    "tag.abl.debuff.root",
+    "tag.abl.debuff.snare",
+    "tag.abl.debuff.sleep",
+    "tag.abl.debuff.stun",
+    "tag.abl.debuff.blind",
+    "tag.abl.debuff.fear",
+    "tag.abl.debuff.lift",
+    "tag.abl.debuff.hindered",
+})
+
 
 class Entity:
     """Base class for combat entities managing active effects and stat recalculation triggers."""
@@ -1181,6 +1196,8 @@ class Dummy(Entity):
         self.is_mounted = False
         self.combat_distance = 30.0
         self.immune_by_resolve = True
+        # Effects carrying any of these tags are rejected (Effect.execute -> is_immune_to_effect).
+        self._base_immunities = set(DUMMY_IMMUNITY_TAGS)
         self.in_combat = True
         self.is_in_cover = False
         self.is_in_portable_cover = False

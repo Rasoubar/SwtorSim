@@ -40,7 +40,7 @@ def _run_config_dps(config_path: str) -> dict[str, Any]:
     cfg = load_run_config(config_path)
     with contextlib.redirect_stdout(io.StringIO()):
         inputs = load_from_run_config(cfg)
-        sim, _player, _target = prepare_simulation(
+        sim, _player, target = prepare_simulation(
             inputs.rotation_config,
             inputs.stats_config,
             inputs.loadout_blueprints,
@@ -50,8 +50,10 @@ def _run_config_dps(config_path: str) -> dict[str, Any]:
         )
         sim.verbose = False
         duration = float(getattr(cfg, "duration", 300.0) or 300.0)
-        sim.run_until(duration)
-    eff_dur = max(0.001, sim.relative_time())
+        # Same as the web GUI: the fight ends at the kill (or `duration` after the first hit).
+        sim.run_timed(duration=duration, target=target)
+    combat_start = sim.combat_start_time if sim.combat_start_time is not None else 0.0
+    eff_dur = max(0.001, float(sim.current_time) - combat_start)
     total_dmg = float(sim.tracker.total_damage)
     return {
         "dps": total_dmg / eff_dur,

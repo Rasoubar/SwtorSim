@@ -44,7 +44,7 @@ Rules without a label are plain engine mechanics (how the clock or the event que
 - **Damage only.** Heals, absorbs, threat, movement, knockbacks, stuns and similar actions are read from the data but do nothing (see section 9).
 - **Position is fixed.** The player is always behind the target (`if_caster_positioning` is always true) at a fixed distance (default 30 m).
 - **The fight is an Operation/Flashpoint encounter** by default (`in_flashpoint_operation = true`), which matters for abilities gated by `cnd.global.is_in_flashpoint_operation`.
-- **The dummy** has 10% defense against every attack, base armor 17,225, toughness 5, creature type 1, resolve immunity, and is always in combat. With `training_dummy_armor_debuff` on it carries the 7 raid debuffs for the whole fight (Sundered -20% armor, Beat Down +5% melee, Marked +5% ranged, Vulnerable +5% Force, Susceptible +5% Tech, Assailable +7% elemental/internal, Overwhelmed +10% AoE), built from the game's own training-dummy debuff blueprint **[data]**.
+- **The dummy** has 10% defense against every attack, base armor 17,225, toughness 5, creature type 1, resolve immunity, and is always in combat. It is immune to effects tagged banish, knockdown, physics, root, snare, sleep, stun, blind, fear, lift or hindered (`tag.abl.debuff.*`; the Grant Immunity tags of the game's training dummy), so slows, roots and stuns never land on it (`entities.py :: DUMMY_IMMUNITY_TAGS`) **[data]**. With `training_dummy_armor_debuff` on it carries the 7 raid debuffs for the whole fight (Sundered -20% armor, Beat Down +5% melee, Marked +5% ranged, Vulnerable +5% Force, Susceptible +5% Tech, Assailable +7% elemental/internal, Overwhelmed +10% AoE), built from the game's own training-dummy debuff blueprint **[data]**.
 - **Level** comes from the build: 80 on Live, 85 on PTS, each with its own curves (`combat_curves.json`).
 
 ---
@@ -118,9 +118,9 @@ The game's `ablTargetRule` is extracted as `target_rule` **[data]**:
 |---|---|
 | `attackable` | the enemy |
 | `self`, `friendly`, `friendly_dead`, `companion`, `grouped`, `ground_self`, `cover_object` | the caster |
-| `ground`, `any`, missing | heuristic: the enemy if the ability is tagged aggressive or basic attack, or has any damaging branch; else the caster **[choice]** |
+| `ground`, `any`, missing | the enemy if the ability's own conditions require a target that is not the caster (a negated `is_target_caster` in the top-level AND: Holotraverse) **[data]**; otherwise a heuristic: the enemy if the ability is tagged aggressive or basic attack, or has any damaging branch; else the caster **[choice]** |
 
-A self-aimed ability can still damage the enemy through its own AoE target overrides (Sweeping Slash, Force Wave). Section 6.3 explains how "aimed at" differs from "aggressive".
+A self-aimed ability can still damage the enemy through its own AoE target overrides (Sweeping Slash, Force Wave). Aiming at the enemy only because the conditions exclude the caster does not make a cast aggressive: Holotraverse does not enter combat or break stealth **[choice]**. Section 6.3 explains how "aimed at" differs from "aggressive".
 
 ---
 
@@ -217,7 +217,7 @@ Cooldown and GCD lengths are snapshotted at cast time: Alacrity gained later doe
 
 Two separate questions:
 - **Aimed at the enemy** (`targets_enemy`): who the ability's conditions are checked on and who the entry effects receive as their target. From `target_rule` (section 3.5).
-- **Aggressive** (`is_aggressive`): whether casting it enters combat and breaks stealth. True if it is aimed at the enemy **or** the tag/damage heuristic flags it. A self-centered damaging AoE (rule `self`) is aimed at the caster but still aggressive.
+- **Aggressive** (`is_aggressive`): whether casting it enters combat and breaks stealth. True if its rule is `attackable` **or** the tag/damage heuristic flags it (Holotraverse is aimed at the enemy but is neither, so it is not aggressive). A self-centered damaging AoE (rule `self`) is aimed at the caster but still aggressive.
 
 ### 6.4 GCD, cooldowns and charges
 
@@ -687,7 +687,7 @@ From `TODO.md`, the CHANGELOG and this read-through. None of these were changed.
 - A falling max-charge count caps current charges (untested in game).
 - `from_actor` on conditions is ignored; only correct while the player is the only source of effects on the dummy.
 - Out-of-combat resource behavior during pre-combat is not modeled.
-- `ground` / `any` target rules still use the tag/damage heuristic.
+- `ground` / `any` target rules use the tag/damage heuristic unless the ability's conditions exclude the caster (then the enemy).
 - Charge recharge uses the Alacrity stat only (no log evidence).
 - Off-hand weapon hits under the sim floor on some weapon-based abilities (Hemorrhaging Blast, Dirty Blast) and 1/3-coefficient hits about 0.08% low on PTS Dirty Fighting (frozen math; evidence only).
 - Marksmanship rotation deadlock after a 0.37 s Penetrating Blasts (cause not investigated).
