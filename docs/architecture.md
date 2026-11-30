@@ -175,7 +175,7 @@ When an `Effect` executes:
 - **Persistent Effects (`duration > 0` or `is_passive`)**:
   - Applies or refreshes the `ActiveEffect` on `effect_target` via `effect_target.apply_effect(sim, ability, self, caster)`.
   - Fires `on_refresh` (if refreshed) or `on_apply` (if newly applied) branches.
-  - If stacks increased on refresh, fires `on_stack_charge_increased` branches and dispatches `on_stack_charge_increased` on `sim.triggers`.
+  - If stacks increased on refresh, fires the effect's own `on_stack_charge_increased` branches (not dispatched on `sim.triggers`).
   - Schedules any `on_timer_expired` delayed branches.
 - **Instant Effects (`duration == 0` and not passive)**:
   - Executes all `on_apply` and untriggered branches immediately and schedules any `on_timer_expired` branches.

@@ -255,7 +255,7 @@ Two separate questions:
 2. **Effect conditions.** If they fail, nothing happens.
 3. **Immunity.** If the target is immune to any of the effect's tags, nothing happens.
 4. **Pre-combat.** While pre-combat runs, effects aimed at anyone other than the caster are not applied.
-5. **Persistent effect:** apply or refresh it on the target (section 7.2), then run its `on_refresh` branches (if it was already active) or `on_apply` branches (if new). If a refresh raised its stacks, run its `on_stack_charge_increased` branches and dispatch `on_stack_charge_increased` on the bus. Then schedule its `on_timer_expired` branches (section 7.7).
+5. **Persistent effect:** apply or refresh it on the target (section 7.2), then run its `on_refresh` branches (if it was already active) or `on_apply` branches (if new). If a refresh raised its stacks, run its `on_stack_charge_increased` branches. Then schedule its `on_timer_expired` branches (section 7.7).
 6. **Instant effect:** dispatch **`on_effect_applied`** and **`on_effect_received`** on the bus (target = the effect's target, tags = the effect's tags, `include_effect_refreshes` false), then run its `on_apply` (and untriggered) branches now, then schedule its `on_timer_expired` branches **[data]**. Tactical Advantage and Upper Hand gain a stack only on receiving a `ta_granter` / `uh_granter` effect, and every such effect is instant (Corrosive Return, Fatality, Lethal Strike, Backstab, Holotraverse, Tactical Stims, Brutal Return, ...); without the dispatch none of those grants lands.
 
 ### 7.2 Applying a persistent effect
@@ -288,7 +288,7 @@ The modifiers an effect gives are collected **once, when it is applied or refres
 
 ### 7.4 Stacks
 
-- `modify_stack_charge` adds or removes stacks, clamped to `[0, max]`. Gaining stacks runs the effect's `on_stack_charge_increased` branches and dispatches the bus event. Losing stacks runs its `on_stack_charge_decreased` branches (with the trigger's own `proc_chance_percent`, e.g. Deathmark's 50% refund) and dispatches the bus event. A stack-loss branch that refunds the last stack keeps the effect alive.
+- `modify_stack_charge` adds or removes stacks, clamped to `[0, max]`. Gaining stacks runs the effect's `on_stack_charge_increased` branches. Losing stacks runs its `on_stack_charge_decreased` branches (with the trigger's own `proc_chance_percent`, e.g. Deathmark's 50% refund). Neither is dispatched on the bus: stack triggers are lifecycle triggers, and in the game data every one is about the effect it sits on. A stack-loss branch that refunds the last stack keeps the effect alive.
 - `set_effect_stack_charge` sets an exact count (clamped to max) without firing stack events.
 - An effect at 0 stacks is removed (its `on_pre_remove` runs once).
 - Stack-charge conditions count by tag: `has_effect` with `count = n` adds up the stacks of **every** matching effect, so three different DoTs sharing a tag count as 3 **[log]** (Leeching Strike restores 12 Force on 31 of 31 casts).

@@ -434,16 +434,6 @@ class Effect:
                     ability=ability,
                     include_untriggered=False,
                 )
-                if sim is not None and hasattr(sim, "triggers"):
-                    sim.triggers.dispatch(
-                        "on_stack_charge_increased",
-                        sim,
-                        {
-                            **branch_ctx,
-                            "caster": caster,
-                            "target": effect_target,
-                        },
-                    )
             self.schedule_timer_branches(sim, caster, effect_target, context=branch_ctx, ability=ability)
             return
 
@@ -1255,17 +1245,6 @@ def handle_modify_stack_charge(sim, caster, target, action, context=None):
                 ability=getattr(eff, "ability_ref", None),
                 include_untriggered=False,
             )
-        if sim is not None and hasattr(sim, "triggers"):
-            sim.triggers.dispatch(
-                "on_stack_charge_increased",
-                sim,
-                {
-                    **(context or {}),
-                    "caster": caster,
-                    "target": owner_entity,
-                    "stack_multiplier": cur_stacks,
-                },
-            )
     elif delta < 0 and cur_stacks < old_stacks and not (context or {}).get("from_stack_event"):
         # The effect's own on_stack_charge_decreased branches (never subscribed on the event bus).
         # from_stack_event stops a branch that itself removes a stack from re-entering here.
@@ -1288,17 +1267,6 @@ def handle_modify_stack_charge(sim, caster, target, action, context=None):
                 context=ctx,
                 ability=getattr(eff, "ability_ref", None),
                 include_untriggered=False,
-            )
-        if sim is not None and hasattr(sim, "triggers"):
-            sim.triggers.dispatch(
-                "on_stack_charge_decreased",
-                sim,
-                {
-                    **(context or {}),
-                    "caster": caster,
-                    "target": owner_entity,
-                    "from_stack_event": True,
-                },
             )
     if getattr(eff, "stacks", 1) <= 0:
         remove_effect_firing_pre_remove(sim, owner_entity, owner_key, fallback_caster=caster)
