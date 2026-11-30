@@ -73,7 +73,7 @@ class BreakdownCastIntegrationTests(unittest.TestCase):
         prev = os.getcwd()
         os.chdir(root)
         try:
-            cfg = load_run_config(str(root / "data/run_config/Marksmanship.json"))
+            cfg = load_run_config(str(root / "data/run_config/Marksmanship.json"), environment="live")
             cfg.duration = 20
             inputs = load_from_run_config(cfg)
             sim_inputs = {

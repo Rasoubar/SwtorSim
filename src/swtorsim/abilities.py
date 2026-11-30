@@ -1512,19 +1512,41 @@ class Ability:
         Uses the extracted ``target_rule`` (the game's ablTargetRule) when present: ``attackable`` aims at the enemy;
         self/friendly/companion/grouped/cover rules aim at the caster (a self-centered AoE such as Sweeping Slash
         still reaches enemies through its own aoe target overrides). ``ground``, ``any`` and data extracted before
-        ``target_rule`` existed fall back to the tag/damage heuristic."""
+        ``target_rule`` existed aim at the enemy when the ability's own conditions require a target other than the
+        caster (Holotraverse: ``any`` rule, negated ``is_target_caster``), else fall back to the tag/damage
+        heuristic."""
         rule = getattr(self.blueprint, "target_rule", None)
         if rule == "attackable":
             return True
         if rule in _NON_HOSTILE_TARGET_RULES:
             return False
+        if self._requires_non_caster_target:
+            return True
         return self._looks_hostile
+
+    @property
+    def _requires_non_caster_target(self) -> bool:
+        """True when the ability conditions' top-level AND contains a negated ``is_target_caster`` (the target must
+        not be the caster). The enemy is then the only target the sim can give it."""
+        conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
+        if not isinstance(conds, dict):
+            return False
+        logic = conds.get("logic") or {}
+        if logic.get("op") != "and":
+            return False
+        required_ids = {op.get("condition") for op in logic.get("operands", ()) if isinstance(op, dict)}
+        return any(
+            c.get("type") == "is_target_caster" and c.get("negated") and c.get("id") in required_ids
+            for c in conds.get("list", ())
+            if isinstance(c, dict)
+        )
 
     @property
     def is_aggressive(self) -> bool:
         """True for a hostile action: casting it enters combat and breaks stealth. Attackable abilities and anything
-        the tag/damage heuristic flags, including self-centered damaging AoEs whose rule is ``self``."""
-        return self.targets_enemy or self._looks_hostile
+        the tag/damage heuristic flags, including self-centered damaging AoEs whose rule is ``self``. Aiming at the
+        enemy only because the conditions exclude the caster (Holotraverse) does not make a cast hostile."""
+        return getattr(self.blueprint, "target_rule", None) == "attackable" or self._looks_hostile
 
     @property
     def is_channel(self) -> bool:

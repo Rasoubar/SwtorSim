@@ -99,17 +99,26 @@ class RunConfigClassSpecTests(unittest.TestCase):
 
 
 class RunConfigStatsOverrideTests(unittest.TestCase):
+    # A build file of the tests' own: the builds in data/builds are the user's and their numbers change.
+    BUILD = {
+        "Mastery": 23362,
+        "Power": 18607,
+        "Force-Tech Power": 11740,
+        "Critical Rating": 1000,
+        "Alacrity Rating": 2646,
+        "Accuracy Rating": 0,
+    }
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.build_path = str(Path(tmp.name) / "build.json")
+        Path(self.build_path).write_text(json.dumps(self.BUILD), encoding="utf-8")
+
     def test_matching_override_is_omitted(self):
         body = {
-            "stats_path": "data/builds/L85_Tank_14gcd.json",
-            "stats_override": {
-                "Mastery": 23362,
-                "Power": 18607,
-                "Force-Tech Power": 11740,
-                "Critical Rating": 1000,
-                "Alacrity Rating": 2646,
-                "Accuracy Rating": 0,
-            },
+            "stats_path": self.build_path,
+            "stats_override": dict(self.BUILD),
             "seed": 1,
         }
         out = prune_unchanged_stats_override(body)
@@ -119,22 +128,15 @@ class RunConfigStatsOverrideTests(unittest.TestCase):
 
     def test_only_changed_stats_are_kept(self):
         body = {
-            "stats_path": "data/builds/L85_13gcd_yellow.json",
-            "stats_override": {
-                "Mastery": 23098,
-                "Power": 18498,
-                "Force-Tech Power": 11740,
-                "Critical Rating": 3000,
-                "Alacrity Rating": 6048,
-                "Accuracy Rating": 2910,
-            },
+            "stats_path": self.build_path,
+            "stats_override": dict(self.BUILD, **{"Critical Rating": 3000}),
         }
         out = prune_unchanged_stats_override(body)
         self.assertEqual(out["stats_override"], {"Critical Rating": 3000})
 
     def test_whole_number_float_matches_the_file_integer(self):
         body = {
-            "stats_path": "data/builds/L85_Tank_14gcd.json",
+            "stats_path": self.build_path,
             "stats_override": {"Mastery": 23362.0, "Power": 1},
         }
         out = prune_unchanged_stats_override(body)

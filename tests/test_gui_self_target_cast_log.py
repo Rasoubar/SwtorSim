@@ -29,7 +29,7 @@ class GuiSelfTargetCastLogTests(unittest.TestCase):
         saved_settings = settings.snapshot_engine_settings()
         os.chdir(ROOT)
         try:
-            cfg = load_run_config(str(RUN_CONFIG))
+            cfg = load_run_config(str(RUN_CONFIG), environment="live")
             cfg.duration = 20
             inputs = load_from_run_config(cfg)
             rotation = dict(inputs.rotation_config)

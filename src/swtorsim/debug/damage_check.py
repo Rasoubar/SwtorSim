@@ -30,7 +30,8 @@ def run_damage_trial(build_sim: Callable, ability: str, anchor: float, window: f
     sim = build_sim()
     sim.run_until(anchor - _EPS)
     random.seed(trial_seed)
-    sim.run_until(anchor + window)
+    # Run to the same far edge _hits_in_window reads: the hit's exact time may sit up to half a rounding step after anchor.
+    sim.run_until(anchor + window + _EPS)
     return [
         {"damage": e["damage"], "crit": bool(e["is_crit"]), "bonus_crit": (e.get("math") or {}).get("bonus_crit_chance")}
         for e in _hits_in_window(sim, ability, anchor, window)

@@ -26,7 +26,7 @@ class ExpiryRemovesOnlyItsOwnEffectTests(unittest.TestCase):
 
     def test_both_freefall_effects_survive_the_natural_expiry(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"))
+            cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"), environment="live")
             _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
             sim, p, _d = su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
             abl = Ability(AbilityBlueprint.from_file(SHOCK_TROOPER))
@@ -53,7 +53,7 @@ class RemoveEffectWithoutOwnerTests(unittest.TestCase):
     def test_instant_sub_effect_remove_effect_leaves_sibling_effects(self):
         path = ROOT / "data/extractor/live/parsed/abl/agent/skill/concealment/volatile_substance.json"
         with contextlib.redirect_stdout(io.StringIO()):
-            cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"))
+            cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"), environment="live")
             _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
             sim, p, d = su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
             abl = Ability(AbilityBlueprint.from_file(path))
@@ -68,7 +68,7 @@ class RemoveEffectWithoutOwnerTests(unittest.TestCase):
 
 def _sim(config):
     with contextlib.redirect_stdout(io.StringIO()):
-        cfg = rc.load_run_config(str(ROOT / "data/run_config" / config))
+        cfg = rc.load_run_config(str(ROOT / "data/run_config" / config), environment="live")
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         return su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
 

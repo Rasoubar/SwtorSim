@@ -23,7 +23,7 @@ def _ability(rel):
 
 def _carnage_sim():
     with contextlib.redirect_stdout(io.StringIO()):
-        cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"))
+        cfg = rc.load_run_config(str(ROOT / "data/run_config/Carnage.json"), environment="live")
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         return su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
 
@@ -61,7 +61,8 @@ class AbilityStackChargeConditionTests(unittest.TestCase):
         self.assertTrue(evaluate_single_extracted_condition(cond, caster, Dummy("D", 1000)))
 
     def test_stem_matching_finds_plus_ability(self):
-        plus = _ability("sith_inquisitor/skill/hatred/assassinate_plus.json")
+        # Only the PTS data has a "_plus" ability file.
+        plus = Ability(AbilityBlueprint.from_file(ROOT / "data/extractor/pts/parsed/abl/sith_inquisitor/skill/hatred/assassinate_plus.json"))
         plus.charges = 3
         caster = Player("Sin", abilities={plus.fqn: plus})
         cond = _charge_cond("abl.sith_inquisitor.skill.hatred.assassinate", amount=3.0)

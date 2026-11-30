@@ -270,6 +270,7 @@ Two separate questions:
    - **End time** = the later of the old end time and the new one; a refresh never shortens an effect. A permanent effect stays permanent.
    - **Immunities** the first application granted are kept (a refresh does not re-run `on_apply`).
    - **Proc ICDs** of its triggers carry over **[choice]** (taken from a bug report; not yet confirmed against a log). A new application after the effect ended starts with fresh ICDs.
+   - **Tick rate is kept:** a ticking effect keeps the tick interval its first application got; the new application's Alacrity is ignored. The tick count comes from the new application, and the end time is tick count x that interval from the refresh **[log]** (Affliction applied under Polarity Shift kept ~2.34 s ticks, and 6-tick durations of ~14.1 s, through five refreshes made after Polarity Shift ended, in a Lightning Sorcerer parse). A new application after the effect ended scales with the current Alacrity.
    - The tick phase restarts: the next tick comes one full tick interval after the refresh.
 7. **Stat modifiers are read now** from the effect's branches (section 7.3).
 8. **Subscribe triggers.** Every branch trigger that is not a lifecycle trigger is registered on the event bus, owned by this effect instance.

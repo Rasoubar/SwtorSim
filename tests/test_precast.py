@@ -272,7 +272,7 @@ class PreCastCombatClockTests(unittest.TestCase):
         marauder_cfg_path = ROOT / "data" / "run_config" / "Carnage.json"
         if not marauder_cfg_path.exists():
             return
-        m_cfg = load_run_config(str(marauder_cfg_path))
+        m_cfg = load_run_config(str(marauder_cfg_path), environment="live")
         inputs = load_from_run_config(m_cfg)
         sim, player, target = prepare_simulation(
             [{"type": "fixed", "ability_id": "assault"}],

@@ -1,4 +1,4 @@
-"""Channel-end branches on live data: each runs once, on natural end and on interruption.
+"""Channel-end branches on extracted (PTS) data: each runs once, on natural end and on interruption.
 
 A channel ability's own ``on_channeling_ended`` branches sit on its effect 1, which is applied (and subscribed on the
 event bus) for the duration of the channel. Natural end: the bus dispatch runs them; running them directly as well
@@ -16,14 +16,15 @@ from unittest import mock
 from src.swtorsim.abilities import Ability, handle_ability_cancel
 
 ROOT = Path(__file__).resolve().parents[1]
-LIVE_PARSED = ROOT / "data" / "extractor" / "live" / "parsed"
+# Madness Force Lightning is only in the PTS data now; Kolto Waves is in both.
+PARSED = ROOT / "data" / "extractor" / "pts" / "parsed"
 FORCE_LIGHTNING = "abl.sith_inquisitor.skill.madness.force_lightning"
 KOLTO_WAVES = "abl.agent.skill.medic.kolto_waves"
-FL_PATH = LIVE_PARSED / "abl" / "sith_inquisitor" / "skill" / "madness" / "force_lightning.json"
-KW_PATH = LIVE_PARSED / "abl" / "agent" / "skill" / "medic" / "kolto_waves.json"
+FL_PATH = PARSED / "abl" / "sith_inquisitor" / "skill" / "madness" / "force_lightning.json"
+KW_PATH = PARSED / "abl" / "agent" / "skill" / "medic" / "kolto_waves.json"
 
 
-@unittest.skipUnless(FL_PATH.exists() and KW_PATH.exists(), "live data missing")
+@unittest.skipUnless(FL_PATH.exists() and KW_PATH.exists(), "PTS data missing")
 class ChannelEndOnceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -60,7 +61,7 @@ class ChannelEndOnceTests(unittest.TestCase):
         from src.swtorsim.setup import prepare_simulation
 
         with contextlib.redirect_stdout(io.StringIO()):
-            loadout = load_complete_loadout([fqn], parsed_dir=LIVE_PARSED)
+            loadout = load_complete_loadout([fqn], parsed_dir=PARSED)
             stats_config = {"class_name": class_name, "level": 80, "stats": {}}
             sim, player, target = prepare_simulation([], stats_config, loadout, 10_000_000, {}, verbose=False)
         return sim, player, target, player.ability_db[fqn]

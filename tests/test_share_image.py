@@ -80,7 +80,7 @@ class ResultRotationSnapshotTests(unittest.TestCase):
         saved_settings = settings.snapshot_engine_settings()
         os.chdir(ROOT)
         try:
-            cfg = load_run_config(str(ROOT / "data/run_config/Marksmanship.json"))
+            cfg = load_run_config(str(ROOT / "data/run_config/Marksmanship.json"), environment="live")
             cfg.duration = 20
             cfg.iterations = 1
             inputs = load_from_run_config(cfg)

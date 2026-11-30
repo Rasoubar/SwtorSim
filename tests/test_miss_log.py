@@ -11,8 +11,9 @@ from src.swtorsim.debug import debug_api
 from src.swtorsim.miss_log import ability_name, log_misses
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "data" / "run_config" / "Annihilation.json"
-needs_annihilation = unittest.skipUnless(CONFIG.is_file(), "Annihilation run config not present")
+# Any dual-wield config works; Carnage (Marauder) is used because its files are all present.
+CONFIG = ROOT / "data" / "run_config" / "Carnage.json"
+needs_config = unittest.skipUnless(CONFIG.is_file(), "Carnage run config not present")
 
 
 class _Sim:
@@ -59,9 +60,9 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(ability_name({"a.b": _Blueprint()}, "a.b"), "Vicious Slash")
 
 
-@needs_annihilation
+@needs_config
 class FightTests(unittest.TestCase):
-    """Annihilation dual wields, so its off-hand attacks miss; the simulator and the debugger must agree on them."""
+    """Carnage dual wields, so its off-hand attacks miss; the simulator and the debugger must agree on them."""
 
     @classmethod
     def setUpClass(cls):

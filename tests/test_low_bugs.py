@@ -18,7 +18,7 @@ ABL = ROOT / "data" / "extractor" / "live" / "parsed" / "abl"
 
 def _sim(config, **kw):
     with contextlib.redirect_stdout(io.StringIO()):
-        cfg = rc.load_run_config(str(ROOT / "data/run_config" / config))
+        cfg = rc.load_run_config(str(ROOT / "data/run_config" / config), environment="live")
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         return su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1, **kw)
 

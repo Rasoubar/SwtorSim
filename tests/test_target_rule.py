@@ -80,6 +80,21 @@ class TargetsEnemyTests(unittest.TestCase):
         self.assertTrue(_ability("sith_warrior/skill/rage/obliterate.json", "ground").targets_enemy)
         self.assertFalse(_ability("sith_warrior/enrage.json", "any").targets_enemy)
 
+    def test_any_rule_excluding_caster_targets_enemy_without_being_aggressive(self):
+        # Holotraverse: tgtRuleAny, no damage or aggressive tag, conditions require target != caster.
+        holo = _ability("agent/holotraverse.json")
+        self.assertEqual(holo.blueprint.target_rule, "any")
+        self.assertTrue(holo.targets_enemy)
+        self.assertFalse(holo.is_aggressive)
+
+    def test_negated_is_target_caster_outside_top_level_and_does_not_retarget(self):
+        enrage = _ability("sith_warrior/enrage.json", "any")
+        enrage.blueprint.conditions = {
+            "list": [{"id": "1", "type": "is_target_caster", "negated": True}, {"id": "2", "type": "is_friend"}],
+            "logic": {"op": "or", "operands": [{"condition": "1"}, {"condition": "2"}]},
+        }
+        self.assertFalse(enrage.targets_enemy)
+
     def test_no_rule_falls_back_to_tags_and_damage(self):
         self.assertTrue(_ability("sith_warrior/skill/rage/obliterate.json", None).targets_enemy)
         self.assertFalse(_ability("sith_warrior/enrage.json", None).targets_enemy)
@@ -99,7 +114,7 @@ class SelfCenteredAoeCastTests(unittest.TestCase):
 
     def test_sweeping_slash_with_self_rule_damages_dummy_and_enters_combat(self):
         with contextlib.redirect_stdout(io.StringIO()):
-            cfg = rc.load_run_config(str(SWTORSIM_ROOT / "data/run_config/Carnage.json"))
+            cfg = rc.load_run_config(str(SWTORSIM_ROOT / "data/run_config/Carnage.json"), environment="live")
             _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
             sim, player, dummy = su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
         sweep = _ability("sith_warrior/sweeping_slash.json", "self")

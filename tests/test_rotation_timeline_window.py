@@ -45,7 +45,9 @@ class TimelineWindowRouteTests(unittest.TestCase):
         status, ctype, body = self._get("/rule_form.js")
         self.assertEqual(status, 200)
         self.assertIn("javascript", ctype)
-        self.assertIn("global.RuleForm = { listsFromLoadout, fieldsHtml, readValue };", body)
+        export = next(line for line in body.splitlines() if "global.RuleForm = {" in line)
+        for name in ("listsFromLoadout", "fieldsHtml", "readValue"):
+            self.assertIn(name, export)
 
     def test_root_still_serves_builder(self):
         status, _, body = self._get("/")
@@ -207,6 +209,8 @@ def _dry_run(config_path, duration=30.0):
     else:
         payload["rotation"] = rot
     payload["env"] = "live"
+    # The saved configs point at PTS data; run the whole loadout on live (discipline file included) so it is consistent.
+    payload["spec_path"] = payload["spec_path"].replace("/pts/", "/live/")
     payload["duration"] = duration
     # The preview sets process-wide engine toggles (stem matching); restore them so later tests see the defaults.
     saved_settings = settings.snapshot_engine_settings()
@@ -286,7 +290,7 @@ class SimulatorCastTimelineTests(unittest.TestCase):
         saved_settings = settings.snapshot_engine_settings()
         os.chdir(root)
         try:
-            cfg = load_run_config(str(root / "data/run_config/Marksmanship.json"))
+            cfg = load_run_config(str(root / "data/run_config/Marksmanship.json"), environment="live")
             cfg.duration = 20
             inputs = load_from_run_config(cfg)
             with contextlib.redirect_stdout(io.StringIO()):

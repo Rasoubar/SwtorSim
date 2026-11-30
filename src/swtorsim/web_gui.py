@@ -878,12 +878,13 @@ def _run_single_test_detailed(
             orig_cast = abl.cast
 
             def _make_cast_wrapper(ability_obj, fn):
-                def _wrapped_cast(caster, tgt, s):
+                def _wrapped_cast(caster, tgt, s, *args, **kwargs):
                     # Instant abilities resolve their damage inside fn(), which logs
                     # damage events before fn() returns. Remember where this cast
                     # belongs so it can be inserted ahead of those same-tick hits.
+                    # Extra arguments (allow_clip from a clipping rotation step) pass through unchanged.
                     insert_idx = len(combat_events)
-                    ok = fn(caster, tgt, s)
+                    ok = fn(caster, tgt, s, *args, **kwargs)
                     if ok:
                         a_name = ability_obj.name or ability_obj.fqn
                         res_val = round(float(getattr(caster.resource, "current_value", 0.0)), 1)

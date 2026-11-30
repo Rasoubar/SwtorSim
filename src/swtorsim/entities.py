@@ -175,6 +175,20 @@ class Entity:
         effect_instance.ticks_remaining = total_ticks
 
         existing = self.effects.get(effect_key)
+        if (
+            existing is not None
+            and not getattr(existing, "is_expired", False)
+            and getattr(existing, "total_ticks", 0) > 0
+        ):
+            # A refresh keeps the tick interval set when the effect was first applied; only the tick count comes
+            # from this application. Parsed logs: Affliction applied under Polarity Shift kept ~2.34 s ticks
+            # (and 6 x 2.34 s durations) through five refreshes made after Polarity Shift ended.
+            scaled_tick = existing.tick_interval
+            duration = scaled_tick * total_ticks
+            expires_at = current_time + duration
+            effect_instance.tick_interval = scaled_tick
+            effect_instance.duration = duration
+            effect_instance.expires_at = expires_at
         stack_charge = getattr(effect, "stack_charge", None) or {}
         is_by_tag = bool(stack_charge.get("is_by_tag", False))
         nr_occurances = int(stack_charge.get("nr_occurances", 1) or 1)

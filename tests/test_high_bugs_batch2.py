@@ -64,7 +64,13 @@ class BuilderRunConfigClassSpecTests(unittest.TestCase):
         self.assertEqual(bundle["spec_name"], "Dirty Fighting")
 
     def test_live_config_resolves_live_environment(self):
-        bundle = rb.load_builder_run_config("data/run_config/Carnage.json")
+        # The saved configs all point at PTS data now, so write a live one rather than depend on them.
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "live_carnage.json"
+            path.write_text(json.dumps({"spec_path": "data/extractor/live/disciplines/marauder/carnage.json"}), encoding="utf-8")
+            bundle = rb.load_builder_run_config(str(path))
         self.assertEqual(bundle["environment"], "live")
         self.assertEqual(bundle["class_name"], "Marauder")
 
