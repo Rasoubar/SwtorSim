@@ -1074,7 +1074,7 @@ class Player(Entity):
         return final_rate
 
     def calculate_effect_duration(self, base_duration: float, ability: Any = None, effect: Any = None) -> float:
-        """Calculates effect duration after flat and percentage modifiers (STAT_eff_time_duration, 44)."""
+        """Calculates effect duration after flat and percentage modifiers (STAT_eff_time_duration, 65)."""
         if base_duration <= 0.0:
             return 0.0
 
@@ -1105,7 +1105,7 @@ class Player(Entity):
             if getattr(active_eff, "is_expired", False):
                 continue
             for mod in _effect_modifiers(active_eff):
-                if str(mod.stat) in ("44", "STAT_eff_time_duration"):
+                if str(mod.stat) in ("65", "STAT_eff_time_duration"):
                     if mod.applies_to(ability_fqn=abl_fqn, ability_tags=eff_tags_frozen):
                         if mod.is_percent:
                             pct_mod += mod.value
@@ -1116,7 +1116,7 @@ class Player(Entity):
         return adjusted
 
     def calculate_effect_tick(self, base_tick: float, ability: Any = None, effect: Any = None) -> float:
-        """Calculates effect tick interval after flat and percentage modifiers (STAT_eff_time_tick, 45)."""
+        """Calculates effect tick interval after flat and percentage modifiers (STAT_eff_time_tick, 67)."""
         if base_tick <= 0.0:
             return 0.0
 
@@ -1147,7 +1147,7 @@ class Player(Entity):
             if getattr(active_eff, "is_expired", False):
                 continue
             for mod in _effect_modifiers(active_eff):
-                if str(mod.stat) in ("45", "STAT_eff_time_tick"):
+                if str(mod.stat) in ("67", "STAT_eff_time_tick"):
                     if mod.applies_to(ability_fqn=abl_fqn, ability_tags=eff_tags_frozen):
                         if mod.is_percent:
                             pct_mod += mod.value
