@@ -101,9 +101,9 @@ TRIGGERS_PATCHES = [
     ),
     (
         "rate limit",
-        '            if effective_interval > 0.0 and sim.current_time < sub["next_allowed_time"]:\n'
+        '            if effective_interval > 0.0 and sim.current_time < sub["next_allowed_time"] - RATE_LIMIT_TIME_TOLERANCE:\n'
         "                continue\n",
-        '            if effective_interval > 0.0 and sim.current_time < sub["next_allowed_time"]:\n'
+        '            if effective_interval > 0.0 and sim.current_time < sub["next_allowed_time"] - RATE_LIMIT_TIME_TOLERANCE:\n'
         '                self._log_eval(sim, event_name, sub, "blocked_icd", interval=effective_interval,\n'
         '                               remaining=sub["next_allowed_time"] - sim.current_time)\n'
         "                continue\n",

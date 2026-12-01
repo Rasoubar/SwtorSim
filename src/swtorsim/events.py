@@ -832,96 +832,120 @@ class DotTick(Event):
             if getattr(sim, "verbose", True):
                 sim_log(sim, f"DoT expired and cleared: {dot_name}")
 
-class ChannelTickEvent(Event):
-    """Represents a single tick of a channeled ability.
-    Executes branch actions, validates per-tick resource cost, and schedules subsequent ticks.
+# The channel's length is rounded to 4 decimals (calculate_channel_duration) and its effect's tick is not, so the
+# tick that lands on the channel's end can come out up to 0.00005 s after it. A tick within this margin of the end
+# still counts. The first tick that must NOT count lands at least ~0.3 s after the end (every channel in the data).
+CHANNEL_END_MARGIN = 1e-4
+
+
+class ChannelEffectTick(Event):
+    """One tick of a channel's own effect: the passive ("during channel") effect with a tick interval.
+
+    The effect ticks itself on the channel's clock (abilities.py :: channel_tick_interval) while it is on its holder
+    and the channel is active. It never removes itself: the channel's end does (finish_channel). Its branches hit the
+    channel's target, so ground / self channels whose effect sits on the caster still hit the enemy.
     """
 
-    def __init__(self, *args, **kwargs):
-        if len(args) == 1 and hasattr(args[0], "remaining_ticks"):
-            self.channel = args[0]
-            self.source = getattr(self.channel, "caster", None)
-            self.target = getattr(self.channel, "target", None)
-        elif len(args) >= 3:
-            self.source = args[0]
-            self.target = args[1]
-            self.channel = args[2]
-        else:
-            self.channel = kwargs.get("channel") or kwargs.get("channel_instance")
-            self.source = kwargs.get("player") or getattr(self.channel, "caster", None)
-            self.target = kwargs.get("target") or getattr(self.channel, "target", None)
-        super().__init__(f"Channel Tick: {getattr(self.channel, 'name', 'Channel')}")
+    def __init__(self, channel, holder, effect_key, instance, interval: float, counts_for_channel: bool = True):
+        super().__init__(f"Channel Tick: {getattr(channel, 'name', 'Channel')}")
+        self.channel = channel
+        self.source = getattr(channel, "caster", None)
+        self.holder = holder
+        self.effect_key = effect_key
+        self.instance = instance
+        self.interval = interval
+        self.counts_for_channel = counts_for_channel
+        self.ticks_done = 0
+        self.due_at = None  # time of the pending tick, None when none is pending
+
+    def schedule(self, sim, at: float) -> None:
+        self.due_at = at
+        sim.schedule_absolute(at, self)
+
+    def is_live(self) -> bool:
+        """The channel is still running and its effect is still on its holder."""
+        return (
+            not getattr(self.channel, "is_finished", False)
+            and getattr(self.source, "active_channel", None) is self.channel
+            and getattr(self.holder, "effects", {}).get(self.effect_key) is self.instance
+        )
+
+    def run_early(self, sim) -> None:
+        """Runs the pending tick now: ChannelEndEvent does this for a tick due within CHANNEL_END_MARGIN after the
+        end. The queued copy of that tick then finds nothing pending and does nothing."""
+        self._early = True
+        try:
+            self.resolve(sim)
+        finally:
+            self._early = False
 
     def resolve(self, sim):
-        """Executes tick actions, consumes resources, and schedules the next tick or ends the channel."""
-        if getattr(self.source, "active_channel", None) is not self.channel:  # safeguard for clipping
+        """Runs the effect's on_tick branches, then schedules the next tick if it lands before the channel ends."""
+        early = getattr(self, "_early", False)
+        if self.due_at is None or (not early and sim.current_time < self.due_at - 1e-12):
+            return  # already run early, or a stale queue entry
+        self.due_at = None
+        if not self.is_live():
             return
 
-        self.channel.current_tick = getattr(self.channel, "current_tick", 0) + 1
-        self.channel.remaining_ticks -= 1
+        self.ticks_done += 1
+        if self.counts_for_channel:
+            self.channel.current_tick = getattr(self.channel, "current_tick", 0) + 1
+            self.channel.remaining_ticks = max(0, getattr(self.channel, "remaining_ticks", 0) - 1)
 
-        # 1. Execute on_tick triggered branches across all ability effects
-        ability = getattr(self.channel, "ability", None)
-        if ability is not None:
-            for eff in getattr(ability, "effects", {}).values():
-                if hasattr(eff, "execute_triggered_branches"):
-                    eff.execute_triggered_branches(
-                        "on_tick",
-                        sim,
-                        self.source,
-                        self.target,
-                        ability=ability,
-                        tick_number=self.channel.current_tick,
-                    )
+        blueprint = getattr(self.instance, "effect_blueprint", None)
+        if blueprint is not None and hasattr(blueprint, "execute_triggered_branches"):
+            context = {
+                "stack_multiplier": damage_stack_multiplier(self.instance),
+                "owner_effect_key": self.effect_key,
+                "owner_entity": self.holder,
+            }
+            blueprint.execute_triggered_branches(
+                "on_tick",
+                sim,
+                self.source,
+                getattr(self.channel, "target", None),
+                context=context,
+                ability=getattr(self.channel, "ability", None),
+                tick_number=self.ticks_done,
+            )
 
-        # 2. Legacy action_data fallback if present
-        actions = getattr(self.channel, "action_data", {}).get("actions") or []
-        if actions:
-            from src.swtorsim.abilities import execute_single_action
-            for action in actions:
-                execute_single_action(sim, self.source, self.target, action, self.channel.name)
-
-        # Check if ability_cancel terminated the channel during tick execution
+        # ability_cancel during the tick (e.g. a failed resource check) ended the channel; it already removed the
+        # channel's effects. Resume the rotation on the caster's enemy target, as after any channel.
         if getattr(self.channel, "is_finished", False) or getattr(self.source, "active_channel", None) is not self.channel:
             self.channel.is_finished = True
-            if getattr(self.source, "active_channel", None) is self.channel:
-                self.source.active_channel = None
-                self.source.is_channeling = False
             from src.swtorsim.abilities import cleanup_channel_effects
             cleanup_channel_effects(self.channel, sim)
-            # The channel's target is the caster for self-target channels (Force Barrier); the rotation resumes on
-            # the caster's enemy target, as after a cast-time ability.
-            schedule_next_decision(self.source, getattr(self.source, "current_target", self.target), sim)
+            schedule_next_decision(self.source, getattr(self.source, "current_target", self.channel.target), sim)
             return
 
-        if self.channel.remaining_ticks > 0:
-            next_tick_time = sim.current_time + self.channel.tick_interval
-            sim.schedule_absolute(next_tick_time, ChannelTickEvent(self.channel))
-        else:
-            self.channel.is_finished = True
-            self.source.active_channel = None
-            self.source.is_channeling = False
-            if getattr(sim, "verbose", True):
-                sim_log(sim, f"{self.channel.name} channel over.")
-            ability = getattr(self.channel, "ability", None)
-            # The channel's own on_channeling_ended branches sit on its applied effect 1, which is subscribed on
-            # the bus, so the dispatch below runs them once (running them directly as well ran them twice).
-            if sim is not None and hasattr(sim, "triggers"):
-                sim.triggers.dispatch(
-                    "on_channeling_ended",
-                    sim,
-                    {
-                        "caster": self.source,
-                        "target": self.target,
-                        "enemy_target": self.target,
-                        "ability_spec": getattr(ability, "fqn", None),
-                        "tags": getattr(ability, "tags", ()),
-                        "is_successful": True,
-                    },
-                )
-            from src.swtorsim.abilities import cleanup_channel_effects
-            cleanup_channel_effects(self.channel, sim)
-            schedule_next_decision(self.source, getattr(self.source, "current_target", self.target), sim)
+        next_at = sim.current_time + self.interval
+        ends_at = getattr(self.channel, "ends_at", None)
+        if ends_at is not None and next_at <= ends_at + CHANNEL_END_MARGIN:
+            self.schedule(sim, next_at)
+
+
+class ChannelEndEvent(Event):
+    """The channel's time is up: runs a tick of its effect that is due now, then ends the channel (successful)."""
+
+    def __init__(self, channel):
+        super().__init__(f"Channel End: {getattr(channel, 'name', 'Channel')}")
+        self.channel = channel
+
+    def resolve(self, sim):
+        channel = self.channel
+        caster = getattr(channel, "caster", None)
+        if getattr(channel, "is_finished", False) or getattr(caster, "active_channel", None) is not channel:
+            return  # clipped, cancelled or interrupted earlier
+        for tick_event in list(getattr(channel, "tick_events", ())):
+            if tick_event.due_at is not None and tick_event.due_at <= sim.current_time + CHANNEL_END_MARGIN:
+                tick_event.run_early(sim)
+                if getattr(channel, "is_finished", False):
+                    return  # cancelled during that tick; the tick resumed the rotation
+        if getattr(sim, "verbose", True):
+            sim_log(sim, f"{channel.name} channel over.")
+        from src.swtorsim.abilities import finish_channel
+        finish_channel(channel, sim, successful=True, schedule_next=True)
 
 class CastFinishEvent(Event):
     """Fired when an ability with a cast time finishes casting."""

@@ -195,7 +195,12 @@ class ActiveDot:
 
 
 class ActiveChannel:
-    """Tracks progress, tick intervals, and resource costs for channeled abilities."""
+    """A channel in progress: a timer of the channel's length.
+
+    The channel does not tick itself; its own passive effect ("during channel" in the game data) ticks on the
+    channel's clock (events.py :: ChannelEffectTick). ``total_ticks`` / ``tick_interval`` / ``current_tick`` record
+    that effect's ticks for clipping (rotation.py) and the cast timeline; they do not drive anything.
+    """
 
     def __init__(
         self,
@@ -222,7 +227,9 @@ class ActiveChannel:
         self.target = target
         self.is_finished = False
         self.started_at: Optional[float] = None  # sim time the channel began (clip gate)
+        self.ends_at: Optional[float] = None  # sim time the channel ends unless clipped / cancelled
         self.attached_effects: list = []
+        self.tick_events: list = []  # ChannelEffectTick events of the channel's ticking effect(s)
 
 
 @dataclass

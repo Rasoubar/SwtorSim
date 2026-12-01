@@ -67,6 +67,28 @@ class TriggerDispatchTests(unittest.TestCase):
         self._dispatch(_sim(5.0))
         self.assertEqual(ability.runs, 2)
 
+    def test_rate_limit_ending_a_float_digit_after_the_hit_counts_as_over(self):
+        """Equal-in-game moments can differ in the last float digit (Blazing Bolts tick vs the gas's 1 s limit)."""
+        ability = _Ability("abl.test.icd")
+        self._subscribe("icd", ability, _Branch("on_damage_dealt", interval=1.0))
+        self.caster.scale_time_modifier = lambda base_time: base_time / 1.20883
+
+        self._dispatch(_sim(20.2))
+        tick_time = 20.2 + 1.0 / 1.20883 - 1e-12  # the tick lands a hair before the limit's computed end
+        self._dispatch(_sim(tick_time))
+        self.assertEqual(ability.runs, 2)
+        next_tick = tick_time + 1.0 / 1.20883 - 1e-12
+        self.assertEqual(self.triggers.get_remaining_icd("abl.test.icd", next_tick), 0.0)
+
+    def test_rate_limit_still_blocks_a_real_early_hit(self):
+        ability = _Ability("abl.test.icd")
+        self._subscribe("icd", ability, _Branch("on_damage_dealt", interval=1.0))
+
+        self._dispatch(_sim(0.0))
+        self._dispatch(_sim(0.99))
+        self.assertEqual(ability.runs, 1)
+        self.assertAlmostEqual(self.triggers.get_remaining_icd("abl.test.icd", 0.99), 0.01)
+
     def test_rate_limit_modifier_shortens_interval(self):
         ability = _Ability("abl.test.icd")
         self._subscribe("icd", ability, _Branch("on_damage_dealt", interval=5.0))

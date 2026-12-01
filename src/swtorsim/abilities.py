@@ -2,6 +2,7 @@
 
 import random
 import json
+import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 from pathlib import Path
@@ -1709,25 +1710,9 @@ class Ability:
         if getattr(caster, "active_channel", None) is not None:
             old_channel = caster.active_channel
             sim_log(sim, f"{caster.name} interrupted channel to cast {self.name}!")
-            old_channel.is_finished = True
+            finish_channel(old_channel, sim, successful=False)
             caster.active_channel = None
             caster.is_channeling = False
-            # Dispatch before the cleanup: the channel's own effect 1 must still be subscribed to hear its
-            # interruption (Kolto Waves' is_successful: false branch).
-            if sim is not None and hasattr(sim, "triggers"):
-                sim.triggers.dispatch(
-                    "on_channeling_ended",
-                    sim,
-                    {
-                        "caster": caster,
-                        "target": getattr(old_channel, "target", None),
-                        "enemy_target": getattr(old_channel, "target", None),
-                        "ability_spec": getattr(getattr(old_channel, "ability", None), "fqn", None),
-                        "tags": getattr(getattr(old_channel, "ability", None), "tags", ()),
-                        "is_successful": False,
-                    },
-                )
-            cleanup_channel_effects(old_channel, sim)
 
         if getattr(caster, "active_cast", None) is not None:
             sim_log(sim, f"{caster.name} interrupted cast to cast {self.name}!")
@@ -1878,9 +1863,16 @@ class Ability:
         return True
 
     def _start_channel(self, caster, ability_target, sim, channel_duration: float):
-        """Initializes ActiveChannel, executes on_apply initial tick, and schedules periodic channel ticks."""
+        """Starts a channel: a timer of the channel's length (ablChannelingTime after talents and Alacrity).
+
+        The channel does not tick. Its entry effects apply its passive effects ("during channel" in the game data:
+        effIsPassive, no duration); Effect.execute attaches every effect this ability applies while the channel is
+        active, apply_effect gives a passive effect no timer of its own, and the channel's end removes the passive
+        ones (finish_channel -> cleanup_channel_effects). A passive effect with a tick interval ticks itself on the
+        channel's clock (channel_tick_interval, ChannelEffectTick) until the channel ends.
+        """
         from src.swtorsim.effects import ActiveChannel
-        from src.swtorsim.events import ChannelTickEvent
+        from src.swtorsim.events import ChannelEffectTick, ChannelEndEvent, CHANNEL_END_MARGIN
 
         ignore_alacrity = self.abl_ignore_alacrity or getattr(self.blueprint, "abl_ignore_alacrity", False)
         scaled_duration = (
@@ -1889,43 +1881,10 @@ class Ability:
             else (caster.scale_time_modifier(channel_duration) if not ignore_alacrity else channel_duration)
         )
 
-        # Determine tick interval and tick count
-        base_interval = None
-        for eff in self.effects.values():
-            t_int = getattr(eff, "tick_interval", None)
-            if t_int and t_int > 0.0:
-                base_interval = float(t_int)
-                break
-
-        if base_interval is None:
-            delays = []
-            for eff in self.effects.values():
-                for b in getattr(eff, "branches", ()):
-                    for t in getattr(b, "triggers", ()):
-                        if t.get("trigger") == "on_tick" and t.get("delay") is not None:
-                            d = float(t["delay"])
-                            if d > 0.0:
-                                delays.append(d)
-            if delays:
-                delays.sort()
-                base_interval = delays[0]
-
-        if base_interval is None or base_interval <= 0.0:
-            base_interval = min(1.0, channel_duration / 3.0) if channel_duration >= 1.0 else channel_duration
-
-        if hasattr(caster, "calculate_effect_tick"):
-            base_interval = caster.calculate_effect_tick(base_interval, ability=self)
-
-        base_ticks = max(1, int(round(channel_duration / base_interval))) if channel_duration >= base_interval else 1
-        scaled_interval = (scaled_duration / base_ticks) if (base_ticks > 0 and channel_duration > 0.0) else (
-            caster.scale_time_modifier(base_interval) if not ignore_alacrity else base_interval
-        )
-        total_ticks = base_ticks
-
         channel = ActiveChannel(
             name=self.name,
-            total_ticks=total_ticks,
-            tick_interval=scaled_interval,
+            total_ticks=0,
+            tick_interval=0.0,
             tick_cost=0.0,
             ability=self,
             duration=scaled_duration,
@@ -1933,6 +1892,16 @@ class Ability:
             target=ability_target,
         )
         channel.started_at = sim.current_time if sim is not None else None
+        channel.ends_at = (channel.started_at + scaled_duration) if channel.started_at is not None else None
+        # The length and the tick rate are both fixed here, before anything the channel causes (confirmed in game):
+        # Blazing Bolts' first hit adds a Supercharged Velocity stack (channel speed, stat 257) that must not touch
+        # this channel's length or ticks.
+        tick_by_effect = {
+            number: channel_tick_interval(caster, self, eff)
+            for number, eff in self.effects.items()
+            if getattr(eff, "is_passive", False) and float(getattr(eff, "tick_interval", 0.0) or 0.0) > 0.0
+        }
+        # Set before the entry effects run: Effect.execute attaches what they apply to this channel.
         caster.active_channel = channel
         caster.is_channeling = True
 
@@ -1948,9 +1917,36 @@ class Ability:
                 schedule_next_decision(caster, getattr(caster, "current_target", ability_target), sim)
             return
 
-        # Schedule the first periodic tick event
+        # The channel's ticking effect(s): passive, with a tick interval, still on their holder. The data has exactly
+        # one per channel (none for Force Choke / Force Stasis); each ticks itself, the first one feeds the
+        # channel's tick record (clipping, timeline).
+        ticking = [
+            (holder, key, inst)
+            for holder, key, inst in channel.attached_effects
+            if _is_channel_bound(inst)
+            and float(getattr(getattr(inst, "effect_blueprint", None), "tick_interval", 0.0) or 0.0) > 0.0
+            and getattr(holder, "effects", {}).get(key) is inst
+        ]
+        if len(ticking) > 1:
+            sim_log(sim, f"[WARN] {self.name}: {len(ticking)} ticking channel effects; clip counts use the first.")
+        for index, (holder, key, inst) in enumerate(ticking):
+            blueprint = inst.effect_blueprint
+            interval = tick_by_effect.get(getattr(blueprint, "number", None))
+            if interval is None:  # applied by this ability but not one of its own effects
+                interval = channel_tick_interval(caster, self, blueprint)
+            if interval <= 0.0:
+                continue
+            if index == 0:
+                channel.tick_interval = interval
+                channel.total_ticks = int(math.floor((scaled_duration + CHANNEL_END_MARGIN) / interval))
+                channel.remaining_ticks = channel.total_ticks
+            if sim is not None:
+                tick_event = ChannelEffectTick(channel, holder, key, inst, interval, counts_for_channel=(index == 0))
+                channel.tick_events.append(tick_event)
+                tick_event.schedule(sim, sim.current_time + interval)
+
         if sim is not None:
-            sim.schedule_relative(scaled_interval, ChannelTickEvent(channel))
+            sim.schedule_relative(scaled_duration, ChannelEndEvent(channel))
 
 def handle_invoke_projectile(sim, caster, target, action, ability=None, context=None):
     """Resolves or schedules on_travel_complete for projectile actions based on distance & travel speed."""
@@ -2170,8 +2166,8 @@ def cleanup_channel_effects(channel, sim):
     if not attached:
         return
     for actor, effect_key, eff_inst in list(attached):
-        # Do not clean up effects that have their own independent timer (> 0.0s)
-        if getattr(eff_inst, "duration", 0.0) > 0.0:
+        # Only the channel's passive effects end with it; effects with their own duration run on their own clock.
+        if not _is_channel_bound(eff_inst):
             continue
         effects_dict = getattr(actor, "effects", {})
         if effect_key in effects_dict and effects_dict[effect_key] is eff_inst:
@@ -2199,6 +2195,77 @@ def cleanup_channel_effects(channel, sim):
             actor.cleanup_expired_effects([effect_key])
 
 
+def _is_channel_bound(eff_inst) -> bool:
+    """True for an effect that lasts exactly as long as the channel that applied it.
+
+    In the game data that is a passive effect (effIsPassive, shown as "during channel"); none of them has a duration
+    of its own. Instances without a blueprint fall back to "no duration of its own".
+    """
+    blueprint = getattr(eff_inst, "effect_blueprint", None)
+    if blueprint is not None:
+        return bool(getattr(blueprint, "is_passive", False))
+    return not getattr(eff_inst, "duration", 0.0) > 0.0
+
+
+def channel_tick_interval(caster, ability, effect) -> float:
+    """Tick interval of a channel's own effect: its tick after tick talents (stat 67), on the channel's clock.
+
+    The channel's clock is the one Player.calculate_channel_duration uses: the Alacrity stat plus the channel-speed
+    bonus (stat 257), or no scaling when the ability ignores Alacrity. So a channel-speed bonus speeds the ticks
+    with the channel: Penetrating Blasts keeps its 5 ticks under Sniper Volley's 10% **[log]**.
+    """
+    raw_tick = float(getattr(effect, "tick_interval", 0.0) or 0.0)
+    if raw_tick <= 0.0:
+        return 0.0
+    tick = (
+        caster.calculate_effect_tick(raw_tick, ability=ability, effect=effect)
+        if hasattr(caster, "calculate_effect_tick")
+        else raw_tick
+    )
+    if getattr(ability, "abl_ignore_alacrity", False) or getattr(getattr(ability, "blueprint", None), "abl_ignore_alacrity", False):
+        return tick
+    if hasattr(caster, "channel_speed_bonus") and hasattr(caster, "stats"):
+        return tick / (1.0 + caster.stats.get("Alacrity", 0.0) + caster.channel_speed_bonus(ability))
+    return caster.scale_time_modifier(tick) if hasattr(caster, "scale_time_modifier") else tick
+
+
+def finish_channel(channel, sim, successful: bool, schedule_next: bool = False) -> bool:
+    """Ends a channel however it ends: time up (successful), clipped by a cast, ability_cancel, or interrupt.
+
+    Order: clear the caster's channel state; dispatch on_channeling_ended (the channel's own effect is still on and
+    subscribed, so its channel-end branches run, e.g. Kolto Waves' is_successful: false branch); remove the
+    channel's passive effects (cleanup_channel_effects, which runs their on_pre_remove); then, if asked, schedule
+    the caster's next decision. Returns False (and does nothing) if the channel already ended.
+    """
+    if channel is None or getattr(channel, "is_finished", False):
+        return False
+    caster = getattr(channel, "caster", None)
+    channel.is_finished = True
+    if caster is not None and getattr(caster, "active_channel", None) is channel:
+        caster.active_channel = None
+        caster.is_channeling = False
+    ability = getattr(channel, "ability", None)
+    if sim is not None and hasattr(sim, "triggers"):
+        sim.triggers.dispatch(
+            "on_channeling_ended",
+            sim,
+            {
+                "caster": caster,
+                "target": getattr(channel, "target", None),
+                "enemy_target": getattr(channel, "target", None),
+                "ability_spec": getattr(ability, "fqn", None),
+                "tags": getattr(ability, "tags", ()),
+                "is_successful": successful,
+            },
+        )
+    cleanup_channel_effects(channel, sim)
+    if schedule_next and sim is not None and caster is not None:
+        from src.swtorsim.events import schedule_next_decision
+        # Self-target channels (Force Barrier) target the caster; the rotation resumes on the caster's enemy target.
+        schedule_next_decision(caster, getattr(caster, "current_target", getattr(channel, "target", None)), sim)
+    return True
+
+
 def handle_ability_cancel(caster, target, action):
     """Cancels active channel or cast on the actor."""
     actor = _resolve_state_actor(caster, target, action)
@@ -2206,25 +2273,9 @@ def handle_ability_cancel(caster, target, action):
         return
     active_channel = getattr(actor, "active_channel", None)
     if active_channel is not None:
-        active_channel.is_finished = True
+        finish_channel(active_channel, getattr(actor, "_sim_ref", None), successful=False)
         actor.active_channel = None
         actor.is_channeling = False
-        sim_ref = getattr(actor, "_sim_ref", None)
-        # Dispatch before the cleanup, as in Ability.cast: the channel's own effect 1 hears its interruption.
-        if sim_ref is not None and hasattr(sim_ref, "triggers"):
-            sim_ref.triggers.dispatch(
-                "on_channeling_ended",
-                sim_ref,
-                {
-                    "caster": actor,
-                    "target": getattr(active_channel, "target", None),
-                    "enemy_target": getattr(active_channel, "target", None),
-                    "ability_spec": getattr(getattr(active_channel, "ability", None), "fqn", None),
-                    "tags": getattr(getattr(active_channel, "ability", None), "tags", ()),
-                    "is_successful": False,
-                },
-            )
-        cleanup_channel_effects(active_channel, sim_ref)
 
     active_cast = getattr(actor, "active_cast", None)
     if active_cast is not None:

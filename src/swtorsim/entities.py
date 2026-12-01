@@ -82,7 +82,9 @@ class Entity:
             return False
         interrupted = False
         if self.is_channeling and self.active_channel is not None:
-            self.active_channel.is_finished = True
+            # Same ending as a clip: on_channeling_ended (not successful), then the channel's effects are removed.
+            from src.swtorsim.abilities import finish_channel
+            finish_channel(self.active_channel, sim if sim is not None else getattr(self, "_sim_ref", None), successful=False)
             self.active_channel = None
             self.is_channeling = False
             interrupted = True
@@ -174,7 +176,8 @@ class Entity:
             scaled_tick = duration / total_ticks
         elif is_passive and getattr(ability, "type", None) == "passive" and base_tick > 0.0:
             # Effects of passive abilities (e.g. Terminal Velocity) have no duration, so they tick indefinitely.
-            # Active abilities (channels) flag effects passive too, but their ticks are driven by the channel.
+            # Channels' passive effects ("during channel") get no timer here: they tick on the channel's clock
+            # (events.py :: ChannelEffectTick) and the channel's end removes them (abilities.py :: finish_channel).
             # DotTick reads passive_tick_base to reschedule itself at this fixed interval and never expires the effect.
             total_ticks = 0
             scaled_tick = scale_time(base_tick) if (not ignore_alacrity and caster is not None) else base_tick
@@ -696,6 +699,34 @@ class Player(Entity):
             return round(adjusted_base, 4)
         total_alacrity = self.stats.get("Alacrity", 0.0) + alacrity_bonus
         return round(adjusted_base / (1.0 + total_alacrity), 4)
+
+    def channel_speed_bonus(self, ability: Any = None) -> float:
+        """Sum of the channel-speed bonuses (stat 257) that apply to ``ability``.
+
+        The same modifiers calculate_channel_duration adds to Alacrity (same matching). A channel's own effect ticks
+        on that same clock (abilities.py :: channel_tick_interval), so the bonus speeds the ticks with the channel.
+        """
+        if ability is not None:
+            if isinstance(ability, str):
+                abl_obj = getattr(self, "ability_db", {}).get(ability) or getattr(self, "ability_db", {}).get(ability.lower().replace(" ", "_"))
+                abl_fqn = getattr(abl_obj, "fqn", ability)
+                abl_tags = getattr(abl_obj, "tags", frozenset()) or frozenset()
+            else:
+                abl_fqn = getattr(ability, "fqn", None)
+                abl_tags = getattr(ability, "tags", frozenset()) or frozenset()
+        else:
+            abl_fqn = None
+            abl_tags = frozenset()
+
+        bonus = 0.0
+        for effect in self.effects.values():
+            if getattr(effect, "is_expired", False):
+                continue
+            for mod in _effect_modifiers(effect):
+                if str(mod.stat) in ("257", "STAT_cbt_spell_channeling_reduction_percentage"):
+                    if mod.applies_to(ability_fqn=abl_fqn, ability_tags=abl_tags):
+                        bonus += float(mod.value)
+        return bonus
 
     def calculate_cooldown(self, base_cooldown: float, ability: Any = None) -> float:
         """Calculates ability cooldown after flat/percentage modifiers and scaled by current Alacrity CDR."""
