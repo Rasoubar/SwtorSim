@@ -4,6 +4,13 @@
 
 ## Completed Fixes
 
+### 127. Debugger: "What this proc did" in the fired-proc detail (`src/swtorsim/debug/debug_api.py`, `tools/debugger_ui.html`, `tests/test_debug_proc_effects.py`)
+- Clicking a fired proc (timeline marker, proc row or event log row) now shows a **What this proc did** list right under its "why it procced" text: resource gained or spent (amount, before and after), buffs and debuffs applied, refreshed, restacked or removed (duration, stacks), and the hits or other procs it set off (clickable). A proc that fired but left nothing recorded says so.
+- `run_trace` returns a new `proc_effects` list (`debug_api.proc_effects`): the `resource`, `buff_apply`, `buff_refresh`, `buff_stack` and `buff_expire` events whose cause is a fired proc's own event. Only direct children, so passive regeneration never appears under a proc. Nothing new is recorded; the cause links already existed. Engine files and the generated copies are untouched.
+- The proc's "Caused (n)" list (capped at 12) is no longer shown for fired procs, since the new section replaces it. Hits and casts keep it.
+- Limits: apply / tick / end triggers of an effect (kind `lifecycle`) have no event id in the trace, so their effects cannot be linked; the panel says so. Cooldown changes and charge changes are not traced at all.
+- Tests: `tests/test_debug_proc_effects.py` (`ProcEffectsSelectionTests`, `TracedProcEffectsTests`). Checked in the debugger on a scratch port with the Hatred config: Fulguration shows "+5.0 force 54.1 -> 59.1", Befall shows "refreshed to 4.0s".
+
 ### 126. Skill tree choices on the Share Image (`tools/share_image.js`, `tools/simulator_ui.html`, `tools/rotation_builder_ui.html`, `tests/test_share_image.py`)
 - Every share image (summary, separate rotation image, Rotation Builder image) now has a **SKILL TREE CHOICES** card at the bottom of the image, just above the footer: one icon per chosen option with its level and name, highest level first, and a pick code line (`L85:1 L80:2 ...`) under it. Levels with no pick are left out. At most 8 icons per row, rows balanced (9 picks -> 5 + 4). A missing icon shows the slot number instead. With the rotation on the summary card the image has one strip, not two.
 - `ShareImage.treePicks(tree, choices)` (new, exported) builds the list; both pages put it in `_shareContext.treePicks` (simulator: `CURRENT_SKILL_TREE` / `CURRENT_CHOICES` at run time; builder: `currentLoadout.skill_tree` / `choices`). `shareIconNames` also loads the pick icons.

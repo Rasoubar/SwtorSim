@@ -221,7 +221,7 @@ function iconImage(name) {
   return entry.ok ? entry.img : null;
 }
 
-let trace = null, hits = [], misses = [], casts = [], rules = [], evalsByRule = [], buffs = [], buffNames = [], decisions = [], offset = 0, eventRows = [], selectedRow = null, nodes = new Map(), rowByObj = new Map(), kidsOf = new Map(), eventList = [], eventStart = 0, cascadeWindow = 0, cascadeMissed = false;
+let trace = null, hits = [], misses = [], casts = [], rules = [], evalsByRule = [], buffs = [], buffNames = [], decisions = [], offset = 0, eventRows = [], selectedRow = null, nodes = new Map(), rowByObj = new Map(), kidsOf = new Map(), eventList = [], eventStart = 0, cascadeWindow = 0, cascadeMissed = false, effectsOf = new Map();
 const changeCache = new Map();
 let shownRules = new Set(), shownBuffs = [], selected = null, lanes = [], view = { a: 0, b: 1 }, full = { a: 0, b: 1 };
 
@@ -322,6 +322,8 @@ function prepare() {
   evalsByRule.forEach((a) => a.sort((x, y) => x.t - y.t));
   rules.forEach((r) => { r.stats = ruleStats(r.id); });
   changeCache.clear(); // cached diffs belong to the previous fight
+  effectsOf = new Map(); // fired proc event id -> the resource and buff changes it made, in the order they happened
+  for (const x of trace.proc_effects || []) { if (!effectsOf.has(x.cause)) effectsOf.set(x.cause, []); effectsOf.get(x.cause).push(x); }
   buffs = trace.buff_windows;
   const dur = {};
   buffs.forEach((w) => { if (!w.is_passive) dur[w.name] = (dur[w.name] || 0) + Math.max(0, (w.end ?? w.start) - w.start); });
@@ -558,12 +560,39 @@ function detailEval(el, e) {
   const prevFire = [...same.slice(0, i)].reverse().find((x) => x.outcome === "fired");
   el.innerHTML = `${chip(e.outcome)} ${ic(r.source, 24)}<b>${esc(r.source)}</b>
     <div class="why" style="border-color:var(${OUTCOME_VAR[e.outcome]})">${esc(whyText(e))}</div>
+    ${procDidHtml(e)}
     <div class="kv"><span>Time</span><span>${fmt(e.t, 3)}s</span><span>Kind</span><span>${esc(r.kind)} / ${esc(r.event)}</span>
       <span>Last fired</span><span>${prevFire ? fmt(e.t - prevFire.t, 2) + "s earlier" : "never before"}</span>
       <span>Evaluations</span><span>${same.length} total, ${r.stats.fired} fired</span></div>
     <button class="sbtn" data-state="${e.raw}">Show state just before this</button>
     ${hasChance ? measureForm(e) : '<div class="muted">No chance on this evaluation, so there is nothing to measure.</div>'}`;
   bindMeasure(e);
+}
+
+// One line per thing a fired proc did, from the trace's cause links. Buff and resource changes come from
+// trace.proc_effects; hits and procs it set off are the proc's child rows.
+function procEffectHtml(x) {
+  const chipOf = (color, sign) => `<span class="chip" style="background:var(${color})">${sign}</span>`;
+  const who = x.entity ? ` <span class="muted">${esc(x.entity)}</span>` : "";
+  if (x.type === "resource") {
+    const gain = x.delta >= 0;
+    return `${chipOf(gain ? "--fired" : "--failed", gain ? "+" : "&minus;")} <b>${fmt(Math.abs(x.delta), 1)} ${esc(x.resource)}</b> <span class="muted">${fmt(x.current - x.delta, 1)} &rarr; ${fmt(x.current, 1)}</span>`;
+  }
+  const label = `${ic(x.effect, 16)}${esc(x.effect)}`, stacks = x.stacks > 1 ? `, ${x.stacks} stacks` : "";
+  if (x.type === "buff_apply") return `${chipOf("--fired", "+")} ${label} <span class="muted">applied${stacks}${x.duration ? ", " + fmt(x.duration, 1) + "s" : ""}</span>${who}`;
+  if (x.type === "buff_refresh") return `${chipOf("--icd", "~")} ${label} <span class="muted">refreshed${x.duration ? " to " + fmt(x.duration, 1) + "s" : ""}${stacks}</span>${who}`;
+  if (x.type === "buff_stack") return `${chipOf("--icd", "~")} ${label} <span class="muted">stacks ${x.old_stacks} &rarr; ${x.new_stacks}</span>${who}`;
+  return `${chipOf("--failed", "&minus;")} ${label} <span class="muted">removed</span>${who}`;
+}
+
+function procDidHtml(e) {
+  if (e.outcome !== "fired") return "";
+  if (e.node === null) return `<h2>What this proc did</h2><div class="muted small">Not recorded: effects are only linked to procs heard from combat events (hits, casts, damage taken), not to apply, tick or end triggers of an effect.</div>`;
+  const effects = effectsOf.get(e.node) || [];
+  const kids = (kidsOf.get(e.node) || []).filter((k) => k.type === "hit" || k.type === "miss" || k.type === "fired");
+  const lines = effects.map(procEffectHtml).concat(kids.map((k) => `${nodeLink(k)} <span class="muted">${esc(k.text)}</span>`));
+  if (!lines.length) return `<h2>What this proc did</h2><div class="why" style="border-color:var(--icd)">It fired, but no resource change, buff change, damage or other proc was recorded for it. Cooldown changes and similar effects are not traced.</div>`;
+  return `<h2>What this proc did (${lines.length})</h2>${lines.map((s) => `<div class="cand">${s}</div>`).join("")}`;
 }
 
 function detailRule(el, r) {
@@ -865,7 +894,8 @@ function causeHtml() {
       return `<div class="cand">${nodeLink(b)}${from ? ` <span class="muted">from</span> ${nodeLink(from)}` : ""}</div>`;
     }).join("")}<div class="muted small">Only effects with their own start in the log are listed; permanent ones are not.</div>`;
   }
-  if (kids.length) html += `<h2>Caused (${kids.length})</h2>${kids.slice(0, 12).map((k) => `<div class="cand">${nodeLink(k)} <span class="muted">${esc(k.text)}</span></div>`).join("")}${kids.length > 12 ? `<div class="muted small">${kids.length - 12} more: see the tree below.</div>` : ""}`;
+  // A fired proc lists what it did right under its "why" text (see procDidHtml), so it is not repeated here.
+  if (kids.length && r.type !== "fired") html += `<h2>Caused (${kids.length})</h2>${kids.slice(0, 12).map((k) => `<div class="cand">${nodeLink(k)} <span class="muted">${esc(k.text)}</span></div>`).join("")}${kids.length > 12 ? `<div class="muted small">${kids.length - 12} more: see the tree below.</div>` : ""}`;
   return html;
 }
 

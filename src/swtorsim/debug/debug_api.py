@@ -225,6 +225,27 @@ def compress_proc_log(proc_log: list[dict], time_offset: float) -> dict[str, Any
     return {"outcomes": OUTCOMES, "rules": rules, "evals": evals, "time_offset": _round(time_offset)}
 
 
+PROC_EFFECT_TYPES = ("resource", "buff_apply", "buff_refresh", "buff_stack", "buff_expire")
+
+
+def proc_effects(events: list[dict], raw_times: list[float], proc_ids: set[int]) -> list[dict[str, Any]]:
+    """What fired procs did: the resource and buff events whose cause is a fired proc's own event.
+
+    ``events`` are the trace events (times relative to the first damage), ``raw_times`` the simulation-clock time of
+    each, ``proc_ids`` the event ids of the procs that fired. Only direct children are listed, so passive regeneration
+    (no cause) and effects of a later, unrelated proc never show up under another proc.
+    """
+    keys = ("id", "cause", "t", "type", "entity", "effect", "resource", "delta", "current", "reason",
+            "stacks", "duration", "old_stacks", "new_stacks")
+    rows = []
+    for event, raw in zip(events, raw_times):
+        if event.get("type") in PROC_EFFECT_TYPES and event.get("cause") in proc_ids:
+            row = {key: event[key] for key in keys if key in event}
+            row["raw"] = raw
+            rows.append(row)
+    return rows
+
+
 def run_trace(*, config: str | None = None, setup: dict | None = None, environment: str = "live",
               seed: int | None = None, duration: float | None = None, dummy_hp: int | None = None) -> dict[str, Any]:
     """Runs one traced fight and returns what the UI draws: summary, events, buff windows, hit math, procs."""
@@ -256,6 +277,8 @@ def run_trace(*, config: str | None = None, setup: dict | None = None, environme
     for event in events:
         for hit_source in (event.get("math") or {}).get("sources", []):
             hit_source["label"] = _stat_label(hit_source["stat"])
+    fired_procs = {row[10] for row in proc["evals"] if row[10] is not None}
+    effects = proc_effects(trace["events"], raw_times, fired_procs)
     return {
         "config": {"name": label, "environment": fight_environment, "seed": run_seed, "duration": run_duration,
                    "source": kind},
@@ -269,6 +292,7 @@ def run_trace(*, config: str | None = None, setup: dict | None = None, environme
         "icons": icons,
         "buff_windows": trace["active_buff_windows"],
         "proc": proc,
+        "proc_effects": effects,
     }
 
 
