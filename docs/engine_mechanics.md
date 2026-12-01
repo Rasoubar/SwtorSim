@@ -282,8 +282,16 @@ Two separate questions:
 
 ### 7.3 Stat modifiers are a snapshot
 
-The modifiers an effect gives are collected **once, when it is applied or refreshed**: the engine walks the effect's branches in index order, skips branches whose conditions fail at that moment or whose `run_if_none_ran` gate is closed, and turns every `modify_stat`, `modify_meta_stat` and `apply_conditional_(meta_)stat_mod` action into a modifier **[choice]**. Branch triggers are not looked at for this. A condition that changes while the buff is up does not change its modifiers until the next refresh.
+The modifiers an effect gives are collected **once, when it is applied or refreshed**: the engine walks the effect's branches in index order, skips branches whose conditions fail at that moment or whose `run_if_none_ran` gate is closed, and turns every `modify_stat`, `modify_meta_stat` and `apply_conditional_(meta_)stat_mod` action into a modifier **[choice]**. Branch triggers are not looked at for this, except the stack ones below. A condition that changes while the buff is up does not change its modifiers until the next refresh.
 
+**Stat changes that depend on the stack count** are the exception: they follow the effect's current stacks **[data]**. When a stat-changing branch is triggered only by `on_stack_charge_increased`, or its conditions test `if_stack_charge`, the branches are evaluated once per stack level (1 to max) and each modifier holds only at the levels where its branch passes:
+- a branch triggered only by `on_stack_charge_increased` with count N holds **from N stacks** (no count: from one stack above the initial count), the same "at least N" rule that runs these branches;
+- `if_stack_charge N` holds at **exactly N** stacks (the condition's own rule);
+- other conditions (a talent, ...) are evaluated as for any branch. Levels above the evaluated max use the max level.
+
+At each level the slot rule above applies to the changes that hold there. In the data (live and PTS): Tactical Probe (-0.25 s on apply, set to -0.5 s from 2 stacks, plus -100% from 3: Kolto Injection / Underworld Medicine are instant only at 3 stacks), and Energy Lode (Energy Burst / Cell Burst +105% / +210% / +315% at 2 / 3 / 4), Breaching Shadows and Static Charge (+100% / +200% at 2 / 3). Before, all three Tactical Probe changes held from stack 1 and the others never held.
+
+- **Within one effect, a stat change sets its slot; it does not add** **[user]**. The slot is the stat, flat or percent, the targets and the conditional parts (conditional tag, actor, owner rule). When two of the effect's changes that hold share a slot, the later one (branch index, then action order) replaces the earlier one. Changes on different slots, and changes from different effects, still add. Examples: Tactical Probe -0.25 s, then -0.5 s at 2 stacks (not -0.75 s); Thermal Yield and its Combustion Chamber branch both give +2% per stack, so 2% x stacks, not 4%.
 - `is_percent` modifiers hold decimal fractions (0.05 = 5%). There is no magnitude guessing (`AGENTS.md` rule 2).
 - An effect that `scales_with_stack_charge` multiplies all its modifier values by its current stacks.
 - A modifier with targets (ability FQNs or tags) applies only to matching abilities; one without targets applies to everything.
@@ -293,6 +301,7 @@ The modifiers an effect gives are collected **once, when it is applied or refres
 
 - `modify_stack_charge` adds or removes stacks, clamped to `[0, max]`. Gaining stacks runs the effect's `on_stack_charge_increased` branches. Losing stacks runs its `on_stack_charge_decreased` branches (with the trigger's own `proc_chance_percent`, e.g. Deathmark's 50% refund). Neither is dispatched on the bus: stack triggers are lifecycle triggers, and in the game data every one is about the effect it sits on. A stack-loss branch that refunds the last stack keeps the effect alive.
 - `set_effect_stack_charge` sets an exact count (clamped to max) without firing stack events.
+- Either one recalculates the owner's stats when the effect's stat changes depend on its stacks (stack scaling or the stack levels of section 7.3).
 - An effect at 0 stacks is removed (its `on_pre_remove` runs once).
 - Stack-charge conditions count by tag: `has_effect` with `count = n` adds up the stacks of **every** matching effect, so three different DoTs sharing a tag count as 3 **[log]** (Leeching Strike restores 12 Force on 31 of 31 casts).
 

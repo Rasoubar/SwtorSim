@@ -92,13 +92,70 @@ def damage_stack_multiplier(eff) -> int:
     return stacks if getattr(eff, "scales_with_stacks", False) else 1
 
 
+_STAT_CHANGE_ACTIONS = frozenset(
+    ("modify_stat", "modify_meta_stat", "apply_conditional_meta_stat_mod", "apply_conditional_stat_mod")
+)
+
+
+def _branch_parts(branch: Any):
+    """(triggers, conditions, actions) of a raw branch dict or an ``abilities.Branch``."""
+    if isinstance(branch, dict):
+        return branch.get("triggers") or [], branch.get("conditions"), branch.get("actions") or []
+    return (getattr(branch, "triggers", None) or [], getattr(branch, "conditions", None),
+            getattr(branch, "actions", None) or [])
+
+
+def _mentions_stack_condition(node: Any) -> bool:
+    """True when a branch's condition tree tests the effect's own stack count (``if_stack_charge``)."""
+    if isinstance(node, dict):
+        if node.get("type") == "if_stack_charge":
+            return True
+        return any(_mentions_stack_condition(v) for v in node.values())
+    if isinstance(node, (list, tuple)):
+        return any(_mentions_stack_condition(v) for v in node)
+    return False
+
+
+def _stack_trigger_floor(triggers: List[Any], initial_stacks: int) -> Optional[int]:
+    """Lowest stack count at which a branch's stat changes hold, from its triggers; None = from creation.
+
+    Only a branch whose every trigger is ``on_stack_charge_increased`` waits for stacks: its count N means
+    "from N stacks" (the rule the engine uses to run these branches, abilities.py), a missing count means
+    "after any increase". Any other trigger (on_apply, untriggered, ...) keeps today's behaviour: from creation.
+    """
+    if not triggers:
+        return None
+    floor = None
+    for trig in triggers:
+        name = trig.get("trigger") if isinstance(trig, dict) else getattr(trig, "trigger", None)
+        if name != "on_stack_charge_increased":
+            return None
+        ints = (trig.get("ints") if isinstance(trig, dict) else getattr(trig, "ints", None)) or {}
+        count = int(ints.get("count") or 0)
+        level = count if count > 0 else initial_stacks + 1
+        floor = level if floor is None else min(floor, level)
+    return floor
+
+
+def _is_stack_gated(raw_branches: List[Any], initial_stacks: int) -> bool:
+    """True when some stat-changing branch depends on the stack count (stack trigger or if_stack_charge)."""
+    for branch in raw_branches or ():
+        triggers, conditions, actions = _branch_parts(branch)
+        if not any(isinstance(a, dict) and a.get("action_type") in _STAT_CHANGE_ACTIONS for a in actions):
+            continue
+        if _stack_trigger_floor(triggers, initial_stacks) is not None or _mentions_stack_condition(conditions):
+            return True
+    return False
+
+
 def _resolve_branch_modifiers(
     raw_branches: List[Any],
     caster: Any = None,
     target: Any = None,
     sim: Any = None,
     stacks: int = 1,
-) -> tuple[List[Modifier], List[Dict[str, Any]]]:
+    max_stacks: Optional[int] = None,
+) -> tuple[List[Modifier], List[Dict[str, Any]], Optional[List[Optional[tuple]]]]:
     """Evaluates branch conditions and ``run_if_none_ran`` rules in index order to collect active ``Modifier`` instances and serialized branches.
 
     Args:
@@ -107,13 +164,86 @@ def _resolve_branch_modifiers(
         target: Target entity receiving the effect (defaults to ``caster`` when ``None``).
         sim: Optional ``Simulation`` instance for time/cooldown condition checks.
         stacks: Initial stack/charge count passed into the condition evaluation context.
+        max_stacks: Stack cap; with it, stat changes that depend on the stack count get a per-level gate.
 
     Returns:
-        A ``(parsed_modifiers, serialized_branches)`` tuple containing only the modifiers
-        and branch dicts from branches whose conditions and ``run_if_none_ran`` gates passed.
+        ``(parsed_modifiers, serialized_branches, modifier_gates)``. Without stack-dependent stat changes,
+        ``modifier_gates`` is None and the modifiers are those of the branches that pass at ``stacks``.
+        Otherwise the branches are evaluated once per stack level 1..max_stacks (``if_stack_charge`` reads
+        that level; a branch triggered only by ``on_stack_charge_increased`` counts from its trigger count),
+        ``parsed_modifiers`` holds every change that holds at some level and ``modifier_gates`` runs parallel
+        to it: None = every level, else a tuple of booleans by level (1-based; levels above it use the last).
+        ``serialized_branches`` is always the pass at ``stacks``, trigger counts ignored, as before.
     """
+    parsed_modifiers, serialized_branches = _resolve_branches_at(
+        raw_branches, caster, target, sim, stacks, None
+    )
+    if not max_stacks or max_stacks <= 1 or not _is_stack_gated(raw_branches, stacks):
+        return _keep_last_per_slot(parsed_modifiers), serialized_branches, None
+
+    levels = list(range(1, int(max_stacks) + 1))
+    held: Dict[tuple, set] = {}
+    built: Dict[tuple, Modifier] = {}
+    for level in levels:
+        # Within one effect a later stat change on the same slot sets it (replaces the earlier one), per level.
+        winners: Dict[tuple, tuple] = {}
+        for key in _resolve_branches_at(raw_branches, caster, target, sim, level, stacks, keys_only=True):
+            if key not in built:
+                b_pos, a_pos = key
+                built[key] = _modifier_from_action(_branch_parts(raw_branches[b_pos])[2][a_pos])
+            winners[_modifier_slot(built[key])] = key
+        for key in winners.values():
+            held.setdefault(key, set()).add(level)
+    modifiers: List[Modifier] = []
+    gates: List[Optional[tuple]] = []
+    for key in sorted(held):
+        modifiers.append(built[key])
+        on = held[key]
+        gates.append(None if len(on) == len(levels) else tuple(level in on for level in levels))
+    return modifiers, serialized_branches, gates
+
+
+def _modifier_slot(mod: Modifier) -> tuple:
+    """What a stat change sets: its stat, flat or percent, targets and conditional parts. Two changes of one effect
+    on the same slot do not add; the later one (branch / action order) replaces the earlier one."""
+    return (
+        str(mod.stat),
+        bool(mod.is_percent),
+        frozenset(mod.targets or ()),
+        getattr(mod, "conditional_tag", None),
+        getattr(mod, "actor", None),
+        bool(getattr(mod, "require_owner", False)),
+        getattr(mod, "mod_type", None),
+    )
+
+
+def _keep_last_per_slot(mods: List[Modifier]) -> List[Modifier]:
+    """The effect's stat changes with each slot set by its last change (see _modifier_slot), in their order."""
+    last: Dict[tuple, int] = {}
+    for i, mod in enumerate(mods):
+        last[_modifier_slot(mod)] = i
+    if len(last) == len(mods):
+        return mods
+    keep = set(last.values())
+    return [mod for i, mod in enumerate(mods) if i in keep]
+
+
+def _modifier_from_action(action: Dict[str, Any]) -> Modifier:
+    action_type = action.get("action_type")
+    if action_type == "modify_stat":
+        return Modifier.from_modify_stat(action)
+    if action_type == "modify_meta_stat":
+        return Modifier.from_modify_meta_stat(action)
+    return Modifier.from_conditional_stat_mod(action)
+
+
+def _resolve_branches_at(raw_branches, caster, target, sim, stacks, initial_stacks, keys_only=False):
+    """One pass over the branches at a stack count. ``initial_stacks`` None ignores triggers (the creation pass);
+    otherwise a branch triggered only by stack increases must have reached its count. With ``keys_only`` returns
+    the (branch position, action position) of each stat change that holds, else (modifiers, serialized branches)."""
     parsed_modifiers: List[Modifier] = []
     serialized_branches: List[Dict[str, Any]] = []
+    held_keys: List[tuple] = []
     executed_branches: set[int] = set()
     branch_ctx = {
         "stack_multiplier": stacks,
@@ -150,6 +280,11 @@ def _resolve_branch_modifiers(
         if run_if_none and any(b in executed_branches for b in run_if_none):
             continue
 
+        if initial_stacks is not None:
+            floor = _stack_trigger_floor(_branch_parts(branch)[0], initial_stacks)
+            if floor is not None and stacks < floor:
+                continue
+
         if branch_conditions:
             from src.swtorsim.requirements import validate_all
             if not validate_all(
@@ -164,22 +299,16 @@ def _resolve_branch_modifiers(
         executed_branches.add(b_index)
         serialized_branches.append(serialized_branch)
 
-        for action in actions:
-            if not isinstance(action, dict):
+        for a_pos, action in enumerate(actions):
+            if not isinstance(action, dict) or action.get("action_type") not in _STAT_CHANGE_ACTIONS:
                 continue
-            action_type = action.get("action_type")
-            if action_type == "modify_stat":
-                parsed_modifiers.append(Modifier.from_modify_stat(action))
-            elif action_type == "modify_meta_stat":
-                parsed_modifiers.append(Modifier.from_modify_meta_stat(action))
-            elif action_type in (
-                "apply_conditional_meta_stat_mod",
-                "apply_conditional_stat_mod",
-            ):
-                parsed_modifiers.append(
-                    Modifier.from_conditional_stat_mod(action)
-                )
+            if keys_only:
+                held_keys.append((idx, a_pos))
+            else:
+                parsed_modifiers.append(_modifier_from_action(action))
 
+    if keys_only:
+        return held_keys
     return parsed_modifiers, serialized_branches
 
 
@@ -274,6 +403,9 @@ class ActiveEffect:
 
     # Payloads
     modifiers: List[Modifier] = field(default_factory=list)
+    # Parallel to ``modifiers`` when some depend on the stack count (see _resolve_branch_modifiers): None = always,
+    # else booleans by stack level. None for the whole list = no stack-dependent stat changes.
+    modifier_gates: Optional[List[Optional[tuple]]] = None
     branches: List[Dict[str, Any]] = field(default_factory=list)
     immunities: set[str] = field(default_factory=set)
 
@@ -309,10 +441,28 @@ class ActiveEffect:
         if self.stacks == 0 and self.max_stacks > 0:
             self.is_expired = True
 
-    def get_effective_modifiers(self) -> List[Modifier]:
-        """Returns modifiers, scaled by stack count if scales_with_stacks is enabled."""
-        if not self.scales_with_stacks or self.stacks == 1:
+    @property
+    def has_stack_dependent_modifiers(self) -> bool:
+        """True when a stack change can change this effect's stat changes (scaling or per-level gates)."""
+        return bool(self.modifiers) and (self.scales_with_stacks or self.modifier_gates is not None)
+
+    def _held_modifiers(self) -> List[Modifier]:
+        """The modifiers whose stack gate holds at the current stack count."""
+        gates = self.modifier_gates
+        if gates is None:
             return self.modifiers
+        level = max(1, int(self.stacks or 1))
+        held = []
+        for mod, gate in zip(self.modifiers, gates):
+            if gate is None or gate[min(level, len(gate)) - 1]:
+                held.append(mod)
+        return held
+
+    def get_effective_modifiers(self) -> List[Modifier]:
+        """Returns the modifiers that hold at the current stack count, scaled by it if scales_with_stacks is enabled."""
+        mods = self._held_modifiers()
+        if not self.scales_with_stacks or self.stacks == 1:
+            return mods
         return [
             Modifier(
                 stat=m.stat,
@@ -324,7 +474,7 @@ class ActiveEffect:
                 require_owner=getattr(m, "require_owner", False),
                 mod_type=getattr(m, "mod_type", None),
             )
-            for m in self.modifiers
+            for m in mods
         ]
 
     def modifier_stats(self) -> frozenset:
@@ -402,12 +552,13 @@ class ActiveEffect:
         )
 
         raw_branches = effect_node.get("branches") or []
-        parsed_modifiers, serialized_branches = _resolve_branch_modifiers(
+        parsed_modifiers, serialized_branches, modifier_gates = _resolve_branch_modifiers(
             raw_branches,
             caster=caster,
             target=target if target is not None else caster,
             sim=sim,
             stacks=initial_stacks,
+            max_stacks=max_stacks,
         )
 
         return cls(
@@ -424,6 +575,7 @@ class ActiveEffect:
             scales_with_stacks=scales_with_stacks,
             is_by_tag=bool(stack_charge.get("is_by_tag", False)),
             modifiers=parsed_modifiers,
+            modifier_gates=modifier_gates,
             branches=serialized_branches,
             is_passive=is_passive,
             effect_blueprint=effect_node,
@@ -497,12 +649,13 @@ class ActiveEffect:
         )
 
         raw_branches = getattr(effect, "branches", None) or []
-        parsed_modifiers, serialized_branches = _resolve_branch_modifiers(
+        parsed_modifiers, serialized_branches, modifier_gates = _resolve_branch_modifiers(
             raw_branches,
             caster=caster,
             target=target if target is not None else caster,
             sim=sim,
             stacks=initial_stacks,
+            max_stacks=max_stacks,
         )
 
         tick_interval = getattr(effect, "tick_interval", None)
@@ -523,6 +676,7 @@ class ActiveEffect:
             scales_with_stacks=scales_with_stacks,
             is_by_tag=bool(stack_charge.get("is_by_tag", False)),
             modifiers=parsed_modifiers,
+            modifier_gates=modifier_gates,
             branches=serialized_branches,
             is_passive=is_passive,
             effect_blueprint=effect,

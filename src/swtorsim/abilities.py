@@ -1218,6 +1218,8 @@ def handle_modify_stack_charge(sim, caster, target, action, context=None):
     old_stacks = eff.stacks
     eff.modify_stacks(delta)
     cur_stacks = eff.stacks
+    if cur_stacks > 0 and cur_stacks != old_stacks:
+        _recalculate_for_stack_change(owner_entity, eff)
 
     if cur_stacks > 0 and sim is not None and hasattr(sim, "tracker") and sim.tracker is not None:
         sim.tracker.log_effect_applied(
@@ -1371,12 +1373,18 @@ def handle_set_effect_stack_charge(sim, caster, target, action, ability=None, co
             is_passive=getattr(eff, "is_passive", False),
         )
 
-    if getattr(eff, "scales_with_stacks", False) and getattr(eff, "modifiers", None):
-        if hasattr(owner_entity, "recalculate_stats"):
-            owner_entity.recalculate_stats()
+    if getattr(eff, "stacks", 1) > 0:
+        _recalculate_for_stack_change(owner_entity, eff)
 
     if getattr(eff, "stacks", 1) <= 0:
         remove_effect_firing_pre_remove(sim, owner_entity, owner_key, fallback_caster=caster)
+
+
+def _recalculate_for_stack_change(owner_entity, eff) -> None:
+    """Refresh the owner's cached stats after a stack change that can change the effect's stat changes
+    (stack-scaled values or per-level gates). An effect dropping to 0 stacks is removed, which recalculates."""
+    if getattr(eff, "has_stack_dependent_modifiers", False) and hasattr(owner_entity, "recalculate_stats"):
+        owner_entity.recalculate_stats()
 
 
 def handle_buff_remove_action(sim, caster, target, action, ability=None, context=None):
