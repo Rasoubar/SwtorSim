@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Set, Union
 
 STAT_ID_MAP: Dict[int, str] = {}
+LIMIT_MAX = "modStatType_LimitMax"
 
 
 def load_stat_map(csv_path: Union[str, Path]) -> None:
@@ -93,6 +94,9 @@ class Modifier:
     is_percent: bool = False
     actor: Optional[int] = None
     require_owner: bool = False
+    # Talent stat_change type when it is not a plain amount; "modStatType_LimitMax" caps the stat instead of adding
+    # to it (its value is then a cap, 0.0 when the game stores none). See Player.stat_cap.
+    mod_type: Optional[str] = None
 
     def applies_to(
             self,
@@ -128,6 +132,8 @@ class Modifier:
             val = 0.0
 
         enum_type = data.get("enum_type")
+        if enum_type is None and raw_val == "modStatType_LimitMax":
+            enum_type = raw_val  # extracted before the extractor stored a missing value as null
         is_pct = bool(data.get("is_percent", False)) or enum_type in (
             "modStatType_PercentOfBase",
             "modStatType_PercentOfCurrent",
@@ -137,6 +143,7 @@ class Modifier:
             value=val,
             targets=extract_targets(data),
             is_percent=is_pct,
+            mod_type=enum_type if enum_type == LIMIT_MAX else None,
         )
 
     @classmethod

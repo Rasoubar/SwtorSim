@@ -1724,6 +1724,14 @@ class Ability:
         activation = self.activation or getattr(self.blueprint, "activation", None) or {}
         act_type = activation.get("type") if isinstance(activation, dict) else None
         act_dur = float(activation.get("duration", 0.0)) if isinstance(activation, dict) else 0.0
+        if act_type == "channel" and hasattr(caster, "stat_cap"):
+            # A channel-time cap of 0 (Force Grip on Force Choke, Stasis Mastery on Force Stasis: LimitMax with no
+            # value) means no channel: the talent turns off the "during channel" effect and turns on a 4 s DoT.
+            cap = caster.stat_cap(CHANNEL_TIME_STATS, ability=self)
+            if cap is not None and cap <= 0.0:
+                act_type, act_dur = "instant", 0.0
+            elif cap is not None:
+                sim_log(sim, f"[WARN] {self.name}: channel-time cap {cap} s is not modelled; channel unchanged.")
         scaled_cast_time = 0.0
         if act_type == "cast" and act_dur > 0.0:
             scaled_cast_time = (
@@ -1738,8 +1746,7 @@ class Ability:
             final_spend = caster.calculate_resource_cost(self.name, self.energy_cost, apply=True)
             caster.resource.spend(final_spend)
         if getattr(sim, "tracer", None) is not None:
-            is_chan = self.is_channel
-            act_dur = self.activation_duration
+            is_chan = act_type == "channel"
             dur = (
                 caster.calculate_channel_duration(act_dur, ability=self)
                 if is_chan
@@ -2193,6 +2200,9 @@ def cleanup_channel_effects(channel, sim):
                     ability=ability,
                 )
             actor.cleanup_expired_effects([effect_key])
+
+
+CHANNEL_TIME_STATS = frozenset({"63", "STAT_abl_time_channeling"})
 
 
 def _is_channel_bound(eff_inst) -> bool:

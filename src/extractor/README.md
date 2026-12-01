@@ -142,6 +142,8 @@ One file per root `tal.*` node with base class `talTalent`:
 }
 ```
 
+An entry carries `"enum_type"` (`modStatType_PercentOfBase`, `modStatType_PercentOfCurrent`, `modStatType_LimitMax`) when the game gives one. When the game gives a type but no value (only Force Grip / Stasis Mastery: channel time, `modStatType_LimitMax`), `"value"` is `null`.
+
 ### Gear lookup (`data/gear_abilities_talents.json`)
 
 Flat sorted map of implant display name → ability or talent FQN, built by scanning `itm.legendary.*` and `itm.tactical.sow.*` item nodes (not part of the combat graph walk). Uses `itmEquipAbility` when present, otherwise derives the ability FQN from the item FQN (stripping `ilvl_*` segments).

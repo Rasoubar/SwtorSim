@@ -14,6 +14,7 @@ from src.swtorsim.combat_curves import (
     derived_stat,
 )
 from src.swtorsim.combat_math import calc_dr
+from src.swtorsim.modifiers import LIMIT_MAX
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
 
 # Crowd-control tags the operation training dummy's in-game buff grants immunity to (Grant Immunity actions).
@@ -727,6 +728,25 @@ class Player(Entity):
                     if mod.applies_to(ability_fqn=abl_fqn, ability_tags=abl_tags):
                         bonus += float(mod.value)
         return bonus
+
+    def stat_cap(self, stats: frozenset, ability: Any = None) -> Optional[float]:
+        """Lowest cap (modStatType_LimitMax talent entry) on one of ``stats`` that applies to ``ability``, else None.
+
+        Only Force Grip and Stasis Mastery carry one (channel time of Force Choke / Force Stasis), with no value in
+        the game data: read as a cap of 0, i.e. no longer a channel (Ability.cast casts it as an instant).
+        """
+        abl_fqn = getattr(ability, "fqn", None) if ability is not None else None
+        abl_tags = (getattr(ability, "tags", frozenset()) or frozenset()) if ability is not None else frozenset()
+        cap = None
+        for effect in self.effects.values():
+            if getattr(effect, "is_expired", False):
+                continue
+            for mod in _effect_modifiers(effect):
+                if getattr(mod, "mod_type", None) != LIMIT_MAX or str(mod.stat) not in stats:
+                    continue
+                if mod.applies_to(ability_fqn=abl_fqn, ability_tags=abl_tags):
+                    cap = float(mod.value) if cap is None else min(cap, float(mod.value))
+        return cap
 
     def calculate_cooldown(self, base_cooldown: float, ability: Any = None) -> float:
         """Calculates ability cooldown after flat/percentage modifiers and scaled by current Alacrity CDR."""

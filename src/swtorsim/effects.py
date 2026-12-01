@@ -322,6 +322,7 @@ class ActiveEffect:
                 is_percent=m.is_percent,
                 actor=getattr(m, "actor", None),
                 require_owner=getattr(m, "require_owner", False),
+                mod_type=getattr(m, "mod_type", None),
             )
             for m in self.modifiers
         ]

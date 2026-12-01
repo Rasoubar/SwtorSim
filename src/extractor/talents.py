@@ -61,7 +61,9 @@ def _parse_stat_change(stat_fields: list[dict[str, Any]], in_tag_block: bool = F
     if "talStatInfoStatValue" in fields:
         value: Any = fields["talStatInfoStatValue"]
     elif enum_type is not None:
-        value = enum_type
+        # The game stores no value (Force Grip / Stasis Mastery: channel time, modStatType_LimitMax). Keep it
+        # missing; the type stays in "enum_type" (the engine reads a valueless LimitMax as a cap of 0).
+        value = None
     else:
         raise ValueError(
             f"Stat entry missing value for {fields.get('talStatInfoStat')}: {fields}"
