@@ -1696,14 +1696,19 @@ class Ability:
         return True, "Ready"
 
 
-    def apply_cooldown_locks(self, caster, sim):
-        """Deducts charges or sets cooldown, and sets GCD lockouts."""
+    def apply_cooldown_locks(self, caster, sim, converted_cast_time: float = 0.0):
+        """Deducts charges or sets cooldown, and sets GCD lockouts.
+
+        converted_cast_time: the data cast time of a cast whose cast time an effect reduced to 0 (see calculate_gcd).
+        """
         if not self.triggers_gcd:
             caster.next_gcd = max(getattr(caster, "next_gcd", 0.0), round(sim.current_time, 4))
         if self.triggers_gcd:
-            caster.next_gcd = round(
-                sim.current_time + caster.calculate_gcd(self.base_gcd, ability=self) + _gcd_stall_delay(caster), 4
-            )
+            if converted_cast_time > 0.0:
+                gcd = caster.calculate_gcd(self.base_gcd, ability=self, converted_cast_time=converted_cast_time)
+            else:
+                gcd = caster.calculate_gcd(self.base_gcd, ability=self)
+            caster.next_gcd = round(sim.current_time + gcd + _gcd_stall_delay(caster), 4)
 
         if self.has_charges:
             self.consume_charge(caster, sim)
@@ -1748,6 +1753,9 @@ class Ability:
                 else act_dur
             )
         is_timed_cast = scaled_cast_time > 0.0 and sim is not None
+        # A cast whose cast time an effect reduced to 0 (Convection, Tracer Beacon, Lightning Storm): its data cast
+        # time feeds the GCD (Player.calculate_gcd).
+        converted_cast_time = act_dur if (act_type == "cast" and act_dur > 0.0 and scaled_cast_time <= 0.0) else 0.0
 
         final_spend = 0.0
         if not is_timed_cast:
@@ -1781,7 +1789,7 @@ class Ability:
         if getattr(sim, "verbose", True):
             sim_log(sim, f"{caster.name} casts {self.name}")
 
-        self.apply_cooldown_locks(caster, sim)
+        self.apply_cooldown_locks(caster, sim, converted_cast_time=converted_cast_time)
 
         if sim is not None and hasattr(sim, "triggers"):
             sim.triggers.dispatch(

@@ -545,14 +545,20 @@ class Player(Entity):
         # Round first, then clamp: rounding a time with digits past the 4th decimal can land just below now.
         return max(current_time, round(base_time, 4))
 
-    def calculate_gcd(self, base_gcd: float = 1.5, ability: Any = None) -> float:
-        """Calculates GCD duration scaled by Alacrity, rounded up to the nearest tenth of a second as ingame"""
+    def calculate_gcd(self, base_gcd: float = 1.5, ability: Any = None, converted_cast_time: float = 0.0) -> float:
+        """Calculates GCD duration scaled by Alacrity, rounded up to the nearest tenth of a second as ingame.
+
+        converted_cast_time: for a cast whose cast time an effect reduced to 0 (Convection, Tracer Beacon, Lightning
+        Storm), the ability's cast time from the data. The GCD is then the shorter of the ordinary GCD and that cast
+        time divided by (1 + Alacrity + instant bonus 274 + cast-speed bonus 256), as measured in game.
+        """
         if base_gcd <= 0.0:
             return 0.0
 
         flat_mod = 0.0
         pct_mod = 1.0
         alacrity_bonus = 0.0
+        cast_bonus = 0.0
 
         if ability is not None:
             if isinstance(ability, str):
@@ -581,6 +587,9 @@ class Player(Entity):
                 elif stat in ("274", "stat_cbt_instant_reduction_percentage", "STAT_cbt_instant_reduction_percentage"):
                     if mod.applies_to(ability_fqn=abl_fqn, ability_tags=abl_tags):
                         alacrity_bonus += val
+                elif converted_cast_time > 0.0 and stat in ("256", "STAT_cbt_spell_casting_reduction_percentage"):
+                    if mod.applies_to(ability_fqn=abl_fqn, ability_tags=abl_tags):
+                        cast_bonus += val
 
         adjusted_base = max(0.0, (base_gcd * pct_mod) + flat_mod)
         if adjusted_base <= 0.0:
@@ -592,6 +601,8 @@ class Player(Entity):
 
         total_alacrity = self.stats.get("Alacrity", 0.0) + alacrity_bonus
         gcd = adjusted_base if ignore_alacrity else (adjusted_base / (1.0 + total_alacrity))
+        if converted_cast_time > 0.0 and not ignore_alacrity:
+            gcd = min(gcd, converted_cast_time / (1.0 + total_alacrity + cast_bonus))
         scaled_gcd = math.ceil(round(gcd * 10, 6)) / 10
         return round(scaled_gcd, 2)
 
