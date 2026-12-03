@@ -16,7 +16,6 @@
   - Run configs: `Annihilation.json` points to a missing `Annihilation_Rotation_fixed.json` and its tactical is live-only; `Arsenal.json`, `Carnage.json`, `Marksmanship.json` say `pts` but use live-only tacticals; `custom/dirty_fighting_13gcd.json` and `custom/sniper_marksmanship_config.json` point to missing rotations. All are skipped by the DPS baseline.
   - `data/diminishing_returns/dr_config.json` points to the missing `data/run_config/hatred_14gcd_pts.json`.
   - `BasicMali.json` (Hatred) lists `assassinate` in two pools; the Hatred loadout has no such id (Assassinate+ is `execution`). Setup now warns.
-  - Rotation builder preview always uses the first file in `data/builds` (`L80_14gcd_marauder.json`): a Hatred preview runs at a 1.4 s GCD, the real run at 1.3 s. Choose how the preview picks its build.
   - Cooldowns are keyed by display name; the game shares cooldowns through `ablCooldownTimerSpecs` (raw field, not extracted): all on-use DPS relics, all adrenals, Take Cover variants, base / discipline pairs.
   - Log checks: `on_timer_expired` delay vs Alacrity and percentage cooldown cuts on the base cooldown (section 18 #5 / #6); `reset_current_recharge` (only the Sorcerer / Sage set bonus `dmg_burst_02`) is not read.
 ## 2. Current Architectural State

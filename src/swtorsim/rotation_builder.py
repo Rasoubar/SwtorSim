@@ -33,6 +33,7 @@ from src.swtorsim.run_config import (
     get_gear_path,
     get_relics_path,
     normalize_pre_combat,
+    parse_hand_range,
     relic_menu_label,
     rotation_catalog_location,
     resolve_env_extractor_path,
@@ -1112,6 +1113,44 @@ def load_builder_run_config(rel_path: str) -> dict[str, Any]:
     return result
 
 
+def _discipline_key(spec_path: str) -> tuple[str, str]:
+    """(class folder, discipline file) of a discipline path; the same for its live and PTS copies."""
+    path = Path(str(spec_path).replace("\\", "/"))
+    return (path.parent.name.lower(), path.name.lower())
+
+
+def find_preview_run_config(spec_path: str, preferred: str | None = None) -> tuple[str, dict[str, Any]] | None:
+    """Run config for the preview's discipline: ``preferred`` (the config picked in the builder) when it is for the
+    same discipline, else the first matching file in data/run_config (top-level files before ``custom/``).
+    Returns (path, raw JSON), or None when no run config is for this discipline."""
+    if not spec_path:
+        return None
+    key = _discipline_key(spec_path)
+    candidates: list[Path] = []
+    if preferred:
+        candidates.append(_resolve_workspace_path(preferred))
+    base = _resolve_workspace_path("data/run_config")
+    if base.is_dir():
+        candidates += sorted(
+            base.rglob("*.json"),
+            key=lambda f: (len(f.relative_to(base).parts) > 1, f.as_posix().lower()),
+        )
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            raw = load_json_file(str(path))
+        except (OSError, ValueError):
+            continue
+        if isinstance(raw, dict) and raw.get("spec_path") and _discipline_key(raw["spec_path"]) == key:
+            try:
+                rel = path.resolve().relative_to(SWTORSIM_ROOT).as_posix()
+            except ValueError:
+                rel = str(path)
+            return rel, raw
+    return None
+
+
 def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     """Runs a quick single-iteration simulation preview for the current rotation and loadout."""
     env = payload.get("env") or payload.get("environment") or "live"
@@ -1147,9 +1186,21 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         rotation_steps = {"sequence": rotation_steps, "weave": weave_entries, **default_lead}
     duration = min(120.0, max(5.0, float(payload.get("duration") or 30.0)))
 
-    builds = _resolve_workspace_path(BUILDS_DIR)
-    build_files = sorted(builds.glob("*.json")) if builds.is_dir() else []
-    stats_path = str(build_files[0]) if build_files else ""
+    # Build and weapon ranges come from the run config for this discipline (the one picked in the builder if it
+    # matches), so the preview runs at that config's GCD and weapon damage. Without one: the first build file and
+    # no weapon damage.
+    match = find_preview_run_config(payload["spec_path"], payload.get("run_config_path"))
+    build_source = None
+    stats_path = ""
+    if match is not None:
+        match_stats = _resolve_workspace_path(str(match[1].get("stats_path") or ""))
+        if match_stats.is_file():
+            stats_path = str(match_stats)
+            build_source = match[0]
+    if not stats_path:
+        builds = _resolve_workspace_path(BUILDS_DIR)
+        build_files = sorted(builds.glob("*.json")) if builds.is_dir() else []
+        stats_path = str(build_files[0]) if build_files else ""
     if not stats_path:
         raise ValueError("No build stats JSON found in data/builds.")
 
@@ -1165,6 +1216,12 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     )
     loadout_bps = load_complete_loadout(fqns, parsed_dir=str(parsed_dir))
     stats_cfg = load_character_stats_from_json(class_name, stats_path, level)
+    if build_source is not None:
+        main_min, main_max = parse_hand_range(match[1].get("main_hand"), "main_hand")
+        off_min, off_max = parse_hand_range(match[1].get("off_hand"), "off_hand")
+        stats_cfg["stats"].update(
+            {"Main_hand_min": main_min, "Main_hand_max": main_max, "Off_hand_min": off_min, "Off_hand_max": off_max}
+        )
     debuff_mod = {}
     try:
         debuff_mod.update(load_training_dummy_armor_debuffs())
@@ -1219,6 +1276,8 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "tactical_swaps": swaps,
         "pre_combat_skipped": skipped,
         "final_tactical": getattr(player, "tactical_fqn", ""),
+        "build_path": Path(stats_path).name,
+        "build_source": build_source,
         "pull_gate_wait": (
             round(runner.pull_time - runner.pull_gate_start, 2)
             if runner is not None and runner.pull_time is not None and runner.pull_gate_start is not None
