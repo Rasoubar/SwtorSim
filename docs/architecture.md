@@ -247,7 +247,7 @@ When `Entity.apply_effect(sim, ability, effect_blueprint, caster)` is called:
 
 1. **Lifecycle Triggers** (`_LIFECYCLE_TRIGGERS`: `on_apply`, `on_refresh`, `on_tick`, `on_stack_charge_increased`, `on_stack_charge_decreased`):
    - Handled directly on the `Effect` blueprint via `Effect.execute_triggered_branches()` when the effect is applied, refreshed, ticked, or stack-adjusted.
-2. **Caster-Match Event Bus Triggers** (`_CASTER_MATCH_TRIGGERS`: `on_damage_dealt`, `on_pre_damage_dealt`, `on_healing_dealt`, `on_pre_healing_dealt`, `on_kill`, `on_effect_applied`, `on_ability_activate`, `on_ability_activated`, `on_channeling_ended`):
+2. **Caster-Match Event Bus Triggers** (`_CASTER_MATCH_TRIGGERS`: `on_damage_dealt`, `on_pre_damage_dealt`, `on_healing_dealt`, `on_pre_healing_dealt`, `on_kill`, `on_effect_applied`, `on_ability_activate`, `on_channeling_ended`):
    - Require `context["caster"] is listener["caster"]`.
 3. **Target-Match Event Bus Triggers** (`_TARGET_MATCH_TRIGGERS`: `on_damage_taken`, `on_pre_damage_taken`, `on_healing_taken`, `on_pre_healing_taken`, `on_death`, `on_pre_death`, `on_effect_received`):
    - Require `context["target"] is listener["target"]`.

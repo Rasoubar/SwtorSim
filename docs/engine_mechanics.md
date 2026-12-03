@@ -299,7 +299,7 @@ Two separate questions:
 
 ### 7.1 Executing an effect (in this order)
 
-1. **Target.** Start from the target the caller passed (the enemy or the caster, section 6.3). The effect's own target overrides replace it (section 8.3). If the effect has no overrides but has a branch triggered by `on_damage_dealt` or `on_ability_activated`, or a retaliation branch (`on_damage_taken` answering `trigger_caster`, e.g. Cloak of Pain, Rebuke), the effect goes on the caster.
+1. **Target.** Start from the target the caller passed (the enemy or the caster, section 6.3). The effect's own target overrides replace it (section 8.3). If the effect has no overrides but has a branch triggered by `on_damage_dealt` or `on_ability_activate`, or a retaliation branch (`on_damage_taken` answering `trigger_caster`, e.g. Cloak of Pain, Rebuke), the effect goes on the caster.
 2. **Effect conditions.** If they fail, nothing happens.
 3. **Immunity.** If the target is immune to any of the effect's tags, nothing happens.
 4. **Pre-combat.** While pre-combat runs, effects aimed at anyone other than the caster are not applied.

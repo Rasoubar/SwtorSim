@@ -30,7 +30,6 @@ _CASTER_MATCH_TRIGGERS = frozenset({
     "on_kill",
     "on_effect_applied",
     "on_ability_activate",
-    "on_ability_activated",
     "on_channeling_ended",
 })
 

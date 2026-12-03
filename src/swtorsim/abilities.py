@@ -359,7 +359,7 @@ class Effect:
         effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
         if not self.target_overrides:
             has_caster_trigger = any(
-                t.get("trigger") in ("on_damage_dealt", "on_ability_activated")
+                t.get("trigger") in ("on_damage_dealt", "on_ability_activate")
                 # Retaliation buffs (Cloak of Pain, Rebuke): the owner takes the hit and the branch answers the
                 # attacker (trigger_caster), so the owner is the caster even if the ability is tagged aggressive.
                 or (

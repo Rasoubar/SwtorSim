@@ -4091,3 +4091,9 @@ Added a "Beta" pill next to the app name and a dismissible bug-report banner (li
 - **Misses and `on_damage_dealt`:** confirmed as is (user: a miss deals no damage); removed from the TODO log checks.
 - **Tests:** `tests/test_run_entry_checks.py :: RunConfigDefaultsTests`. All 848 tests pass. DPS compare: 7 configs +0.00%.
 - **Docs:** `docs/engine_mechanics.md` settings table, `docs/user_guide.md` example.
+
+## 2026-12-03 - Effect placement rule uses the game's trigger name `on_ability_activate`
+- **Why:** the rule in `Effect.execute` that puts an effect with no target override on its caster when it reacts to the caster's own actions checked `on_ability_activated`, a name the data never uses (extractor id 39 is `on_ability_activate`). Cast listeners aimed at the dummy would have stayed on the dummy. No effect today: every effect with that trigger (13 live, 15 PTS) is a passive applied on the player, and over full runs of the 7 configs the rule never moved an effect.
+- **Engine:** `abilities.py :: Effect.execute` checks `on_ability_activate`; the dead `on_ability_activated` entry is removed from `triggers.py :: _CASTER_MATCH_TRIGGERS`. Debug engine regenerated.
+- **Tests:** new `tests/test_effect_placement.py` (cast listener and damage listener aimed at the dummy go on the caster; other triggers stay on the target); the cast-listener test fails on the old name. All 851 tests pass. DPS compare: 7 configs +0.00%.
+- **Docs:** `docs/engine_mechanics.md` effect target rule, `docs/architecture.md` caster-match list; TODO item closed.
