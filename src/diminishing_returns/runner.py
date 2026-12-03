@@ -22,7 +22,7 @@ from src.diminishing_returns.config import (
 from src.diminishing_returns.fit import fit_sqrt_polynomial
 from src.diminishing_returns.raw import RawRun, load_raw, raw_results_path, save_raw
 from src.swtorsim.config_load import load_from_run_config
-from src.swtorsim.settings import set_stem_matching
+from src.swtorsim.settings import apply_engine_settings, set_stem_matching
 from src.swtorsim.setup import prepare_simulation
 
 GRID_POINTS = 201
@@ -207,8 +207,20 @@ def _sample_design(dr: DrConfig, build_stats: dict, spec_index: int):
 def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) -> dict[str, np.ndarray]:
     n = len(crit)
     variants = dr.variant_relics()
+    rc = spec.run_config
     payload = {
-        "enable_stem_matching": spec.run_config.enable_stem_matching,
+        # Every engine toggle of the spec's run config: spawned workers start from the module defaults.
+        "engine_settings": {
+            "enable_stem_matching": rc.enable_stem_matching,
+            "enable_projectile_flight_time": rc.enable_projectile_flight_time,
+            "combat_distance": rc.combat_distance,
+            "in_flashpoint_operation": rc.in_flashpoint_operation,
+            "environment": rc.environment,
+        },
+        "gcd_stall": rc.gcd_stall,
+        "incoming_attack_interval": rc.incoming_attack_interval,
+        "incoming_avoid_chance": rc.incoming_avoid_chance,
+        "incoming_shield_chance": rc.incoming_shield_chance,
         "duration": spec.run_config.duration,
         "dummy_hp": spec.run_config.dummy_hp,
         "sweep_stat": dr.sweep_stat,
@@ -246,7 +258,11 @@ def _initializer(payload: dict) -> None:
     old = sys.stdout
     sys.stdout = open(os.devnull, "w")
     try:
-        set_stem_matching(payload["enable_stem_matching"])
+        apply_engine_settings(payload["engine_settings"])
+        _STATE["sim_settings"] = {
+            key: payload[key]
+            for key in ("gcd_stall", "incoming_attack_interval", "incoming_avoid_chance", "incoming_shield_chance")
+        }
         _STATE["duration"] = payload["duration"]
         _STATE["dummy_hp"] = payload["dummy_hp"]
         _STATE["sweep_stat"] = payload["sweep_stat"]
@@ -283,9 +299,12 @@ def _worker(task) -> float:
             inputs.loadout_blueprints,
             _STATE["dummy_hp"],
             inputs.debuff_module,
+            **_STATE["sim_settings"],
         )
         sim.run_timed(_STATE["duration"], target)
-        elapsed = sim.current_time
+        # Fight time starts at the first damage, like every other DPS figure (pre-combat time never counts).
+        combat_start = sim.combat_start_time if sim.combat_start_time is not None else 0.0
+        elapsed = sim.current_time - combat_start
         if elapsed <= 0.0:
             raise RuntimeError(f"Simulation for seed {seed} ended at time 0.")
         return sim.tracker.total_damage / elapsed

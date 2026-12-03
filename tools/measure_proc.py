@@ -18,14 +18,16 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 
-from main import resolve_config_path
+from main import cli_environment, resolve_config_path
 from src.swtorsim.debug.proc_measure import ParallelTrials, make_sim_builder, measure_proc, summarize_proc_log, sweep_proc
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Measure a proc's chance by replaying the same state.")
     parser.add_argument("config", help="Config name (e.g. 'Hatred') or run_config path.")
-    parser.add_argument("--pts", action="store_true", help="Use PTS data instead of Live.")
+    env_group = parser.add_mutually_exclusive_group()
+    env_group.add_argument("--pts", action="store_true", help="Force PTS data (default: the config's own environment).")
+    env_group.add_argument("--live", action="store_true", help="Force Live data (default: the config's own environment).")
     parser.add_argument("--seed", type=int, default=None, help="Fight seed (default: the config's seed).")
     parser.add_argument("--list", action="store_true", help="List the procs evaluated in the traced run and exit.")
     parser.add_argument("--proc", default=None, help="Substring of the proc's source ability name to measure.")
@@ -40,7 +42,7 @@ def main() -> int:
     args = parser.parse_args()
 
     path = str(resolve_config_path(args.config))
-    build_sim, seed, duration = make_sim_builder(path, "pts" if args.pts else "live", args.seed)
+    build_sim, seed, duration = make_sim_builder(path, cli_environment(args), args.seed)
 
     sim = build_sim()
     sim.run_until(duration + (sim.pre_combat_end_time or 0.0))
@@ -62,7 +64,7 @@ def main() -> int:
     if len(matches) > 1:
         print(f"[WARN] {len(matches)} rules match; measuring the first ({row['source']}).")
     anchor = (args.at if args.at is not None else row["first_roll"]) - args.lead
-    env = "pts" if args.pts else "live"
+    env = cli_environment(args)
     if args.sweep:
         sweep_anchor = args.at if args.at is not None else row["first_roll"]
         if args.workers > 1:

@@ -1129,7 +1129,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     from src.swtorsim.settings import set_data_environment, set_stem_matching
     # Curves, debuff path and other env-aware loaders read the global environment, so pin it to the payload's.
     set_data_environment(active_env)
-    from src.swtorsim.setup import prepare_simulation, schedule_periodic
+    from src.swtorsim.setup import prepare_simulation
 
     spec_path = str(_resolve_workspace_path(payload["spec_path"]))
     spec_data = load_json_file(spec_path)
@@ -1190,7 +1190,6 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     # Per-cast rows (step, resource, buffs, cast/channel timing) for the preview table and Cast Timeline
     recorder = CastTimelineRecorder(player).install()
 
-    schedule_periodic(player, target, sim)
     sim.run_timed(duration=duration)
 
     total_dmg = getattr(sim.tracker, "total_damage", 0.0) if hasattr(sim, "tracker") and sim.tracker else (target.max_hp - target.hp)

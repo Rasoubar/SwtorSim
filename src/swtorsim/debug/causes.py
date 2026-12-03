@@ -17,7 +17,7 @@ branch it runs).
 from contextlib import contextmanager
 
 # Events that begin their own chain instead of inheriting the cause that scheduled them.
-_OWN_CHAIN = frozenset({"PlayerReady", "PreCombatEvent", "ResourceTick", "IncomingAttack", "PeriodicProcTick"})
+_OWN_CHAIN = frozenset({"PlayerReady", "PreCombatEvent", "ResourceTick", "IncomingAttack"})
 
 
 def _inherit_cause(event, cause_id, tracer):

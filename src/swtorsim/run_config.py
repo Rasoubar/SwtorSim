@@ -252,6 +252,8 @@ def parse_hand_range(value: Any, label: str) -> tuple[float, float]:
         if number < 0:
             raise ValueError(f"'{label}.{bound}' must be zero or greater.")
         bounds.append(float(number))
+    if bounds[0] > bounds[1]:
+        raise ValueError(f"'{label}.min' must not be greater than '{label}.max'.")
     return (bounds[0], bounds[1])
 
 

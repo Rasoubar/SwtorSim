@@ -32,7 +32,7 @@ Before searching across multiple files, use this routing table (see [`ARCHITECTU
 | Subsystem | Target File | Key Symbols |
 | :--- | :--- | :--- |
 | **Event Queue & Clock** | [`src/swtorsim/engine.py`](../src/swtorsim/engine.py) | `SimulationEngine`, `schedule_relative`, `schedule_absolute`, `run_timed` |
-| **Simulation Hydration** | [`src/swtorsim/setup.py`](../src/swtorsim/setup.py) | `prepare_simulation`, `build_proc_registry`, `schedule_periodic` |
+| **Simulation Hydration** | [`src/swtorsim/setup.py`](../src/swtorsim/setup.py) | `prepare_simulation`, `build_proc_registry` |
 | **Loadout & Raid Debuffs** | [`src/swtorsim/config_load.py`](../src/swtorsim/config_load.py) | `load_from_run_config`, `load_training_dummy_armor_debuffs`, `_DUMMY_DEBUFF_ROUTING` |
 | **Character Stats & Time Scaling** | [`src/swtorsim/entities.py`](../src/swtorsim/entities.py) | `Entity`, `Player`, `Dummy`, `recalculate_stats`, `scale_time_modifier`, `apply_effect`, `proc_registry` |
 | **Combat Math & 6 Buckets** | [`src/swtorsim/combat_math.py`](../src/swtorsim/combat_math.py) | `calculate_hit`, `handle_modifiers`, `handle_caster_buffs`, `handle_target_debuffs`, `calculate_base_damage`, `handle_mitigation`, `calculate_crit`, `accuracy_roll` |

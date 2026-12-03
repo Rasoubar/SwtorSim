@@ -1,6 +1,7 @@
 """Discrete simulation event classes resolved by the priority queue."""
 
 import random
+from contextlib import contextmanager
 from typing import TYPE_CHECKING #yellow warnings annoy me
 
 from src.swtorsim.combat_math import calculate_hit
@@ -205,14 +206,17 @@ class DamageHit(Event):
         self.from_proc = from_proc
         self.ability_fqn = ability_fqn
         self.is_crit = False
-        # Pre-combat (pre-pull) casts never hit the dummy: a hit issued while the pre-combat runner owns the
-        # player is dropped, even if it lands later (projectile flight), so the fight clock starts on the rotation.
-        self.pre_combat_dropped = source is not target and is_pre_combat_active(source)
+        # Pre-combat (pre-pull) casts never land a hit: a hit issued while the pre-combat runner owns the player is
+        # dropped, even if it lands later (projectile flight), so the fight clock starts on the rotation.
+        self.pre_combat_dropped = is_pre_combat_active(source)
+        # A hit on its own source never lands, at any time (e.g. the DoT of a damaging pre-combat step aimed at
+        # the player, ticking after the pull): it would start the fight clock and count as damage dealt.
+        self.self_hit_dropped = source is target
 
     def resolve(self, sim):
         """Calls damage calculation, determines when to apply damage, calls for damage to land,
         calls for proc evaluation."""
-        if self.pre_combat_dropped:
+        if self.pre_combat_dropped or self.self_hit_dropped:
             if self.group is not None and self.counted:
                 self.group.hit_resolved(sim)
             return
@@ -294,25 +298,6 @@ class DamageHit(Event):
         if self.group is not None and self.counted:
             self.group.hit_resolved(sim)
 
-class PeriodicProcTick(Event):
-    """Represents tics that are pre-scheduled and always happening."""
-    def __init__(self, player, target, proc):
-        super().__init__(f"{proc.name} Tick")
-        self.player = player
-        self.target = target
-        self.proc = proc
-
-    def resolve(self, sim):
-        """Executes tic and schedules next one, all according to tic's action data"""
-        from src.swtorsim.abilities import execute_single_action
-        for action in getattr(self.proc, 'actions', []):
-            if getattr(sim, "verbose", True):
-                sim_log(sim, f'Temporary Proc test')
-            execute_single_action(sim, self.player, self.target, action, self.proc.name)
-        is_affected = getattr(self.proc, 'affected_by_cdr', False)
-        interval = self.player.scale_time_total(self.proc.icd) if is_affected else self.proc.icd
-        sim.schedule_relative(interval, PeriodicProcTick(self.player, self.target, self.proc))
-
 MAX_PRE_COMBAT_SECONDS: float = 300.0
 DEFAULT_PRE_COMBAT_MAX_WAIT: float = 60.0
 CONDITION_POLL_INTERVAL: float = 0.1
@@ -332,9 +317,26 @@ def _is_busy(player) -> bool:
 
 
 def is_pre_combat_active(player) -> bool:
-    """True while the player's pre-combat sequence still owns decision making."""
+    """True while the player's pre-combat sequence still owns decision making, or while a delayed branch or projectile
+    impact scheduled by a pre-combat cast resolves (see ``_pre_combat_origin``)."""
     runner = getattr(player, "pre_combat", None)
-    return runner is not None and runner.active
+    if runner is not None and runner.active:
+        return True
+    return getattr(player, "_pre_combat_origin_depth", 0) > 0
+
+
+@contextmanager
+def _pre_combat_origin(player, active: bool):
+    """While ``active``, the player counts as in pre-combat: an event scheduled by a pre-combat cast that resolves after
+    the pull (e.g. Lacerate's 0.25 s timer branch) lands no hit and applies nothing to the enemy, like the cast itself."""
+    if not active or player is None:
+        yield
+        return
+    player._pre_combat_origin_depth = getattr(player, "_pre_combat_origin_depth", 0) + 1
+    try:
+        yield
+    finally:
+        player._pre_combat_origin_depth -= 1
 
 
 def _decision_generation(player) -> int:
@@ -512,13 +514,9 @@ class PreCombatRunner:
                 return
 
             tgt_pref = step.get("target")
-            if tgt_pref == "self":
-                tgt = player
-            elif tgt_pref == "target":
-                tgt = self.target
-            else:
-                is_offensive = getattr(abl, "is_offensive", True) or "target" in str(getattr(abl, "target_type", "")).lower()
-                tgt = self.target if is_offensive else player
+            # Default: the dummy, like a rotation cast (Ability.can_cast / cast pick the caster themselves for an
+            # ability that does not target enemies). "self" passes the caster instead.
+            tgt = player if tgt_pref == "self" else self.target
 
             ok, reason = abl.check_cast_eligibility(player, tgt, sim)
             if not ok:
@@ -956,11 +954,16 @@ class CastFinishEvent(Event):
         self.target = target
         self.ability = ability
         self.entry_effect_ids = entry_effect_ids
+        # Identifies the cast this event finishes: a cancelled cast's event must not complete a later cast of the
+        # same ability that is still in flight.
+        self.cast_started_at = getattr(caster, "active_cast_started_at", None)
 
     def resolve(self, sim):
         """Completes the cast if uninterrupted, executes entry effects, and dispatches ``on_ability_post_activate``."""
-        # Safeguard: if cast was interrupted or cancelled, abort
+        # Safeguard: if cast was interrupted or cancelled (or this is the event of an earlier cast), abort
         if getattr(self.caster, "active_cast", None) is not self.ability:
+            return
+        if getattr(self.caster, "active_cast_started_at", None) != self.cast_started_at:
             return
 
         self.caster.active_cast = None
@@ -1061,12 +1064,16 @@ class ResourceGainEvent(Event):
         self.player.resource.generate(self.amount)
         new_val = getattr(self.player.resource, "current", 0.0)
         if getattr(sim, "tracer", None) is not None:
+            # The amount actually gained (capped at the pool's max, or at 0 Heat when venting), same sign convention
+            # as the requested amount: a Heat gain is a vent, so it lowers the value.
+            pool_type = str(getattr(self.player.resource, "pool_type", "")).lower()
+            gained = (old_val - new_val) if pool_type == "heat" else (new_val - old_val)
             sim.tracer.record_resource_change(
                 timestamp=sim.current_time,
                 entity_name=self.player.name,
                 resource_type=getattr(self.player.resource, "pool_type", "Resource"),
                 current=new_val,
-                delta=self.amount,
+                delta=gained,
                 reason=self.source,
             )
 
@@ -1095,18 +1102,20 @@ class DelayedBranchEvent(Event):
         self.target = target
         self.ability = ability
         self.context = context or {}
+        self.from_pre_combat = is_pre_combat_active(caster)
 
     def resolve(self, sim):
         """Executes the delayed branch if neither caster nor target is dead."""
         if getattr(self.target, "is_dead", False) or getattr(self.caster, "is_dead", False):
             return
-        self.branch.execute(
-            sim,
-            self.caster,
-            self.target,
-            context=self.context,
-            ability=self.ability,
-        )
+        with _pre_combat_origin(self.caster, self.from_pre_combat):
+            self.branch.execute(
+                sim,
+                self.caster,
+                self.target,
+                context=self.context,
+                ability=self.ability,
+            )
 
 class ProjectileImpactEvent(Event):
     """Fired when an in-flight projectile arrives at its target, triggering on_travel_complete branches."""
@@ -1119,18 +1128,20 @@ class ProjectileImpactEvent(Event):
         self.target = target
         self.ability = ability
         self.context = context or {}
+        self.from_pre_combat = is_pre_combat_active(caster)
 
     def resolve(self, sim):
         """Dispatches ``on_travel_complete`` branches on the projectile's effect."""
         if getattr(self.target, "is_dead", False) or getattr(self.caster, "is_dead", False):
             return
         if self.effect:
-            self.effect.execute_triggered_branches(
-                "on_travel_complete",
-                sim,
-                self.caster,
-                self.target,
-                context=self.context,
-                ability=self.ability,
-            )
+            with _pre_combat_origin(self.caster, self.from_pre_combat):
+                self.effect.execute_triggered_branches(
+                    "on_travel_complete",
+                    sim,
+                    self.caster,
+                    self.target,
+                    context=self.context,
+                    ability=self.ability,
+                )
 

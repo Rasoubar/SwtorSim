@@ -87,7 +87,6 @@ flowchart TD
    - For every blueprint in `loadout_blueprints`:
      - If `blueprint.type == "passive"`, applies its top-level `stat_changes` and persistent sub-effects as permanent `ActiveEffect` instances on `player` (`expires_at=None`) and calls `player.recalculate_stats()`.
      - Subscribes all event-bus triggers (`on_damage_dealt`, `on_ability_activate`, `on_enter_combat`, etc.) from passive branches into `sim.triggers`.
-     - Schedules any periodic passive timers via `schedule_periodic()`.
 4. **Class Buffs & Operations Training Dummy Raid Debuffs**:
    - `apply_class_buffs()` (`class_buffs.py`) applies universal class buffs and the hidden permanent bonus (`+1%` accuracy, crit chance, and crit multiplier).
    - When `training_dummy_armor_debuff` is enabled, `load_training_dummy_armor_debuffs()` splits the game's `training_dummy_armor_debuff.json` blueprint into the **7 canonical SWTOR raid debuffs** on the `Dummy` target:

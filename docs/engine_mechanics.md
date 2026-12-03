@@ -138,7 +138,7 @@ A self-aimed ability can still damage the enemy through its own AoE target overr
 6. **Class buffs.** Every player gets all four class buffs (Unnatural Might, Mark of Power, Coordination, Hunter's Boon), built from their extracted passive blueprints, skipping any the player already has (or its mirror from the other faction). Legacy unlocks are assumed. Plus a hidden permanent bonus: +1% accuracy, +1% crit chance, +1% crit multiplier.
 7. Stats are recalculated and `sim.loading` is cleared.
 8. **Charge modifiers** are applied to every active ability (bonus max charges from talents).
-9. **Rotation** is built; pre-combat steps and the pull gate are read from the rotation file.
+9. **Rotation** is built; pre-combat steps and the pull gate are read from the rotation file. Every rotation ability id (fixed and optional steps, priority-pool options, weave) that is not in the loadout is reported once with a `[WARN]`: at run time such a step or option is skipped silently **[choice: a stale or misspelled id otherwise goes unnoticed]**.
 10. **First events:** either the pre-combat runner at t = 0, or the first `PlayerReady` at t = 0. The first `ResourceTick` is placed at a random time in [0, 1) s, then repeats every 1.0 s.
 
 ---
@@ -213,7 +213,7 @@ While a cast bar or a channel is running, no ability can be cast, on-GCD or off-
     - **Instant:** dispatch **`on_ability_post_activate`**, then execute every entry effect now **[data]**. What the post-activate spends or grants is settled before the cast's hits are calculated and their damage triggers fire (damage triggers still fire per branch, section 10.5). Data that only works in this order: Energize grants Energize_3 (+50% Force crit damage on Shock, 1s) at Shock's post-activate while Shock's own hit removes Energize; War Machine marks Adrenaline Rush at its post-activate and Adrenaline Rush's entry effect reads the mark; Corrosive Return / Brutal Return refund the Tactical Advantage / Upper Hand the cast spends at post-activate when the hit lands with none left (user report: a Corrosive Assault at 1 stack ends at 1). Consequences not yet checked in game: buffs granted at an instant's post-activate also apply to that cast (Shock Trooper's +10% on the granting Flaming Fist), and Tactical Advantage / Upper Hand spenders no longer get the spent stack's generic crit bonus.
     - **Cast reduced to 0s:** execute the entry effects now, then dispatch `on_ability_post_activate` (the cast-finish order; Convection's +10% on Lightning Bolt is removed at the bolt's post-activate).
     - **Channel:** start the channel (entry effects run immediately), then dispatch `on_ability_post_activate`.
-    - **Timed cast:** set the cast bar and schedule the cast finish. `on_ability_post_activate` waits for the finish.
+    - **Timed cast:** set the cast bar and schedule the cast finish. `on_ability_post_activate` waits for the finish. The finish belongs to that one cast (its start time): the finish of a cancelled cast never completes a later cast of the same ability **[choice: one cast bar, one completion]**.
 11. Count the cast (for the casts column of the breakdown).
 
 Cooldown and GCD lengths are snapshotted at cast time: Alacrity gained later does not shorten a running cooldown.
@@ -227,19 +227,47 @@ Two separate questions:
 ### 6.4 GCD, cooldowns and charges
 
 - **GCD** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + instant-reduction bonus)`, **rounded up to the next 0.1 s** (stat 66 for GCD mods, stat 274 for the instant-reduction bonus). `ablIgnoreAlacrity` skips the Alacrity division.
-- **Cast turned instant.** When an effect cuts a cast ability's cast time to 0 (`act_type == "cast"`, raw `act_dur > 0`, `scaled_cast_time <= 0`, e.g. Convection on Lightning Bolt, Power Surge / Tracer Beacon on Tracer Missile, Lightning Storm on Chain Lightning / Halted Offensive), `Player.calculate_gcd` applies a **two-pass multiplicative scaling** **[log]** (2026-12-01, updated 2026-12-02):
-  1. **Pass 1 (ordinary GCD):** `G_ord = G_base / (1 + Alacrity + stat 274)` where `G_base = max(0, base_gcd x (1 + %stat66) + flat_stat66)`.
-  2. **Pass 2 (cast-speed gate):** if `0 < data_cast_time <= G_base` (and not `ablIgnoreAlacrity`), divide again by `(1 + stat 256)`: `G_raw = G_ord / (1 + stat 256) = G_base / ((1 + Alacrity + stat 274) x (1 + stat 256))`. Otherwise `G_raw = G_ord`.
-  3. **Rounding:** `ceil(round(G_raw * 10, 6)) / 10` (unchanged).
-  - The raw `data_cast_time` ignores all cast-time modifiers (including Proficient Tracing's `-0.2 s` on stat 62) and never enters the GCD numerator; it only gates Pass 2. In practice, a `1.5 s` cast with no GCD modifier (`1.5 <= 1.5`) gets Pass 2; longer casts (`2.0 s` Concussion Missile, `2.5 s` Chain Lightning, `3.0 s` Halted Offensive) and casts whose GCD base is shortened below their cast time (`1.3 s` Tracer Missile with Proficient Tracing) skip Pass 2 and keep the ordinary GCD.
-  - **Live-log proof (2026-12-01 and 2026-12-02, Level 80):**
-    - *Multiplicative vs additive `(1 + A + 274 + 256)` — two decisive tests:*
-      - Sorcerer (`Mudk'ip`, `3259` rating = `10.52%` Alacrity, `combat_2026-12-02_19_33_14_098691.txt`) under Polarity Shift (`+0.20`) + 5 Focal Lightning (`+0.05`, total `+0.25`): `Shock` (`19:38:34.382`) -> `Bolt #1` (`35.574`, `1.192 s`) -> `Bolt #2` (`36.484`, `0.910 s`) -> `Bolt #3` (`37.377`, `0.893 s`); two Convection Bolts = **`1.803 s`** (`0.9 s` each). Multiplicative predicts `1.5 / (1.3552 x 1.25) = 0.8855 -> 0.9 s` (also matches Lard's parse `0.871–0.900 s`); additive `1.5 / 1.6052 = 0.9345 -> 1.0 s` is `0.2 s` too slow.
-      - Mercenary (`Swampert`, `2811` rating = `9.32%` Alacrity, no Proficient Tracing) under HVGC (`+0.03`) + Supercharged Celerity (`+0.10`, total `+0.13`), Power Surge: `Rapid Shots` (`0:00.03`) -> `Tracer Missile` (`0:01.31`, `1.28 s`) -> `Rapid Shots` (`0:02.42`, `1.11 s`); anchored `RS -> RS` span = **`2.39 s`** (`1.3 + 1.1`). Multiplicative predicts `1.5 / (1.2232 x 1.13) = 1.0852 -> 1.1 s`; additive `1.5 / 1.3532 = 1.1085 -> 1.2 s` predicts `2.5 s`.
-    - *Other confirmed 1.5 s cast cases (all match multiplicative):* `Mudk'ip` `0%` Alacrity, Polarity (`+0.20`) = **`1.1 s`** (`1.0417`) and no Polarity = **`1.5 s`**; `Mudk'ip` `10.52%`, no Polarity (`0.00`, 16 runs) = **`1.4 s`** (`1.3572`, rules out Alacrity counted twice); `Mudk'ip` `10.52%`, 5 Focal (`+0.05`, no Polarity) `Shock -> Bolt #1 -> Bolt #2 -> Force Lightning` = **`3.89 s`** (`3 x 1.3 s`, `1.2366 -> 1.3 s`); `Mudk'ip` `10.52%`, Polarity (`+0.20`, 6 runs) = **`1.0 s`** (`0.9577`); `Swampert` `5.08%` (`1401` rating, no Proficient Tracing), HVGC + Celerity + Improved Vents (`+0.23`) `RS -> Tracer -> Tracer` = **`2.21 s`** (`1.2 + 1.0`, `0.9521 -> 1.0 s`).
-    - *Long casts keep ordinary GCD (`data_cast_time > G_base`):* `Swampert` `9.32%`, Power Surge `Concussion Missile` (`2.0 s` cast) under `+0.13`: `RS -> Concussion -> RS` = **`2.59 s`** (`1.3 + 1.3`, vs `1.2` if Pass 2 ran); under `+0.23`: `Concussion -> RS` = **`1.17 s`** (`1.2 s`, vs `1.0` if Pass 2 ran). `Mudk'ip` `10.52%`, Lightning Storm `Chain Lightning` (`2.5 s`) under Polarity = **`1.185 s`** (`1.2 s`). Lard `Halted Offensive` (`3.0 s`) under Polarity = **`1.16–1.19 s`** (`1.2 s`).
-    - *Shortened GCD base keeps ordinary GCD (`data_cast_time > G_base`):* `Swampert` with Proficient Tracing (`-0.2 s` GCD -> `1.3 s` base < `1.5 s` cast): `9.32%` + `+0.13` = **`1.1 s`** (`2.208 s` across 2 Tracers); `5.08%` (`1401` rating) + `+0.23`: two runs `RS -> Power Surge Tracer -> Next` = **`2.29 s`** and **`2.30 s`** (`1.2 + 1.1`, hard-cast follow-up `1.12 s`), matching ordinary `1.1 s` (`1.0150`) rather than `1.0 s` (`0.9521`).
-    - *Log-reading note:* In raw logs a cast turned instant is often stamped `0–0.2 s` after its GCD starts (and a hard-cast up to `0.1 s` early), so single gaps around it can shift by `0.1 s`; always verify using 2–3 GCD spans anchored on ordinary instants (`Shock`, `Rapid Shots`).
+- **Cast turned instant.** When an effect cuts a cast ability's cast time to 0 (`act_type == "cast"`, raw `act_dur > 0`, `scaled_cast_time <= 0`, e.g. Convection on Lightning Bolt, Power Surge / Tracer Beacon on Tracer Missile, Lightning Storm on Chain Lightning / Halted Offensive), `Player.calculate_gcd` takes the **shorter of the ordinary GCD and the multiplicatively scaled cast term** **[log]** (2026-12-01, finalized 2026-12-03):
+  1. **Ordinary GCD:** `G_ord = G_base / (1 + Alacrity + stat 274)` where `G_base = max(0, base_gcd x (1 + %stat66) + flat_stat66)`.
+  2. **Cast-speed term:** `G_cast = data_cast_time / ((1 + Alacrity + stat 274) x (1 + stat 256))` (skipped if `ablIgnoreAlacrity`).
+  3. **Final GCD:** `ceil(round(min(G_ord, G_cast) * 10, 6)) / 10` (rounding unchanged).
+  - The raw `data_cast_time` ignores all cast-time modifiers (including Proficient Tracing's `-0.2 s` on stat 62). Channels turned instant do not take this path (`act_type != "cast"`).
+  - **Measured live-log evidence (Level 80, 2026-12-01 to 2026-12-03):**
+
+    | Character & Setup | Ability (`cast` / `G_base`) | Speed bonus (`256`/`274`) | `G_ord` | `G_cast` | Rule | Measured in log |
+    |---|---|---:|---:|---:|---:|---|
+    | `Mudk'ip` `0%` Alacrity | Convection `Lightning Bolt` (`1.5 / 1.5`) | `0.00` | `1.500` | `1.500` | **`1.5`** | `1.5 s` |
+    | `Mudk'ip` `0%` Alacrity | Convection `Lightning Bolt` (`1.5 / 1.5`) | `+0.20` (Polarity) | `1.250` | `1.042` | **`1.1`** | `1.1 s` |
+    | `Mudk'ip` `10.52%` (`3259`) | Convection `Lightning Bolt` (`1.5 / 1.5`) | `0.00` | `1.357` | `1.357` | **`1.4`** | `1.4 s` (14/16 runs ~`2.90 s` across 2 GCDs) |
+    | `Mudk'ip` `10.52%` (`3259`) | Convection `Lightning Bolt` (`1.5 / 1.5`) | `+0.05` (5 Focal) | `1.299` | `1.237` | **`1.3`** | `1.3 s` (`Shock -> 2 Bolts -> FL = 3.89 s`) |
+    | `Mudk'ip` `10.52%` (`3259`) | Convection `Lightning Bolt` (`1.5 / 1.5`) | `+0.20` (Polarity) | `1.149` | `0.958` | **`1.0`** | `1.0 s` (6 runs, `1.875-2.073 s` across 2 GCDs) |
+    | `Mudk'ip` `10.52%` (`3259`) | Convection `Lightning Bolt` (`1.5 / 1.5`) | `+0.25` (Pol + 5 Focal) | `1.107` | `0.886` | **`0.9`** | `0.9 s` (`1.803 s` for 2 Bolts; Lard `0.871-0.900 s`) |
+    | `Mudk'ip` `10.52%` (`3259`) | Lightning Storm `Chain Lightning` (`2.5 / 1.5`) | `+0.20` (Polarity) | `1.149` | `1.596` | **`1.2`** | `1.2 s` (`1.185 s` to Shock) |
+    | `Lard` (`~10.5%`) | Lightning Storm `Halted Offensive` (`3.0 / 1.5`) | `+0.25` (Pol + 5 Focal) | `1.107` | `1.771` | **`1.2`** | `1.2 s` (`1.16-1.19 s`) |
+    | `Swampert` `9.32%` (`2811`) | Beacon `Tracer Missile` (`1.5 / 1.5`, no PT) | `+0.03` (HVGC only) | `1.336` | `1.297` | **`1.3`** | `1.3 s` (twice in `06_56` log; old additive gave `1.301 -> 1.4`) |
+    | `Swampert` `9.32%` (`2811`) | Power Surge `Tracer Missile` (`1.5 / 1.5`, no PT) | `+0.13` (HVGC + Cel) | `1.226` | `1.085` | **`1.1`** | `1.1 s` (`RS -> Tracer -> RS = 2.39 s`) |
+    | `Swampert` `9.32%` (`2811`) | Power Surge `Concussion Missile` (`2.0 / 1.5`) | `+0.13` (HVGC + Cel) | `1.226` | `1.447` | **`1.3`** | `1.3 s` (`RS -> Concussion -> RS = 2.59 s`) |
+    | `Swampert` `9.32%` (`2811`) | Power Surge `Concussion Missile` (`2.0 / 1.5`) | `+0.23` (HVGC + Cel + Vents) | `1.134` | `1.229` | **`1.2`** | `1.2 s` (`Concussion -> RS = 1.17 s`) |
+    | `Swampert` `9.32%` (`2811`) | Beacon `Tracer Missile` (`1.5 / 1.3`, with PT) | `+0.03` (HVGC only) | `1.157` | `1.297` | **`1.2`** | `1.2 s` (`06_56` log, `07:07`) |
+    | `Swampert` `9.32%` (`2811`) | Beacon `Tracer Missile` (`1.5 / 1.3`, with PT) | `+0.13` (HVGC + Cel) | `1.063` | `1.085` | **`1.1`** | `1.1 s` (`2.208 s` across 2 Tracers) |
+    | `Swampert` `5.08%` (`1401`) | Power Surge `Tracer Missile` (`1.5 / 1.5`, no PT) | `+0.23` (HVGC + Cel + Vents) | `1.171` | `0.952` | **`1.0`** | `1.0 s` (`RS -> Tracer -> Tracer = 2.21 s`) |
+    | `Swampert` `5.08%` (`1401`) | Power Surge `Tracer Missile` (`1.5 / 1.3`, with PT) | `+0.23` (HVGC + Cel + Vents) | `1.015` | `0.952` | **`1.0`** | `1.0 s` (`RS -> Tracer -> Priming Shot = 2.21 s`) |
+
+  - **Alternative rules tested and ruled out:**
+
+    | Ruled-out candidate | Falsifying measurement(s) |
+    |---|---|
+    | Ordinary GCD only (`G_base / (1 + A + 274)`) | Fails every speed-buffed 1.5 s cast: `Mudk'ip` `10.52%` Pol (`1.2` vs `1.0`), `0%` Pol (`1.3` vs `1.1`), Pol+5F (`1.2` vs `0.9`), `Swampert` `+0.13` (`1.3` vs `1.1`). |
+    | Alacrity `A` counted twice | Fails `Mudk'ip` `10.52%`, no bonus: predicts `1.3 s`, measured `1.4 s` across 16 runs. |
+    | Always double-dip `G_base` (no `min` / no `data_cast_time`) | Fails every long cast (`Concussion Missile` `2.0 s`: `1.2`/`1.0` vs `1.3`/`1.2`; `Chain Lightning` `2.5 s`: `1.0` vs `1.2`; `Halted Offensive` `3.0 s`: `0.9` vs `1.2`) and `Proficient Tracing` at `9.32% + 0.13` (`1.0` vs `1.1`). |
+    | Replace `G_base` with `data_cast_time` outright (no `min`) | Fails every long cast (`Concussion Missile` `1.5` vs `1.3`; `Chain Lightning` `1.6` vs `1.2`; `Halted Offensive` `1.8` vs `1.2`). |
+    | Additive denominator `1 + A + 274 + 256` | Fails `Mudk'ip` `10.52%` Pol+5F (`0.935 -> 1.0` vs `0.9`, `1.803 s` for 2 Bolts) and `Swampert` `9.32% + 0.13` (`1.109 -> 1.2` vs `1.1`, `2.39 s` span). |
+    | Multiplicative `(1 + A) x (1 + 274) x (1 + 256)` | Fails **ordinary** GCDs: at `10.52%` + `+0.25`, `(1.1052 x 1.25)` predicts `1.086 -> 1.1 s`, but `Mudk'ip` `Shock` (`1.192 s`) and `Lard`'s Polarity instants (`1.20 s`) are `1.2 s`. |
+    | `(1 + A) x (1 + 274 + 256)` | Fails `Mudk'ip` `10.52%` Pol+5F (`0.905 -> 1.0` vs `0.9`). |
+    | `(1 - 256) / (1 + A + 274)` | Fails `Mudk'ip` `0%` Pol (`1.000 -> 1.0` vs `1.1`). |
+    | `data_cast_time <= G_base` gate instead of `min` | Fails `Swampert` `5.08%` (`1401`) + Proficient Tracing + `+0.23`: predicts `1.1 s` (`2.3 s` span), measured `1.0 s` (`RS 0:48.01 -> Tracer 0:49.22 -> Priming Shot 0:50.22 = 2.21 s`). |
+
+  - *Log-reading note:* In raw logs a cast turned instant is often stamped `0-0.2 s` after its GCD starts (and a hard-cast up to `0.1 s` early), so single gaps around it can shift by `0.1 s`; always verify using 2-3 GCD spans anchored on ordinary instants (`Shock`, `Rapid Shots`, `Priming Shot`).
 - **GCD stall (lag model).** With `gcd_stall = p`, a fraction p of GCDs is 0.1 s longer **[choice]** (calibrated to about 30% of 1.4 s GCDs on PTS). Default 0: no random draw.
 - **Cooldown** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + instant-reduction bonus)`, rounded up to 0.1 s (stat 64). Cooldowns always scale with Alacrity, even for `ablIgnoreAlacrity` abilities.
 - **Charges.** Spending a charge while at full charges starts a recharge. The recharge length (stat 423 mods if an effect carries one for this ability, otherwise its stat 64 mods, never both from one effect **[data]**; divided by `1 + total Alacrity` (the Alacrity stat plus the unconditional stat 274 bonus; `ablIgnoreAlacrity` skips both), rounded up to 0.1 s) is snapshotted when it starts. When a recharge finishes and the ability is still not full, the next recharge starts. A granted charge does not restart a running recharge. The stat 274 bonus counts **[log]** (2026-12-02, Sorcerer at 2212 rating = 7.62% Alacrity under Polarity Shift, +0.20 on stat 274: Volt Rush, 10 s recharge, 3 charges, cast at 0.02, 1.30, 2.50, 8.22 and 16.11 s; two full recharges fit in 16.09 s, so one is at most 8.04 s. The stat alone gives 9.3 s, the total 7.9 s, with each later cast ~0.3 s after its charge came back). A recharge already running does not follow a later Alacrity change: its length is fixed when it starts **[log]** (tested in game by the user, 2026-12-03: Polarity Shift popped during a running Volt Rush recharge).
@@ -484,7 +512,7 @@ The authoritative formulas are in `combat_math.py` (and its twin `combat_math_un
 
 ### 10.4 Landing the hit (in this order)
 
-1. A hit created while pre-combat owns the player is dropped (also when it lands later, e.g. a projectile).
+1. A hit created while pre-combat owns the player is dropped (also when it lands later, e.g. a projectile), whoever it is aimed at. A hit whose target is its own source is always dropped, so a player never damages themself **[choice: a self-aimed damaging pre-combat step would otherwise start the fight clock early and count its hit, and later its DoT ticks, as damage dealt; no saved config has a self-hit]**.
 2. Calculate the damage (10.3) and the crit.
 3. Dispatch **`on_pre_damage_dealt`** and **`on_pre_damage_taken`**. The damage is already fixed: these procs cannot change this hit.
 4. Land it: start the fight clock if this is the first damage, log it, subtract HP. If HP reaches 0 for the first time: dispatch `on_pre_death`, `on_death`, `on_kill`.
@@ -681,8 +709,8 @@ Recalculated whenever an effect with modifiers is applied or removed. Only modif
 An optional opener phase from the rotation file, run on the simulation clock before the rotation starts.
 
 - **Steps run strictly in order:** `ability`, `swap_tactical`, `wait` (seconds), `wait_until` (rotation-style rules, polled every 0.1 s, skipped with a warning after `max_wait`, default 60 s).
-- An ability step waits for the GCD; casts and channels always run to their end (completion resumes the runner); with `wait_for_cooldown` it waits for a cooldown, charge or resource up to `max_wait`. A step that cannot be cast is skipped with a warning.
-- **Pre-combat casts never touch the dummy:** their hits are dropped and effects aimed at the enemy are not applied. They still pay costs, start cooldowns and GCDs, and apply self-buffs. So the fight clock starts with the first rotation hit **[choice]**.
+- An ability step waits for the GCD; casts and channels always run to their end (completion resumes the runner); with `wait_for_cooldown` it waits for a cooldown, charge or resource up to `max_wait`. A step that cannot be cast is skipped with a warning. Like a rotation cast it is aimed at the dummy unless the step says `"target": "self"`.
+- **Pre-combat casts never touch the dummy:** their hits are dropped and effects aimed at the enemy are not applied. They still pay costs, start cooldowns and GCDs, and apply self-buffs. So the fight clock starts with the first rotation hit **[choice]**. A damaging step aimed at the player (`"target": "self"`) lands nothing on the player either: its hits are dropped, and a DoT it puts on the player never lands a tick (10.4 #1). A delayed branch (`on_timer_expired`) or projectile impact scheduled by a pre-combat cast counts as pre-combat when it resolves, even after the rotation took over: e.g. Lacerate as the last step, whose 0.25 s branch would otherwise hit the dummy after the pull and start the fight clock **[choice: whether a pre-combat cast did damage depended on whether another step followed it]**.
 - **Tactical swaps** are instant, free and off-GCD, and only allowed out of combat (an aggressive pre-combat cast puts the player in combat, after which swaps are refused). The old tactical's registration, permanent effects, triggers and proc entries are removed without `on_pre_remove`; timed effects it already produced stay.
 - **Pull gate** (`pull_conditions`): after the last step the runner holds until the rules pass, polling every 0.1 s; after `pull_max_wait` the run fails with `PullConditionsNotMetError`.
 - The whole phase is capped at 300 s; then the rotation takes over at the next GCD.
@@ -718,7 +746,7 @@ From `TODO.md`, the CHANGELOG and this read-through. None of these were changed.
 - Out-of-combat resource behavior during pre-combat is not modeled.
 - `ground` / `any` target rules use the tag/damage heuristic unless the ability's conditions exclude the caster (then the enemy).
 - Off-hand weapon hits under the sim floor on some weapon-based abilities (Hemorrhaging Blast, Dirty Blast) and 1/3-coefficient hits about 0.08% low on PTS Dirty Fighting (frozen math; evidence only).
-- Marksmanship rotation deadlock after a 0.37 s Penetrating Blasts (cause not investigated).
+- Marksmanship: no deadlock in the saved `Marksmanship.json` (run on live, 2026-12-03), but 20 GCD stalls totaling 16.9 s (cause not investigated).
 
 **Code observations, checked against the parsed data (2026-11-21).** Scanned all live and PTS parsed files; runtime counts from the shipped run configs (`data/run_config/*.json` at their own seeds and durations; `dirty_fighting_13gcd` skipped, its rotation file is missing). Nothing was changed.
 

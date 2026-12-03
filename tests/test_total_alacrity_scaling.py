@@ -8,7 +8,6 @@ import os
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +16,7 @@ from src.swtorsim.config_load import load_from_run_config
 from src.swtorsim.events import DotTick
 from src.swtorsim.modifiers import Modifier
 from src.swtorsim.run_config import load_run_config
-from src.swtorsim.setup import _equip_passive, prepare_simulation, schedule_periodic
+from src.swtorsim.setup import _equip_passive, prepare_simulation
 from src.swtorsim.triggers import TriggerManager
 
 RUN_CONFIG_PATH = ROOT / "data" / "run_config" / "Hatred.json"
@@ -155,16 +154,6 @@ class TotalAlacrityScalingTests(unittest.TestCase):
                 {"caster": caster, "target": target, "tags": []},
             )
         self.assertEqual(ability.runs, 2)
-
-    def test_periodic_proc_interval_follows_total_alacrity(self):
-        scheduled = []
-        sim = SimpleNamespace(schedule_absolute=lambda when, event: scheduled.append(when))
-        proc = SimpleNamespace(trigger="periodic", affected_by_cdr=True, icd=6.0, name="p")
-        player = SimpleNamespace(name="Player", procs={"p": proc}, scale_time_total=lambda base_time: base_time / 1.20)
-        with mock.patch("src.swtorsim.setup.random.uniform", lambda lo, hi: hi):
-            schedule_periodic(player, None, sim)
-        self.assertEqual(len(scheduled), 1)
-        self.assertAlmostEqual(scheduled[0], 5.0)
 
 
 if __name__ == "__main__":

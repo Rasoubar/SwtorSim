@@ -8,7 +8,7 @@ from typing import Any
 from src.swtorsim.engine import Simulation, sim_log
 from src.swtorsim.abilities import Ability
 from src.swtorsim.entities import Player, Dummy
-from src.swtorsim.events import ResourceTick, PlayerReady, PeriodicProcTick, PreCombatRunner, DEFAULT_PRE_COMBAT_MAX_WAIT
+from src.swtorsim.events import ResourceTick, PlayerReady, PreCombatRunner, DEFAULT_PRE_COMBAT_MAX_WAIT
 from src.swtorsim.combat_curves import player_standard_health
 from src.swtorsim.config_load import expand_force_tech_power
 from src.swtorsim.rotation import Rotation
@@ -98,17 +98,28 @@ def build_proc_registry(loadout_blueprints: dict) -> dict[str, dict[str, Any]]:
     return procs_map
 
 
-def schedule_periodic(player, target, sim):
-    """Schedules the randomized initial tick for periodic proc effects."""
-    for proc in player.procs.values():
-        if getattr(proc, 'trigger', None) == "periodic":
-            is_affected = getattr(proc, 'affected_by_cdr', False)
-            interval = player.scale_time_total(proc.icd) if is_affected else proc.icd
-            first_tick = random.uniform(0.0, interval)
-            sim.schedule_absolute(first_tick, PeriodicProcTick(player, target, proc))
-
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _TACTICAL_BP_CACHE: dict[tuple[str, str], Any] = {}
+
+
+def missing_rotation_abilities(rotation, ability_db) -> list[str]:
+    """Ability ids used by the rotation (fixed/optional steps, priority-pool options, weave) absent from ``ability_db``.
+
+    The rotation skips such an id silently at run time (a priority option is passed over, a fixed step blocks), so
+    a stale or misspelled id would otherwise go unnoticed. Each id is listed once, in rotation order.
+    """
+    ids: list[str] = []
+    for step in [*getattr(rotation, "sequence", []), *getattr(rotation, "weave", [])]:
+        if getattr(step, "ability_id", None):
+            ids.append(step.ability_id)
+        for option in getattr(step, "pool", None) or []:
+            if isinstance(option, dict) and option.get("ability_id"):
+                ids.append(option["ability_id"])
+    missing: list[str] = []
+    for ability_id in ids:
+        if ability_id not in ability_db and ability_id not in missing:
+            missing.append(ability_id)
+    return missing
 
 
 def _register_passive_blueprint(player, bp, sim):
@@ -385,6 +396,9 @@ def prepare_simulation(
 
     # Assign rotation
     player.rotation = Rotation(name="Custom Profile Loop", steps_config=rotation_config, loop=True)
+    if verbose:
+        for ability_id in missing_rotation_abilities(player.rotation, player.ability_db):
+            print(f"[WARN] Rotation ability '{ability_id}' is not in the loadout; that step or option is never cast.")
 
     # Resolve pre-combat / pre-cast steps from the explicit arguments or the rotation file
     rot_precast = rotation_config.get("precast") if isinstance(rotation_config, dict) else None

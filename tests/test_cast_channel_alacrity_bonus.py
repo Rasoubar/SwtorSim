@@ -114,8 +114,8 @@ class CastChannelAlacrityBonusTests(unittest.TestCase):
 
 class ConvertedCastGcdTests(unittest.TestCase):
     """A cast whose cast time an effect reduced to 0 (Convection, Power Surge, Tracer Beacon, Lightning Storm)
-    applies a second multiplicative pass dividing the ordinary GCD by (1 + cast bonus 256) whenever
-    0 < data_cast_time <= adjusted_gcd_base: base / ((1 + Alacrity + 274) * (1 + 256)), rounded up to 0.1 s.
+    takes the shorter of the ordinary GCD and its raw data cast time divided by ((1 + Alacrity + 274) * (1 + 256)),
+    rounded up to 0.1 s.
 
     Measured in game:
     - Sorcerer 10.52% Alacrity: 1.0 s under Polarity (+0.20), 0.9 s under Polarity + 5 Focal (+0.25),
@@ -123,8 +123,9 @@ class ConvertedCastGcdTests(unittest.TestCase):
     - Sorcerer 0% Alacrity: 1.1 s under Polarity (+0.20), 1.5 s with no bonus.
     - Mercenary 9.32% Alacrity (no Proficient Tracing): 1.1 s under HVGC + Celerity (+0.13); 2.0 s Concussion
       Missile stays 1.3 s (+0.13) and 1.2 s (+0.23).
-    - Mercenary 5.08% Alacrity (1401 rating) +0.23: 1.0 s without Proficient Tracing, 1.1 s with Proficient
-      Tracing (1.3 s GCD base < 1.5 s cast time).
+    - Mercenary 5.08% Alacrity (1401 rating) +0.23: 1.0 s both without Proficient Tracing (2.21 s) and with
+      Proficient Tracing (RS -> Power Surge Tracer -> Priming Shot = 2.21 s = 1.2 + 1.0, proving min(...) over
+      the <= adjusted_base gate which predicted 1.1 s).
     """
 
     @classmethod
@@ -203,20 +204,20 @@ class ConvertedCastGcdTests(unittest.TestCase):
         self._polarity_shift(value=0.23)
         self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=2.0), 1.2)
 
-    def test_gcd_mod_shorter_than_the_cast_keeps_the_ordinary_gcd(self):
-        # Proficient Tracing (-0.2 s GCD -> 1.3 s base < 1.5 s cast) skips Pass 2:
-        # 9.32% + 0.13: ordinary 1.3 / 1.2232 = 1.0628 -> 1.1.
+    def test_gcd_mod_shorter_than_the_cast_uses_min_of_ordinary_and_cast_term(self):
+        # Proficient Tracing (-0.2 s GCD -> 1.3 s base, raw cast 1.5 s):
+        # 9.32% + 0.13: ordinary 1.3 / 1.2232 = 1.0628 < cast term 1.5 / (1.2232 * 1.13) = 1.0852 -> 1.1.
         self.player.stats["Alacrity"] = 0.0932
         self._polarity_shift(value=0.13)
         self.player.effects["proficient_tracing"] = _effect(
             Modifier(stat="STAT_abl_time_global_cooldown", value=-0.2, targets=frozenset([TARGET_FQN]))
         )
         self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=1.5), 1.1)
-        # 5.08% (1401 rating) + 0.23: ordinary 1.3 / 1.2808 = 1.0150 -> 1.1 (measured 2.29 s / 2.30 s spans);
-        # without Proficient Tracing at the same stats: 1.5 / (1.2808 * 1.23) = 0.9521 -> 1.0 (measured 2.21 s).
+        # 5.08% (1401 rating) + 0.23: cast term 1.5 / (1.2808 * 1.23) = 0.9521 < ordinary 1.3 / 1.2808 = 1.0150 -> 1.0
+        # (measured RS 0:48.01 -> Power Surge Tracer 0:49.22 -> Priming Shot 0:50.22 = 2.21 s = 1.2 + 1.0).
         self.player.stats["Alacrity"] = 0.0508
         self._polarity_shift(value=0.23)
-        self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=1.5), 1.1)
+        self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=1.5), 1.0)
         del self.player.effects["proficient_tracing"]
         self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=1.5), 1.0)
 

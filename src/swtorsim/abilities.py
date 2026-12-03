@@ -1009,7 +1009,8 @@ def handle_cooldown_modification(sim, caster, action):
 
     for abl in _find_target_abilities(caster, action):
         if abl.has_charges:
-            # For charge-based abilities, modify_recharge_time (or modify_cooldown when un-paired) reduces in-flight recharge timer
+            # Charge abilities (any max_charges, 1 included) take only modify_recharge_time, which moves the running
+            # recharge timer; modify_cooldown is skipped for them, paired or not (docs/engine_mechanics.md).
             if action_type == "modify_cooldown":
                 continue
             if abl.charges < abl.max_charges and getattr(abl, "active_charge_event", None) is not None:

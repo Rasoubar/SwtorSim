@@ -46,6 +46,15 @@ COMMON_HP_PRESETS = [
 ]
 
 
+def cli_environment(args) -> str | None:
+    """Data environment forced by ``--pts`` / ``--live``, or None to use the run config's own "environment"."""
+    if getattr(args, "pts", False):
+        return "pts"
+    if getattr(args, "live", False):
+        return "live"
+    return None
+
+
 def parse_hp_value(val: str | int | float) -> int:
     """Parses strings like '1m', '2.5m', '500k', or '1000000' into integer HP."""
     if isinstance(val, (int, float)):
@@ -233,10 +242,16 @@ def main():
         default=None,
         help="Max duration cutoff in seconds (default 1000s or until dummy dies).",
     )
-    parser.add_argument(
+    env_group = parser.add_mutually_exclusive_group()
+    env_group.add_argument(
         "--pts",
         action="store_true",
-        help="Use PTS extracted data (data/extractor/pts/) instead of Live.",
+        help="Force PTS extracted data (data/extractor/pts/). Default: the run config's own \"environment\".",
+    )
+    env_group.add_argument(
+        "--live",
+        action="store_true",
+        help="Force Live extracted data (data/extractor/live/). Default: the run config's own \"environment\".",
     )
     parser.add_argument(
         "--web",
@@ -282,7 +297,7 @@ def main():
 
         cfg_arg = args.config_opt or args.config or "Hatred"
         hp_val = parse_hp_value(args.hp) if args.hp else None
-        active_env = "pts" if args.pts else "live"
+        active_env = cli_environment(args)
         run_debug_simulation(
             config_identifier=cfg_arg,
             dummy_hp=hp_val,
@@ -323,7 +338,7 @@ def main():
             run(config)
             return
 
-    active_env = "pts" if args.pts else "live"
+    active_env = cli_environment(args)
     config = load_run_config(str(config_path), environment=active_env)
     print(f"\n[OK] Loaded config: {config_path.name} (Environment: {config.environment.upper()})")
 

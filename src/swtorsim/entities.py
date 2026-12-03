@@ -549,11 +549,9 @@ class Player(Entity):
         """Calculates GCD duration scaled by Alacrity, rounded up to the nearest tenth of a second as ingame.
 
         converted_cast_time: for a cast whose cast time an effect reduced to 0 (Convection, Power Surge, Tracer Beacon,
-        Lightning Storm), the ability's raw cast time from the data. Pass 1 computes the ordinary GCD divided by
-        (1 + Alacrity + instant bonus 274). When 0 < converted_cast_time <= adjusted_base, Pass 2 also divides by
-        (1 + cast-speed bonus 256), giving base / ((1 + Alacrity + 274) * (1 + 256)) before the 0.1 s ceiling.
-        Longer casts (2.0-3.0 s) and casts whose GCD base was shortened below their data cast time (e.g. Proficient
-        Tracing's 1.3 s GCD on 1.5 s Tracer Missile) skip Pass 2 and keep the ordinary GCD.
+        Lightning Storm), the ability's raw cast time from the data. The GCD is the shorter of the ordinary GCD
+        (adjusted_base / (1 + Alacrity + instant bonus 274)) and the multiplicatively scaled cast term
+        (converted_cast_time / ((1 + Alacrity + 274) * (1 + cast-speed bonus 256))), rounded up to 0.1 s.
         """
         if base_gcd <= 0.0:
             return 0.0
@@ -604,8 +602,8 @@ class Player(Entity):
 
         total_alacrity = self.stats.get("Alacrity", 0.0) + alacrity_bonus
         gcd = adjusted_base if ignore_alacrity else (adjusted_base / (1.0 + total_alacrity))
-        if 0.0 < converted_cast_time <= adjusted_base and not ignore_alacrity and (1.0 + cast_bonus) > 0.0:
-            gcd = gcd / (1.0 + cast_bonus)
+        if converted_cast_time > 0.0 and not ignore_alacrity and (1.0 + cast_bonus) > 0.0:
+            gcd = min(gcd, converted_cast_time / ((1.0 + total_alacrity) * (1.0 + cast_bonus)))
         scaled_gcd = math.ceil(round(gcd * 10, 6)) / 10
         return round(scaled_gcd, 2)
 

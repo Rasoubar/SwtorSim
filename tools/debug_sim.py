@@ -21,7 +21,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 os.chdir(PROJECT_ROOT)
 
-from main import discover_configs, parse_hp_value, resolve_config_path
+from main import cli_environment, discover_configs, parse_hp_value, resolve_config_path
 from src.swtorsim.config_load import load_from_run_config
 from src.swtorsim.debug.html_reporter import generate_debug_html
 from src.swtorsim.debug.tracer import CombatTracer
@@ -36,7 +36,7 @@ def run_debug_simulation(
     output_path: str | Path | None = None,
     open_browser: bool = True,
     export_json: bool = False,
-    environment: str = "live",
+    environment: str | None = None,
 ) -> str:
     """Executes a traced simulation run and writes the interactive debug HTML report."""
     resolved_path = resolve_config_path(str(config_identifier))
@@ -120,10 +120,16 @@ def main():
         default=None,
         help="Output HTML file path (default: debug_<config_name>.html).",
     )
-    parser.add_argument(
+    env_group = parser.add_mutually_exclusive_group()
+    env_group.add_argument(
         "--pts",
         action="store_true",
-        help="Use PTS extracted data instead of Live.",
+        help="Force PTS extracted data. Default: the run config's own \"environment\".",
+    )
+    env_group.add_argument(
+        "--live",
+        action="store_true",
+        help="Force Live extracted data. Default: the run config's own \"environment\".",
     )
     parser.add_argument(
         "--no-browser",
@@ -154,7 +160,7 @@ def main():
             cfg_name = str(configs[0])
 
     hp_val = parse_hp_value(args.hp) if args.hp else None
-    env = "pts" if args.pts else "live"
+    env = cli_environment(args)
 
     run_debug_simulation(
         config_identifier=cfg_name,
