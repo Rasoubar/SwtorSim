@@ -638,7 +638,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
 
     iterations = max(1, min(10_000, int(payload.get("iterations") or 50)))
     duration = max(1, int(float(payload.get("duration") or 1000)))
-    dummy_hp = max(1_000, int(float(payload.get("dummy_hp") or 6_000_000)))
+    dummy_hp = max(1_000, int(float(payload.get("dummy_hp") or 10_000_000)))
     level = max(1, min(100, int(payload.get("level") or 85)))
 
     raw_seed = payload.get("seed")
@@ -647,7 +647,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     off_hand_min, off_hand_max = parse_hand_range(payload.get("off_hand"), "off_hand")
 
     training_dummy_armor_debuff = bool(payload.get("training_dummy_armor_debuff", True))
-    enable_stem_matching = bool(payload.get("enable_stem_matching", True))
+    enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_projectile_flight_time = bool(payload.get("enable_projectile_flight_time", False))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))

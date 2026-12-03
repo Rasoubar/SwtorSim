@@ -725,7 +725,7 @@ An optional opener phase from the rotation file, run on the simulation clock bef
 | `default_combat_distance` | 30 m | distance for the above |
 | `in_flashpoint_operation` | on | value of `passes_conditional` |
 | `enable_stem_matching` | off | `assassinate` also matches `assassinate_plus` in specs, modifiers and triggers (planned for removal) |
-| `training_dummy_armor_debuff` | config | the 7 raid debuffs on the dummy |
+| `training_dummy_armor_debuff` | on | the 7 raid debuffs on the dummy |
 | `gcd_stall` | 0 | fraction of GCDs lengthened by 0.1 s |
 | `environment` | live | Live (level 80) or PTS (level 85) data and curves |
 

@@ -143,7 +143,7 @@ class RunConfig:
     iterations: int = 1000
     duration: int = 1000
     dummy_hp: int = 10_000_000
-    training_dummy_armor_debuff: bool = False
+    training_dummy_armor_debuff: bool = True
     enable_stem_matching: bool = False
     enable_projectile_flight_time: bool = False
     in_flashpoint_operation: bool = True
@@ -313,7 +313,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         duration=_optional_config_int(raw, "duration", 1000),
         dummy_hp=_optional_config_int(raw, "dummy_hp", 10_000_000),
         training_dummy_armor_debuff=_optional_config_bool(
-            raw, "training_dummy_armor_debuff", False
+            raw, "training_dummy_armor_debuff", True
         ),
         enable_stem_matching=_optional_config_bool(
             raw, "enable_stem_matching", False

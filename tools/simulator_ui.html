@@ -1198,7 +1198,7 @@
               <span class="chip" onclick="setDummyHp(10000000)">10M</span>
             </div>
           </div>
-          <input type="number" id="dummyHpInput" value="6000000" min="10000" step="500000">
+          <input type="number" id="dummyHpInput" value="10000000" min="10000" step="500000">
         </div>
 
         <div class="form-grid-3">
@@ -1410,7 +1410,7 @@
           <span class="sig-help" title="Applies all 8 Operation Dummy debuffs: -20% Armor, +5% Melee/Ranged/Force/Tech Dmg, +7% Internal/Elemental Dmg, +10% AoE Dmg">?</span>
         </label>
         <label class="checkbox-row">
-          <input type="checkbox" id="toggleStemMatching" checked>
+          <input type="checkbox" id="toggleStemMatching">
           <span>Ability Stem Matching (e.g. assassinate_plus)</span>
           <span class="sig-help" title="Only matters on PTS: treats upgraded or talent-replaced ability variants (e.g. assassinate_plus) as matching their base ability name in rotation steps and conditions.">?</span>
         </label>
@@ -2433,8 +2433,8 @@
       if (rc.level) document.getElementById("levelInput").value = rc.level;
       if (rc.seed !== undefined) document.getElementById("seedInput").value = rc.seed;
 
-      document.getElementById("toggleArmorDebuff").checked = Boolean(rc.training_dummy_armor_debuff);
-      document.getElementById("toggleStemMatching").checked = rc.enable_stem_matching !== undefined ? Boolean(rc.enable_stem_matching) : true;
+      document.getElementById("toggleArmorDebuff").checked = rc.training_dummy_armor_debuff !== undefined ? Boolean(rc.training_dummy_armor_debuff) : true;
+      document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFlightTime").checked = Boolean(rc.enable_projectile_flight_time);
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
@@ -2482,7 +2482,7 @@
       relic_fqns: relics,
       mode: CURRENT_MODE,
       iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
-      dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 6000000,
+      dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
       duration: parseFloat(document.getElementById("durationInput").value) || 1000,
       level: parseInt(document.getElementById("levelInput").value, 10) || (currentEnvironment === "pts" ? 85 : 80),
       seed: parseInt(document.getElementById("seedInput").value, 10) || 42,

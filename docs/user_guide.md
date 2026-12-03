@@ -81,7 +81,7 @@ At the end of the prompts, you can optionally save your selections back to `run_
   "duration": 1000,
   "dummy_hp": 10000000,
   "training_dummy_armor_debuff": true,
-  "enable_stem_matching": true,
+  "enable_stem_matching": false,
   "enable_projectile_flight_time": true,
   "default_combat_distance": 4.0,
   "in_flashpoint_operation": true,

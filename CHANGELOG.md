@@ -4083,3 +4083,11 @@ Added a "Beta" pill next to the app name and a dismissible bug-report banner (li
 - **Engine (`events.py`):** `DelayedBranchEvent` and `ProjectileImpactEvent` record whether pre-combat was active when they were scheduled; if so, they resolve inside `_pre_combat_origin`, which makes `is_pre_combat_active` true for the caster: hits are dropped and effects aimed at the enemy are not applied. Self-side actions of the branch (cooldowns, self-buffs) still happen.
 - **Tests:** `tests/test_precast.py :: test_delayed_branch_of_last_pre_combat_step_lands_nothing_after_the_pull` (fails on the old rule). All 847 tests pass. DPS compare: 7 configs +0.00%.
 - **Docs:** `docs/engine_mechanics.md` section 16.
+
+## 2026-12-03 - Shared run-setting defaults (user decision)
+- **Why:** when a run config or web request left out a key, the web page and `load_run_config` disagreed (stem matching on vs off, dummy HP 6M vs 10M, armor debuff on vs off).
+- **Defaults now everywhere:** stem matching off (planned for removal), dummy HP 10,000,000, training-dummy armor debuff on. Changed in `run_config.py` (dataclass and loader), `web_gui.py` (request defaults), `tools/simulator_ui.html` (initial HP 10M, stem toggle unchecked, a loaded config without the keys keeps the debuff on and stem off), `main.py` / `tools/debug_sim.py` fallbacks. The HP presets list is unchanged.
+- **Not changed:** every saved run config sets all three keys, so no run changes; `dist/` still has the old page defaults until it is rebuilt.
+- **Misses and `on_damage_dealt`:** confirmed as is (user: a miss deals no damage); removed from the TODO log checks.
+- **Tests:** `tests/test_run_entry_checks.py :: RunConfigDefaultsTests`. All 848 tests pass. DPS compare: 7 configs +0.00%.
+- **Docs:** `docs/engine_mechanics.md` settings table, `docs/user_guide.md` example.

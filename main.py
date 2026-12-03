@@ -185,7 +185,7 @@ def run(config):
         duration=getattr(config, "duration", 1000.0),
         dummy_hp=config.dummy_hp,
         debuff_module=inputs.debuff_module,
-        enable_stem_matching=getattr(config, "enable_stem_matching", True),
+        enable_stem_matching=getattr(config, "enable_stem_matching", False),
         gcd_stall=getattr(config, "gcd_stall", 0.0),
         incoming_attack_interval=getattr(config, "incoming_attack_interval", 0.0),
         incoming_avoid_chance=getattr(config, "incoming_avoid_chance", 0.0),
@@ -346,9 +346,9 @@ def main():
     if args.hp is not None:
         dummy_hp = parse_hp_value(args.hp)
     elif not cfg_arg:
-        dummy_hp = prompt_hp_interactive(getattr(config, "dummy_hp", 6_000_000))
+        dummy_hp = prompt_hp_interactive(getattr(config, "dummy_hp", 10_000_000))
     else:
-        dummy_hp = getattr(config, "dummy_hp", 6_000_000)
+        dummy_hp = getattr(config, "dummy_hp", 10_000_000)
 
     config.dummy_hp = dummy_hp
 
