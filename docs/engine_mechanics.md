@@ -1,6 +1,6 @@
 # How SwtorSim Assumes SWTOR Combat Works
 
-This document describes the game mechanics the engine assumes, in the order the engine applies them. It is written from the code as it stands (2026-11-21), the CHANGELOG, `TODO.md` and earlier sessions. It describes behavior; it does not change it.
+This document describes the game mechanics the engine assumes, in the order the engine applies them. It was written from the code as it stood on 2026-11-21 and is updated as the engine changes (last update 2026-12-02: casts turned instant, clip policy), from the CHANGELOG, `TODO.md` and earlier sessions. It describes behavior; it does not change it.
 
 Where to find the code for each part: `ARCHITECTURE.md`. The damage formulas are frozen (`AGENTS.md` rule 1); this document only describes them.
 
@@ -34,7 +34,7 @@ Rules without a label are plain engine mechanics (how the clock or the event que
 16. [Pre-combat (pre-pull)](#16-pre-combat-pre-pull)
 17. [Simplifications and toggles](#17-simplifications-and-toggles)
 18. [Open questions and points that look inconsistent](#18-open-questions-and-points-that-look-inconsistent)
-19. [Where older docs disagree with the code](#19-where-older-docs-disagree-with-the-code)
+19. [Older docs](#19-older-docs)
 
 ---
 
@@ -118,9 +118,9 @@ The game's `ablTargetRule` is extracted as `target_rule` **[data]**:
 |---|---|
 | `attackable` | the enemy |
 | `self`, `friendly`, `friendly_dead`, `companion`, `grouped`, `ground_self`, `cover_object` | the caster |
-| `ground`, `any`, missing | the enemy if the ability's own conditions require a target that is not the caster (a negated `is_target_caster` in the top-level AND: Holotraverse) **[data]**; otherwise a heuristic: the enemy if the ability is tagged aggressive or basic attack, or has any damaging branch; else the caster **[choice]** |
+| `ground`, `any`, missing | the enemy if the ability's own conditions require a target that is not the caster (a negated `is_target_caster` in the top-level AND: Holotraverse) **[data]**; otherwise a heuristic: the enemy if the ability is tagged aggressive or basic attack, or has any damaging branch; else the caster **[choice]** (kept as the fallback for these rules when `target_rule` was extracted, CHANGELOG 97; why the heuristic itself was chosen is not recorded) |
 
-A self-aimed ability can still damage the enemy through its own AoE target overrides (Sweeping Slash, Force Wave). Aiming at the enemy only because the conditions exclude the caster does not make a cast aggressive: Holotraverse does not enter combat or break stealth **[choice]**. Section 6.3 explains how "aimed at" differs from "aggressive".
+A self-aimed ability can still damage the enemy through its own AoE target overrides (Sweeping Slash, Force Wave). Aiming at the enemy only because the conditions exclude the caster does not make a cast aggressive: Holotraverse does not enter combat or break stealth **[choice]** (keeps `is_aggressive` unchanged for every other ability; CHANGELOG 2026-11-30). Section 6.3 explains how "aimed at" differs from "aggressive".
 
 ---
 
@@ -177,7 +177,12 @@ Rotation rules (`rules`) are ANDed. They are evaluated against the enemy as targ
 
 ### 5.3 Busy states
 
-While a cast bar or a channel is running, no ability can be cast, on-GCD or off-GCD (`can_cast` refuses). The rotation therefore never clips its own channels or casts **[choice]**. The clipping code in `Ability.cast` exists but is only reachable with `allow_clip`, which the rotation does not use.
+While a cast bar or a channel is running, no ability can be cast, on-GCD or off-GCD (`can_cast` refuses), unless the current step has a **clip policy** that allows it. Without a `clip` field the rotation never clips its own channels or casts **[choice]** (clipping is opt-in, so rotations without `clip` run exactly as before; CHANGELOG 2026-11-28).
+
+**Clip policy** (since 2026-11-28; `rotation.py :: parse_clip_policy, clip_allowed, clip_wake_time`). Any step (fixed, optional, a priority-block option, a weave entry) may carry `"clip": {"channel_min_ticks": N, "cast_min_progress": F, "rules": {...}}`. Omitted thresholds are 0.
+- **When it may clip:** a channel once at least N ticks have landed (N capped at the channel's total ticks); a timed cast once the fraction F of its cast time has passed (`F >= 1`: never). The `rules` must also pass (same rules as a step).
+- **What clipping does:** the step casts with `allow_clip`, which ends the cast or channel in flight (section 6.2 step 2). Ticks already dealt stay, the rest are dropped. A cancelled timed cast pays nothing and never lands its effects. No GCD, cooldown or charge is refunded, and clipping never moves the GCD: an on-GCD clipper still waits for the GCD end.
+- **Timing:** exact, no input delay. `Rotation.next_clip_wake` gives the moment the window opens (channel: `started_at + N x tick interval`; cast: `start + F x cast time`; not before the GCD end for an on-GCD ability), and the decision wakes then instead of at the next 0.1 s poll. A window that depends only on `rules` is polled every 0.1 s.
 
 ---
 
@@ -187,7 +192,7 @@ While a cast bar or a channel is running, no ability can be cast, on-GCD or off-
 
 1. Refresh max charges from talents.
 2. On-GCD ability and the GCD is running: no. (Exact comparison: a GCD that ends 1e-14 s from now is still running.)
-3. A channel or cast bar is running: no.
+3. A channel or cast bar is running: no (unless the rotation step's clip policy allows clipping it, section 5.3).
 4. Charge ability with 0 charges: no.
 5. Cooldown has more than 0.0001 s left: no.
 6. The resource cost (after cost modifiers) cannot be paid: no.
@@ -196,7 +201,7 @@ While a cast bar or a channel is running, no ability can be cast, on-GCD or off-
 ### 6.2 What a cast does (in this order)
 
 1. Re-check `can_cast`.
-2. Clear any channel or cast bar (only possible with `allow_clip`; a clipped channel fires `on_channeling_ended` with `is_successful = false` on the event bus, before its channel-bound effects are cleaned up, so the channel's own effect 1 hears it).
+2. Clear any channel or cast bar (only possible with `allow_clip`, which a step's clip policy passes, section 5.3; a clipped channel fires `on_channeling_ended` with `is_successful = false` on the event bus, before its channel-bound effects are cleaned up, so the channel's own effect 1 hears it).
 3. Work out the activation: instant, cast bar (scaled cast time > 0), or channel.
 4. **Pay the cost now** for instant abilities and channels. **Timed casts pay at the end of the cast bar** (section 6.5).
 5. **Lock timers:** set the GCD (on-GCD abilities) and either start the cooldown or spend a charge. Off-GCD abilities leave the GCD untouched.
@@ -237,20 +242,20 @@ Two separate questions:
     - *Log-reading note:* In raw logs a cast turned instant is often stamped `0–0.2 s` after its GCD starts (and a hard-cast up to `0.1 s` early), so single gaps around it can shift by `0.1 s`; always verify using 2–3 GCD spans anchored on ordinary instants (`Shock`, `Rapid Shots`).
 - **GCD stall (lag model).** With `gcd_stall = p`, a fraction p of GCDs is 0.1 s longer **[choice]** (calibrated to about 30% of 1.4 s GCDs on PTS). Default 0: no random draw.
 - **Cooldown** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + instant-reduction bonus)`, rounded up to 0.1 s (stat 64). Cooldowns always scale with Alacrity, even for `ablIgnoreAlacrity` abilities.
-- **Charges.** Spending a charge while at full charges starts a recharge. The recharge length (stat 423 mods if an effect carries one for this ability, otherwise its stat 64 mods, never both from one effect **[data]**; divided by the Alacrity stat only, rounded up to 0.1 s) is snapshotted when it starts. When a recharge finishes and the ability is still not full, the next recharge starts. A granted charge does not restart a running recharge. Recharge uses the Alacrity stat without the instant-reduction bonus **[choice]** (no log evidence either way).
-- **Max charges change** (talent or tactical swap): a rising max adds the difference to the current charges; a falling max caps the current charges at the new max and never hands back a spent charge **[choice]** (the user's call, untested in game).
+- **Charges.** Spending a charge while at full charges starts a recharge. The recharge length (stat 423 mods if an effect carries one for this ability, otherwise its stat 64 mods, never both from one effect **[data]**; divided by `1 + total Alacrity` (the Alacrity stat plus the unconditional stat 274 bonus; `ablIgnoreAlacrity` skips both), rounded up to 0.1 s) is snapshotted when it starts. When a recharge finishes and the ability is still not full, the next recharge starts. A granted charge does not restart a running recharge. The stat 274 bonus counts **[log]** (2026-12-02, Sorcerer at 2212 rating = 7.62% Alacrity under Polarity Shift, +0.20 on stat 274: Volt Rush, 10 s recharge, 3 charges, cast at 0.02, 1.30, 2.50, 8.22 and 16.11 s; two full recharges fit in 16.09 s, so one is at most 8.04 s. The stat alone gives 9.3 s, the total 7.9 s, with each later cast ~0.3 s after its charge came back). A recharge already running does not follow a later Alacrity change: its length is fixed when it starts **[log]** (tested in game by the user, 2026-12-03: Polarity Shift popped during a running Volt Rush recharge).
+- **Max charges change** (talent or tactical swap): a rising max adds the difference to the current charges; a falling max caps the current charges at the new max and never hands back a spent charge **[choice]** (the user's call, untested in game: the old rule shifted charges and floored them at 1, which handed back a spent charge after a pre-combat tactical swap).
 - A charge ability has no entry in the cooldown map; cooldown rules read its recharge end time when it has 0 charges.
 
 ### 6.5 Cast bars
 
-- **Cast time** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + cast-speed bonus)`, rounded to 4 decimals (stat 62 for cast-time mods, stat 256 for the cast-speed bonus). The bonus is extra Alacrity, the same way the GCD adds stat 274 **[choice]** (the user's call, 2026-11-28; no log measured yet). `ablIgnoreAlacrity` skips the division, bonus included. The instant-reduction bonus (274) does not apply.
+- **Cast time** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + cast-speed bonus)`, rounded to 4 decimals (stat 62 for cast-time mods, stat 256 for the cast-speed bonus). The bonus is extra Alacrity, the same way the GCD adds stat 274 **[choice]** (the user's call, 2026-11-28: each burst buff gives the same value to stats 256, 257 and 274, and only 274 had been checked against logs; no cast-time log measured yet). `ablIgnoreAlacrity` skips the division, bonus included. The instant-reduction bonus (274) does not apply.
 - During the bar the player can do nothing else.
 - **At the end of the bar** the cost is computed again (modifiers as they are now) and paid. If it cannot be paid the cast fails: no effects, no post-activate, and the next decision is scheduled. If it can, the entry effects execute, `on_ability_post_activate` fires, and the next decision is scheduled.
 - An interrupted cast (`ability_cancel`) does nothing at the end of the bar. The GCD and cooldown were already spent at cast start.
 
 ### 6.6 Channels
 
-- **Duration** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + channel-speed bonus)` (stat 63 for channel mods, stat 257 for the channel-speed bonus), rounded to 4 decimals. The bonus is extra Alacrity, as for cast time **[choice]**.
+- **Duration** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + channel-speed bonus)` (stat 63 for channel mods, stat 257 for the channel-speed bonus), rounded to 4 decimals. The bonus is extra Alacrity, as for cast time **[choice]** (same reason).
 - **The channel is a timer** of that length. It does not tick itself **[data]**: the ability only gives the length (`ablChannelingTime`); ticks belong to effects.
 - **At channel start** the entry effects run immediately (the initial hit, usually the `on_apply` branch that the ticks repeat). If they cancel the channel, nothing more follows.
 - **Channel effects ("during channel").** Effects the channelling ability applies while its channel is active are attached to the channel. The **passive** ones (`effIsPassive`, no duration; Jedipedia shows "during channel") get no timer of their own and last exactly as long as the channel **[data]** (every channel effect with no duration is passive, and no passive one has a duration). Effects with their own duration (e.g. Force Lightning's Immobilized) keep their own clock.
@@ -284,7 +289,7 @@ Two separate questions:
    - **Stacks:** if the effect can stack (`max > 1` and `initial < max`) it gains **one** stack, capped at max. Otherwise (single stack, or a countdown pool with `initial = max`) it resets to `max(old stacks, initial)`, which for a countdown pool is its initial count.
    - **End time** = the later of the old end time and the new one; a refresh never shortens an effect. A permanent effect stays permanent.
    - **Immunities** the first application granted are kept (a refresh does not re-run `on_apply`).
-   - **Proc ICDs** of its triggers carry over **[choice]** (taken from a bug report; not yet confirmed against a log). A new application after the effect ended starts with fresh ICDs.
+   - **Proc ICDs** of its triggers carry over **[choice]** (bug report #26: rebuilding the effect reset them, restarting running proc ICDs such as Corrosive Dart's Followthrough; not yet confirmed against a log). A new application after the effect ended starts with fresh ICDs.
    - **Tick rate is kept:** a ticking effect keeps the tick interval its first application got; the new application's Alacrity is ignored. The tick count comes from the new application, and the end time is tick count x that interval from the refresh **[log]** (Affliction applied under Polarity Shift kept ~2.34 s ticks, and 6-tick durations of ~14.1 s, through five refreshes made after Polarity Shift ended, in a Lightning Sorcerer parse). A new application after the effect ended scales with the current Alacrity.
    - The tick phase restarts: the next tick comes one full tick interval after the refresh.
 7. **Stat modifiers are read now** from the effect's branches (section 7.3).
@@ -295,7 +300,7 @@ Two separate questions:
 
 ### 7.3 Stat modifiers are a snapshot
 
-The modifiers an effect gives are collected **once, when it is applied or refreshed**: the engine walks the effect's branches in index order, skips branches whose conditions fail at that moment or whose `run_if_none_ran` gate is closed, and turns every `modify_stat`, `modify_meta_stat` and `apply_conditional_(meta_)stat_mod` action into a modifier **[choice]**. Branch triggers are not looked at for this, except the stack ones below. A condition that changes while the buff is up does not change its modifiers until the next refresh.
+The modifiers an effect gives are collected **once, when it is applied or refreshed**: the engine walks the effect's branches in index order, skips branches whose conditions fail at that moment or whose `run_if_none_ran` gate is closed, and turns every `modify_stat`, `modify_meta_stat` and `apply_conditional_(meta_)stat_mod` action into a modifier **[choice]** (reason not recorded; it changes nothing with the current data: every condition on such a branch (101 live, 111 PTS, checked 2026-12-03) tests a talent (`has_ability`), the discipline, the caster as target, or a permanent passive from a tactical, legendary or talent (`has_effect`), none of which can change while the buff is up). Branch triggers are not looked at for this, except the stack ones below. A condition that changes while the buff is up does not change its modifiers until the next refresh.
 
 **Stat changes that depend on the stack count** are the exception: they follow the effect's current stacks **[data]**. When a stat-changing branch is triggered only by `on_stack_charge_increased`, or its conditions test `if_stack_charge`, the branches are evaluated once per stack level (1 to max) and each modifier holds only at the levels where its branch passes:
 - a branch triggered only by `on_stack_charge_increased` with count N holds **from N stacks** (no count: from one stack above the initial count), the same "at least N" rule that runs these branches;
@@ -379,8 +384,8 @@ When an effect runs the branches of a lifecycle trigger (`on_apply`, `on_refresh
      - `Crit` only: runs if the attack crit (a delayed hit's crit is unknown; it then counts as "hit");
      - anything else: runs if the attack hit;
      - `match_all` means all earlier attacks must qualify, otherwise any one.
-     If there was no earlier damage action in the branch, the gate is ignored and the action runs **[choice]**.
-   - **Action conditions and `chance`.** An action whose own conditions fail, or whose `chance` roll fails, **stops the rest of the branch** **[choice]**. A damage action that misses does not stop the branch; later actions decide through their result gates.
+     If there was no earlier damage action in the branch, the gate is ignored and the action runs **[choice]** (reason not recorded).
+   - **Action conditions and `chance`.** An action whose own conditions fail, or whose `chance` roll fails, **stops the rest of the branch** **[choice]** (never reached: no extracted action carries `conditions` or `chance`, section 18). A damage action that misses does not stop the branch; later actions decide through their result gates.
 6. The hit group closes and releases its parked procs.
 
 ### 8.3 Target overrides
@@ -413,9 +418,9 @@ Overrides apply in list order; the last one wins. AoE abilities hit the single d
 | `grant_charge`, `modify_ability_stack_charge` | Add or remove ability charges. |
 | `cooldown` | Put an ability on cooldown: the one in `timer_spec` (else `ability_spec`, else the triggering ability) **[data]**; length from the action or the ability's base cooldown, scaled by Alacrity unless the action ignores it; never shortens a longer running cooldown. |
 | `global_cooldown` | Start a GCD of the given length (default 1.5 s), scaled like the GCD; never shortens a longer one. Not affected by the GCD stall model. |
-| `modify_stack_charge` | Section 7.4. Which effect: by tag (owner, caster, then target); or by `ability_spec`, only that ability's effect that declares a stack charge, and nothing if none is active **[choice]** (open, see section 18); or else the effect the branch belongs to. |
+| `modify_stack_charge` | Section 7.4. Which effect: by tag (owner, caster, then target); or by `ability_spec`, only that ability's effect that declares a stack charge, and nothing if none is active **[choice]** (open, see section 18; bug #24: taking the ability's first active effect hit Convection's parent effect instead of its 2-charge buff); or else the effect the branch belongs to. |
 | `set_effect_stack_charge` | Section 7.4, same target search. |
-| `remove_effect` | Removes **the effect the branch belongs to**. The game data gives it no parameters (all 664 live nodes are empty), so it cannot mean anything else **[data]**. With no owning effect it does nothing **[choice]**. |
+| `remove_effect` | Removes **the effect the branch belongs to**. The game data gives it no parameters (all 664 live nodes are empty), so it cannot mean anything else **[data]**. With no owning effect it does nothing **[choice]** (reason not recorded; an earlier sweep of the ability's other effects removed sibling effects, CHANGELOG 103). |
 | `dispel` | Removes effects matching an ability spec or tags from both caster and target, dispatching `on_effect_dispelled` first. |
 | `buff_remove` | Removes a named effect from the caster. |
 | `reset_timer` | Section 7.5. |
@@ -437,8 +442,8 @@ Overrides apply in list order; the last one wins. AoE abilities hit the single d
 1. **Off-hand without an off-hand weapon:** the action does nothing (and counts as success).
 2. **Periodic?** A hit is periodic when it comes from a tick, or the effect tags end in `.periodic_damage` / are `tag.abl.debuff.damage_over_time`.
 3. **Attack type** (1 melee, 2 ranged, 3 Force, 4 Tech):
-   - Weapon actions (`hand` present): from the slots; failing that, ranged if tagged ranged or the class is Agent, Smuggler, Bounty Hunter or Trooper, else melee **[choice]**.
-   - Spell actions: **Tech** if tagged tech, or the class is Agent / Smuggler / Bounty Hunter / Trooper, or the player has Tech Power and no Force Power; otherwise **Force** **[choice]**.
+   - Weapon actions (`hand` present): from the slots; failing that, ranged if tagged ranged or the class is Agent, Smuggler, Bounty Hunter or Trooper, else melee **[choice]** (reason not recorded).
+   - Spell actions: the game's spell type (`effParam_SpellType`: 1 weapon, 2 Tech, 3 Force) alone decides: 2 is **Tech**, otherwise **Force** **[data]**. The extractor writes it on every spell damage action (Tech-class abilities, tech tacticals / legendaries and elemental / energy relics are 2; Force-class abilities, Force tacticals and internal / kinetic relics are 3). Class, tags and power stats play no part. The hit's spell type is set to match (2 for Tech, 3 for Force).
 4. **Damage type:** the action's own type; weapon attacks with no type deal **energy**, other untyped attacks **kinetic** **[choice]** (lightsabers and blasters).
 5. **Stack multiplier:** the coefficient and both standard-health percentages are multiplied by the context's `stack_multiplier` (section 18 lists where that value comes from).
 6. **Flurry:** a flurry of n blows splits the coefficient and standard-health percentages by n, and the amount modifier as `(1 + amp) / n - 1`. Each blow rolls accuracy separately.
@@ -449,7 +454,7 @@ Overrides apply in list order; the last one wins. AoE abilities hit the single d
 Per blow, before damage is computed:
 
 - Hit chance = accuracy - defense.
-- **Accuracy:** main hand / Force / Tech: `1 + accuracy from rating + flat accuracy mods (incl. hidden 1%)` plus that attack type's accuracy mods (stats 114, 120, 232, 233, 11). **Off hand:** the same with base 0.67 instead of 1, plus stat 126.
+- **Accuracy:** main hand / Force / Tech: `1 + accuracy from rating + flat accuracy mods (incl. hidden 1%)` plus that attack type's accuracy mods (stats 114, 120, 232, 233, 11). **Off hand:** the same with base 0.77 instead of 1 (`Player.recalculate_stats`), plus stat 126.
 - **Defense:** the dummy's 10% plus defense mods on it (115, 121, 234, 235).
 - At 110% accuracy main-hand, Force and Tech attacks always hit; an off-hand hit has 77% accuracy against 10% defense and lands 67% of the time.
 - A miss creates no hit; it counts as a failed attack for result gates.
@@ -466,14 +471,14 @@ The authoritative formulas are in `combat_math.py` (and its twin `combat_math_un
 
    | Bucket | Members |
    |---|---|
-   | 1 | caster 79 (damage done %), 395 / 397 (energy / kinetic dealt), 407 / 409 (melee / Force dealt); target 370 / 376 (elemental / internal taken), 382 / 384 / 386 / 388 (ranged / melee / Force / Tech taken), 456, 458, 459, 463 |
+   | 1 | caster 79 (damage done %), 395 / 397 (energy / kinetic dealt), 407 / 409 (melee / Force dealt), 449, 450, 451; target 370 / 376 (elemental / internal taken), 382 / 384 / 386 / 388 (ranged / melee / Force / Tech taken), 456, 458, 459, 463 |
    | 2 | target 46 (damage received %, e.g. Overwhelmed on AoE) |
    | 3 | caster 220 (target at or below 30% HP) |
    | 4 | caster 389 (target has an `accuracy_reduced` effect) |
    | 5 | caster 221 (target has a `bleed` effect) |
    | 6 | caster 250 (target has a `burn`/`fire` effect) |
 
-   A damage stat with **no verified bucket** that matches a hit stops the run with a fatal error instead of guessing (e.g. 222, 393, 399, 405, 411, 449-466 on the caster; 47, 223, 369-375, 381, 383, 385, 387, 457, 460 on the target). Stat 78 (flat damage done) is a verified no-op. Stats not in the tables are ignored at hit time.
+   A damage stat with **no verified bucket** that matches a hit stops the run with a fatal error instead of guessing (e.g. 222, 393, 399, 405, 406, 408, 410, 411, 412, 454, 462, 464, 466 on the caster; 47, 223, 369-375, 381, 383, 385, 387, 457, 460 on the target). Stat 78 (flat damage done) is a verified no-op. Stats not in the tables are ignored at hit time.
 4. **Crit:** chance = sheet crit + crit chance mods (116 / 122 / 133 / 135, also on the target). On a crit the damage is multiplied by `1 + (surge + surge mods) x max(1, crit chance)`: crit chance above 100% raises the multiplier.
 5. The result is truncated to a whole number.
 
@@ -651,9 +656,9 @@ Recalculated whenever an effect with modifiers is applied or removed. Only modif
 |---|---|---|
 | GCD | total (+ matching 274) | up to 0.1 s |
 | Ability cooldown | total (+ matching 274) | up to 0.1 s |
-| Charge recharge | stat only | up to 0.1 s |
-| Cast time | stat only (cast-reduction stats apply separately) | 4 decimals |
-| Channel duration | stat only (channel-reduction stats apply separately) | 4 decimals |
+| Charge recharge | total (unconditional 274) **[log]** | up to 0.1 s |
+| Cast time | stat + cast-speed bonus (256) | 4 decimals |
+| Channel duration | stat + channel-speed bonus (257) | 4 decimals |
 | Effect duration and its ticks | total; **stat only for effects applied while loading** **[log]** | none |
 | Passive ticking effects | fixed at application, same load rule **[log]** | none |
 | Proc rate limits (ICD) | total, read when the proc fires **[log]** | none |
@@ -712,7 +717,6 @@ From `TODO.md`, the CHANGELOG and this read-through. None of these were changed.
 - `from_actor` on conditions is ignored; only correct while the player is the only source of effects on the dummy.
 - Out-of-combat resource behavior during pre-combat is not modeled.
 - `ground` / `any` target rules use the tag/damage heuristic unless the ability's conditions exclude the caster (then the enemy).
-- Charge recharge uses the Alacrity stat only (no log evidence).
 - Off-hand weapon hits under the sim floor on some weapon-based abilities (Hemorrhaging Blast, Dirty Blast) and 1/3-coefficient hits about 0.08% low on PTS Dirty Fighting (frozen math; evidence only).
 - Marksmanship rotation deadlock after a 0.37 s Penetrating Blasts (cause not investigated).
 
@@ -728,18 +732,6 @@ From `TODO.md`, the CHANGELOG and this read-through. None of these were changed.
 
 ---
 
-## 19. Where older docs disagree with the code
+## 19. Older docs
 
-`docs/architecture.md` and `docs/combat_math.md` predate several changes. Where they differ from this document, the code (and this document) is current:
-
-| Older text | Current behavior |
-|---|---|
-| Off-hand ratio 0.30 (`combat_math.md`) | 0.25 (+ stat 127) since 2026-11-17 |
-| GCD snapped **down** to 0.1 s (`combat_math.md`) | rounded **up** to 0.1 s |
-| Six named buckets (`normal_percentage`, `channel_scaling`, ...) | six empirically verified buckets 1-6 (section 10.3) |
-| Class buffs and companion bonus list, incl. +1% Alacrity and Endurance (`combat_math.md`) | four class buffs from blueprints; hidden +1% accuracy / crit chance / surge only |
-| Refresh adds `initial_stacks` (`architecture.md`) | refresh adds one stack, or resets countdown pools (section 7.2) |
-| First `ResourceTick` at t = 1.0 s (`architecture.md`) | random in [0, 1) s, then every 1.0 s |
-| Next decision at `max(now, next_gcd)` (`architecture.md`) | also earlier by an off-GCD lead time; cast and channel ends hand off too |
-| Effect keys by name (`architecture.md`) | keys are `ability fqn:effect number` |
-| Channel clipping by a new cast (`architecture.md`) | the rotation never clips; casting is refused while busy |
+`docs/architecture.md` (code tour) and `docs/combat_math.md` (formula reference) were written before several changes. On 2026-12-02 the known differences were corrected in place (off-hand ratio and accuracy, GCD rounding, bucket table, class buffs, refresh stacking, effect keys, first `ResourceTick`, next decision time, channel ticks and endings, instant cast order, clipping), and both files now point here. Where they still differ from this document, the code and this document are current.

@@ -1,5 +1,7 @@
 # SwtorSim Technical Architecture
 
+> **Which doc to trust.** This file is the long-form code tour (which function does what). For the game mechanics the engine assumes, in the order it applies them, and why (evidence labels **[log]** / **[data]** / **[choice]**), see [`engine_mechanics.md`](engine_mechanics.md); where the two disagree, `engine_mechanics.md` and the code win. File and function map: [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+
 **SwtorSim** is a discrete-event combat simulation engine driven by parsed SWTOR Game Object Model (GOM) blueprints. Rather than ticking on a fixed time-step (e.g. every `0.01s`), the engine jumps directly from one discrete event timestamp to the next using a min-heap priority queue (`heapq`).
 
 ---
@@ -99,7 +101,7 @@ flowchart TD
 5. **Pre-Combat & Initial Timeline Seeding**:
    - `prepare_tactical_swaps()` pre-hydrates any tacticals referenced by pre-combat steps so `swap_tactical()` can swap passives/effects cleanly before pull.
    - If pre-combat steps or `pull_conditions` are configured (`normalize_pre_combat`), `PreCombatRunner` (`events.py`) executes `ability`, `swap_tactical`, `wait`, and `wait_until` steps and enforces the pull gate (raising `PullConditionsNotMetError` if unmet after `pull_max_wait`) before calling `PreCombatRunner.finish()` to schedule the first `PlayerReady`. Otherwise, `PlayerReady(player, target)` is scheduled directly at `t = 0.0s`.
-   - Schedules `ResourceTick(player, interval=1.0)` at `t = 1.0s`.
+   - Schedules the first `ResourceTick(player)` at a random time in `[0, 1)` s, then every `1.0s`.
 
 ---
 
@@ -126,10 +128,11 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 | Event Class | Triggered / Scheduled By | Resolution Behavior |
 | :--- | :--- | :--- |
 | **`PreCombatEvent`** | `PreCombatRunner` (`setup.py` / `events.py`) | Advances pre-combat `ability`, `swap_tactical`, `wait`, and `wait_until` steps and checks `pull_conditions`. Once complete, `PreCombatRunner.finish()` schedules the first `PlayerReady`. |
-| **`PlayerReady`** | `prepare_simulation` (`t=0`), `PreCombatRunner.finish`, `schedule_next_decision`, or self-retry (`+0.1s`) | Calls `player.rotation.evaluate(player, target, sim)` (evaluating Opener, Loop, and loop-only `weave` steps). If an ability acted, schedules the next decision at `max(sim.current_time, player.next_gcd)`. If blocked, retries in `+0.1s`. |
+| **`PlayerReady`** | `prepare_simulation` (`t=0`), `PreCombatRunner.finish`, `schedule_next_decision`, or self-retry (`+0.1s`) | Calls `player.rotation.evaluate(player, target, sim)` (evaluating Opener, Loop, and loop-only `weave` steps). If an ability acted, hands off to `schedule_next_decision`: the GCD end (`player.next_gcd`), earlier by the next step's lead time when that step casts an off-GCD ability; cast and channel ends hand off too, and a step with a `clip` policy wakes when its clip window opens (`Rotation.next_clip_wake`). If blocked, waits for the GCD end or retries in `+0.1s`. |
 | **`AbilityCast`** | Queued cast helper | Calls `Ability.cast(ability, source, target, sim)`. |
 | **`CastFinishEvent`** | `Ability.cast` (when `activation.type == "cast"` and `duration > 0`) | Verifies `caster.active_cast is self.ability`, clears casting state, executes all `entry_effect_ids`, dispatches `on_ability_post_activate`, and calls `schedule_next_decision()` (resuming `PreCombatRunner` or scheduling `PlayerReady`). |
-| **`ChannelTickEvent`** | `Ability._start_channel` and self-rescheduling | Verifies `source.active_channel is self.channel`, increments `current_tick`, decrements `remaining_ticks`, executes `on_tick` branches across all ability effects, and either schedules the next tick or finishes the channel (dispatching `on_channeling_ended`, calling `cleanup_channel_effects`, and calling `schedule_next_decision()`). |
+| **`ChannelEffectTick`** | `Ability._start_channel` (for each passive "during channel" effect with a tick interval) and self-rescheduling | One tick of the channel's own effect on the channel's clock: runs that effect's `on_tick` branches against the channel's target while the effect is on its holder and the channel is active. The channel itself does not tick. |
+| **`ChannelEndEvent`** | `Ability._start_channel` | The channel's time is up: runs a tick that is due now, then ends the channel through `abilities.py :: finish_channel` (dispatches `on_channeling_ended` with `is_successful: True`, removes the channel's passive effects, schedules the next decision). |
 | **`ProjectileImpactEvent`** | `handle_invoke_projectile` (`abilities.py`) | Fires when a distance-based or fixed-time projectile reaches the target, executing `on_travel_complete` branches on the parent `Effect`. |
 | **`DelayedBranchEvent`** | `Effect.schedule_timer_branches` (`on_timer_expired`) | Executes a delayed branch (e.g., secondary strikes or delayed detonations) at `current_time + delay`. |
 | **`DamageHit`** | `handle_damage_action` (`abilities.py`) | Calls `calculate_hit(source, target, action_with_ctx)`, dispatches `on_pre_damage_dealt` / `on_pre_damage_taken`, resolves `ApplyDamageLand`, breaks stealth if non-periodic, and dispatches `on_damage_dealt` / `on_damage_taken`. |
@@ -137,7 +140,7 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 | **`DotTick`** | `Entity.apply_effect` (when `tick_interval > 0`) and self-rescheduling | Verifies the effect instance hasn't expired or been overwritten, computes `current_tick` and `stack_multiplier`, executes `on_tick` branches on the `Effect`, decrements `ticks_remaining`, and either reschedules at `+tick_interval` or cleans up the expired DoT/HoT. |
 | **`EffectExpire`** | `Entity.apply_effect`, `handle_reset_timer`, `handle_modify_active_duration` | Verifies `entity.effects.get(effect_name) is self.instance_ref`, executes `on_pre_remove` branches once (`ActiveEffect.pre_remove_fired`), and removes the effect via `entity.cleanup_expired_effects()`. (Early removal via `remove_effect_firing_pre_remove` uses the same guard.) |
 | **`ChargeRestoreEvent`** | `Ability.apply_cooldown_locks` / `Ability.restore_charge` | Restores 1 ability charge when `ability.active_charge_event is self`, rescheduling itself if `charges < max_charges`. |
-| **`ResourceTick`** | `prepare_simulation` (`t=1.0s`) and self-rescheduling (`+1.0s`) | Computes `alacrity_mod = 1.0 + Alacrity`, ticks passive regeneration on `player.resource`, and schedules the next tick in `1.0s`. |
+| **`ResourceTick`** | `prepare_simulation` (random `t` in `[0, 1)` s) and self-rescheduling (`+1.0s`) | Computes `alacrity_mod = 1.0 + Alacrity`, ticks passive regeneration on `player.resource`, and schedules the next tick in `1.0s`. |
 | **`ResourceGainEvent`** | `handle_resource_gain_action` (with `delay > 0`) | Calls `player.resource.generate(amount)`. |
 
 ---
@@ -149,13 +152,13 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 When a rotation step invokes `ability.cast(caster, target, sim)`:
 
 1. **Pre-Checks (`can_cast`)**:
-   - Rejects if `caster.is_casting` is `True`.
+   - Rejects while a cast bar or channel is running (`active_cast` / `active_channel`), unless called with `allow_clip=True` (only a rotation step whose `clip` policy allows it passes this; see `engine_mechanics.md` section 5.3).
    - If `triggers_gcd` is `True`, verifies `sim.current_time >= caster.next_gcd`.
    - For multi-charge abilities (`max_charges`), checks `charges >= 1`; for standard abilities, checks `sim.current_time >= caster.cooldowns.get(name, 0.0)`.
    - Computes modified resource cost via `caster.calculate_resource_cost(name, energy_cost, apply=False)` and checks `caster.resource.can_afford(cost)`.
    - Evaluates top-level ability `conditions` via `validate_all()`.
 2. **Channel Clipping**:
-   - If `caster.is_channeling` is `True`, casting a new ability clips the active channel (`old_channel.is_finished = True`), dispatches `on_channeling_ended` with `is_successful: False`, then cleans up channel-bound effects (so the channel's own effect 1 still hears its interruption).
+   - Only with `allow_clip=True`: a running channel is ended through `finish_channel` (dispatches `on_channeling_ended` with `is_successful: False`, then removes channel-bound effects, so the channel's own effect 1 still hears its interruption); a running cast bar is cancelled (no cost, no effects, no refund). Without `allow_clip` the rotation never clips.
 3. **Resource Spend & Cooldown / GCD Locks**:
    - Deducts `final_spend` (consuming single-use cost-reduction buffs when `apply=True`).
    - Calls `apply_cooldown_locks(caster, sim)` to update `caster.next_gcd` (if `triggers_gcd`) and either lock `caster.cooldowns[name]` or consume a charge and schedule `ChargeRestoreEvent`.
@@ -163,9 +166,10 @@ When a rotation step invokes `ability.cast(caster, target, sim)`:
    - Dispatches `on_ability_activate` on `sim.triggers`.
    - Determines if the ability is aggressive (`tag.abl.utility.aggressive_action`, `is_basic_attack`, or has attack branches). Aggressive abilities break stealth, put the caster in combat (dispatching `on_enter_combat` on initial entry), and target the enemy `Dummy`; non-aggressive abilities default their initial target to `caster`.
 5. **Activation Routing**:
-   - **Channeled (`activation.type == "channel"`)**: Calls `_start_channel()`, creating an `ActiveChannel`, executing `entry_effect_ids` immediately for the initial impact, and scheduling the first `ChannelTickEvent`.
+   - **Channeled (`activation.type == "channel"`)**: Calls `_start_channel()`, creating an `ActiveChannel`, executing `entry_effect_ids` immediately for the initial impact, scheduling a `ChannelEffectTick` for each ticking channel effect and the `ChannelEndEvent`, then dispatches `on_ability_post_activate`.
    - **Cast-Time (`activation.type == "cast"` with `scaled_cast_time > 0`)**: Sets `caster.is_casting = True` and schedules `CastFinishEvent` at `current_time + scaled_cast_time`.
-   - **Instant**: Immediately executes all `entry_effect_ids` via `self.execute_effect()` and dispatches `on_ability_post_activate`.
+   - **Instant**: Dispatches `on_ability_post_activate` first, then executes all `entry_effect_ids` via `self.execute_effect()`.
+   - **Cast reduced to 0s** (a cast ability whose scaled cast time is 0): executes the entry effects first, then dispatches `on_ability_post_activate` (the cast-finish order).
 
 ### 5.2 `Effect.execute` and `Branch.execute`
 
@@ -220,11 +224,10 @@ When `Entity.apply_effect(sim, ability, effect_blueprint, caster)` is called:
 1. **Alacrity & Duration Scaling**:
    - Unless `effect_blueprint.eff_ignore_alacrity` is `True`, both `duration` and `tick_interval` are scaled by `caster.scale_time_modifier()` (after applying any `STAT_cbt_effect_duration` / `STAT_cbt_effect_tick` modifiers on the caster).
 2. **Refresh vs. New Application**:
-   - Effects are keyed in `entity.effects` by `effect_blueprint.name` (or `f"{ability.name}:{effect_blueprint.number}"` if unnamed).
+   - Effects are keyed in `entity.effects` by `"<ability fqn>:<effect number>"`, so same-named effects from different abilities coexist; lookups by display name still work (first active match).
    - **If already active and unexpired**:
-     - Increments `stacks = min(max_stacks, stacks + initial_stacks)`.
-     - Resets `expires_at = current_time + duration` and `ticks_remaining = total_ticks`, scheduling a new `EffectExpire` (any older `EffectExpire` events become no-ops or are refreshed).
-     - If no `DotTick` is currently pending in `sim.event_queue` for this instance, schedules one.
+     - A new instance replaces the old one. Stacks: a stackable effect (`max > 1` and `initial < max`) gains one stack, capped at max; otherwise it resets to `max(old stacks, initial)`.
+     - End time is the later of the old and the new one (a refresh never shortens an effect); a ticking effect keeps its first tick interval and restarts its tick phase. Full rules: `engine_mechanics.md` section 7.2.
    - **If newly applied**:
      - Extracts `Modifier` instances (`_effect_modifiers`) from `initializers` (`modify_stat`, `apply_conditional_stat_mod`, etc.) and untriggered/apply branches.
      - Extracts immunity tags (`grant_immunity`).
@@ -252,20 +255,15 @@ When `Entity.apply_effect(sim, ability, effect_blueprint, caster)` is called:
 
 ### Filtering & Rate-Limiting (`dispatch`)
 
-When `sim.triggers.dispatch(event_name, sim, context)` is called, each subscribed listener checks:
-1. **Actor Match**: Matches caster or target according to the trigger category, plus `from_actor` / `to_actor` checks.
-2. **Internal Cooldown (ICD)**: Checks `sim.current_time >= listener["next_allowed_time"]` (where `min_interval` is parsed from GOM `intervals["interval_61"]` + `229`, then scaled by the caster's Alacrity via `scale_time_total` / `scale_time_modifier`). Rotation conditions (`check_proc_cooldown_above`) can also query remaining trigger ICDs via `TriggerManager.get_remaining_icd(source_fqn, current_time, caster)`.
-3. **Weapon Mode / Periodic / Spell Type / Damage Type / Crit Filters**:
-   - `weapon_mode`: Ensures weapon-only procs only fire on direct Melee/Ranged hits (`is_weapon_attack`).
-   - `spell_types`: Filters by Weapon (`1`), Tech (`2`), or Force (`3`).
-   - `damage_types`: Filters by Kinetic (`1`), Energy (`2`), Elemental (`3`), or Internal (`4`).
-   - `results`: If `effResultCrit` (`32`) is required, verifies `context["is_crit"] == True`.
-4. **Tag & Ability Spec Filters**:
-   - If the trigger specifies `tags` or `ability_spec`, verifies that the triggering ability/hit matches (respecting `is_stem_matching_enabled()`).
-5. **Probability Roll & Execution**:
-   - Rolls `random.random() <= chance` (where `chance` defaults to `1.0`).
-   - Executes `branch.execute(sim, caster, target, context=merged_ctx, ability=ability)`.
-   - Only if the branch conditions passed (`ran == True`) and `effective_interval > 0` does the listener lock `next_allowed_time = sim.current_time + effective_interval` (unrounded).
+When `sim.triggers.dispatch(event_name, sim, context)` is called, each listener (a snapshot taken when the dispatch starts, in subscription order) passes these checks in order; full rules in [`engine_mechanics.md`](engine_mechanics.md) section 11.2:
+1. **Actor match**: caster or target according to the trigger category, plus `from_actor` / `to_actor`.
+2. **Excluded tags** (any match rejects), then **flags** (`is_successful`, `include_effect_refreshes`), then **required tags** (any match passes).
+3. **Crit result**: a trigger requiring `effResultCrit` needs `context["is_crit"]`.
+4. **Ability spec** (stem matching per `is_stem_matching_enabled()`), **damage type** (0 or 5 = any), **spell type** (1 = any) and **weapon mode** (1 = any; 2 melee weapon hits only; 3 ranged weapon hits only; periodic hits never match 2 or 3).
+5. **Else gate** (`run_if_none_ran` against branches of the same owner that already ran on this event), then the **same-activation rule** for `on_ability_post_activate`.
+6. **Rate limit (ICD)**: `(interval_61 + stat 229 mods) / (1 + total Alacrity)`, unrounded. Rotation conditions (`check_proc_cooldown_above`) read remaining ICDs through `TriggerManager.get_remaining_icd`.
+7. **Proc chance**: `proc_chance_percent + stat 228 mods x 100`, capped to [0, 100] (`effective_proc_chance`); at 100 no random number is drawn.
+8. **Run the branch** with the listener's caster and the owner as default target. The ICD is locked **before** the branch runs (its own damage cannot re-fire it) and released if the branch did not run.
 
 ---
 
@@ -275,9 +273,9 @@ All class primary resources inherit from `ResourcePool` and implement a unified 
 
 | Pool Class | Classes / Combat Styles | Range | Regeneration / Mechanics |
 | :--- | :--- | :--- | :--- |
-| **`StandardPool`** | Sorcerer / Sage (`Force`, max 500/600), Assassin / Shadow (`Force`, max 100) | `0` -> `max_value` | Flat base regeneration (`8.0/s` default) scaled by Alacrity and `STAT_cbt_force_regen_rate` modifiers. |
-| **`EnergyPool`** | Operative / Scoundrel, Sniper / Gunslinger (`Energy`, max 100) | `0` -> `100` | Tiered regeneration brackets: `>= 60` Energy = `5.0/s`; `20..59` Energy = `3.0/s`; `< 20` Energy = `2.0/s`, scaled by Alacrity and `STAT_cbt_energy_regen_rate`. |
-| **`HeatPool`** | Mercenary, Powertech (`Heat`, max 100) | `0` -> `100` *(inverted)* | Starts at `0` Heat. `spend()` **adds** Heat; `generate()` **vents** (subtracts) Heat. Tiered venting brackets: `< 40` Heat = `5.0/s`; `40..79` Heat = `3.0/s`; `>= 80` Heat = `2.0/s`. |
+| **`StandardPool`** | Sorcerer / Sage, Assassin / Shadow (`Force`, max 100 by default; stat 10 raises it) | starts full | Flat base regeneration (`8.0/s` default), with regen modifiers, times `(1 + Alacrity stat)`. |
+| **`EnergyPool`** | Operative / Scoundrel, Sniper / Gunslinger (`Energy`, max 100) | starts full | Tiered regeneration brackets: `>= 60` Energy = `5.0/s`; `20..59` Energy = `3.0/s`; `< 20` Energy = `2.0/s`, with regen modifiers, times `(1 + Alacrity stat)`. |
+| **`HeatPool`** | Mercenary / Commando, Powertech / Vanguard (`Heat`, max 100) | `0` -> `100` *(inverted)* | Starts at `0` Heat. `spend()` **adds** Heat; `generate()` **vents** (subtracts) Heat. Tiered venting brackets: `< 40` Heat = `5.0/s`; `40..79` Heat = `3.0/s`; `>= 80` Heat = `2.0/s`. |
 | **`BuilderPool`** | Marauder / Sentinel, Juggernaut / Guardian (`Rage` / `Focus`, max 12) | `0` -> `12` | Starts at `0`. No passive regeneration in combat (`base_regen = 0.0`); built and spent strictly by abilities and procs. |
 
 ---
@@ -286,4 +284,4 @@ All class primary resources inherit from `ResourcePool` and implement a unified 
 
 - **Single-Run Mode (`Tester.run_test`)**: Runs one fight on the main thread with `verbose=True`, printing a chronological combat log and calling `Metrics.print_metrics()` for overall DPS, execute-phase (`<30% HP`) DPS, and buff/debuff uptime tables.
 - **Native Monte Carlo Mode (`Tester.run_monte_carlo`)**: Uses `multiprocessing.Pool(processes=cpu_count())` to execute `iterations` silent worker fights in parallel, aggregating macro ability breakdowns, execute-phase breakdowns, and generating `figures/dps_distribution_histogram.png`.
-- **Browser WebAssembly Mode (`pyodide_bridge.py` + `web/worker.js`)**: Spawns `N` browser Web Workers (`navigator.hardwareConcurrency`), each running an isolated Pyodide Python runtime with `swtorsim_bundle.zip` and `game_data_bundle.zip` mounted in its virtual filesystem (`/app`), streaming batch results back to the browser UI with zero server dependency.
+- **Browser WebAssembly Mode (`pyodide_bridge.py` + `tools/web/sim_worker.js` / `tools/web/pyodide_client.js`)**: Spawns browser Web Workers (sized from `navigator.hardwareConcurrency`), each running an isolated Pyodide runtime that unpacks `swtorsim_assets.zip` (built by `tools/bundle_pyodide_assets.py :: build_asset_bundle`) into `/home/pyodide/SwtorSim`, streaming batch results back to the browser UI with no server. Release build and testing: [`pyodide_web_release.md`](pyodide_web_release.md).

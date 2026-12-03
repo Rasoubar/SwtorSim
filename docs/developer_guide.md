@@ -39,7 +39,7 @@ Before searching across multiple files, use this routing table (see [`ARCHITECTU
 | **Stat Modifier Normalization** | [`src/swtorsim/modifiers.py`](../src/swtorsim/modifiers.py) | `Modifier`, `normalize_stat_name`, `applies_to`, `_ability_stem` |
 | **Abilities, Effects & Actions** | [`src/swtorsim/abilities.py`](../src/swtorsim/abilities.py) | `AbilityBlueprint`, `Effect`, `Branch`, `Ability`, `execute_single_action`, `handle_*` |
 | **Runtime Buffs, DoTs, Channels** | [`src/swtorsim/effects.py`](../src/swtorsim/effects.py) | `ActiveEffect`, `ActiveDot`, `ActiveChannel` |
-| **Timeline Events** | [`src/swtorsim/events.py`](../src/swtorsim/events.py) | `PlayerReady`, `DamageHit`, `DotTick`, `ChannelTickEvent`, `CastFinishEvent`, `EffectExpire`, `ProjectileImpactEvent`, `DelayedBranchEvent` |
+| **Timeline Events** | [`src/swtorsim/events.py`](../src/swtorsim/events.py) | `PlayerReady`, `DamageHit`, `DotTick`, `ChannelEffectTick`, `ChannelEndEvent`, `CastFinishEvent`, `EffectExpire`, `ProjectileImpactEvent`, `DelayedBranchEvent` |
 | **Conditions & Requirements** | [`src/swtorsim/requirements.py`](../src/swtorsim/requirements.py) | `validate_all`, `CONDITION_REGISTRY`, `check_proc_cooldown_above`, `check_*` |
 | **Reactive Proc Event Bus** | [`src/swtorsim/triggers.py`](../src/swtorsim/triggers.py) | `TriggerManager`, `subscribe`, `get_remaining_icd`, `dispatch` |
 | **Primary Resource Pools** | [`src/swtorsim/resources.py`](../src/swtorsim/resources.py) | `ResourcePool`, `StandardPool`, `HeatPool`, `EnergyPool`, `BuilderPool` |

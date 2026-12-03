@@ -757,12 +757,6 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
     # Resolve canonical attack_type (1 Melee, 2 Ranged, 3 Force, 4 Tech) and spell_type (1 Weapon, 2 Tech, 3 Force)
     ability_fqn = getattr(ability, "fqn", "") or ""
     tags_str = " ".join(str(t).lower() for t in combined_tags)
-    is_tech = (
-        "tech_attack" in tags_str
-        or "tech_ability" in tags_str
-        or any(cls in ability_fqn.lower() for cls in (".agent.", ".smuggler.", ".bounty_hunter.", ".trooper."))
-        or (getattr(caster, "stats", {}).get("Tech Power", 0.0) > 0 and getattr(caster, "stats", {}).get("Force Power", 0.0) <= 0)
-    )
 
     if "hand" in action:
         action_data.setdefault("spell_type", 1)
@@ -779,12 +773,14 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
             )
             action_data["attack_type"] = 2 if is_ranged else 1
     else:
-        if is_tech:
+        # Spell damage: the game's effParam_SpellType decides, 2 = Tech, 3 = Force (the extractor writes
+        # it on every spell damage action, with attack_type 4 / 3 to match).
+        if action.get("spell_type") == 2 or action.get("attack_type") == 4:
             action_data["attack_type"] = 4
-            action_data.setdefault("spell_type", 2)
+            action_data["spell_type"] = 2
         else:
             action_data["attack_type"] = 3
-            action_data.setdefault("spell_type", 3)
+            action_data["spell_type"] = 3
 
     stack_mult = (context or {}).get("stack_multiplier", 1)
 

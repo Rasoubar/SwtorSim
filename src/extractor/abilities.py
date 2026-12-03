@@ -1284,10 +1284,13 @@ def _decode_action(
         return decoded
 
     if action_name == "effAction_SpellDamage":
+        # effParam_SpellType (cbtSpellTypeEnum): 2 = Tech, 3 = Force (1 = weapon, never on SpellDamage).
+        # Every SpellDamage action carries it (live 1002/1002, PTS 823/823); 3 is only a fallback.
+        spell_type = _int_param(int_params, "effParam_SpellType") or 3
         decoded = {
             "action_type": "damage",
-            "attack_type": 3,
-            "spell_type": 3,
+            "attack_type": 4 if spell_type == 2 else 3,  # 4 = Tech, 3 = Force
+            "spell_type": spell_type,
             "damage_type": _int_param(int_params, "effParam_DamageType"),
             "coeff": _float_param(float_params, "effParam_Coefficient"),
             "amp": _float_param(float_params, "effParam_AmountModifierPercent"),

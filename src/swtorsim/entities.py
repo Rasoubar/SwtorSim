@@ -884,7 +884,10 @@ class Player(Entity):
         adjusted_base = max(0.0, (base_recharge * pct_mod) + flat_mod)
         if ignore_alacrity:
             return round(adjusted_base, 2)
-        cdr = self.stats.get("Alacrity", 0.0)
+        # Total Alacrity: the Alacrity stat plus the instant-reduction bonus (stat 274), as for cooldowns.
+        # Live log 2026-12-02: Volt Rush (10 s, 3 charges) at 7.62% Alacrity under Polarity Shift (+0.20 on 274)
+        # came back within 8.04 s; the stat alone gives 9.3 s, the total 7.9 s.
+        cdr = self.stats.get("Alacrity", 0.0) + self.instant_reduction_bonus()
         recharge = adjusted_base / (1.0 + cdr)
         scaled_recharge = math.ceil(recharge * 10) / 10
         return round(scaled_recharge, 2)

@@ -1,5 +1,7 @@
 # SwtorSim Architectural Routing Map
 
+This file maps files and functions. For how the engine behaves and why (each game rule tagged **[log]**, **[data]** or **[choice]**), read [`docs/engine_mechanics.md`](docs/engine_mechanics.md); it is the current behavior reference and wins over `docs/architecture.md` and `docs/combat_math.md` where they disagree.
+
 ## 1. Module Directory & Responsibility Map (`src/swtorsim/`, `src/extractor/`, `tools/`)
 
 | Module | Responsibility | Primary Classes & Functions |
@@ -7,7 +9,7 @@
 | `swtorsim/engine.py` | Event heap & simulation clock (fight duration counts from first damage; pre-combat excluded) | `Simulation :: schedule_relative, schedule_absolute, run_timed, run_until, _stop_time, time_origin, relative_time, log, flush_log`; `sim_log` (all verbose console lines; fight-relative times) |
 | `swtorsim/setup.py` | Loadout wiring, passive init, proc registry & tactical swaps | `prepare_simulation, build_proc_registry, schedule_periodic, swap_tactical, prepare_tactical_swaps, validate_tactical_for_class, validate_pre_combat_rules` |
 | `swtorsim/entities.py` | Actors, stats, timers, immunities | `Entity :: apply_effect, cleanup_expired_effects, has_immunity`; `Player :: recalculate_stats, calculate_gcd, calculate_cast_time, calculate_channel_duration, channel_speed_bonus, stat_cap, calculate_cooldown, calculate_resource_cost, calculate_resource_regen, calculate_effect_duration, calculate_effect_tick, break_stealth, proc_registry`; `Dummy :: recalculate_stats, hp_ratio` |
-| `swtorsim/class_buffs.py` | Universal class buffs & hidden permanent bonus (+1% acc/crit chance/crit mult) | `apply_class_buffs, load_class_buff_effects, HIDDEN_BONUSES` |
+| `swtorsim/class_buffs.py` | Universal class buffs & hidden permanent bonus (+1% acc/crit chance/crit mult) | `apply_class_buffs, clear_class_buff_cache, CLASS_BUFF_SOURCES, HIDDEN_BONUSES` |
 | `swtorsim/abilities.py` | Cast lifecycle, targeting, actions | `Ability :: can_cast, cast, _start_channel, apply_cooldown_locks, schedule_recharge`; `Effect :: execute, execute_triggered_branches`; `Branch :: execute` (opens a `HitGroup` when a damage action is followed by more actions in the branch); `execute_single_action, handle_*, remove_effect_firing_pre_remove`; channels: `channel_tick_interval, finish_channel, cleanup_channel_effects` |
 | `swtorsim/effects.py` | Buff, DoT, and channel state | `ActiveEffect :: from_effect, from_effect_node, _resolve_branch_modifiers (per-stack-level gates: modifier_gates), get_effective_modifiers (held at current stacks), modify_stacks, set_stacks`; `ActiveChannel, ActiveDot` |
 | `swtorsim/events.py` | Queued event resolution & pre-combat sequencing | `AbilityCast, CastFinishEvent, ChannelEffectTick, ChannelEndEvent, ProjectileImpactEvent, DamageHit, HitGroup, ApplyDamageLand, DotTick, EffectExpire, ResourceTick, PlayerReady, PreCombatEvent :: resolve`; `PreCombatRunner :: run, request, finish, _pull_gate_open`; `schedule_next_decision, is_pre_combat_active, PullConditionsNotMetError`; `IncomingAttack` (attacks on the player every `incoming_attack_interval`), `incoming_attack_result` (TEMPORARY avoid / shield chances, see TODO) |
@@ -49,7 +51,7 @@
 | `swtorsim/debug/debug_bridge.py` + `debug/debug_slices.py` | Debugger in the browser build: `DEBUG_*` actions (single-run ones on one worker; measuring as slice + aggregate pairs run on the page's worker pool, results equal the serial ones) | `debug_bridge.dispatch`; `trials_slice, measure_aggregate, sweep_plan, forced_slice, sweep_aggregate, damage_slice, damage_aggregate` |
 | `tools/web/pyodide_client.js` | Multi-core Web Worker pool & fetch interceptor (also the debugger routes `/api/configs, trace, state, change, measure, sweep, damage`; measuring is split over the pool by `debugMeasure, debugSweep, debugDamage`) | `executeBatchMultiCore, cancelActiveSimulation, ensureAllWorkersReady, setTargetPoolSize, updateCoreSelectorUI, updateBackendBadge` |
 | `tools/web/sim_worker.js` | Dedicated Pyodide 0.27.2 Web Worker runner | Web Worker bootstrapping, virtual MEMFS unpack, progress dispatch |
-| `tools/bundle_pyodide_assets.py` | Asset bundler for browser distribution | `build_bundle` (compresses engine & blueprints into `dist/swtorsim_assets.zip`) |
+| `tools/bundle_pyodide_assets.py` | Asset bundler for browser distribution | `build_asset_bundle` (compresses engine & blueprints into `dist/swtorsim_assets.zip`) |
 | `tools/build_web_release.py` | One-command static web release compiler | Bundles assets, copies worker scripts, injects client bridge into `dist/`; writes `debugger.html` and refuses to build when the debugger's generated engine copies are stale; `build_web_release(dist_dir)` builds into another folder | `build_web_release, write_debugger_page, check_debug_engine_is_current` |
 
 ## 2. End-to-End Execution Lifecycle (Call Flow)
@@ -95,4 +97,4 @@
 | Updating catalog coverage (tool MISSING from repo) | `tools/catalog_game_data.py :: IMPLEMENTED_ACTIONS, IMPLEMENTED_CONDITIONS, IMPLEMENTED_STATS, IMPLEMENTED_TRIGGERS` |
 | Debugging pre-combat order / tactical swaps | `events.py :: PreCombatRunner.run, schedule_next_decision` & `setup.py :: swap_tactical` |
 | Debugging in-browser WASM simulation / worker slices | `tools/web/pyodide_client.js :: executeBatchMultiCore` & `src/swtorsim/pyodide_bridge.py :: dispatch` |
-| Updating Pyodide runtime assets or web release build | `tools/bundle_pyodide_assets.py :: build_bundle` & `tools/build_web_release.py` |
+| Updating Pyodide runtime assets or web release build | `tools/bundle_pyodide_assets.py :: build_asset_bundle` & `tools/build_web_release.py` |

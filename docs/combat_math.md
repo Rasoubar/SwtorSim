@@ -1,5 +1,7 @@
 # SwtorSim Combat Math Reference
 
+> **Status.** Parts of this file predate later changes. The code is authoritative (the formulas are frozen, `AGENTS.md` rule 1), and [`engine_mechanics.md`](engine_mechanics.md) section 10 holds the current summary with its evidence. Sections 2.1, 3, 4, 5.2 and 7 were brought in line on 2026-12-02; line-number links into the code may be out of date.
+
 This document details the exact mathematical formulas implemented across [`combat_math.py`](../src/swtorsim/combat_math.py), [`combat_curves.py`](../src/swtorsim/combat_curves.py), [`entities.py`](../src/swtorsim/entities.py), and [`class_buffs.py`](../src/swtorsim/class_buffs.py).
 
 ---
@@ -23,19 +25,10 @@ $$\text{Base Damage} \xrightarrow{\text{Mitigation}} \text{Post-Mitigation} \xri
 
 ### 2.1 Class Buffs & Companion Bonuses (`src/swtorsim/class_buffs.py`)
 
-When a `Player` entity is initialized, [`build_permanent_buffs_for_player()`](../src/swtorsim/class_buffs.py#L140-L152) attaches two permanent baseline effects before any talent or gear passives are evaluated:
+During setup, [`apply_class_buffs()`](../src/swtorsim/class_buffs.py) gives every player, whatever their class:
 
-1. **Class Buffs**:
-   - **Mark of Power** (Inquisitor / Consular): `+5%` Mastery (`STAT_att_mastery`, `is_percent=True`)
-   - **Force Valor** (Warrior / Knight): `+5%` Melee, Ranged, Force, and Tech Bonus Damage (`STAT_cbt_melee_damage_bonus`, `STAT_cbt_ranged_damage_bonus`, `STAT_cbt_force_damage_bonus`, `STAT_cbt_tech_damage_bonus`, `is_percent=True`)
-   - **Coordination** (Agent / Smuggler): `+5%` Critical Chance across all channels
-   - **Unnatural Might** (Bounty Hunter / Trooper): `+5%` Endurance (`STAT_att_endurance`, `is_percent=True`)
-2. **Hidden Companion Bonuses** (+1% each):
-   - `+1%` Accuracy (`STAT_cbtAccuracy`)
-   - `+1%` Critical Chance (`STAT_cbt_melee_crit`, `ranged_crit`, `force_crit`, `tech_crit`)
-   - `+1%` Critical Multiplier / Surge (`STAT_cbt_melee_crit_damage_bonus`, `ranged`, `force`, `tech`)
-   - `+1%` Alacrity (`STAT_rtg_alacrity`, `is_percent=True`)
-   - `+1%` Endurance (`STAT_att_endurance`, `is_percent=True`)
+1. **The four class buffs**: Unnatural Might, Mark of Power, Coordination and Hunter's Boon, built from their extracted `*_passive` blueprints (`CLASS_BUFF_SOURCES`), so their stat values come from the game data. Legacy unlocks are assumed; a buff the player already has (or its mirror from the other faction) is skipped.
+2. **A hidden permanent bonus**: `+1%` Accuracy, `+1%` Critical Chance and `+1%` Critical Multiplier (`HIDDEN_BONUSES`). There is no hidden Alacrity or Endurance bonus.
 
 ### 2.2 Diminishing Returns Equation (`src/swtorsim/combat_curves.py`)
 
@@ -81,10 +74,10 @@ In [`Player.recalculate_stats()`](../src/swtorsim/entities.py#L220-L335):
 
 $$T_{\text{scaled}} = \frac{T_{\text{base}}}{1 + \text{Alacrity}}$$
 
-- **Global Cooldown (GCD)** ([`round_gcd_time`](../src/swtorsim/entities.py#L343-L348)):
-  SWTOR snaps the scaled GCD down to the nearest tenth of a second (`0.1s` step) with a floating-point epsilon of `1e-9`:
-  $$\text{GCD} = \frac{\lfloor (T_{\text{scaled}} + 10^{-9}) \times 10 \rfloor}{10}$$
-  For a standard `1.5s` base GCD:
+- **Global Cooldown (GCD)** ([`Player.calculate_gcd`](../src/swtorsim/entities.py)):
+  `(base x (1 + %mods) + flat mods) / (1 + Alacrity + instant-reduction bonus)` (stat 66 mods, stat 274 bonus), **rounded up** to the next tenth of a second:
+  $$\text{GCD} = \frac{\lceil \mathrm{round}(T_{\text{scaled}} \times 10,\ 6) \rceil}{10}$$
+  A cast turned instant can get a second division by `(1 + cast-speed bonus 256)`; see `engine_mechanics.md` section 6.4. For a standard `1.5s` base GCD:
   - `7.1429%` Alacrity reaches the **`1.4s` GCD** tier (`1.5 / 1.071429 = 1.400s`).
   - `15.3846%` Alacrity reaches the **`1.3s` GCD** tier (`1.5 / 1.153846 = 1.300s`).
 - **Ability Cooldowns, Cast Times, Channel Durations, and DoT Intervals**:
@@ -96,11 +89,11 @@ $$T_{\text{scaled}} = \frac{T_{\text{base}}}{1 + \text{Alacrity}}$$
 
 Before a `"damage"` action creates a `DamageHit` event, [`accuracy_roll(caster, target, attack_type, is_offhand)`](../src/swtorsim/combat_math.py#L747-L760) determines whether the strike lands:
 
-$$\text{HitChance} = \text{Accuracy}_{\text{caster}} - \text{Defense}_{\text{target}} - \begin{cases} 0.20 & \text{if } \texttt{is\_offhand} \\ 0.00 & \text{otherwise} \end{cases}$$
+$$\text{HitChance} = \text{Accuracy}_{\text{caster}} - \text{Defense}_{\text{target}}$$
 
 - Operations Training Dummies have `defense_chance = 0.10` (`10%`).
 - Therefore, **`1.10` (`110%`) Accuracy** guarantees `100%` hit rate on main-hand and Force/Tech attacks (`1.10 - 0.10 = 1.00`).
-- Dual-wield off-hand weapon attacks incur a `-20%` (`0.20`) accuracy penalty (`0.80` base off-hand accuracy; `0.80` hit chance at `110%` sheet accuracy against the dummy's `0.10` defense).
+- Dual-wield off-hand weapon attacks use a base accuracy of `0.77` instead of `1.0` (`Off Accuracy` in `Player.recalculate_stats`), plus stat `126` (dual-wield accuracy).
 
 ---
 
@@ -124,8 +117,9 @@ $$\text{WeaponRoll}_{\text{MH}} = \mathcal{U}(\text{WepMin}_{\text{MH}}, \text{W
 $$\text{Base}_{\text{MH}} = \text{WeaponRoll}_{\text{MH}} \times (1 + \text{AMP}) + \text{SHP} \times \text{StandardDamage} + \text{Coefficient} \times \text{BonusDamage}_{\text{M/R}}$$
 
 - **Dual-Wield Off-Hand Hit (`use_offhand = True`)**:
-  In SWTOR, off-hand weapon hits deal `30%` (`OFFHAND_DAMAGE_PENALTY = 0.30`) of the combined weapon + bonus damage scaling:
-  $$\text{Base}_{\text{OH}} = \left(\text{WeaponRoll}_{\text{OH}} \times (1 + \text{AMP}) + \text{SHP}_{\text{OH}} \times \text{StandardDamage} + \text{Coeff}_{\text{OH}} \times \text{BonusDamage}_{\text{M/R}}\right) \times 0.30$$
+  Only the off-hand **weapon damage** is scaled, by `0.25 + stat 127` (Dual Wield Mastery); bonus damage and standard health are not:
+  $$\text{WeaponRoll}_{\text{OH}} = \mathcal{U}(\text{WepMin}_{\text{OH}}, \text{WepMax}_{\text{OH}}) \times (0.25 + \text{stat}_{127}) \times (1 + \Delta\text{WepDmg}_{\%})$$
+  $$\text{Base}_{\text{OH}} = \text{WeaponRoll}_{\text{OH}} \times (1 + \text{AMP}) + \text{SHP} \times \text{StandardDamage} + \text{Coefficient} \times \text{BonusDamage}_{\text{M/R}}$$
 - **Flurry / Multi-Strike Splitting (`hit_split`)**:
   When a single GOM damage action represents a multi-hit flurry (`flurry_M` tag) or a dual-wield strike split across main-hand and off-hand (`handle_damage_action`), `hit_split` divides the per-strike damage proportionally (and `scales_with_stack_charge` multiplies by `stack_multiplier`).
 
@@ -155,14 +149,16 @@ SWTOR groups damage-increasing buffs and target vulnerability debuffs into **6 d
 
 $$\text{TotalMultiplier} = \prod_{k \in \text{Buckets}} \left(1 + \sum_{i \in k} m_i\right)$$
 
-| # | Bucket Constant | Key Name | Additive Members (Caster Buffs & Target Debuffs) |
-| :--- | :--- | :--- | :--- |
-| **1** | `BUCKET_NORMAL` | `"normal_percentage"` | General damage dealt (`STAT_cbt_damage_done_modifier_percentage`, `79`, `78`), target general/AoE damage taken (`46`, `STAT_cbt_damage_received_modifier_percentage`, *Overwhelmed*), and target channel vulnerabilities (`386` *Vulnerable*, `388` *Susceptible*, `384` *Beat Down*, `382` *Marked*, `463`, `456`, `458`, `459`). |
-| **2** | `BUCKET_EXECUTE` | `"sub_30"` | Low-health execute modifiers (`STAT_cbt_damage_done_if_target_health_low_modifier_percentage`, `220`) active when `target.hp_ratio <= 0.30`. |
-| **3** | `BUCKET_CHANNEL` | `"channel_scaling"` | Caster attack-channel scaling (`stat_cbt_damage_dealt_scale_channel_melee` / `ranged` / `force` / `tech`, `408`, `409`, `410`, `411`, `369`, `371`, `373`, `375`) and caster periodic damage dealt (`stat_cbt_damage_dealt_scale_periodic_modifier_percentage`, `412`) when `mod.targets` is empty. |
-| **4** | `BUCKET_DAMAGE_TYPE` | `"damage_type_scaling"` | Caster damage-type scaling (`stat_cbt_damage_dealt_scale_type_kinetic` / `energy` / `elemental` / `internal`, `404`–`407`, `377`–`380`) and target damage-type vulnerabilities (`390`–`396`, `455`, `457`, *Assailable* `+7%` Elemental/Internal). |
-| **5** | `BUCKET_TAG` | `"tag_scaling"` | Ability-specific and tag-targeted damage modifiers (`stat_cbt_damage_dealt_scale_tag_modifier_percentage`, `381`, `389`, `397`, `399`, `403`, and `412` when scoped to specific `mod.targets`). |
-| **6** | `BUCKET_TARGET_STATE` | `"target_state"` | Conditional target-state damage amplifiers (`368` bleeding, `372` burning, `374` poisoned, `383` shocked, `385` vulnerable, `387` stunned/incapacitated). |
+| # | Bucket Constant | Members (GOM stat IDs, from `_CASTER_DAMAGE_DISPATCH` / `_TARGET_DAMAGE_DISPATCH`) |
+| :--- | :--- | :--- |
+| **1** | `BUCKET_1` | Caster `79` (damage done %), `395` / `397` (energy / kinetic dealt), `407` / `409` (melee / Force channel dealt), `449`, `450`, `451`; target `370` / `376` (elemental / internal taken, *Assailable*), `382` / `384` / `386` / `388` (ranged / melee / Force / Tech taken: *Marked*, *Beat Down*, *Vulnerable*, *Susceptible*), `456`, `458`, `459`, `463`. |
+| **2** | `BUCKET_2` | Target `46` (damage received %, e.g. *Overwhelmed* on AoE). |
+| **3** | `BUCKET_3` | Caster `220` (target at or below 30% HP). |
+| **4** | `BUCKET_4` | Caster `389` (target has an `accuracy_reduced` effect, *Torment*). |
+| **5** | `BUCKET_5` | Caster `221` (target bleeding). |
+| **6** | `BUCKET_6` | Caster `250` (target burning / on fire). |
+
+Each assignment comes from an empirical test in [`modifier_bucketing_log.md`](modifier_bucketing_log.md). Stat `78` (flat damage done) is a verified no-op. Any other damage stat listed in the dispatch tables without a verified bucket stops the run with a fatal error when it matches a hit, instead of guessing.
 
 ---
 

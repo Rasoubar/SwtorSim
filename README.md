@@ -30,6 +30,7 @@ Unlike spreadsheet calculators or hardcoded rotation scripts, SwtorSim extracts 
 | Guide | Description |
 | :--- | :--- |
 | **[User Guide](docs/user_guide.md)** | Installing, running simulations (Web GUI & CLI), configuring `run_config.json`, character builds, skill-tree choices, and using the Rotation Builder. |
+| **[Engine Mechanics](docs/engine_mechanics.md)** | The game rules the engine assumes, in the order it applies them, each tagged with its evidence (combat log, game data, or engine choice). The current behavior reference. |
 | **[Architecture Guide](docs/architecture.md)** | Deep dive into the discrete-event loop, entity hydration, ability/effect/branch execution, active effect stacking, proc triggers, and resource pools. |
 | **[Combat Math Reference](docs/combat_math.md)** | Complete mathematical formulas for bonus damage, diminishing returns, accuracy, base damage, armor mitigation, the 6 multiplicative damage buckets, and critical hits. |
 | **[Extractor & JSON Schemas](docs/extractor_and_schemas.md)** | How the `.tor` MYP / GOM binary extractor works, plus annotated schemas for discipline, ability, talent, gear, relic, and combat curve JSON files. |
