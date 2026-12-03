@@ -169,6 +169,56 @@ class PreCastCombatClockTests(unittest.TestCase):
         self.assertIn("Thrash", sim.tracker.breakdown)
         self.assertEqual(hp_before - target.hp, sim.tracker.total_damage)
 
+    def test_precast_aimed_at_self_never_damages_the_player(self):
+        """A damaging pre-combat step with "target": "self" lands nothing on the player: neither its hit nor, after
+        the pull, the ticks of the DoT it put on the player (Crushed). All counted damage is on the dummy."""
+        rotation = [{"type": "fixed", "ability_id": "thrash"}]
+        sim, player, target = prepare_simulation(
+            rotation,
+            self.inputs.stats_config,
+            self.inputs.loadout_blueprints,
+            self.base_config.dummy_hp,
+            self.inputs.debuff_module,
+            verbose=False,
+            precast={"ability": "eradicate", "target": "self"},
+        )
+        erad = player.ability_db["eradicate"]
+        aimed_at = []
+        orig_cast = erad.cast
+
+        def _record(caster, tgt, s, *a, **k):
+            aimed_at.append(tgt)
+            return orig_cast(caster, tgt, s, *a, **k)
+
+        erad.cast = _record
+        dummy_hp = target.hp
+
+        sim.run_timed(duration=3.0, target=target)
+        self.assertEqual(aimed_at, [player], "The pre-combat step must actually be cast at the player")
+        self.assertFalse([n for n in sim.tracker.breakdown if "Eradicate" in n])
+        self.assertIn("Thrash", sim.tracker.breakdown)
+        self.assertEqual(dummy_hp - target.hp, sim.tracker.total_damage, "All counted damage is on the dummy")
+
+    def test_delayed_branch_of_last_pre_combat_step_lands_nothing_after_the_pull(self):
+        """Lacerate as the last step: its 0.25 s timer branch fires after the rotation took over and is still dropped."""
+        rotation = [{"type": "fixed", "ability_id": "thrash"}]
+        sim, player, target = prepare_simulation(
+            rotation,
+            self.inputs.stats_config,
+            self.inputs.loadout_blueprints,
+            self.base_config.dummy_hp,
+            self.inputs.debuff_module,
+            verbose=False,
+            pre_combat=["lacerate"],
+        )
+        self.assertIn("lacerate", player.ability_db)
+        dummy_hp = target.hp
+        sim.run_timed(duration=3.0, target=target)
+        self.assertFalse([n for n in sim.tracker.breakdown if "Lacerate" in n])
+        self.assertIn("Thrash", sim.tracker.breakdown)
+        self.assertEqual(dummy_hp - target.hp, sim.tracker.total_damage)
+        self.assertEqual(getattr(player, "_pre_combat_origin_depth", 0), 0)
+
     def test_pre_combat_buff_staging_and_stealth_break(self):
         """Verifies pre-combat buff sequence (stealth + recklessness) executes and breaks on 1st damage."""
         rotation = [{"type": "fixed", "ability_id": "thrash"}]
