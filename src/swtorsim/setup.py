@@ -10,7 +10,7 @@ from src.swtorsim.abilities import Ability
 from src.swtorsim.entities import Player, Dummy
 from src.swtorsim.events import ResourceTick, PlayerReady, PreCombatRunner, DEFAULT_PRE_COMBAT_MAX_WAIT
 from src.swtorsim.combat_curves import player_standard_health
-from src.swtorsim.config_load import expand_force_tech_power
+from src.swtorsim.config_load import called_ability_fqns, expand_force_tech_power
 from src.swtorsim.rotation import Rotation
 from src.swtorsim.class_buffs import apply_class_buffs
 from src.swtorsim.resources import resource_type_for_class
@@ -380,7 +380,13 @@ def prepare_simulation(
         _register_passive_blueprint(player, bp, sim) for bp in passive_blueprints.values()
     ]
 
+    # A passive another loaded ability calls (execute_ability / programmatic hook, e.g. Explosive Ventilation's
+    # High Velocity Supercharged Gas, The Life Warden's lockout) runs its entry effects only when called: it stays
+    # registered (Pass 1) so the call finds it, but nothing of it is applied at load.
+    called = called_ability_fqns(loadout_blueprints)
     for passive_abl in instantiated_passives:
+        if passive_abl.fqn in called:
+            continue
         for entry_id in passive_abl.entry_effect_ids:
             passive_abl.execute_effect(entry_id, player, player, sim)
 

@@ -188,6 +188,20 @@ def _referenced_ability_fqns(node: Any) -> List[str]:
     return found
 
 
+def called_ability_fqns(blueprints: Dict[str, AbilityBlueprint]) -> set[str]:
+    """FQNs that a blueprint in ``blueprints`` triggers by name (same scan as ``_referenced_ability_fqns``).
+
+    Such an ability runs its entry effects when it is called, so ``setup.py :: prepare_simulation`` does not run a
+    called passive's entry effects at load (e.g. Explosive Ventilation's High Velocity Supercharged Gas).
+    """
+    called: set[str] = set()
+    for bp in (blueprints or {}).values():
+        for eff in (getattr(bp, "effects", None) or {}).values():
+            for branch in getattr(eff, "branches", None) or ():
+                called.update(_referenced_ability_fqns(getattr(branch, "actions", None) or []))
+    return called
+
+
 def load_complete_loadout(
     selected_fqns: List[str],
     parsed_dir: str | None = None,
