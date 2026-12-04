@@ -316,9 +316,11 @@ class TriggerManager:
                 "owner_effect_key": sub["effect_key"],
                 "owner_entity": sub["target"],
                 "effect_tags": set(context.get("effect_tags") or ()) | set(sub.get("effect_tags") or ()),
+                "proc_caller_tags": sub["effect_tags"],
                 "is_proc": True,
                 "trigger_name": event_name,
             }
+            branch_ctx.pop("called_effect_tags", None)
             # The branch belongs to the owner's effect, so its stacks (not whatever the event context inherited)
             # drive stack scaling: scales_with_stack_charge damage multiplies by them, if_stack_charge reads them.
             owner = sub["target"]

@@ -14,6 +14,7 @@ from src.swtorsim.combat_curves import (
     derived_stat,
 )
 from src.swtorsim.combat_math import calc_dr
+from src.swtorsim.settings import get_default_combat_distance
 from src.swtorsim.modifiers import LIMIT_MAX
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
 
@@ -117,7 +118,7 @@ class Entity:
         if getattr(eff, "modifiers", None) and hasattr(self, "recalculate_stats"):
             self.recalculate_stats()
 
-    def apply_effect(self, sim, ability, effect, caster=None): #can be improved on the refresh
+    def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None): #can be improved on the refresh
         """Applies or refreshes an extracted ActiveEffect, calculates expiration, and triggers stat updates if needed."""
         current_time = sim.current_time if sim is not None else 0.0
         raw_duration = float(getattr(effect, "duration", 0.0) or 0.0)
@@ -263,8 +264,19 @@ class Entity:
 
         owner_id = f"{id(self)}:{effect_key}"
         effect_instance.owner_id = owner_id
-        # Activation this (re)application happened in; see TriggerManager.dispatch (on_ability_post_activate).
-        effect_instance.applied_activation = getattr(sim, "current_activation", None) if sim is not None else None
+        is_same_effect_refresh = (
+            existing is not None
+            and not getattr(existing, "is_expired", False)
+            and getattr(existing, "fqn", None) == effect_instance.fqn
+            and getattr(existing, "number", None) == effect_instance.number
+        )
+        # Activation this effect was applied in; see TriggerManager.dispatch (on_ability_post_activate).
+        # A same-effect refresh keeps existing.applied_activation so an already-active buff still hears
+        # this activation's post-activate (in-game: Pyrotech SHF-before-FD at 4 stacks bumps FD 4->5 and consumes it).
+        if is_same_effect_refresh:
+            effect_instance.applied_activation = getattr(existing, "applied_activation", None)
+        else:
+            effect_instance.applied_activation = getattr(sim, "current_activation", None) if sim is not None else None
         self.effects[effect_key] = effect_instance
         if _effect_charge_mods(effect_instance):
             reconcile_charge_caps(self)
@@ -299,40 +311,34 @@ class Entity:
                         is_passive=is_passive,
                     )
             if hasattr(sim, "triggers") and ability is not None:
-                # Only a refresh of this very effect carries its running trigger ICDs over; a new application
-                # (nothing active under this key) subscribes with fresh ones.
-                is_refresh = existing is not None and not getattr(existing, "is_expired", False)
-                icd_saved = sim.triggers.icd_snapshot(owner_id) if is_refresh else None
-                sim.triggers.unsubscribe(owner_id)
                 effect_tags = (
                     effect.get("tags", ())
                     if isinstance(effect, dict)
                     else getattr(effect, "tags", ())
                 )
-                for branch in getattr(effect, "branches", ()) or ():
-                    sim.triggers.subscribe(
-                        owner_id,
-                        ability,
-                        branch,
-                        caster or self,
-                        self,
-                        effect_key=effect_key,
-                        effect_tags=effect_tags,
-                    )
-                if icd_saved:
-                    sim.triggers.icd_restore(owner_id, icd_saved)
+                # Refreshing an already-active instance of the same effect keeps its existing trigger
+                # subscriptions in place, preserving both original application order and running trigger ICDs.
+                # A fresh application (or replacement of a different effect) subscribes at the back.
+                if not is_same_effect_refresh:
+                    sim.triggers.unsubscribe(owner_id)
+                    for branch in getattr(effect, "branches", ()) or ():
+                        sim.triggers.subscribe(
+                            owner_id,
+                            ability,
+                            branch,
+                            caster or self,
+                            self,
+                            effect_key=effect_key,
+                            effect_tags=effect_tags,
+                        )
+                dispatch_tags = frozenset(effect_tags) | frozenset(extra_dispatch_tags or ())
                 eff_ctx = {
                     "caster": caster or self,
                     "target": self,
-                    "tags": frozenset(effect_tags),
-                    "effect_tags": frozenset(effect_tags),
+                    "tags": dispatch_tags,
+                    "effect_tags": dispatch_tags,
                     "ability_spec": getattr(ability, "fqn", None),
-                    "include_effect_refreshes": (
-                        existing is not None
-                        and not getattr(existing, "is_expired", False)
-                        and getattr(existing, "fqn", None) == effect_instance.fqn
-                        and getattr(existing, "number", None) == effect_instance.number
-                    ),
+                    "include_effect_refreshes": is_same_effect_refresh,
                 }
                 sim.triggers.dispatch("on_effect_applied", sim, eff_ctx)
                 sim.triggers.dispatch("on_effect_received", sim, eff_ctx)
@@ -455,7 +461,7 @@ class Player(Entity):
         self.is_droid = False
         self.is_stealthed = False
         self.is_mounted = False
-        self.combat_distance = 30.0
+        self.combat_distance = get_default_combat_distance()  # run config combat_distance (load_run_config)
         self.is_behind_target = True
         self.is_player = True
         self.in_combat = False
@@ -1266,7 +1272,7 @@ class Dummy(Entity):
         self.is_droid = False
         self.is_stealthed = False
         self.is_mounted = False
-        self.combat_distance = 30.0
+        self.combat_distance = get_default_combat_distance()  # run config combat_distance (load_run_config)
         self.immune_by_resolve = True
         # Effects carrying any of these tags are rejected (Effect.execute -> is_immune_to_effect).
         self._base_immunities = set(DUMMY_IMMUNITY_TAGS)

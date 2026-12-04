@@ -199,6 +199,47 @@ class StackRefreshResetTests(unittest.TestCase):
         self.assertIsNotNone(applied)
         self.assertAlmostEqual(applied.expires_at, 6.0, places=3)
 
+    def test_same_effect_refresh_preserves_trigger_subscription_order(self):
+        # Refreshing an active effect must keep its listeners in their original application position
+        # rather than unsubscribing and appending them behind newer effects.
+        sim = Simulation(verbose=False, seed=1)
+        player = Player("powertech")
+
+        def _make_buff(fqn: str) -> Ability:
+            bp = AbilityBlueprint.from_dict({
+                "fqn": fqn,
+                "name": fqn.split(".")[-1],
+                "type": "active",
+                "effects": [{
+                    "number": 1,
+                    "entry": True,
+                    "name": fqn.split(".")[-1],
+                    "duration": 30.0,
+                    "stack_charge": {"initial": 1, "max": 5, "nr_occurances": 1},
+                    "branches": [{
+                        "index": 1,
+                        "triggers": [{"trigger": "on_ability_post_activate"}],
+                        "actions": [],
+                    }],
+                }],
+            })
+            return Ability(bp)
+
+        first = _make_buff("abl.test.first_buff")
+        second = _make_buff("abl.test.second_buff")
+
+        first.execute_effect(1, player, player, sim)
+        second.execute_effect(1, player, player, sim)
+
+        # Refreshing `first` after `second` is applied must not move `first` behind `second`.
+        first.execute_effect(1, player, player, sim)
+
+        owners = [sub["owner_id"] for sub in sim.triggers._listeners.get("on_ability_post_activate", [])]
+        self.assertEqual(
+            owners,
+            [f"{id(player)}:abl.test.first_buff:1", f"{id(player)}:abl.test.second_buff:1"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

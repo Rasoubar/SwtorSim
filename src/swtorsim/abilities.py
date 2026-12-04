@@ -261,6 +261,8 @@ class Effect:
     ):
         """Executes branches matching trigger_name (and optionally untriggered branches)."""
         branch_context = dict(context) if context else {}
+        branch_context.pop("proc_caller_tags", None)
+        branch_context.pop("called_effect_tags", None)
         existing_tags = set(branch_context.get("effect_tags") or ())
         branch_context["effect_tags"] = existing_tags | set(self.tags or ())
         branch_context["effect"] = self
@@ -337,6 +339,8 @@ class Effect:
         if sim is None:
             return
         branch_context = dict(context) if context else {}
+        branch_context.pop("proc_caller_tags", None)
+        branch_context.pop("called_effect_tags", None)
         existing_tags = set(branch_context.get("effect_tags") or ())
         branch_context["effect_tags"] = existing_tags | set(self.tags or ())
         branch_context["effect"] = self
@@ -422,7 +426,10 @@ class Effect:
             existing = effect_target.effects.get(canonical_id)
             was_refreshed = existing is not None and not getattr(existing, "is_expired", False)
             old_stacks = getattr(existing, "stacks", 0) if was_refreshed else 0
-            effect_key, effect_instance, duration = effect_target.apply_effect(sim, ability, self, caster)
+            called_tags = frozenset((context or {}).get("called_effect_tags") or ())
+            effect_key, effect_instance, duration = effect_target.apply_effect(
+                sim, ability, self, caster, extra_dispatch_tags=called_tags
+            )
             if caster is not None and getattr(caster, "active_channel", None) is not None:
                 active_chan = caster.active_channel
                 if getattr(active_chan, "ability", None) is ability or getattr(ability, "fqn", None) == getattr(getattr(active_chan, "ability", None), "fqn", None):
@@ -467,11 +474,12 @@ class Effect:
         # the same way, so listeners keyed on its tags hear it: Tactical Advantage / Upper Hand gain a stack when an
         # instant `ta_granter` / `uh_granter` effect (Corrosive Return, Fatality, Lethal Strike, ...) is received.
         if sim is not None and ability is not None and effect_target is not None and hasattr(sim, "triggers"):
+            dispatch_tags = frozenset(self.tags) | frozenset((context or {}).get("called_effect_tags") or ())
             eff_ctx = {
                 "caster": caster or effect_target,
                 "target": effect_target,
-                "tags": frozenset(self.tags),
-                "effect_tags": frozenset(self.tags),
+                "tags": dispatch_tags,
+                "effect_tags": dispatch_tags,
                 "ability_spec": getattr(ability, "fqn", None),
                 "include_effect_refreshes": False,
             }
@@ -697,7 +705,16 @@ def execute_single_action(sim, caster, target, action, source_name, ability=None
         if ability and "effect" in action:
             to_act = str(action.get("to_actor", "")).lower()
             call_target = caster if to_act in ("caster", "self", "2") else target
-            ability.execute_effect(action["effect"], caster, call_target, sim, context=context)
+            call_ctx = context
+            if context and ("proc_caller_tags" in context or "called_effect_tags" in context):
+                call_ctx = {
+                    k: v for k, v in context.items()
+                    if k not in ("proc_caller_tags", "called_effect_tags")
+                }
+                caller_tags = context.get("proc_caller_tags")
+                if caller_tags:
+                    call_ctx["called_effect_tags"] = frozenset(caller_tags)
+            ability.execute_effect(action["effect"], caster, call_target, sim, context=call_ctx)
     elif action_type in NOOP_ACTION_TYPES:
         pass
     else:
