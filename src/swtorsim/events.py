@@ -1033,7 +1033,7 @@ class CastFinishEvent(Event):
             for entry_id in self.entry_effect_ids:
                 self.ability.execute_effect(entry_id, self.caster, self.target, sim)
 
-            if sim is not None and hasattr(sim, "triggers"):
+            if sim is not None and hasattr(sim, "triggers") and getattr(self.ability, "fires_cast_events", True):
                 sim.triggers.dispatch(
                     "on_ability_post_activate",
                     sim,

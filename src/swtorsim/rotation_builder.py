@@ -17,7 +17,7 @@ if str(SWTORSIM_ROOT) not in sys.path:
     sys.path.insert(0, str(SWTORSIM_ROOT))
 
 from src.swtorsim.cli import index_disciplines
-from src.swtorsim.config_load import fqn_to_relative_path, load_json_file
+from src.swtorsim.config_load import engine_made_ability_docs, fqn_to_relative_path, load_json_file
 from src.swtorsim.run_config import (
     BUILDS_DIR,
     DISCIPLINES_DIR,
@@ -344,6 +344,15 @@ def discover_loadout_catalog(
                         sub_spec = ints.get("param2")
                         if isinstance(sub_spec, str) and sub_spec and sub_spec not in seen_fqns:
                             queue.append(sub_spec)
+
+    # Engine-made abilities (Leave Cover), from the same definitions the simulator loads.
+    initial_fqns = list(initial_fqns)
+    for fqn, doc in engine_made_ability_docs(all_fqns).items():
+        if fqn not in seen_fqns:
+            seen_fqns.add(fqn)
+            all_fqns.append(fqn)
+            initial_fqns.append(fqn)
+            loaded_docs[fqn] = doc
 
     abilities_list: list[dict[str, Any]] = []
     caster_buffs_map: dict[str, dict[str, Any]] = {}

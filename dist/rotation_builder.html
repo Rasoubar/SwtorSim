@@ -1321,7 +1321,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1796309907"></script>
+  <script src="pyodide_client.js?v=1796421350"></script>
 </head>
 <body>
 
@@ -4586,6 +4586,7 @@ function renderRightPanel() {
           <span><strong>Casts:</strong> ${dryRunResult.casts.length}</span>
           <span><strong>Total Damage:</strong> ${dryRunResult.total_damage.toLocaleString()}</span>
           <span><strong>Simulated DPS:</strong> ${dryRunResult.dps.toLocaleString()}</span>
+          ${dryRunResult.build_path ? `<span title="${dryRunResult.build_source ? "Build and weapon damage from " + escapeHtml(dryRunResult.build_source) : "No run config for this discipline: first build file, no weapon damage"}"><strong>Build:</strong> ${escapeHtml(dryRunResult.build_path)}${dryRunResult.build_source ? "" : " (no matching run config)"}</span>` : ""}
           ${dryRunResult.pre_combat_duration ? `<span><strong>Pre-pull:</strong> ${dryRunResult.pre_combat_duration.toFixed(2)}s</span>` : ""}
           ${(dryRunResult.tactical_swaps || []).length ? `<span><strong>Tactical at pull:</strong> ${escapeHtml(tacticalDisplayName(dryRunResult.final_tactical))}</span>` : ""}
           ${dryRunResult.pull_gate_wait !== null && dryRunResult.pull_gate_wait !== undefined ? `<span><strong>Pull gate held:</strong> ${dryRunResult.pull_gate_wait.toFixed(2)}s</span>` : ""}
@@ -5201,6 +5202,7 @@ async function runDryRunSimulation() {
       body: JSON.stringify({
         env: currentEnvironment,
         spec_path: currentLoadout.spec_path,
+        run_config_path: document.getElementById("runConfigSelect").value || "",
         choices: currentLoadout.choices,
         tactical_fqn: document.getElementById("tacticalSelect").value || "",
         legendary_fqns: getSelectedLegendaries(),

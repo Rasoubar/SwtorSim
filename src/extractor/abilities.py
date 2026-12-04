@@ -1493,8 +1493,18 @@ def _effect_raw_action_names(effect_record: NodeRecord) -> set[str]:
 
 
 def _should_drop_effect_entirely(effect_record: NodeRecord) -> bool:
+    """True for an effect whose actions are all dropped types and that has no duration.
+
+    An effect with a duration is kept (minus its dropped actions): it still sits on its target for that
+    long, so `has_effect` checks on its ability or tags can see it (Rabid Projection's 15 s marker,
+    Effect 2, whose only action is PlayAppearance). Snares and roots kept this way still never land on
+    the dummy, which is immune to their tags.
+    """
     action_names = _effect_raw_action_names(effect_record)
-    return bool(action_names) and action_names <= DROPPED_ACTION_TYPES
+    if not action_names or not action_names <= DROPPED_ACTION_TYPES:
+        return False
+    duration, _tick_interval = _effect_timing(effect_record)
+    return not duration
 
 
 def _call_effect_targets(effects: list[dict[str, Any]]) -> set[int]:

@@ -202,6 +202,72 @@ def called_ability_fqns(blueprints: Dict[str, AbilityBlueprint]) -> set[str]:
     return called
 
 
+# Engine-made abilities: not in the game data, added to a loadout by the engine. Each is written in the same shape as
+# a parsed ability file and runs through the normal ability path.
+#
+# Leave Cover [choice]: the game has no leave-cover ability. In the combat log, leaving cover is an
+# ``Event: LeaveCover`` with no AbilityActivate (the player moves or presses a key), and nothing in the data removes the
+# caster's own Crouch / Cover effect. This ability removes those effects (tag.abl.buff.cover) through ``dispel``, so
+# their own on_pre_remove branches run the data's ``leave_cover`` action and cover dispels. It is off the GCD, has no
+# cooldown, needs ``is_in_cover``, and does not fire the ability-cast events (no game ability is used).
+LEAVE_COVER_FQN = "swtorsim.state.leave_cover"
+_COVER_ABILITY_FQNS = frozenset({"abl.state.take_cover", "abl.state.take_portable_cover"})
+
+
+def leave_cover_doc() -> dict:
+    """Parsed-ability-shaped definition of the engine-made Leave Cover ability."""
+    return {
+        "fqn": LEAVE_COVER_FQN,
+        "name": "Leave Cover",
+        "icon": "takecover.png",
+        "type": "active",
+        "cooldown": 0.0,
+        "energy_cost": None,
+        "triggers_gcd": False,
+        "base_gcd": 0.0,
+        "activation": {"type": "instant", "duration": 0.0},
+        "target_rule": "self",
+        "tags": [],
+        "fires_cast_events": False,
+        "conditions": {
+            "list": [{"id": "leave_cover_in_cover", "type": "is_in_cover", "negated": False, "actor": "caster"}],
+            "logic": {"condition": "leave_cover_in_cover"},
+        },
+        "effects": [
+            {
+                "number": 1,
+                "entry": True,
+                "is_hidden": True,
+                "slot_type": "conSlotEffectOther",
+                "name": "Leave Cover",
+                "branches": [
+                    {
+                        "index": 2,
+                        "actions": [
+                            {
+                                "action_type": "dispel",
+                                "tags": ["tag.abl.buff.cover"],
+                                "floats": {"amount_max": 0.0, "amount_min": 0.0},
+                                "ints": {"ability_spec": 0},
+                            }
+                        ],
+                        "triggers": [{"trigger": "on_apply"}],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def engine_made_ability_docs(loadout_fqns) -> Dict[str, dict]:
+    """Engine-made ability definitions (FQN -> parsed-ability dict) that a loadout with these FQNs gets."""
+    fqns = set(loadout_fqns)
+    docs: Dict[str, dict] = {}
+    if fqns & _COVER_ABILITY_FQNS:
+        docs[LEAVE_COVER_FQN] = leave_cover_doc()
+    return docs
+
+
 def load_complete_loadout(
     selected_fqns: List[str],
     parsed_dir: str | None = None,
@@ -242,6 +308,8 @@ def load_complete_loadout(
 
     ordered = {k: v for k, v in blueprints.items() if k not in selected}
     ordered.update({k: v for k, v in blueprints.items() if k in selected})
+    for fqn, doc in engine_made_ability_docs(blueprints).items():
+        ordered.setdefault(fqn, AbilityBlueprint.from_dict(doc))
     print(f"[OK] Loaded {len(ordered)} total blueprints into unified loadout database.")
     return ordered
 

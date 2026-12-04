@@ -527,6 +527,9 @@ class AbilityBlueprint:
     file_path: Optional[Path] = None
     target_rule: Optional[str] = None  # extracted ablTargetRule ("attackable", "friendly", "self", ...); None in older data
     max_range: Optional[float] = None
+    # False only for engine-made abilities that are not abilities in the game (Leave Cover): their cast does not
+    # dispatch on_ability_activate / on_ability_post_activate.
+    fires_cast_events: bool = True
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any], file_path: Optional[Path] = None) -> "AbilityBlueprint":
@@ -579,6 +582,7 @@ class AbilityBlueprint:
             file_path=file_path,
             target_rule=data.get("target_rule"),
             max_range=float(data["max_range"]) if data.get("max_range") is not None else None,
+            fires_cast_events=data.get("fires_cast_events") is not False,
         )
 
     @classmethod
@@ -1520,6 +1524,7 @@ class Ability:
         self.energy_cost = blueprint.energy_cost
         self.triggers_gcd = blueprint.triggers_gcd #this is stupid and you should be ashamed
         self.abl_ignore_alacrity = getattr(blueprint, "abl_ignore_alacrity", False)
+        self.fires_cast_events = getattr(blueprint, "fires_cast_events", True)
         self.activation = getattr(blueprint, "activation", None)
         self.tags = frozenset(blueprint.tags or [])
         self.conditions = {}
@@ -1830,7 +1835,7 @@ class Ability:
 
         self.apply_cooldown_locks(caster, sim, converted_cast_time=converted_cast_time)
 
-        if sim is not None and hasattr(sim, "triggers"):
+        if sim is not None and hasattr(sim, "triggers") and self.fires_cast_events:
             sim.triggers.dispatch(
                 "on_ability_activate",
                 sim,
@@ -1865,7 +1870,7 @@ class Ability:
             sim.current_activation = activation
 
         def dispatch_post_activate():
-            if sim is not None and hasattr(sim, "triggers"):
+            if sim is not None and hasattr(sim, "triggers") and self.fires_cast_events:
                 sim.triggers.dispatch(
                     "on_ability_post_activate",
                     sim,

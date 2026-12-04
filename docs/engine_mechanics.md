@@ -104,7 +104,7 @@ These GOM conditions are dropped and treated as always true: `IfCalledByEffect`,
 
 ### 3.4 Actions removed or reshaped by the extractor
 
-- Dropped entirely: `PlayAppearance`, `ModifyThreat`, `Immobilize`, `ModifyMovementSpeed`. An effect made only of these is dropped.
+- Dropped entirely: `PlayAppearance`, `ModifyThreat`, `Immobilize`, `ModifyMovementSpeed`. An effect made only of these is dropped unless it has a duration; then it is kept with its tags, duration and stacking but without those actions, because it still sits on its target and `has_effect` checks on its ability or tags see it **[data] [log]** (Rabid Projection's 15 s Effect 2, whose only action is `PlayAppearance`, is checked by Raging Burst, Obliterate, Furious Strike and Force Crush; the PTS Fury parse shows it lasting 15 s from Berserk). Kept snares and roots never land on the dummy (section 1 immunity); kept speed buffs land on the player and change nothing the sim models.
 - `WeaponDamage` becomes a `damage` action with `hand` and `attack_type` read from the equipment slots: slot 5 = melee main hand, 3 = melee off hand, 2 = ranged main hand, 4 = ranged off hand **[data]**. Flurry blow counts are kept.
 - `SpellDamage` becomes a `damage` action with the GOM damage type (1 kinetic, 2 energy, 3 elemental, 4 internal).
 - `ModifyStat` amounts that scale with item rating (relics, adrenals) are resolved at extraction time with the standard rating of the chosen item rating (extractor defaults: Live 344, PTS 380) **[log]** (relic surge values matched the in-game tooltip and PTS parse).
@@ -128,7 +128,7 @@ A self-aimed ability can still damage the enemy through its own AoE target overr
 
 `prepare_simulation` builds a fight in this order. The order matters because later steps read state the earlier ones created.
 
-1. **Split the loadout.** Active abilities (not `tal.*`) become castable `Ability` objects. Everything else (passives, talents, tactical, legendary implants, relics) is a passive blueprint. Abilities that another loaded ability triggers by name (`execute_ability`, the programmatic `custom` hook) are loaded too; they are indexed first so the selected ability wins a name clash.
+1. **Split the loadout.** Active abilities (not `tal.*`) become castable `Ability` objects. Everything else (passives, talents, tactical, legendary implants, relics) is a passive blueprint. Abilities that another loaded ability triggers by name (`execute_ability`, the programmatic `custom` hook) are loaded too; they are indexed first so the selected ability wins a name clash. A loadout with Take Cover or Crouch also gets the engine-made Leave Cover ability (section 15) **[choice]**.
 2. **Player base stats** from the build (a shared `Force-Tech Power` key fills both Force Power and Tech Power; one attack only ever reads one of them). Standard health comes from the level curve. Stats are recalculated.
 3. **The dummy**, with its permanent debuffs.
 4. **Seed the random stream.**
@@ -206,7 +206,7 @@ While a cast bar or a channel is running, no ability can be cast, on-GCD or off-
 3. Work out the activation: instant, cast bar (scaled cast time > 0), or channel.
 4. **Pay the cost now** for instant abilities and channels. **Timed casts pay at the end of the cast bar** (section 6.5).
 5. **Lock timers:** set the GCD (on-GCD abilities) and either start the cooldown or spend a charge. Off-GCD abilities leave the GCD untouched.
-6. Dispatch **`on_ability_activate`** on the event bus.
+6. Dispatch **`on_ability_activate`** on the event bus (not for the engine-made Leave Cover, which also skips `on_ability_post_activate`; section 15).
 7. Set the player's current target.
 8. If the ability is **aggressive**: break stealth; enter combat if not already (dispatching `on_enter_combat`).
 9. Start an **activation token** (section 11.5).
@@ -709,6 +709,7 @@ Recalculated whenever an effect with modifiers is applied or removed. Only modif
 
 - **Entering combat:** the first aggressive cast (or an `enter_combat` action) sets the player in combat and dispatches `on_enter_combat`. The dummy is always in combat.
 - **Stealth** breaks on an aggressive cast and on every non-periodic hit the player lands. Breaking it removes stealth-tagged effects (except combat-stealth windows such as Force Camouflage / Cloaking Screen) through the normal removal path, so their `on_pre_remove` runs (Stealth's 6 s cooldown, scaled by Alacrity) **[data]**.
+- **Cover and Leave Cover.** Take Cover and Crouch put the player in cover (`take_cover` / `take_portable_cover`). Only removing their Cover / Crouch effect takes the player out: its `on_pre_remove` runs `leave_cover`, dispels the cover-dependent effects (Spotter stacks, Energy / Vital Regulators, cover bonuses) and, with the talents, grants Calculated Pursuit / Hot Pursuit **[data]**. In the data that effect is removed only by enemy effects (`tag.abl.debuff.break_cover` is always applied to the target hit), by moving off the spot (`is_area_restricted`, not modeled) and by some damage / weapon-swap events that never occur on the dummy, so a Sniper or Gunslinger used to stay in cover all fight and Snap Shot procced once. In game the player leaves cover by moving or with a key: the log shows `Event: LeaveCover` with no ability activation **[log]**. Every loadout with `abl.state.take_cover` or `abl.state.take_portable_cover` therefore gets an engine-made **Leave Cover** ability (`leave_cover` in a rotation; `config_load.py :: leave_cover_doc`) **[choice: the game has no such ability; without it cover-based procs such as Snap Shot cannot repeat]**. It is instant, off the GCD, with no cooldown or cost, needs `is_in_cover`, and `dispel`s the caster's `tag.abl.buff.cover` effects through the normal removal path, so everything that follows comes from the data (`on_effect_dispelled` fires too; nothing in the data listens for it on cover). It dispatches neither `on_ability_activate` nor `on_ability_post_activate`, because no game ability is used (this keeps L.I.L Buddy's any-ability proc from rolling on it), and it does not count as movement (no `on_move`) **[choice]**. PTS Marksmanship parse (Pretzel Man): 18 leave-cover / Crouch cycles in combat, 19 of 32 Snipes instant through Snap Shot **[log]**; a scratch live rotation with `leave_cover`, `crouch` before a Snipe gives 18 cycles and 19 of 37 Snipes.
 - **Immunity:** an entity is immune to an effect when any of the effect's tags is in its immunities (from active effects' granted immunities plus permanent ones). Immune effects are not applied at all.
 - **Death:** at 0 HP the dummy is marked dead once and `on_pre_death`, `on_death`, `on_kill` fire; the run then ends. Delayed branches and projectiles aimed at a dead target do nothing.
 
@@ -739,7 +740,7 @@ An optional opener phase from the rotation file, run on the simulation clock bef
 | `gcd_stall` | 0 | fraction of GCDs lengthened by 0.1 s |
 | `environment` | live | Live (level 80) or PTS (level 85) data and curves |
 
-Other fixed assumptions: no movement or range checks (all range conditions are dropped as true), no cover except through actions, the player is never stunned or interrupted, the dummy never dodges beyond its flat 10%, and console "MISSED" lines are printed for misses.
+Other fixed assumptions: no movement or range checks (all range conditions are dropped as true), no cover except through actions and the engine-made Leave Cover (section 15), the player is never stunned or interrupted, the dummy never dodges beyond its flat 10%, and console "MISSED" lines are printed for misses.
 
 ---
 
