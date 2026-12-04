@@ -647,6 +647,36 @@ class SimulationIntegrationTests(unittest.TestCase):
         )
         self.assertNotIn(eff_key, target.effects)
 
+    def test_12d_reset_timer_runs_on_refresh_branches(self):
+        """reset_timer is a refresh: Bleeding (Shatter)'s on_refresh tick branch deals an instant tick, and its
+        Bloodmaster on_refresh branches renew the buff without stacking the tracker (Vengeance parse: 2 instant
+        Shatter ticks per Hemophilic Slash Ravage). Test 12b covers a reset whose on_refresh damage branch is gated off."""
+        from src.swtorsim.config_load import load_complete_loadout
+        from src.swtorsim.abilities import handle_reset_timer
+
+        shatter = "abl.sith_warrior.skill.vengeance.shatter"
+        loadout = load_complete_loadout([shatter, "tal.sith_warrior.skill.vengeance.bloodmaster"])
+        stats_config = {"class_name": "juggernaut", "level": 80, "stats": {}}
+        sim, player, target = prepare_simulation([], stats_config, loadout, 1000000, {}, verbose=False)
+        player.resource.current_value = player.resource.max_value
+        player.ability_db[shatter].cast(player, target, sim)
+        sim.run_timed(duration=7.0, target=target)
+
+        eff_key = f"{shatter}:2"
+        before = sim.tracker.breakdown["Bleeding (Shatter)"]["hit_count"]
+        for stat in ("Main Accuracy", "Melee Accuracy", "Force Accuracy", "Tech Accuracy"):
+            player.stats[stat] = 1.10  # set after the cast: the Bloodmaster buff recalculates stats
+        handle_reset_timer(
+            sim, player, target, {}, context={"owner_entity": target, "owner_effect_key": eff_key}
+        )
+
+        self.assertEqual(sim.tracker.breakdown["Bleeding (Shatter)"]["hit_count"], before + 1)
+        buff = player.effects[f"{shatter}:4"]
+        tracker = player.effects[f"{shatter}:5"]
+        self.assertAlmostEqual(buff.expires_at, sim.current_time + 12.1, places=6)
+        self.assertAlmostEqual(tracker.expires_at, sim.current_time + 12.1, places=6)
+        self.assertEqual(tracker.stacks, 1)
+
     def test_24_energy_tanks_max_energy_scaling(self):
         """Verifies tal.agent.energy_tanks increases Sniper max energy from 100 to 110."""
         from src.swtorsim.config_load import load_complete_loadout

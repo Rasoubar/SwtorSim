@@ -17,7 +17,7 @@
   - `data/diminishing_returns/dr_config.json` points to the missing `data/run_config/hatred_14gcd_pts.json`.
   - `BasicMali.json` (Hatred) lists `assassinate` in two pools; the Hatred loadout has no such id (Assassinate+ is `execution`). Setup now warns.
   - Cooldowns are keyed by display name; the game shares cooldowns through `ablCooldownTimerSpecs` (raw field, not extracted): all on-use DPS relics, all adrenals, Take Cover variants, base / discipline pairs.
-  - Log checks: `on_timer_expired` delay vs Alacrity and percentage cooldown cuts on the base cooldown (section 18 #5 / #6); `reset_current_recharge` (only the Sorcerer / Sage set bonus `dmg_burst_02`) is not read.
+  - Log checks: percentage cooldown cuts on the base cooldown (section 18 #5); `reset_current_recharge` (only the Sorcerer / Sage set bonus `dmg_burst_02`) is not read.
 ## 2. Current Architectural State
 - **Dual-Mode Engine**: Standalone zero-install WebAssembly release (`dist/`) running via Pyodide 0.27.2 and multi-threaded Web Worker pool, alongside full-speed native desktop CPython 3.13 (`python run_sim.py`, `python -m swtorsim.web_gui`).
 - **Parallelism**: In-browser dynamic hardware concurrency with interactive core selector (`1` to `32` cores, `localStorage` persistence) and batch warm-up gating (`ensureAllWorkersReady`).

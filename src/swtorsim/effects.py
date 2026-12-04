@@ -388,6 +388,7 @@ class ActiveEffect:
     initial_stacks: int = 1
     scales_with_stacks: bool = False
     is_by_tag: bool = False
+    slot_type: Optional[str] = None
 
     @property
     def charges(self) -> int:
@@ -421,6 +422,9 @@ class ActiveEffect:
     caster_ref: Any = field(default=None, repr=False, compare=False)
     # on_pre_remove runs once per instance, whichever path removes the effect (expiry, remove_effect, dispel, 0 stacks)
     pre_remove_fired: bool = field(default=False, repr=False, compare=False)
+    # on_timer_expired branches armed by the application that made this instance (caster, ability, context,
+    # pre_combat); run once when the instance itself runs out (events.py :: run_timer_expired_branches).
+    timer_expired: Optional[Dict[str, Any]] = field(default=None, repr=False, compare=False)
 
     def time_remaining(self, current_time: float) -> float:
         """Returns remaining duration in seconds, or ``inf`` if permanent."""
@@ -574,6 +578,7 @@ class ActiveEffect:
             initial_stacks=initial_stacks,
             scales_with_stacks=scales_with_stacks,
             is_by_tag=bool(stack_charge.get("is_by_tag", False)),
+            slot_type=effect_node.get("slot_type"),
             modifiers=parsed_modifiers,
             modifier_gates=modifier_gates,
             branches=serialized_branches,
@@ -675,6 +680,7 @@ class ActiveEffect:
             initial_stacks=initial_stacks,
             scales_with_stacks=scales_with_stacks,
             is_by_tag=bool(stack_charge.get("is_by_tag", False)),
+            slot_type=getattr(effect, "slot_type", None),
             modifiers=parsed_modifiers,
             modifier_gates=modifier_gates,
             branches=serialized_branches,

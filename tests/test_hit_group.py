@@ -76,10 +76,10 @@ class HitGroupTests(unittest.TestCase):
         sim, _ = _run([Branch(index=3, actions=[MAIN, OFF])], [True, True])
 
         hits = [i for i, e in enumerate(sim.log) if e.startswith("hit:")]
-        first_post = min(i for i, e in enumerate(sim.log) if e == "on_damage_dealt")
+        first_post = min(i for i, e in enumerate(sim.log) if e == "on_damage_taken")
         self.assertEqual(len(hits), 2)
         self.assertLess(max(hits), first_post)
-        self.assertEqual(_post(sim), ["on_damage_dealt", "on_damage_taken"] * 2)
+        self.assertEqual(_post(sim), ["on_damage_taken", "on_damage_dealt"] * 2)
 
     def test_separate_branches_keep_resolving_one_after_the_other(self):
         sim, _ = _run(
@@ -92,7 +92,7 @@ class HitGroupTests(unittest.TestCase):
     def test_single_damage_branch_dispatches_immediately(self):
         sim, _ = _run([Branch(index=2, actions=[MAIN])], [True])
 
-        self.assertEqual(sim.log[-2:], ["on_damage_dealt", "on_damage_taken"])
+        self.assertEqual(sim.log[-2:], ["on_damage_taken", "on_damage_dealt"])
         self.assertEqual(sim.log[0], "hit:main")
 
     def test_main_miss_off_hand_still_gets_the_buff_and_consumes_it(self):
@@ -106,7 +106,7 @@ class HitGroupTests(unittest.TestCase):
 
         self.assertEqual(sim.damages, [200.0])
         self.assertFalse(sim.buff)
-        self.assertEqual(_post(sim), ["on_damage_dealt", "on_damage_taken"])
+        self.assertEqual(_post(sim), ["on_damage_taken", "on_damage_dealt"])
 
     def test_both_miss_dispatches_nothing_and_keeps_the_buff(self):
         sim, results = _run([Branch(index=3, actions=[MAIN, OFF])], [False, False])
@@ -136,7 +136,7 @@ class HitGroupTests(unittest.TestCase):
             sim.scheduled[1].resolve(sim)
 
         self.assertEqual(sim.damages, [200.0, 200.0])
-        self.assertEqual(_post(sim), ["on_damage_dealt", "on_damage_taken"] * 2)
+        self.assertEqual(_post(sim), ["on_damage_taken", "on_damage_dealt"] * 2)
 
     def test_branch_returns_the_same_result_as_before(self):
         _, results = _run([Branch(index=3, actions=[MAIN, OFF])], [True, True])
@@ -149,12 +149,12 @@ class HitGroupTests(unittest.TestCase):
             _run([Branch(index=3, actions=[MAIN, OFF])], [True, RuntimeError("boom")], sim=sim)
 
         self.assertIsNone(sim.hit_group)
-        self.assertEqual(_post(sim), ["on_damage_dealt", "on_damage_taken"])  # the landed hit still fires
+        self.assertEqual(_post(sim), ["on_damage_taken", "on_damage_dealt"])  # the landed hit still fires
 
         sim.log.clear()
         sim.buff = True
         _run([Branch(index=2, actions=[MAIN])], [True], sim=sim)
-        self.assertEqual(sim.log[-2:], ["on_damage_dealt", "on_damage_taken"])
+        self.assertEqual(sim.log[-2:], ["on_damage_taken", "on_damage_dealt"])
         self.assertIsNone(sim.hit_group)
 
     def test_branches_run_from_a_flush_open_their_own_group(self):
@@ -203,6 +203,91 @@ class HitGroupTests(unittest.TestCase):
             )
 
         self.assertEqual(ran, (True, True))
+
+    def test_on_damage_taken_sees_buff_removed_by_on_damage_dealt(self):
+        for actions in ([MAIN], [MAIN, OFF]):
+            sim = _Sim()
+            seen_buff_in_taken = []
+            original = sim._dispatch
+
+            def dispatch(event, s, ctx, _orig=original, _seen=seen_buff_in_taken, _sim=sim):
+                if event == "on_damage_taken":
+                    _seen.append(_sim.buff)
+                _orig(event, s, ctx)
+
+            sim.triggers = SimpleNamespace(dispatch=dispatch)
+            _run([Branch(index=3, actions=actions)], [True] * len(actions), sim=sim)
+
+            self.assertTrue(seen_buff_in_taken[0])
+            self.assertFalse(sim.buff)
+
+    def test_pts_lightning_shock_removes_crushed_before_lightning_torrent_is_stripped(self):
+        """PTS Lightning: Shock with Lightning Torrent up must remove Crushed (Crushing Darkness)
+        on on_damage_taken before Lightning Torrent is removed on on_damage_dealt, leaving zero
+        Crushed ticks before Shock_6 re-applies Crushing Darkness ~1s later."""
+        from src.swtorsim.config_load import load_complete_loadout
+        from src.swtorsim.settings import get_data_environment, set_data_environment
+        from src.swtorsim.setup import prepare_simulation
+
+        prev_env = get_data_environment()
+        set_data_environment("pts")
+        try:
+            fqns = [
+                "abl.sith_inquisitor.crushing_darkness",
+                "abl.sith_inquisitor.skill.lightning.force_lightning",
+                "abl.sith_inquisitor.shock",
+                "tal.sith_inquisitor.skill.lightning.convulsing_currents",
+                "abl.sith_inquisitor.skill.lightning.lightning_effusion",
+            ]
+            blueprints = load_complete_loadout(fqns)
+            rot = {
+                "steps": [
+                    {"type": "fixed", "ability_id": "abl.sith_inquisitor.crushing_darkness"},
+                    {"type": "fixed", "ability_id": "abl.sith_inquisitor.skill.lightning.force_lightning"},
+                    {"type": "fixed", "ability_id": "abl.sith_inquisitor.shock"},
+                ],
+                "loop_anchor": 99,
+            }
+            stats = {
+                "level": 85,
+                "class": "Sorcerer",
+                "spec": "Lightning",
+                "Mastery": 24000,
+                "Power": 14000,
+                "Critical": 4500,
+                "Alacrity": 3200,
+                "Accuracy": 3000,
+                "Main_hand_min": 3000,
+                "Main_hand_max": 4500,
+                "Force_power": 12000,
+            }
+            sim, _player, _target = prepare_simulation(rot, stats, blueprints, 10_000_000, {}, seed=42)
+            sim.verbose = False
+            hits = []
+            orig_log = sim.tracker.log_damage
+
+            def record_damage(ability_name, *args, **kwargs):
+                hits.append((sim.relative_time(sim.current_time), ability_name))
+                return orig_log(ability_name, *args, **kwargs)
+
+            sim.tracker.log_damage = record_damage
+            sim.run_until(9.0)
+        finally:
+            set_data_environment(prev_env)
+
+        shock_times = [t for t, name in hits if name == "Shock"]
+        self.assertEqual(len(shock_times), 1)
+        t_shock = shock_times[0]
+        # Shock_6 re-applies Crushing Darkness ~1.0s after Shock (at t_shock + 1.0s).
+        cd_direct_after = [t for t, name in hits if name == "Crushing Darkness" and t > t_shock]
+        self.assertEqual(len(cd_direct_after), 1)
+        t_reapply = cd_direct_after[0]
+        # Zero Crushed (Crushing Darkness) ticks may fire between Shock and the Shock_6 re-apply.
+        crushed_between = [
+            t for t, name in hits
+            if name == "Crushed (Crushing Darkness)" and t_shock <= t <= t_reapply
+        ]
+        self.assertEqual(crushed_between, [])
 
 
 if __name__ == "__main__":

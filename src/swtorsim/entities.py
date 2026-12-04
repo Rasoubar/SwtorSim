@@ -222,8 +222,14 @@ class Entity:
                     getattr(existing_eff, "is_passive", False)
                     and getattr(existing_eff, "expires_at", None) is None
                 )
-                if not getattr(existing_eff, "is_by_tag", False) and not is_dummy_debuff:
-                    continue
+                if not is_dummy_debuff:
+                    incoming_slot = getattr(effect_instance, "slot_type", None)
+                    existing_slot = getattr(existing_eff, "slot_type", None)
+                    if incoming_slot is not None and existing_slot is not None:
+                        if incoming_slot != existing_slot:
+                            continue
+                    elif not getattr(existing_eff, "is_by_tag", False):
+                        continue
                 eff_tags = getattr(existing_eff, "tags", frozenset())
                 if rel_tags & set(eff_tags):
                     if nr_occurances == 1:

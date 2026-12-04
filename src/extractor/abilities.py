@@ -2086,6 +2086,9 @@ def _decode_effect(
     is_hidden = _is_effect_hidden(effect_record)
     if is_hidden:
         decoded["is_hidden"] = True
+    slot_type = _field_value(effect_record, "effSlotType")
+    if isinstance(slot_type, str) and slot_type:
+        decoded["slot_type"] = slot_type
 
     if init_name:
         decoded["name"] = init_name

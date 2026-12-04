@@ -133,7 +133,7 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 | **`ChannelEffectTick`** | `Ability._start_channel` (for each passive "during channel" effect with a tick interval) and self-rescheduling | One tick of the channel's own effect on the channel's clock: runs that effect's `on_tick` branches against the channel's target while the effect is on its holder and the channel is active. The channel itself does not tick. |
 | **`ChannelEndEvent`** | `Ability._start_channel` | The channel's time is up: runs a tick that is due now, then ends the channel through `abilities.py :: finish_channel` (dispatches `on_channeling_ended` with `is_successful: True`, removes the channel's passive effects, schedules the next decision). |
 | **`ProjectileImpactEvent`** | `handle_invoke_projectile` (`abilities.py`) | Fires when a distance-based or fixed-time projectile reaches the target, executing `on_travel_complete` branches on the parent `Effect`. |
-| **`DelayedBranchEvent`** | `Effect.schedule_timer_branches` (`on_timer_expired`) | Executes a delayed branch (e.g., secondary strikes or delayed detonations) at `current_time + delay`. |
+| **`DelayedBranchEvent`** | `Effect.schedule_timer_branches` (`on_timer_expired` of an instant effect) | Executes a delayed branch at `current_time + delay`. A timed effect's `on_timer_expired` branches run instead from its own `EffectExpire` / last `DotTick` (`run_timer_expired_branches`). |
 | **`DamageHit`** | `handle_damage_action` (`abilities.py`) | Calls `calculate_hit(source, target, action_with_ctx)`, dispatches `on_pre_damage_dealt` / `on_pre_damage_taken`, resolves `ApplyDamageLand`, breaks stealth if non-periodic, and dispatches `on_damage_dealt` / `on_damage_taken`. |
 | **`ApplyDamageLand`** | `DamageHit.resolve` | Logs damage into `sim.tracker`, subtracts `final_damage` from `target.hp`, and if `target.hp <= 0` marks target dead and dispatches `on_pre_death`, `on_death`, and `on_kill`. |
 | **`DotTick`** | `Entity.apply_effect` (when `tick_interval > 0`) and self-rescheduling | Verifies the effect instance hasn't expired or been overwritten, computes `current_tick` and `stack_multiplier`, executes `on_tick` branches on the `Effect`, decrements `ticks_remaining`, and either reschedules at `+tick_interval` or cleans up the expired DoT/HoT. |
@@ -179,7 +179,7 @@ When an `Effect` executes:
   - Applies or refreshes the `ActiveEffect` on `effect_target` via `effect_target.apply_effect(sim, ability, self, caster)`.
   - Fires `on_refresh` (if refreshed) or `on_apply` (if newly applied) branches.
   - If stacks increased on refresh, fires the effect's own `on_stack_charge_increased` branches (not dispatched on `sim.triggers`).
-  - Schedules any `on_timer_expired` delayed branches.
+  - Arms its `on_timer_expired` branches on the new instance (`ActiveEffect.timer_expired`); they run when that instance expires.
 - **Instant Effects (`duration == 0` and not passive)**:
   - Executes all `on_apply` and untriggered branches immediately and schedules any `on_timer_expired` branches.
 

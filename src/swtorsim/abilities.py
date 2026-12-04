@@ -177,6 +177,7 @@ class Effect:
     tick_interval: float = 0.0
     eff_ignore_alacrity: bool = False
     is_passive: bool = False
+    slot_type: Optional[str] = None
     name: Optional[str] = None
     icon: Optional[str] = None
     tags: List[str] = field(default_factory=list)
@@ -207,6 +208,7 @@ class Effect:
             tick_interval=float(raw_tick) if raw_tick is not None else 0.0,
             eff_ignore_alacrity=bool(data.get("effIgnoreAlacrity", False)),
             is_passive=is_passive,
+            slot_type=data.get("slot_type"),
             name=data.get("name"),
             icon=data.get("icon"),
             tags=data.get("tags") or [],
@@ -325,14 +327,35 @@ class Effect:
                 executed_branches.add(branch.index)
 
 
-    def schedule_timer_branches(self, sim, caster, target, context=None, ability=None):
-        """Schedules any branches triggered on on_timer_expired at sim.current_time + delay."""
+    def schedule_timer_branches(self, sim, caster, target, context=None, ability=None, active_effect=None):
+        """Arms the effect's on_timer_expired branches.
+
+        A lasting effect (``active_effect``, the instance this application made) runs them when that instance runs
+        out (events.py :: run_timer_expired_branches): the delay in the data is the effect's duration, so they follow
+        its Alacrity-scaled end, and a refresh, which replaces the instance, leaves one pending run [log]. An instant
+        effect has no timer of its own: its branches run ``delay`` seconds later as a DelayedBranchEvent."""
         if sim is None:
             return
         branch_context = dict(context) if context else {}
         existing_tags = set(branch_context.get("effect_tags") or ())
         branch_context["effect_tags"] = existing_tags | set(self.tags or ())
         branch_context["effect"] = self
+
+        if active_effect is not None:
+            if any(
+                t.get("trigger") == "on_timer_expired"
+                for b in self.branches
+                for t in getattr(b, "triggers", [])
+            ):
+                from src.swtorsim.events import is_pre_combat_active
+
+                active_effect.timer_expired = {
+                    "caster": caster,
+                    "ability": ability,
+                    "context": branch_context,
+                    "pre_combat": is_pre_combat_active(caster),
+                }
+            return
 
         for branch in self.branches:
             triggers = getattr(branch, "triggers", [])
@@ -435,7 +458,9 @@ class Effect:
                     ability=ability,
                     include_untriggered=False,
                 )
-            self.schedule_timer_branches(sim, caster, effect_target, context=branch_ctx, ability=ability)
+            self.schedule_timer_branches(
+                sim, caster, effect_target, context=branch_ctx, ability=ability, active_effect=effect_instance
+            )
             return
 
         # An instant effect never reaches Entity.apply_effect, which is where lasting effects are announced. Announce it
@@ -2064,6 +2089,27 @@ def handle_reset_timer(sim, caster, target, action, ability=None, context=None):
                 current_time + tick_interval,
                 DotTick(source, owner_entity, active_effect, effect_key=effect_key),
             )
+
+    # A reset is a refresh in the game: the effect's on_refresh branches run, as on a reapply [log] (a Vengeance parse
+    # shows Bleeding (Shatter), whose tick branch also triggers on_refresh, dealing 2 instant ticks on every
+    # Hemophilic Slash Ravage reset, while Eviscerate / Draining Scream, whose tick branches do not, deal 1).
+    eff_bp = getattr(active_effect, "effect_blueprint", None)
+    if eff_bp is not None and hasattr(eff_bp, "execute_triggered_branches"):
+        branch_ctx = dict(context)
+        branch_ctx["stack_multiplier"] = damage_stack_multiplier(active_effect)
+        branch_ctx["current_stacks"] = getattr(active_effect, "stacks", 1)
+        branch_ctx["active_effect"] = active_effect
+        branch_ctx["owner_effect_key"] = effect_key
+        branch_ctx["owner_entity"] = owner_entity
+        eff_bp.execute_triggered_branches(
+            "on_refresh",
+            sim,
+            getattr(active_effect, "caster_ref", None) or caster,
+            owner_entity,
+            context=branch_ctx,
+            ability=getattr(active_effect, "ability_ref", None) or ability,
+            include_untriggered=False,
+        )
 
 def handle_modify_active_duration(sim, caster, target, action, ability=None, context=None):
     """Modifies the active duration of target effect(s) by adding action['duration'] seconds."""

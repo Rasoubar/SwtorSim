@@ -803,6 +803,12 @@ def accuracy_roll(
 
     if hand == "off":
         base_acc = source.stats.get("Off Accuracy", 0.77)
+        main_acc = source.stats.get("Main Accuracy")
+        if main_acc is not None:
+            if is_ranged:
+                base_acc += source.stats.get("Ranged Accuracy", main_acc) - main_acc
+            elif is_melee:
+                base_acc += source.stats.get("Melee Accuracy", main_acc) - main_acc
     elif is_force:
         base_acc = source.stats.get("Force Accuracy", source.stats.get("Main Accuracy", 1.0))
     elif is_tech:

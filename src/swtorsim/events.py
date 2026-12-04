@@ -189,8 +189,8 @@ class HitGroup:
         self.flushed = True
         parked, self.parked = self.parked, []
         for ctx in parked:
-            sim.triggers.dispatch("on_damage_dealt", sim, ctx)
             sim.triggers.dispatch("on_damage_taken", sim, ctx)
+            sim.triggers.dispatch("on_damage_dealt", sim, ctx)
 
 class DamageHit(Event):
     """ Represents a hit execution. Holds the data needed to calculate damage, and trigger procs."""
@@ -293,8 +293,8 @@ class DamageHit(Event):
             if self.group is not None:
                 self.group.park(ctx)
             else:
-                sim.triggers.dispatch("on_damage_dealt", sim, ctx)
                 sim.triggers.dispatch("on_damage_taken", sim, ctx)
+                sim.triggers.dispatch("on_damage_dealt", sim, ctx)
         if self.group is not None and self.counted:
             self.group.hit_resolved(sim)
 
@@ -337,6 +337,31 @@ def _pre_combat_origin(player, active: bool):
         yield
     finally:
         player._pre_combat_origin_depth -= 1
+
+
+def run_timer_expired_branches(sim, entity, instance) -> None:
+    """Runs the ``on_timer_expired`` branches of a lasting effect whose own timer ran out (its final ``DotTick`` or
+    ``EffectExpire``), once, with the caster, ability and context of the application that made this instance
+    (abilities.py :: Effect.schedule_timer_branches). A refreshed or removed instance never gets here. Skipped if the
+    caster or the owner is dead; a pre-combat application stays pre-combat (``_pre_combat_origin``)."""
+    armed = getattr(instance, "timer_expired", None)
+    blueprint = getattr(instance, "effect_blueprint", None)
+    if not armed or blueprint is None or not hasattr(blueprint, "execute_triggered_branches"):
+        return
+    instance.timer_expired = None  # once per instance
+    caster = armed.get("caster") or entity
+    if getattr(entity, "is_dead", False) or getattr(caster, "is_dead", False):
+        return
+    with _pre_combat_origin(caster, bool(armed.get("pre_combat"))):
+        blueprint.execute_triggered_branches(
+            "on_timer_expired",
+            sim,
+            caster,
+            entity,
+            context=armed.get("context"),
+            ability=armed.get("ability"),
+            include_untriggered=False,
+        )
 
 
 def _decision_generation(player) -> int:
@@ -680,6 +705,10 @@ class EffectExpire(Event):
             if sim.current_time < self.instance_ref.expires_at - 1e-6:
                 return
 
+        # The timer ran out: on_timer_expired first, then on_pre_remove as the effect leaves [choice: the data
+        # gives no order; only Double Strike_1 / Thrash_1 have both].
+        run_timer_expired_branches(sim, self.entity, self.instance_ref)
+
         blueprint = getattr(self.instance_ref, "effect_blueprint", None)
         ability = getattr(self.instance_ref, "ability_ref", None)
         caster = getattr(self.instance_ref, "caster_ref", self.entity)
@@ -777,6 +806,7 @@ class DotTick(Event):
                 next_tick_time = sim.current_time + self.instance_ref.tick_interval
                 sim.schedule_absolute(next_tick_time, self)
             else:
+                run_timer_expired_branches(sim, self.target, self.instance_ref)  # same order as EffectExpire
                 if (
                     effect_blueprint
                     and hasattr(effect_blueprint, "execute_triggered_branches")

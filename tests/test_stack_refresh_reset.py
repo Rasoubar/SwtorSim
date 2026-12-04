@@ -17,6 +17,7 @@ def _make_ability(
     tags=None,
     is_by_tag: bool = False,
     relevant_tags=None,
+    slot_type: str | None = None,
 ) -> Ability:
     sc = {
         "initial": initial,
@@ -27,19 +28,22 @@ def _make_ability(
     }
     if relevant_tags is not None:
         sc["relevant_tags"] = relevant_tags
+    effect_dict = {
+        "number": 1,
+        "entry": True,
+        "name": fqn.split(".")[-1],
+        "duration": duration,
+        "tags": list(tags or []),
+        "stack_charge": sc,
+        "branches": [],
+    }
+    if slot_type is not None:
+        effect_dict["slot_type"] = slot_type
     bp = AbilityBlueprint.from_dict({
         "fqn": fqn,
         "name": fqn.split(".")[-1],
         "type": "active",
-        "effects": [{
-            "number": 1,
-            "entry": True,
-            "name": fqn.split(".")[-1],
-            "duration": duration,
-            "tags": list(tags or []),
-            "stack_charge": sc,
-            "branches": [],
-        }],
+        "effects": [effect_dict],
     })
     return Ability(bp)
 
@@ -117,6 +121,81 @@ class StackRefreshResetTests(unittest.TestCase):
 
         self.assertIsNone(target.effects.get("abl.test.first:1"))
         applied = target.effects.get("abl.test.second:1")
+        self.assertIsNotNone(applied)
+        self.assertAlmostEqual(applied.expires_at, 6.0, places=3)
+
+    def test_is_by_tag_replaces_same_slot_non_by_tag_effect(self):
+        # e.g. Virulence Corrosive Dart Eff 2 (is_by_tag=True, conSlotEffectNegative) replaces its 5s linger
+        # Eff 5 (is_by_tag=False, conSlotEffectNegative) sharing tag.abl.agent.corrosive_dart_dupe.
+        sim = Simulation(verbose=False, seed=1)
+        player = Player("sniper")
+        target = Dummy("Target Dummy", hp=1_000_000)
+        shared_tag = "tag.abl.agent.corrosive_dart_dupe"
+        linger = _make_ability(
+            "abl.test.linger",
+            initial=1,
+            maximum=1,
+            scales=False,
+            duration=5.0,
+            tags=[shared_tag],
+            is_by_tag=False,
+            slot_type="conSlotEffectNegative",
+        )
+        full_dot = _make_ability(
+            "abl.test.full_dot",
+            initial=1,
+            maximum=1,
+            scales=False,
+            duration=18.0,
+            tags=[shared_tag],
+            is_by_tag=True,
+            relevant_tags=shared_tag,
+            slot_type="conSlotEffectNegative",
+        )
+
+        linger.execute_effect(1, player, target, sim)
+        self.assertIsNotNone(target.effects.get("abl.test.linger:1"))
+
+        full_dot.execute_effect(1, player, target, sim)
+        self.assertIsNone(target.effects.get("abl.test.linger:1"))
+        applied = target.effects.get("abl.test.full_dot:1")
+        self.assertIsNotNone(applied)
+        self.assertAlmostEqual(applied.expires_at, 18.0, places=3)
+
+    def test_is_by_tag_skips_different_slot_type(self):
+        # e.g. Demolish / Crushing Darkness (conSlotEffectNegative) must not replace 6-charge hidden trackers
+        # like affliction:6 / demolish:5 / crushing_darkness:4 (conSlotEffectOther).
+        sim = Simulation(verbose=False, seed=1)
+        player = Player("sorcerer")
+        target = Dummy("Target Dummy", hp=1_000_000)
+        shared_tag = "tag.abl.sith_inquisitor.demolish_and_crushing_darkness_shared_dot"
+        tracker = _make_ability(
+            "abl.test.charge_tracker",
+            initial=6,
+            maximum=6,
+            scales=True,
+            duration=18.0,
+            tags=[shared_tag],
+            is_by_tag=False,
+            slot_type="conSlotEffectOther",
+        )
+        debuff = _make_ability(
+            "abl.test.crushed_dot",
+            initial=1,
+            maximum=1,
+            scales=False,
+            duration=6.0,
+            tags=[shared_tag],
+            is_by_tag=True,
+            relevant_tags=shared_tag,
+            slot_type="conSlotEffectNegative",
+        )
+
+        tracker.execute_effect(1, player, target, sim)
+        debuff.execute_effect(1, player, target, sim)
+
+        self.assertIsNotNone(target.effects.get("abl.test.charge_tracker:1"))
+        applied = target.effects.get("abl.test.crushed_dot:1")
         self.assertIsNotNone(applied)
         self.assertAlmostEqual(applied.expires_at, 6.0, places=3)
 
