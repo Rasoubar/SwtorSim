@@ -89,8 +89,12 @@ class TriggerManager:
         # Maps owner_id -> events it has listeners on, so unsubscribe only touches those lists
         self._owner_events = {}
 
-    def subscribe(self, owner_id, ability, branch, caster, target, effect_key=None, effect_tags=None):
-        """Registers every event-bus trigger rule defined on a branch independently."""
+    def subscribe(self, owner_id, ability, branch, caster, target, effect_key=None, effect_tags=None, applied_time=None):
+        """Registers every event-bus trigger rule defined on a branch independently.
+
+        ``applied_time`` is when the owning effect was applied; it starts each trigger's ``interval_72``
+        window. ``None`` (effects applied at load, before the fight) means no window.
+        """
         for trigger_index, raw_trigger in enumerate(getattr(branch, "triggers", [])):
             event = raw_trigger.get("trigger")
             if not event or event in _LIFECYCLE_TRIGGERS:
@@ -98,6 +102,7 @@ class TriggerManager:
 
             intervals = raw_trigger.get("intervals") or {}
             min_interval = float(intervals.get("interval_61", 0.0) or 0.0)
+            apply_window = float(intervals.get("interval_72", 0.0) or 0.0)
 
             entry = {
                 "owner_id": owner_id,
@@ -115,6 +120,8 @@ class TriggerManager:
                 "proc_chance": (raw_trigger.get("floats") or {}).get("proc_chance_percent"),
                 "min_interval": min_interval,
                 "next_allowed_time": 0.0,
+                "apply_window": apply_window,
+                "window_end": (applied_time + apply_window) if (applied_time is not None and apply_window > 0.0) else 0.0,
                 "icd_key": (event, id(branch), trigger_index),
                 "effect_tags": frozenset(effect_tags or ()),
             }
@@ -256,6 +263,12 @@ class TriggerManager:
                 owner_ran = ran_by_owner.get(sub["owner_id"])
                 if owner_ran and any(b in owner_ran for b in gate):
                     continue
+
+            # 4a'. interval_72: the trigger does nothing until this long after its effect was applied (stealth /
+            # CC breaks, Cluster Bombs, relics' 30 s after equipping); a refresh keeps the window. Not scaled by
+            # Alacrity (in-game relic test at 3.8k Alacrity: first proc after 30 s).
+            if sub["window_end"] > 0.0 and sim.current_time < sub["window_end"] - RATE_LIMIT_TIME_TOLERANCE:
+                continue
 
             # The pure filters above run first; the modifier lookups below only for surviving listeners.
             abl_fqn = getattr(sub["ability"], "fqn", None)

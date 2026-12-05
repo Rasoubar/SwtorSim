@@ -447,7 +447,7 @@ def prepare_simulation(
         runner.request(sim, 0.0)
     else:
         sim.schedule_absolute(0.0, PlayerReady(player, target))
-    first_regen_tick = random.uniform(0.0, 1.0)
+    first_regen_tick = random.uniform(0.0, ResourceTick.next_interval(player))
     sim.schedule_absolute(first_regen_tick, ResourceTick(player))
 
     if tracer is not None:

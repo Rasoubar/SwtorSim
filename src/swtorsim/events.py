@@ -1054,18 +1054,31 @@ class CastFinishEvent(Event):
         schedule_next_decision(self.caster, getattr(self.caster, "current_target", self.target), sim)
 
 class ResourceTick(Event):
-    """Represents the passive energy regen events"""
-    def __init__(self, player: "Player", interval: float = 1.0): #keeping interval because I don't know how shit is, don't want to assume it's every second
+    """Passive resource regen tick.
+
+    Fires every `regen_tick_base / (1 + Alacrity)` s (pool's base: 1.0 s, Heat 1.5 s), with
+    Alacrity read at each tick. Each tick adds `rate x regen_tick_base`, so the rate per second
+    stays `rate x (1 + Alacrity)`.
+    """
+    def __init__(self, player: "Player"):
         super().__init__(f"Resource Passive Tick")
         self.player = player
-        self.interval = interval
+
+    @staticmethod
+    def base_interval(player: "Player") -> float:
+        """The pool's tick spacing at 0 Alacrity."""
+        return float(getattr(getattr(player, "resource", None), "regen_tick_base", 1.0))
+
+    @staticmethod
+    def next_interval(player: "Player") -> float:
+        """Seconds until the next tick at the player's current Alacrity."""
+        alacrity_pct = player.stats.get("Alacrity", 0.0)
+        return ResourceTick.base_interval(player) / (1.0 + alacrity_pct)
 
     def resolve(self, sim):
-        """Applies alacrity, generates the resource, and schedules the next tick."""
-        alacrity_pct = self.player.stats.get("Alacrity", 0.0)
-        alacrity_mod = 1.0 + alacrity_pct
+        """Generates one tick of resource and schedules the next tick."""
         old_val = getattr(self.player.resource, "current", 0.0)
-        self.player.resource.tick_passive_regen(self.interval, alacrity_mod, player=self.player) #generate
+        self.player.resource.tick_passive_regen(self.base_interval(self.player), 1.0, player=self.player) #generate
         if getattr(sim, "tracer", None) is not None:
             sim.tracer.record_resource_change(
                 timestamp=sim.current_time,
@@ -1075,7 +1088,7 @@ class ResourceTick(Event):
                 delta=self.player.resource.current - old_val,
                 reason="Passive Regen Tick",
             )
-        sim.schedule_relative(self.interval, self) #schedule next
+        sim.schedule_relative(self.next_interval(self.player), self) #schedule next
 
 class ResourceGainEvent(Event):
     """Represents one-time resource gain events."""

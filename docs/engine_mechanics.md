@@ -140,7 +140,7 @@ A self-aimed ability can still damage the enemy through its own AoE target overr
 7. Stats are recalculated and `sim.loading` is cleared.
 8. **Charge modifiers** are applied to every active ability (bonus max charges from talents).
 9. **Rotation** is built; pre-combat steps and the pull gate are read from the rotation file. Every rotation ability id (fixed and optional steps, priority-pool options, weave) that is not in the loadout is reported once with a `[WARN]`: at run time such a step or option is skipped silently **[choice: a stale or misspelled id otherwise goes unnoticed]**.
-10. **First events:** either the pre-combat runner at t = 0, or the first `PlayerReady` at t = 0. The first `ResourceTick` is placed at a random time in [0, 1) s, then repeats every 1.0 s.
+10. **First events:** either the pre-combat runner at t = 0, or the first `PlayerReady` at t = 0. The first `ResourceTick` is placed at a random time within one tick interval, then repeats (section 13).
 
 ---
 
@@ -337,9 +337,9 @@ The modifiers an effect gives are collected **once, when it is applied or refres
 - `if_stack_charge N` holds at **exactly N** stacks (the condition's own rule);
 - other conditions (a talent, ...) are evaluated as for any branch. Levels above the evaluated max use the max level.
 
-At each level the slot rule above applies to the changes that hold there. In the data (live and PTS): Tactical Probe (-0.25 s on apply, set to -0.5 s from 2 stacks, plus -100% from 3: Kolto Injection / Underworld Medicine are instant only at 3 stacks), and Energy Lode (Energy Burst / Cell Burst +105% / +210% / +315% at 2 / 3 / 4), Breaching Shadows and Static Charge (+100% / +200% at 2 / 3). Before, all three Tactical Probe changes held from stack 1 and the others never held.
+At each level the overwrite rule below applies to the changes that hold there. In the data (live and PTS): Tactical Probe (-0.25 s on apply, set to -0.5 s from 2 stacks, plus -100% from 3: Kolto Injection / Underworld Medicine are instant only at 3 stacks), and Energy Lode (Energy Burst / Cell Burst +105% / +210% / +315% at 2 / 3 / 4), Breaching Shadows and Static Charge (+100% / +200% at 2 / 3). Before, all three Tactical Probe changes held from stack 1 and the others never held.
 
-- **Within one effect, a stat change sets its slot; it does not add** **[user]**. The slot is the stat, flat or percent, the targets and the conditional parts (conditional tag, actor, owner rule). When two of the effect's changes that hold share a slot, the later one (branch index, then action order) replaces the earlier one. Changes on different slots, and changes from different effects, still add. Examples: Tactical Probe -0.25 s, then -0.5 s at 2 stacks (not -0.75 s); Thermal Yield and its Combustion Chamber branch both give +2% per stack, so 2% x stacks, not 4%.
+- **Within one effect, a later change to the same stat overwrites the earlier one; they do not add** **[user] [log]**. Two changes collide when they match on stat, flat vs percent, target abilities/tags, conditional tag, actor, owner rule, and mod type (`effects.py :: _modifier_slot`). When both hold on the same effect, the later one (by branch index, then action order) replaces the earlier one. Changes that differ on any of those fields (e.g. flat vs percent, or different target abilities), and changes from different effects, still add. Examples: Tactical Probe -0.25 s, then -0.5 s at 2 stacks (not -0.75 s); Thermal Yield and its Combustion Chamber branch both give +2% per stack, so 2% x stacks, not 4%; Systems Upgrade + Efficient Systems gives +10% probe damage, the same as Systems Upgrade alone (confirmed in game 2026-12-05); `force_valor_passive`'s 4 identical +5% Mastery actions in one branch give +5% (not +20%).
 - `is_percent` modifiers hold decimal fractions (0.05 = 5%). There is no magnitude guessing (`AGENTS.md` rule 2).
 - An effect that `scales_with_stack_charge` multiplies all its modifier values by its current stacks.
 - A modifier with targets (ability FQNs or tags) applies only to matching abilities; one without targets applies to everything.
@@ -569,6 +569,7 @@ For each listener of the event, in subscription order (a snapshot taken when the
 5. **Crit result:** a trigger requiring `effResultCrit` needs a crit.
 6. **Ability spec** must equal the event's ability (with the `_plus` stem when stem matching is on). **Damage type** (0 or 5 = any), **spell type** (1 = any) and **weapon mode** (1 = any; 2 melee weapon hits only; 3 ranged weapon hits only; periodic hits never match 2 or 3) must match **[data]**.
 6b. **Else gate:** a branch with `run_if_none_ran` is skipped when one of its gate branches of the same owner effect already ran on this event (same rule as the lifecycle pass; an owner's listeners are registered in branch order). Checked before the rate limit and proc roll, so a skipped branch spends neither.
+6c. **Apply window (`interval_72`):** the listener does nothing until `interval_72` seconds after its owner effect was applied **[data]** (68 PTS / 66 live triggers: stealth and CC breaks, Infiltration Tactics / Duplicity 0.01 s, Execute / Opportune Attack 0.5 s, Cluster Bombs 0.5 s, Volatile Substance 3 s, Bleeding Offense 1.5 s, every on-hit relic 30 s). It is not a rate limit: on relics `interval_61` is the 20 s / 4.5 s tooltip cooldown and `interval_72` is 30 s, while every parse shows relic procs about 21 s apart. Engineering parse (Pretzel Man): Interrogation Probe and Electrified Railgun ticks 0.20 s after each of 8 Cluster Bombs applications never take a charge, and the same ticks about 1.2 s after always do **[log]**. The window is not scaled by Alacrity (in-game test at 3.8k Alacrity: a freshly equipped relic first procced after 30 s) **[log]**. A refresh of the same effect keeps the original window (Carnage parse, Clap: in 6 of 22 cycles Execute is consumed 0.09-0.10 s after an Ataru swing that was past Execute_1's 1 s rate limit and so re-applied it) **[log]**; swapping a relic for a similar one removes and re-applies it, so a new 30 s window starts (in-game test). Effects applied while the character loads (`sim.loading`) count as applied long before the fight and have no window (relics proc 0.01-0.03 s into combat in every parse) **[log]**.
 7. **Same-activation rule** (section 11.5).
 8. **Rate limit (ICD):** `(interval_61 + stat 229 mods) / (1 + total Alacrity)`, unrounded, read when the proc fires **[log]** (confirmed in game; Bloodlust's 3 s limit is 2.787 s at 7.64% Alacrity). It applies to every trigger, including abilities flagged `ablIgnoreAlacrity`. Relics keep their 20 s through a separate lockout effect that ignores Alacrity **[data]**. The trigger is allowed again at exactly the end of the limit; within 0.000001 s of the end counts as the end, so float rounding cannot decide a tie (a Blazing Bolts tick and the gas's 1 s limit are equal when both speed bonuses are; the data intends one proc per tick).
 9. **Proc chance:** `proc_chance_percent + stat 228 mods x 100`, capped to [0, 100]; at 100 no random number is drawn.
@@ -666,7 +667,7 @@ A condition set is a list of atomic conditions plus a logic tree (`and` / `or`).
 | Heat | Mercenary / Commando, Powertech / Vanguard | 0 heat | vents 5 below 40, 3 at 40-79, 2 at 80+ |
 | Rage / Focus | Marauder / Sentinel, Juggernaut / Guardian | 0 (max 12) | none |
 
-- **Resource tick:** every 1.0 s (first at a random point in the first second): `rate x (1 + regen % mods) + regen flat mods`, then `x (1 + Alacrity stat)`. The bracket is read from the value at the tick.
+- **Resource tick:** every `base / (1 + Alacrity stat)` s, with Alacrity read at each tick; the first tick lands at a random point within one interval. `base` is 1.0 s for Energy and 1.5 s for Heat **[log]** (Energy `Restore` rows every 0.925 / 0.834 / 0.887 s in Engineering / Marksmanship / Virulence parses at about 8 / 20 / 13% Alacrity; Heat vent rows every 1.394 / 1.330 s in Pyrotech / Arsenal parses at about 7 / 13%), and 1.0 s for Force **[choice: Force regen is not in the combat log; scaled like the other pools]**. Each tick adds `(rate x (1 + regen % mods) + regen flat mods) x base`, so the rate per second is that value `x (1 + Alacrity stat)`. The logs show no per-tick amount, so the rate per second is kept as it was. The bracket is read from the value at the tick. Ticks land at exact scaled times; the logs put them on the possible 0.1 s server tick (gaps alternate 0.9 / 1.0 s), which is not modeled (section 7.5).
 - **Heat is inverted:** paying a cost adds heat (refused if it would pass the max); a gain vents heat.
 - **Max resource** follows stats 9 (tech energy max) and 10 (Force max); a full pool stays full when the max grows.
 - **Costs** = `base x (1 + % mods) + flat mods` (stats 68 Force, 69 Energy, 70 Rage/Focus), never below 0. Cost buffs that are used up (e.g. Lightning Effusion charges) are consumed by their own triggers, not by the cost calculation.
@@ -701,7 +702,8 @@ Recalculated whenever an effect with modifiers is applied or removed. Only modif
 | Effect duration and its ticks | total; **stat only for effects applied while loading** **[log]** | none (logs suggest the game may snap them to a 0.1 s server tick; unconfirmed, not modeled, section 7.5) |
 | Passive ticking effects | fixed at application, same load rule **[log]** | none |
 | Proc rate limits (ICD) | total, read when the proc fires **[log]** | none |
-| Resource regen | stat only (`x (1 + Alacrity)`) | none |
+| Trigger apply window (`interval_72`) | none (section 11.2, 6c) **[log]** | none |
+| Resource regen tick spacing | stat only (`base / (1 + Alacrity)`, section 13) **[log]** | none |
 | Projectile flight, delayed branches | none | none |
 
 ---
@@ -734,7 +736,7 @@ An optional opener phase from the rotation file, run on the simulation clock bef
 | Toggle (run config) | Default | Effect |
 |---|---|---|
 | `enable_projectile_flight_time` | off | distance-based projectiles land after `distance / (speed x 10)` |
-| `combat_distance` | 30 m | distance for the above (Thundering Blast, `travel_speed` 6.0: 12 m = 0.2 s) |
+| `combat_distance` | 30 m | distance for the above (Thundering Blast, `travel_speed` 6.0: 12 m = 0.2 s; Plasma Probe, `travel_speed` 3.0: 30 m = 1.0 s, so with flight time off its hits start at the cast and a probe recast after about 8.4 s gets its 10th hit, which a log does not show) |
 | `in_flashpoint_operation` | on | value of `passes_conditional` |
 | `enable_stem_matching` | off | `assassinate` also matches `assassinate_plus` in specs, modifiers and triggers (planned for removal) |
 | `training_dummy_armor_debuff` | on | the 7 raid debuffs on the dummy |

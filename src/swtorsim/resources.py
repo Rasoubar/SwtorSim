@@ -5,6 +5,11 @@ from typing import Any, Optional
 class ResourcePool:
     """Base class for resource pools"""
 
+    # Passive regen tick spacing at 0 Alacrity, in seconds. The tick fires every
+    # `regen_tick_base / (1 + Alacrity)` s and each tick adds `rate x regen_tick_base`
+    # (see events.ResourceTick), so the rate per second is `rate x (1 + Alacrity)`.
+    regen_tick_base: float = 1.0
+
     def __init__(self, pool_type: str, max_value: float = 100.0, base_regen: float = 0.0):
         self.pool_type = pool_type
         self.base_max_value = max_value
@@ -72,6 +77,10 @@ class HeatPool(ResourcePool):
     Note: To maintain interface consistency with other pools, `spend()` builds heat
     and `generate()` vents/reduces heat.
     """
+
+    # Heat vents on a 1.5 s base tick (combat logs: Pyrotech 1.394 s mean at ~7% Alacrity,
+    # Arsenal 1.330 s at ~13%), unlike Energy's 1.0 s.
+    regen_tick_base: float = 1.5
 
     def __init__(self, pool_type: str = "Heat", max_value: float = 100.0, base_regen: float = 5.0):
         super().__init__(pool_type, max_value, base_regen)

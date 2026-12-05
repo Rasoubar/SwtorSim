@@ -319,6 +319,10 @@ class Entity:
                 # Refreshing an already-active instance of the same effect keeps its existing trigger
                 # subscriptions in place, preserving both original application order and running trigger ICDs.
                 # A fresh application (or replacement of a different effect) subscribes at the back.
+                # interval_72 window: starts at a fresh application and a refresh keeps it (Carnage parse: Execute
+                # consumed 0.1 s after an Ataru swing re-applied it, 6 of 22 cycles). Effects applied at load
+                # (before the fight) count as applied long ago: no window (relics proc 0.01 s into combat).
+                applied_time = None if getattr(sim, "loading", False) else current_time
                 if not is_same_effect_refresh:
                     sim.triggers.unsubscribe(owner_id)
                     for branch in getattr(effect, "branches", ()) or ():
@@ -330,6 +334,7 @@ class Entity:
                             self,
                             effect_key=effect_key,
                             effect_tags=effect_tags,
+                            applied_time=applied_time,
                         )
                 dispatch_tags = frozenset(effect_tags) | frozenset(extra_dispatch_tags or ())
                 eff_ctx = {
