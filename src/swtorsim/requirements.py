@@ -748,6 +748,15 @@ def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "D
         else:
             res = is_busy
 
+    elif cond_type == "is_channeling":
+        # Channels only (a timed cast bar is not a channel). Recklessness keeps its charge on a crit that lands
+        # while its holder channels (e.g. Force Barrier).
+        active_channel = getattr(actor, "active_channel", None)
+        res = (active_channel is not None) or bool(getattr(actor, "is_channeling", False))
+        spec = item.get("ability_spec")
+        if spec and res:
+            res = (spec == getattr(getattr(active_channel, "ability", None), "fqn", ""))
+
     elif cond_type == "is_in_combat":
         res = getattr(actor, "in_combat", True)
 
