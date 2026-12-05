@@ -1740,16 +1740,20 @@ class Ability:
         return True, "Ready"
 
 
-    def apply_cooldown_locks(self, caster, sim, converted_cast_time: float = 0.0):
+    def apply_cooldown_locks(self, caster, sim, converted_cast_time: float = 0.0, scaled_cast_time: float = 0.0):
         """Deducts charges or sets cooldown, and sets GCD lockouts.
 
         converted_cast_time: the data cast time of a cast whose cast time an effect reduced to 0 (see calculate_gcd).
+        scaled_cast_time: the scaled cast time of a timed cast (> 0), capping the GCD at ceil_0.1(scaled_cast_time)
+        when shorter than the ordinary GCD (see calculate_gcd).
         """
         if not self.triggers_gcd:
             caster.next_gcd = max(getattr(caster, "next_gcd", 0.0), round(sim.current_time, 4))
         if self.triggers_gcd:
             if converted_cast_time > 0.0:
                 gcd = caster.calculate_gcd(self.base_gcd, ability=self, converted_cast_time=converted_cast_time)
+            elif scaled_cast_time > 0.0:
+                gcd = caster.calculate_gcd(self.base_gcd, ability=self, scaled_cast_time=scaled_cast_time)
             else:
                 gcd = caster.calculate_gcd(self.base_gcd, ability=self)
             caster.next_gcd = round(sim.current_time + gcd + _gcd_stall_delay(caster), 4)
@@ -1833,7 +1837,12 @@ class Ability:
         if getattr(sim, "verbose", True):
             sim_log(sim, f"{caster.name} casts {self.name}")
 
-        self.apply_cooldown_locks(caster, sim, converted_cast_time=converted_cast_time)
+        self.apply_cooldown_locks(
+            caster,
+            sim,
+            converted_cast_time=converted_cast_time,
+            scaled_cast_time=scaled_cast_time if is_timed_cast else 0.0,
+        )
 
         if sim is not None and hasattr(sim, "triggers") and self.fires_cast_events:
             sim.triggers.dispatch(

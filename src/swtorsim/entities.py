@@ -557,13 +557,23 @@ class Player(Entity):
         # Round first, then clamp: rounding a time with digits past the 4th decimal can land just below now.
         return max(current_time, round(base_time, 4))
 
-    def calculate_gcd(self, base_gcd: float = 1.5, ability: Any = None, converted_cast_time: float = 0.0) -> float:
+    def calculate_gcd(
+        self,
+        base_gcd: float = 1.5,
+        ability: Any = None,
+        converted_cast_time: float = 0.0,
+        scaled_cast_time: float = 0.0,
+    ) -> float:
         """Calculates GCD duration scaled by Alacrity, rounded up to the nearest tenth of a second as ingame.
 
         converted_cast_time: for a cast whose cast time an effect reduced to 0 (Convection, Power Surge, Tracer Beacon,
         Lightning Storm), the ability's raw cast time from the data. The GCD is the shorter of the ordinary GCD
         (adjusted_base / (1 + Alacrity + instant bonus 274)) and the multiplicatively scaled cast term
         (converted_cast_time / ((1 + Alacrity + 274) * (1 + cast-speed bonus 256))), rounded up to 0.1 s.
+
+        scaled_cast_time: for a timed cast (0 < scaled_cast_time), caps the unrounded GCD at scaled_cast_time before
+        rounding up to 0.1 s so cast-bar abilities shortened below the ordinary GCD (e.g. Orbital Strike with Sector
+        Ranger) do not lock the full ordinary GCD.
         """
         if base_gcd <= 0.0:
             return 0.0
@@ -616,6 +626,8 @@ class Player(Entity):
         gcd = adjusted_base if ignore_alacrity else (adjusted_base / (1.0 + total_alacrity))
         if converted_cast_time > 0.0 and not ignore_alacrity and (1.0 + cast_bonus) > 0.0:
             gcd = min(gcd, converted_cast_time / ((1.0 + total_alacrity) * (1.0 + cast_bonus)))
+        elif scaled_cast_time > 0.0:
+            gcd = min(gcd, scaled_cast_time)
         scaled_gcd = math.ceil(round(gcd * 10, 6)) / 10
         return round(scaled_gcd, 2)
 

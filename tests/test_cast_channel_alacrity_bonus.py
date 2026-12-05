@@ -267,5 +267,106 @@ class ConvertedCastGcdTests(unittest.TestCase):
         self.assertAlmostEqual(self._cast_ability(cast_reduced_to_zero=False), 1.2)
 
 
+class ShortTimedCastGcdTests(unittest.TestCase):
+    """A timed cast whose scaled cast time is shorter than the ordinary GCD (e.g. Orbital Strike
+    2.0 s - 1.0 s from Sector Ranger = 1.0 s base -> 0.9333 s scaled at 7.15% Alacrity) caps the
+    GCD at ceil_0.1(scaled_cast_time) = 1.0 s instead of locking the full 1.4 s GCD.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls._previous_cwd = Path.cwd()
+        os.chdir(ROOT)
+        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.inputs = load_from_run_config(cls.config)
+
+    @classmethod
+    def tearDownClass(cls):
+        os.chdir(cls._previous_cwd)
+
+    def setUp(self):
+        self.sim, self.player, self.dummy = prepare_simulation(
+            self.inputs.rotation_config,
+            self.inputs.stats_config,
+            self.inputs.loadout_blueprints,
+            self.config.dummy_hp,
+            self.inputs.debuff_module,
+            verbose=False,
+            seed=4242,
+        )
+        self.player.effects.clear()
+        self.player.stats["Alacrity"] = 0.0715  # 1.4 s ordinary GCD
+
+    def test_short_scaled_cast_caps_gcd_at_ceil_tenth(self):
+        # 1.0 / 1.0715 = 0.9333 -> 1.0 s (not 1.4 s)
+        self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), scaled_cast_time=0.9333), 1.0)
+        # At 15.4% Alacrity: 1.0 / 1.154 = 0.8666 -> 0.9 s (ordinary 1.3 s)
+        self.player.stats["Alacrity"] = 0.154
+        self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), scaled_cast_time=0.8666), 0.9)
+
+    def test_long_scaled_cast_keeps_ordinary_gcd(self):
+        # 2.0 / 1.0715 = 1.8665 > 1.3999 -> keeps ordinary 1.4 s GCD
+        self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), scaled_cast_time=1.8665), 1.4)
+
+    def test_pts_engineering_orbital_strike_with_sector_ranger_uses_1s_gcd(self):
+        from src.swtorsim.config_load import load_complete_loadout
+
+        fqns = [
+            "abl.agent.skill.engineering.plasma_probe",
+            "abl.agent.orbital_strike",
+            "tal.agent.skill.engineering.sector_ranger",
+            "abl.agent.fragmentation_grenade",
+            "abl.agent.skill.engineering.explosive_probe",
+        ]
+        loadout = load_complete_loadout(fqns, parsed_dir="data/extractor/pts/parsed")
+        rot = {
+            "sequence": [
+                {"type": "fixed", "ability_id": "abl.agent.skill.engineering.plasma_probe"},
+                {"type": "fixed", "ability_id": "abl.agent.orbital_strike"},
+                {"type": "fixed", "ability_id": "abl.agent.fragmentation_grenade"},
+                {"type": "fixed", "ability_id": "abl.agent.skill.engineering.explosive_probe"},
+            ],
+            "loop_anchor": 0,
+        }
+        stats = {
+            "Class": "Sniper",
+            "Discipline": "Engineering",
+            "Level": 85,
+            "Mastery": 15000,
+            "Power": 10000,
+            "Critical": 3000,
+            "Alacrity": 2150,
+            "Accuracy": 2700,
+            "Tech Power": 10000,
+            "Weapon Damage Min": 3000,
+            "Weapon Damage Max": 4000,
+        }
+        sim, player, _dummy = prepare_simulation(rot, stats, loadout, 10_000_000, {}, verbose=False, seed=42)
+        player.stats["Alacrity"] = 0.0715
+
+        casts = []
+        for a in set(player.ability_db.values()):
+            if a.fqn in fqns:
+                def _wrap(ab):
+                    orig = ab.cast
+                    def _wrapped(caster, target, sim, allow_clip=False):
+                        t = sim.current_time
+                        ok = orig(caster, target, sim, allow_clip=allow_clip)
+                        if ok:
+                            casts.append((round(t, 4), ab.name, round(caster.next_gcd, 4)))
+                        return ok
+                    return _wrapped
+                a.cast = _wrap(a)
+
+        sim.run_until(4.5)
+        self.assertGreaterEqual(len(casts), 4)
+        self.assertEqual(casts[0][:2], (0.0, "Plasma Probe"))
+        self.assertEqual(casts[1][:2], (1.4, "Orbital Strike"))
+        self.assertAlmostEqual(casts[1][2], 2.4, places=4)
+        self.assertEqual(casts[2][:2], (2.4, "Fragmentation Grenade"))
+        self.assertAlmostEqual(casts[2][2], 3.8, places=4)
+        self.assertEqual(casts[3][:2], (3.8, "Explosive Probe"))
+
+
 if __name__ == "__main__":
     unittest.main()
