@@ -68,6 +68,7 @@ from src.swtorsim.run_config import (
     parse_hand_range,
     relic_menu_label,
     resolve_env_extractor_path,
+    discipline_fqn_for_spec,
     resolve_skill_tree_fqns,
     rotation_catalog_location,
     validate_run_config,
@@ -75,6 +76,7 @@ from src.swtorsim.run_config import (
 from src.swtorsim.settings import (
     get_extractor_data_dir,
     set_default_combat_distance,
+    set_default_discipline,
     set_in_flashpoint_operation,
     set_projectile_flight_time,
     set_stem_matching,
@@ -709,6 +711,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(config.enable_projectile_flight_time)
     set_default_combat_distance(config.combat_distance)
+    set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
 
     # Ensure CWD is SWTORSIM_ROOT for validate_run_config relative path checks
@@ -1326,6 +1329,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
     set_stem_matching(settings_dict["enable_stem_matching"])
     set_projectile_flight_time(settings_dict["enable_projectile_flight_time"])
     set_default_combat_distance(settings_dict["combat_distance"])
+    set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
 
     worker_seed = (int(base_seed) + int(run_id)) if base_seed is not None else None
@@ -1454,6 +1458,7 @@ def _run_batch_monte_carlo_detailed(
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
         "combat_distance": config.combat_distance,
+        "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
         "gcd_stall": getattr(config, "gcd_stall", 0.0),
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
@@ -1744,6 +1749,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
         "combat_distance": config.combat_distance,
+        "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
         "gcd_stall": getattr(config, "gcd_stall", 0.0),
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),

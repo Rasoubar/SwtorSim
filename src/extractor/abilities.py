@@ -715,6 +715,16 @@ def _decode_condition(
     if tag_keys:
         decoded["tags"] = tag_keys
 
+    # IsDiscipline names its disciplines (dis.<class>.<discipline>) in an id lookup list.
+    id_lookup_params = _lookup_list_to_dict(fields.get("effIdLookupListParams"))
+    disciplines = [
+        resolved
+        for key, enabled in _lookup_list_to_dict(id_lookup_params.get("effParam_Disciplines")).items()
+        if enabled is True and (resolved := _resolve_ability_spec(key, id_to_fqn)) is not None
+    ]
+    if disciplines:
+        decoded["disciplines"] = disciplines
+
     extra_ints = {
         _snake_case(key): int(value)
         for key, value in int_params.items()

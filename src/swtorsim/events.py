@@ -1056,7 +1056,7 @@ class CastFinishEvent(Event):
 class ResourceTick(Event):
     """Passive resource regen tick.
 
-    Fires every `regen_tick_base / (1 + Alacrity)` s (pool's base: 1.0 s, Heat 1.5 s), with
+    Fires every `regen_tick_base / (1 + Alacrity)` s (pool's base: 1.0 s), with
     Alacrity read at each tick. Each tick adds `rate x regen_tick_base`, so the rate per second
     stays `rate x (1 + Alacrity)`.
     """

@@ -764,7 +764,14 @@ def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "D
         res = not getattr(actor, "in_combat", False)
 
     elif cond_type == "is_discipline":
-        res = True
+        # True when the actor's discipline is one the data names. A non-player (the dummy) has none.
+        # Old parsed data without the list, or a player whose discipline is unknown: true, as before.
+        wanted = item.get("disciplines")
+        if not getattr(actor, "is_player", False):
+            res = False if wanted else True
+        else:
+            own = getattr(actor, "discipline_fqn", None)
+            res = (own in wanted) if (wanted and own) else True
 
     elif cond_type == "passes_conditional":
         # In SWTOR, this evaluates world/encounter rules (e.g. cnd.global.is_in_flashpoint_operation).

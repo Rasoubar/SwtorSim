@@ -255,6 +255,7 @@ def _build_discipline_payload(
     _apply_replacements(active_abilities, skill_tree, replacements)
 
     return {
+        "fqn": record.entry.fqn,
         "tab_name": tab_name,
         "package_name": package_name,
         "active_abilities": active_abilities,

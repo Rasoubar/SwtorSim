@@ -5,6 +5,7 @@ from pathlib import Path
 ENABLE_STEM_MATCHING: bool = False
 ENABLE_PROJECTILE_FLIGHT_TIME: bool = False
 DEFAULT_COMBAT_DISTANCE: float = 30.0
+DEFAULT_DISCIPLINE_FQN: str | None = None
 IN_FLASHPOINT_OPERATION: bool = True
 DATA_ENVIRONMENT: str = "live"
 
@@ -66,6 +67,17 @@ def get_default_combat_distance() -> float:
     return DEFAULT_COMBAT_DISTANCE
 
 
+def set_default_discipline(discipline_fqn: str | None) -> None:
+    """Sets the run's discipline FQN (dis.<class>.<discipline>), read by new Player objects."""
+    global DEFAULT_DISCIPLINE_FQN
+    DEFAULT_DISCIPLINE_FQN = discipline_fqn or None
+
+
+def get_default_discipline() -> str | None:
+    """Returns the run's discipline FQN, or None when no run config set one."""
+    return DEFAULT_DISCIPLINE_FQN
+
+
 def set_in_flashpoint_operation(enabled: bool) -> None:
     """Configures whether the simulation environment is an Operation/Flashpoint encounter."""
     global IN_FLASHPOINT_OPERATION
@@ -83,6 +95,7 @@ def snapshot_engine_settings() -> dict:
         "enable_stem_matching": ENABLE_STEM_MATCHING,
         "enable_projectile_flight_time": ENABLE_PROJECTILE_FLIGHT_TIME,
         "combat_distance": DEFAULT_COMBAT_DISTANCE,
+        "discipline_fqn": DEFAULT_DISCIPLINE_FQN,
         "in_flashpoint_operation": IN_FLASHPOINT_OPERATION,
         "environment": DATA_ENVIRONMENT,
     }
@@ -93,5 +106,6 @@ def apply_engine_settings(snapshot: dict) -> None:
     set_stem_matching(snapshot["enable_stem_matching"])
     set_projectile_flight_time(snapshot["enable_projectile_flight_time"])
     set_default_combat_distance(snapshot["combat_distance"])
+    set_default_discipline(snapshot.get("discipline_fqn"))
     set_in_flashpoint_operation(snapshot["in_flashpoint_operation"])
     set_data_environment(snapshot["environment"])

@@ -139,7 +139,7 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 | **`DotTick`** | `Entity.apply_effect` (when `tick_interval > 0`) and self-rescheduling | Verifies the effect instance hasn't expired or been overwritten, computes `current_tick` and `stack_multiplier`, executes `on_tick` branches on the `Effect`, decrements `ticks_remaining`, and either reschedules at `+tick_interval` or cleans up the expired DoT/HoT. |
 | **`EffectExpire`** | `Entity.apply_effect`, `handle_reset_timer`, `handle_modify_active_duration` | Verifies `entity.effects.get(effect_name) is self.instance_ref`, executes `on_pre_remove` branches once (`ActiveEffect.pre_remove_fired`), and removes the effect via `entity.cleanup_expired_effects()`. (Early removal via `remove_effect_firing_pre_remove` uses the same guard.) |
 | **`ChargeRestoreEvent`** | `Ability.apply_cooldown_locks` / `Ability.restore_charge` | Restores 1 ability charge when `ability.active_charge_event is self`, rescheduling itself if `charges < max_charges`. |
-| **`ResourceTick`** | `prepare_simulation` (random `t` within one interval) and self-rescheduling | Ticks passive regeneration on `player.resource` for the pool's `regen_tick_base` (1.0 s; Heat 1.5 s) and schedules the next tick in `regen_tick_base / (1 + Alacrity)` s, Alacrity read at each tick. |
+| **`ResourceTick`** | `prepare_simulation` (random `t` within one interval) and self-rescheduling | Ticks passive regeneration on `player.resource` for the pool's `regen_tick_base` (1.0 s for every pool) and schedules the next tick in `regen_tick_base / (1 + Alacrity)` s, Alacrity read at each tick. |
 | **`ResourceGainEvent`** | `handle_resource_gain_action` (with `delay > 0`) | Calls `player.resource.generate(amount)`. |
 
 ---

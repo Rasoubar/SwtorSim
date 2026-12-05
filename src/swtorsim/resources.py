@@ -78,9 +78,8 @@ class HeatPool(ResourcePool):
     and `generate()` vents/reduces heat.
     """
 
-    # Heat vents on a 1.5 s base tick (combat logs: Pyrotech 1.394 s mean at ~7% Alacrity,
-    # Arsenal 1.330 s at ~13%), unlike Energy's 1.0 s.
-    regen_tick_base: float = 1.5
+    # Heat uses the shared 1.0 s base [choice]: the passive vent is not in the combat log. The
+    # Heat "Restore" rows (2.0 each) are Heat Flow Recycler / Terminal Velocity ticks.
 
     def __init__(self, pool_type: str = "Heat", max_value: float = 100.0, base_regen: float = 5.0):
         super().__init__(pool_type, max_value, base_regen)

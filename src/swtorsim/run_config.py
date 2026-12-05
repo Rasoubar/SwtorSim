@@ -11,6 +11,7 @@ from src.swtorsim.settings import (
     set_stem_matching,
     set_projectile_flight_time,
     set_default_combat_distance,
+    set_default_discipline,
     set_in_flashpoint_operation,
 )
 
@@ -341,6 +342,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(config.enable_projectile_flight_time)
     set_default_combat_distance(config.combat_distance)
+    set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
     validate_run_config(config)
     return config
@@ -472,6 +474,26 @@ def discipline_names(spec_data: Any, spec_path: str) -> tuple[str, str]:
     if not isinstance(spec, str) or not spec.strip():
         raise ValueError(f"Discipline file '{spec_path}' is missing package_name.")
     return class_name, spec
+
+
+def discipline_fqn_for_spec(spec_path: str) -> str | None:
+    """The discipline FQN of a discipline file: its "fqn" field, else read back from the path the extractor
+    builds from that FQN (dis.<class>.<discipline> -> .../disciplines/<class>/<discipline>.json).
+    None when neither is available."""
+    if not spec_path:
+        return None
+    try:
+        spec_data = _load_json(spec_path)
+    except Exception:
+        spec_data = None
+    if isinstance(spec_data, dict) and isinstance(spec_data.get("fqn"), str) and spec_data["fqn"].startswith("dis."):
+        return spec_data["fqn"]
+    parts = Path(spec_path).with_suffix("").parts
+    if "disciplines" in parts:
+        rest = parts[len(parts) - 1 - parts[::-1].index("disciplines") + 1:]
+        if rest:
+            return "dis." + ".".join(rest)
+    return None
 
 
 def resolve_skill_tree_fqns(skill_tree: Any, choices: Any) -> list[str]:

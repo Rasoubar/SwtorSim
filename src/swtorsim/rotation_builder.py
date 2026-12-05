@@ -1214,6 +1214,9 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("No build stats JSON found in data/builds.")
 
     set_stem_matching(True)
+    from src.swtorsim.run_config import discipline_fqn_for_spec
+    from src.swtorsim.settings import set_default_discipline
+    set_default_discipline(discipline_fqn_for_spec(spec_path))
     random.seed(42)
 
     fqns = loadout_fqns(

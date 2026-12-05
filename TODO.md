@@ -18,9 +18,11 @@
   - `BasicMali.json` (Hatred) lists `assassinate` in two pools; the Hatred loadout has no such id (Assassinate+ is `execution`). Setup now warns.
   - Cooldowns are keyed by display name; the game shares cooldowns through `ablCooldownTimerSpecs` (raw field, not extracted): all on-use DPS relics, all adrenals, Take Cover variants, base / discipline pairs.
   - Log checks: percentage cooldown cuts on the base cooldown (section 18 #5); `reset_current_recharge` (only the Sorcerer / Sage set bonus `dmg_burst_02`) is not read.
+- [ ] **`effParam_DisableCritRoll` is dropped by the extractor** (CHANGELOG 2026-12-05): two 1-damage marker hits (Madness Force Lightning Eff 6, Balance Telekinetic Throw Eff 6) and Trishin's Retort carry it. If the sim lets them crit, on-crit procs could fire from them. Matters once a Madness or Balance config exists.
 ## 2. Current Architectural State
 - **Dual-Mode Engine**: Standalone zero-install WebAssembly release (`dist/`) running via Pyodide 0.27.2 and multi-threaded Web Worker pool, alongside full-speed native desktop CPython 3.13 (`python run_sim.py`, `python -m swtorsim.web_gui`).
 - **Parallelism**: In-browser dynamic hardware concurrency with interactive core selector (`1` to `32` cores, `localStorage` persistence) and batch warm-up gating (`ensureAllWorkersReady`).
 - **Performance**: High-speed batch simulation with combat string formatting and `/dev/null` I/O bypass (`verbose=False`).
 - **Environments**: Full Live (Level 80, 7.9) and PTS (Level 85, 8.0) dual-environment scaling across extractor, curves, engine, CLI, and Web GUI.
 - **Verification**: 845/845 unittest tests passing (2026-12-03 snapshot).
+- [ ] **Pyrotech heat runs out sooner than in Pretzelton's parse** (CHANGELOG 2026-12-05): replaying the parse's casts with the sim's costs and the 5 / 3 / 2 vent puts heat over 100 from ~31 s, while the player cast without pause until Vent Heat at 43 s. Flame Burst (15), Flaming Fist (11) and Searing Wave costs are confirmed by a raw log; the parse has no amounts. Next: a raw log casting Rail Shot, Incendiary Missile, Scorch and Immolate to check their heat costs.

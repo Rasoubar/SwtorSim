@@ -14,7 +14,7 @@ from src.swtorsim.combat_curves import (
     derived_stat,
 )
 from src.swtorsim.combat_math import calc_dr
-from src.swtorsim.settings import get_default_combat_distance
+from src.swtorsim.settings import get_default_combat_distance, get_default_discipline
 from src.swtorsim.modifiers import LIMIT_MAX
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
 
@@ -467,6 +467,7 @@ class Player(Entity):
         self.is_stealthed = False
         self.is_mounted = False
         self.combat_distance = get_default_combat_distance()  # run config combat_distance (load_run_config)
+        self.discipline_fqn = get_default_discipline()  # run config spec_path (load_run_config); is_discipline
         self.is_behind_target = True
         self.is_player = True
         self.in_combat = False
