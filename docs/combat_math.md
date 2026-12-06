@@ -151,7 +151,7 @@ $$\text{TotalMultiplier} = \prod_{k \in \text{Buckets}} \left(1 + \sum_{i \in k}
 
 | # | Bucket Constant | Members (GOM stat IDs, from `_CASTER_DAMAGE_DISPATCH` / `_TARGET_DAMAGE_DISPATCH`) |
 | :--- | :--- | :--- |
-| **1** | `BUCKET_1` | Caster `79` (damage done %), `395` / `397` (energy / kinetic dealt), `407` / `409` (melee / Force channel dealt), `449`, `450`, `451`; target `370` / `376` (elemental / internal taken, *Assailable*), `382` / `384` / `386` / `388` (ranged / melee / Force / Tech taken: *Marked*, *Beat Down*, *Vulnerable*, *Susceptible*), `456`, `458`, `459`, `463`. |
+| **1** | `BUCKET_1` | Caster `79` (damage done %), `395` / `397` (energy / kinetic dealt), `407` / `409` (melee / Force channel dealt), `449`, `450`; target `370` / `376` (elemental / internal taken, *Assailable*), `382` / `384` / `386` / `388` (ranged / melee / Force / Tech taken: *Marked*, *Beat Down*, *Vulnerable*, *Susceptible*), `456`, `458`, `459`, `463`. |
 | **2** | `BUCKET_2` | Target `46` (damage received %, e.g. *Overwhelmed* on AoE). |
 | **3** | `BUCKET_3` | Caster `220` (target at or below 30% HP). |
 | **4** | `BUCKET_4` | Caster `389` (target has an `accuracy_reduced` effect, *Torment*). |

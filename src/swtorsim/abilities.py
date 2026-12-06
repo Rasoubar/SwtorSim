@@ -1085,7 +1085,15 @@ def handle_cooldown_modification(sim, caster, action):
             if is_reset:
                 del cooldown_dict[cd_key]
             else:
-                delta = (amount * abl.cooldown) if is_pct else amount
+                if is_pct:
+                    scaled_cd = (
+                        caster.calculate_cooldown(abl.cooldown, ability=abl)
+                        if hasattr(caster, "calculate_cooldown")
+                        else abl.cooldown
+                    )
+                    delta = amount * scaled_cd
+                else:
+                    delta = amount
                 new_cd = max(sim.current_time, cooldown_dict[cd_key] + delta)
                 if new_cd <= sim.current_time:
                     del cooldown_dict[cd_key]

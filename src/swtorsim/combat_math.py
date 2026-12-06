@@ -227,11 +227,9 @@ _CASTER_DAMAGE_DISPATCH = {
     "450": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_m or is_r),
     "stat_cbt_weapon_damage_dealt_modifier": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_m or is_r),
 
-    # Stat 451: stat_cbt_force_damage_dealt_modifier
-    # UNVERIFIED (user decision 2026-11-28): placed in BUCKET_1 like Shii-Cho Mastery's 409 (Test 15) until an in-game
-    # test settles it. Only source: PTS Obliterate "Shii Cho Mastery" buff. Test plan: TODO.md (Force Choke with/without buff).
-    "451": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_f),
-    "stat_cbt_force_damage_dealt_modifier": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_f),
+    # Stat 451: stat_cbt_force_damage_dealt_modifier — intentionally unrouted (user decision 2026-12-06).
+    # Verified no-op on PTS Fury (Obliterate "Shii Cho Mastery" +0.03): Force Choke (3258 -> 3441, 1.05617x) and
+    # Force Crush (4582 -> 4839, 14051 -> 14840, 1.05615x) match 15% -> 30% armor pen alone (1.05616x) to 1 dmg.
 
     # Stat 454: stat_cbt_aoe_damage_dealt_modifier
     "454": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_is_aoe(tags)),
