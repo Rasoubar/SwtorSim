@@ -107,19 +107,34 @@
     font-size: 15px;
     letter-spacing: 0.3px;
     color: #ffffff;
+    white-space: nowrap; /* as on the Combat Simulator: the buttons on the right wrap, the title does not */
   }
 
   header label {
     color: #ffffff !important;
   }
 
+  /* Same "SwtorSim" badge as the Combat Simulator's header. */
   .brand-badge {
     background: linear-gradient(135deg, #ff7818, #e65c00);
     color: #fff;
     font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+
+  /* The class and discipline being edited: a label, not a button. */
+  .spec-pill {
+    font-size: 12px;
     font-weight: 600;
+    letter-spacing: 0;
+    color: #fff;
+    padding: 2px 9px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    white-space: nowrap;
   }
 
   .btn-simulator-link {
@@ -871,6 +886,26 @@
     gap: 8px;
     flex: 1;
     min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  /* The ability dropdown takes the room that is left and wraps to its own line below 140px, so the step's
+     action buttons never sit on top of it. */
+  .step-header-left > select:not(.step-type-select) {
+    flex: 1 1 180px;
+    min-width: 140px;
+    max-width: 100%;
+  }
+
+  .step-actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Save button while the rotation has changes that were not saved or downloaded ("Save *"). */
+  #saveRotationBtn.unsaved {
+    box-shadow: 0 0 0 2px var(--amber);
   }
 
   .step-num {
@@ -1321,30 +1356,31 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1796488527"></script>
+  <script src="pyodide_client.js?v=1796748335"></script>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <a href="index.html" target="_blank" class="btn-simulator-link" id="simulatorReturnBtn" title="Open Combat Simulator in a new tab">⚔️ Combat Simulator</a>
-    <span>SWTOR SIM // ROTATION BUILDER</span>
+    <span class="brand-badge">SwtorSim</span>
     <span class="beta-pill" title="Beta: expect some bugs. Please report anything that looks wrong (see the banner below).">Beta</span>
+    <span>Rotation Builder</span>
+    <span class="spec-pill" id="activeSpecBadge" title="Class and discipline being edited">Loading...</span>
     <div style="display:inline-flex;align-items:center;background:var(--bg-input);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin-left:6px;">
       <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('live')">Live (7.9)</button>
       <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--amber-bg);color:var(--amber);" onclick="setEnvironment('pts')">PTS (8.0)</button>
     </div>
-    <span class="brand-badge" id="activeSpecBadge">Loading...</span>
   </div>
   <div class="header-actions">
+    <a href="index.html" target="_blank" class="btn-simulator-link" id="simulatorReturnBtn" title="Open Combat Simulator in a new tab">⚔️ Combat Simulator</a>
     <button type="button" class="btn-simulator-link" id="openMapBtn" onclick="openVisualMapWindow()" title="Build the rotation visually: drag abilities, reorder steps, set rules (opens in a browser tab)">Open Visual Map &#8599;</button>
     <label style="font-size:11.5px;color:var(--text-muted);">Quick Preset (RunConfig):</label>
-    <select id="runConfigSelect" onchange="onSelectRunConfig(this.value)">
+    <select id="runConfigSelect" onchange="pickWithUnsavedCheck(this, onSelectRunConfig)">
       <option value="">-- Load from Run Config --</option>
     </select>
 
     <label style="font-size:11.5px;color:var(--text-muted);margin-left:6px;">Load Rotation:</label>
-    <select id="existingRotationSelect" onchange="onSelectExistingRotation(this.value)">
+    <select id="existingRotationSelect" onchange="pickWithUnsavedCheck(this, onSelectExistingRotation)">
       <option value="">-- Open Existing Rotation JSON --</option>
     </select>
     <button onclick="triggerLocalFileImport()" title="Import any .json file from disk">Import File...</button>
@@ -1495,6 +1531,8 @@
           Default lead:
           <input type="number" id="defaultLeadInput" step="0.05" min="0" max="1.5" style="width:52px;padding:2px 4px;font-size:11px;" onchange="setDefaultLeadTime(this.value)">s
         </label>
+        <button class="btn-sm" id="btnUndoRotation" onclick="undoRotation()" title="Undo the last rotation change (Ctrl+Z)" disabled>Undo</button>
+        <button class="btn-sm" id="btnRedoRotation" onclick="redoRotation()" title="Redo (Ctrl+Y)" disabled>Redo</button>
         <button class="btn-sm" onclick="expandCollapseAll(false)">Expand All</button>
         <button class="btn-sm" onclick="expandCollapseAll(true)">Collapse All</button>
         <button class="btn-sm btn-danger" onclick="clearRotation()" title="Clear all steps">Clear</button>
@@ -1517,7 +1555,7 @@
         <label>Rotation Filename</label>
         <div style="display:flex;gap:6px;align-items:center;">
           <input type="text" id="saveFilename" style="flex:1;" value="CustomRotation.json" placeholder="CustomRotation.json">
-          <button class="btn-success btn-sm" onclick="saveRotationToDisk()" title="Save as a custom rotation (data/rotations/custom/); pre-sets are never overwritten" style="font-weight:600;white-space:nowrap;">Save</button>
+          <button class="btn-success btn-sm" id="saveRotationBtn" onclick="saveRotationToDisk()" title="Save as a custom rotation (data/rotations/custom/); pre-sets are never overwritten" style="font-weight:600;white-space:nowrap;">Save</button>
           <button class="btn-sm" onclick="downloadRotationJson()" title="Download rotation .json file to PC" style="font-weight:600;white-space:nowrap;">Download</button>
           <button class="btn-sm" id="rotationImageBtn" onclick="openRotationImage()" title="Make a PNG image of this rotation to copy or download" style="font-weight:600;white-space:nowrap;">Image</button>
         </div>
@@ -2154,6 +2192,7 @@ async function onSelectRunConfig(rcPath) {
   if (rc.rotation_path) {
     populateExistingRotationsSelect(rc.rotation_path);
     document.getElementById("existingRotationSelect").value = rc.rotation_path;
+    document.getElementById("existingRotationSelect").dataset.shown = rc.rotation_path;
     await onSelectExistingRotation(rc.rotation_path);
   } else {
     populateExistingRotationsSelect();
@@ -2190,6 +2229,7 @@ async function onSelectExistingRotation(rotPath) {
 }
 
 function triggerLocalFileImport() {
+  if (!confirmDiscardUnsaved()) return;
   document.getElementById("localFileInput").click();
 }
 
@@ -4070,7 +4110,7 @@ function renderTimeline() {
             ${offGcdControlsHtml}
             ${clipControlsHtml(step, "step", idx, null)}
           </div>
-          <div style="display:flex;gap:4px;">
+          <div class="step-actions">
             <button class="btn-sm" onclick="moveStep(${idx}, -1)" title="Move Up">&uarr;</button>
             <button class="btn-sm" onclick="moveStep(${idx}, 1)" title="Move Down">&darr;</button>
             <button class="btn-sm" onclick="duplicateStep(${idx})" title="Duplicate Step">Clone</button>
@@ -4131,7 +4171,7 @@ function renderTimeline() {
             ${offGcdControlsHtml}
             ${clipControlsHtml(step, "step", idx, null)}
           </div>
-          <div style="display:flex;gap:4px;">
+          <div class="step-actions">
             <button class="btn-sm" onclick="saveStepToTemplates(${idx})" title="Save to Clipboard">Save Template</button>
             <button class="btn-sm" onclick="moveStep(${idx}, -1)" title="Move Up">&uarr;</button>
             <button class="btn-sm" onclick="moveStep(${idx}, 1)" title="Move Down">&darr;</button>
@@ -4272,7 +4312,7 @@ function renderTimeline() {
             ${sub30Badge}
             <input type="text" value="${escapeAttr(step.name || "")}" onchange="rotationSteps[${idx}].name = this.value; renderRightPanel();" onclick="event.stopPropagation();" style="flex:1;min-width:160px;font-weight:600;">
           </div>
-          <div style="display:flex;gap:4px;">
+          <div class="step-actions">
             <button class="btn-sm" onclick="event.stopPropagation(); saveStepToTemplates(${idx})" title="Save Block to Clipboard">Save Template</button>
             <button class="btn-sm" onclick="event.stopPropagation(); moveStep(${idx}, -1)" title="Move Block Up">&uarr;</button>
             <button class="btn-sm" onclick="event.stopPropagation(); moveStep(${idx}, 1)" title="Move Block Down">&darr;</button>
@@ -4791,6 +4831,7 @@ function undoResetHistory() {
   undoStack = [];
   redoStack = [];
   undoLastJson = null;
+  savedRotationJson = null; // the loaded rotation is the saved one
 }
 
 function undoTrack() {
@@ -4801,6 +4842,7 @@ function undoTrack() {
     redoStack = [];
   }
   undoLastJson = now;
+  if (savedRotationJson === null) savedRotationJson = now;
 }
 
 function undoApply(json) {
@@ -4831,6 +4873,54 @@ function redoRotation() {
   undoStack.push(undoLastJson);
   undoApply(redoStack.pop());
 }
+
+// ---------------------------------------------------------------------------
+// Unsaved changes: the rotation as it was last loaded, imported, saved or downloaded. The Save button shows
+// "Save *" while the rotation differs from it, and loading another preset or rotation, importing a file or
+// leaving the page asks first. Undo back to that state counts as saved again.
+// ---------------------------------------------------------------------------
+let savedRotationJson = null; // null = adopt the next snapshot (a rotation was just loaded or imported)
+
+function hasUnsavedRotation() {
+  return savedRotationJson !== null && undoSnapshotJson() !== savedRotationJson;
+}
+
+function markRotationSaved() {
+  savedRotationJson = undoSnapshotJson();
+  updateRotationEditButtons();
+}
+
+function confirmDiscardUnsaved() {
+  return !hasUnsavedRotation() || confirm("This rotation has unsaved changes. Discard them?");
+}
+
+// A preset or rotation picked from a header dropdown replaces the rotation on screen. On Cancel the dropdown
+// goes back to what it showed before.
+function pickWithUnsavedCheck(sel, load) {
+  if (!confirmDiscardUnsaved()) { sel.value = sel.dataset.shown || ""; return; }
+  sel.dataset.shown = sel.value;
+  load(sel.value);
+}
+
+// Undo / Redo buttons in the timeline toolbar and the Save button's unsaved mark.
+function updateRotationEditButtons() {
+  const undoBtn = document.getElementById("btnUndoRotation");
+  const redoBtn = document.getElementById("btnRedoRotation");
+  if (undoBtn) undoBtn.disabled = !undoStack.length;
+  if (redoBtn) redoBtn.disabled = !redoStack.length;
+  const saveBtn = document.getElementById("saveRotationBtn");
+  if (saveBtn) {
+    const unsaved = hasUnsavedRotation();
+    saveBtn.textContent = unsaved ? "Save *" : "Save";
+    saveBtn.classList.toggle("unsaved", unsaved);
+  }
+}
+
+window.addEventListener("beforeunload", (e) => {
+  if (!hasUnsavedRotation()) return;
+  e.preventDefault();
+  e.returnValue = ""; // older browsers need it set to show the leave-page prompt
+});
 
 document.addEventListener("keydown", (e) => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -5089,6 +5179,7 @@ function vizOnRotationChanged() {
   const stale = vizIsStale();
   if (vizChannel && dryRunResult && stale !== vizLastStale) vizChannel.postMessage({ type: "stale", stale });
   vizLastStale = stale;
+  updateRotationEditButtons(); // Undo / Redo enabled state and the Save button's unsaved mark
 }
 
 if (vizChannel) {
@@ -5294,6 +5385,7 @@ async function saveRotationToDisk() {
     showToast(`Save failed: ${data.error}`, true);
     return;
   }
+  markRotationSaved();
   await loadWorkspaceCatalog(false, data.path);
 
   const isWebMode = window.PYODIDE_BRIDGE || window.location.port === "8080" || !window.location.port;
@@ -5318,6 +5410,7 @@ function downloadRotationJson() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(a.href);
+  markRotationSaved();
   showToast(`[OK] Downloaded ${filename}`);
 }
 

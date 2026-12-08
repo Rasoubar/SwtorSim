@@ -4,38 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwtorSim Debugger</title>
+<script>
+// Theme shared with the other SwtorSim pages ("swtorsim_theme", dark by default). The Combat Simulator's Debug button
+// also passes its theme in the address (?theme=), because the local debugger is a different origin with its own storage.
+(function () {
+  let t = new URLSearchParams(location.search).get("theme");
+  if (t === "dark" || t === "light") { try { localStorage.setItem("swtorsim_theme", t); } catch (e) {} }
+  else { t = "dark"; try { t = localStorage.getItem("swtorsim_theme") || "dark"; } catch (e) {} }
+  if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+})();
+</script>
 <style>
+/* Base colors are the Combat Simulator's (light, and dark under data-theme="dark"); the event colors are this page's own. */
 :root {
-  --bg: #f4f5f8; --panel: #ffffff; --ink: #1a1f2b; --muted: #637083; --line: #dde1e9; --accent: #2f6fed;
-  --stripe: #f8f9fb; --hit: #5b6b86; --crit: #d9a406; --cast: #7b8798;
+  --bg: #c2e4f6; --panel: #ffffff; --ink: #0c2138; --muted: #496885; --line: #c5e2f5; --accent: #ff7818;
+  --stripe: #f0f7fc; --input: #f0f7fc; --card-line: #388bc2;
+  --header: #58abdf; --header-ink: #ffffff; --header-muted: #eaf5fc;
+  --hit: #5b6b86; --crit: #d9a406; --cast: #7b8798;
   --fired: #1f8f55; --failed: #8591a3; --icd: #dc7f12; --cond: #c2410c; --noroll: #8e44ad; --skip: #4f78b4; --miss: #d6204a;
   --good: #1f8f55; --bad: #c2410c;
   /* names the browser build's injected badge and core selector use */
-  --border: var(--line); --accent-bg: var(--stripe); --green: var(--fired); --green-bg: var(--stripe);
-  --amber: var(--icd); --amber-bg: var(--stripe); --bg-input: var(--panel); --text-main: var(--ink);
+  --border: var(--card-line); --accent-bg: #ffeada; --green: var(--fired); --green-bg: var(--stripe);
+  --amber: var(--icd); --amber-bg: var(--stripe); --bg-input: var(--input); --text-main: var(--ink);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #14171d; --panel: #1c2028; --ink: #e6e9ef; --muted: #98a3b5; --line: #2d333f; --accent: #6b9bff;
-    --stripe: #20252e; --hit: #8fa0bd; --crit: #f0c040; --cast: #8c97a8;
-    --fired: #3ecf86; --failed: #8a95a8; --icd: #f0a040; --cond: #ff7b4a; --noroll: #c084fc; --skip: #7ea6e0; --miss: #ff6b8a;
-    --good: #3ecf86; --bad: #ff7b4a;
-  }
+[data-theme="dark"] {
+  --bg: #0e121a; --panel: #1c2331; --ink: #f1f5f9; --muted: #869ab3; --line: #263144; --accent: #ff7818;
+  --stripe: #232c3d; --input: #10141d; --card-line: #263144;
+  --header: #141a24; --header-ink: #f1f5f9; --header-muted: #869ab3;
+  --hit: #8fa0bd; --crit: #f0c040; --cast: #8c97a8;
+  --fired: #3ecf86; --failed: #8a95a8; --icd: #f0a040; --cond: #ff7b4a; --noroll: #c084fc; --skip: #7ea6e0; --miss: #ff6b8a;
+  --good: #3ecf86; --bad: #ff7b4a; --accent-bg: rgba(255, 120, 24, 0.14);
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 12px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-header h1 { font-size: 16px; margin: 0 8px 0 0; align-self: center; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 12px 16px; background: var(--header); color: var(--header-ink); border-bottom: 1px solid var(--card-line); }
+header h1 { font-size: 15px; margin: 0 8px 0 0; align-self: center; display: flex; align-items: center; gap: 10px; color: var(--header-ink); }
+header label { color: var(--header-muted); }
+header .err { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
+.brand-badge { background: linear-gradient(135deg, #ff7818, #e65c00); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .3px; }
+.header-links { display: flex; gap: 8px; align-items: center; align-self: center; margin-left: auto; }
+.header-links a, .header-links button { color: var(--header-ink); background: transparent; text-decoration: none; font-size: 12px; font-weight: 600; border: 1px solid var(--header-muted); border-radius: 6px; padding: 4px 9px; }
+.header-links a:hover, .header-links button:hover { border-color: var(--accent); color: var(--accent); background: var(--panel); }
 label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
-input, select, button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+input, select, button { font: inherit; color: var(--ink); background: var(--input); border: 1px solid var(--card-line); border-radius: 6px; padding: 5px 8px; }
 input[type=number] { width: 90px; }
 button { cursor: pointer; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button:disabled { opacity: .55; cursor: wait; }
-#status { align-self: center; color: var(--muted); font-size: 13px; }
+#status { align-self: center; color: var(--header-muted); font-size: 13px; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(440px, 38vw, 680px); gap: 14px; padding: 14px 16px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+/* The Details column runs the full height of the page, so the sticky Details card stays in view while scrolling. */
+main > .col:last-child { align-self: stretch; }
+.card { background: var(--panel); border: 1px solid var(--card-line); border-radius: 10px; padding: 12px 14px; }
 .card h2 { font-size: 13px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 #summary { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 #summary div b { display: block; font-size: 18px; }
@@ -72,7 +93,7 @@ details { margin-top: 6px; } summary { cursor: pointer; color: var(--muted); fon
 .err { color: var(--bad); }
 body[data-backend="wasm"] .native-only { display: none; }
 body[data-backend="native"] .web-only { display: none; }
-#swtor-core-selector-container label { color: var(--ink) !important; }
+#swtor-core-selector-container label { color: var(--header-ink) !important; }
 .scroll { max-height: 320px; overflow: auto; }
 #evtable td, #dectable td, #cascade td { text-align: left; }
 #cascade td:first-child { text-align: right; }
@@ -87,18 +108,22 @@ body[data-backend="native"] .web-only { display: none; }
 .pill { display: inline-block; padding: 0 7px; border-radius: 9px; background: var(--stripe); border: 1px solid var(--line); font-size: 12px; }
 @media (max-width: 960px) { main { grid-template-columns: 1fr; } #detail { position: static; max-height: none; } }
 </style>
-  <script src="pyodide_client.js?v=1796488527"></script>
+  <script src="pyodide_client.js?v=1796748335"></script>
 </head>
 <body>
 <header>
-  <h1>SwtorSim Debugger</h1>
+  <h1><span class="brand-badge">SwtorSim</span> Debugger</h1>
   <label>Run config <select id="config"></select></label>
-  <label>Data <select id="env"><option value="live">Live</option><option value="pts">PTS</option></select></label>
+  <label>Data <select id="env"><option value="live">Live (7.9)</option><option value="pts">PTS (8.0)</option></select></label>
   <label>Seed <input id="seed" type="number" placeholder="config"></label>
   <label>Duration (s) <input id="duration" type="number" placeholder="config"></label>
   <button id="run" class="primary">Run trace</button>
   <button id="cancelBusy" class="web-only" style="display:none" title="Stop the running replays">Cancel</button>
   <span id="status">Pick a config and run a trace.</span>
+  <div class="header-links">
+    <a id="simLink" href="index.html" target="_blank" rel="noopener" title="Open the Combat Simulator in a new tab" hidden>Combat Simulator</a>
+    <button id="themeToggleBtn" type="button" title="Toggle Dark / Light Theme">Light</button>
+  </div>
 </header>
 <main>
   <div class="col">
@@ -229,6 +254,32 @@ let shownRules = new Set(), shownBuffs = [], selected = null, lanes = [], view =
 // "wasm": the engine runs in this browser (workers); "native": a local Python server answers.
 const BACKEND = window.__swtorsimBackend === "wasm" ? "wasm" : "native";
 document.body.dataset.backend = BACKEND;
+
+/* ---------- theme and the Combat Simulator link ---------- */
+// The theme was set in <head> before the page drew; the button switches it and saves it for every SwtorSim page.
+function applyTheme(t) {
+  if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  $("themeToggleBtn").textContent = t === "dark" ? "Light" : "Dark";
+  draw(); // the timeline reads its colors when it draws
+}
+$("themeToggleBtn").onclick = () => {
+  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  try { localStorage.setItem("swtorsim_theme", next); } catch (e) { /* storage unavailable */ }
+  applyTheme(next);
+};
+window.addEventListener("storage", (e) => { if (e.key === "swtorsim_theme") applyTheme(e.newValue || "dark"); });
+$("themeToggleBtn").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "Light" : "Dark";
+// The browser build serves the Combat Simulator next to this page. The local debugger is its own server, so it links
+// back only when the Simulator's Debug button said where the Simulator runs (?from=, an http(s) address).
+(function initSimulatorLink() {
+  const link = $("simLink");
+  if (BACKEND === "wasm") { link.hidden = false; return; }
+  try {
+    const from = new URL(new URLSearchParams(location.search).get("from") || "");
+    if (from.protocol === "http:" || from.protocol === "https:") { link.href = from.origin + "/"; link.hidden = false; }
+  } catch (e) { /* started on its own: no link */ }
+})();
 
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -1041,7 +1092,7 @@ function drawCasts(ctx, l, w) {
 // One colour per rotation step (stable across zooms); stalls are drawn taller in the warning colour.
 function stepHue(name) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 280; return 40 + h; } // hues 40-320: red is kept for stalls
 function drawRotation(ctx, l, w) {
-  const list = visible(decisions, "t"), dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const list = visible(decisions, "t"), dark = document.documentElement.getAttribute("data-theme") === "dark";
   ctx.font = "11px system-ui, sans-serif";
   list.forEach((d, i) => {
     const x = xOf(d.t, w), gap = (list[i + 1] ? xOf(list[i + 1].t, w) : w) - x;
@@ -1213,7 +1264,6 @@ $("detailbody").addEventListener("change", (ev) => {
 });
 $("st-go").onclick = () => { if (trace && $("st-time").value !== "") showState(Number($("st-time").value) + offset); };
 window.addEventListener("resize", () => { layout(); draw(); });
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
 init();
 </script>
 </body>

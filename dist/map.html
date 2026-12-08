@@ -69,7 +69,8 @@
     flex-wrap: wrap;
   }
   [data-theme="dark"] header { color: var(--text-main); border-bottom: 1px solid var(--border); }
-  header h1 { font-size: 15px; margin: 0; }
+  header h1 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .brand-badge { background: linear-gradient(135deg, #ff7818, #e65c00); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; }
   #info { font-size: 12px; opacity: .9; flex: 1; }
   .hbtn { font: inherit; font-size: 12px; font-weight: 600; color: inherit; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .45); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   .hbtn:hover:not(:disabled) { background: rgba(255, 255, 255, .3); }
@@ -228,7 +229,7 @@
 </head>
 <body>
 <header>
-  <h1>Rotation Map</h1>
+  <h1><span class="brand-badge">SwtorSim</span> Rotation Map</h1>
   <span id="info"></span>
   <button type="button" class="hbtn" id="btnPalette" title="Show or hide the ability list">Abilities</button>
   <button type="button" class="hbtn" id="btnUndo" title="Undo the last rotation change (Ctrl+Z)" disabled>Undo</button>

@@ -182,7 +182,8 @@
         badge.title = isBuilderPage
           ? "Warming Web Worker environment..."
           : `Warming Web Workers (${readyCount}/${state.targetPoolSize} cores online)...`;
-        badge.innerHTML = `<span style="${dotStyle('var(--amber)')}"></span><span>${isBuilderPage ? "Warming" : `Warming (${readyCount}/${state.targetPoolSize})`}</span>`;
+        // The count is in the title (and on the Run button), so the badge keeps one short width while cores start.
+        badge.innerHTML = `<span style="${dotStyle('var(--amber)')}"></span><span>Warming</span>`;
       } else {
         badge.style.background = "var(--accent-bg)";
         badge.style.color = "var(--accent)";
@@ -476,7 +477,7 @@
       const runBtn = document.getElementById("runSimBtn");
       const updateWarmingStatus = () => {
         const readyCount = activeWorkers.filter(w => w.isReady).length;
-        if (runBtn) runBtn.textContent = `⏳ Warming Cores (${readyCount}/${state.targetPoolSize})...`;
+        if (runBtn) runBtn.textContent = `⏳ Warming ${readyCount}/${state.targetPoolSize}`; // short: fits the Run button's fixed width
         updateBackendBadge(`Pyodide [Warming Cores: ${readyCount}/${state.targetPoolSize}]`, "badge-wasm");
       };
       updateWarmingStatus();

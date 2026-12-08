@@ -126,6 +126,70 @@
     flex-wrap: wrap;
   }
 
+  /* Steady header: everything whose text changes during a run keeps a fixed width, so the controls wrap the same way
+     before, during and after a run (only the window width decides it). */
+  .run-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 340px;
+    flex-shrink: 0;
+  }
+
+  #statusPill {
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #runSimBtn {
+    min-width: 170px;
+    justify-content: center;
+  }
+
+  #presetConfigSelect {
+    width: 190px;
+  }
+
+  #swtor-backend-badge {
+    min-width: 70px;
+    justify-content: center;
+  }
+
+  .header-menu {
+    position: relative;
+  }
+
+  .header-menu > summary {
+    list-style: none;
+  }
+
+  .header-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .header-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 170px;
+    padding: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .header-menu-list .btn {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
   /* Inputs & Buttons */
   select, input[type="text"], input[type="number"] {
     background: var(--bg-input);
@@ -1100,7 +1164,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1796488527"></script>
+  <script src="pyodide_client.js?v=1796748335"></script>
 </head>
 <body>
 
@@ -1108,15 +1172,18 @@
   <div class="brand">
     <span class="brand-badge">SwtorSim</span>
     <span class="beta-pill" title="Beta: expect some bugs. Please report anything that looks wrong (see the banner below).">Beta</span>
-    <span>Combat Simulator Dashboard</span>
-    <span id="statusPill" class="status-pill status-ready">Ready</span>
-    <div id="simProgressBox" class="sim-progress-box">
-      <div class="sim-progress-track">
-        <div id="simProgressBar" class="sim-progress-fill"></div>
+    <span>Combat Simulator</span>
+    <!-- Fixed-width slot: the status, progress and Cancel never change the header's width, so nothing re-wraps during a run. -->
+    <div class="run-status" id="runStatus">
+      <span id="statusPill" class="status-pill status-ready">Ready</span>
+      <div id="simProgressBox" class="sim-progress-box">
+        <div class="sim-progress-track">
+          <div id="simProgressBar" class="sim-progress-fill"></div>
+        </div>
+        <span id="simProgressText" class="sim-progress-text">0 / 0 (0%)</span>
       </div>
-      <span id="simProgressText" class="sim-progress-text">0 / 0 (0%)</span>
+      <button class="btn" id="cancelSimBtn" type="button" style="display:none;padding:3px 9px;font-size:11px;" title="Cancel the running batch">&#10005; Cancel</button>
     </div>
-    <button class="btn" id="cancelSimBtn" type="button" style="display:none;padding:3px 9px;font-size:11px;" title="Cancel the running batch">&#10005; Cancel</button>
   </div>
 
   <div class="header-controls">
@@ -1125,15 +1192,20 @@
       <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--amber-bg);color:var(--amber);" onclick="setEnvironment('pts')">PTS (8.0)</button>
     </div>
     <label style="font-size:11px;color:var(--text-muted);font-weight:600;">Preset Config:</label>
-    <select id="presetConfigSelect" style="min-width:170px;">
+    <select id="presetConfigSelect">
       <option value="">-- Select Run Config --</option>
     </select>
-    <button class="btn btn-sm" id="importRunConfigBtn" type="button" title="Import custom run config JSON">📁 Import</button>
-    <button class="btn btn-sm" id="deleteRunConfigBtn" type="button" title="Delete selected custom run config" style="display:none; color:var(--red);">🗑️</button>
-    <input type="file" id="importRunConfigFile" accept=".json" style="display:none;">
-    <button class="btn btn-sm" id="saveRunConfigBtn" title="Save current configuration to workspace or export JSON">Save Config</button>
-    <button class="btn btn-sm" id="exportRunConfigBtn" type="button" title="Export current configuration to JSON file" onclick="exportRunConfigDirectly()">Export Config</button>
-    <button class="btn btn-sm" id="reloadCatalogBtn" title="Reload files from workspace">Refresh</button>
+    <details class="header-menu" id="configMenu">
+      <summary class="btn btn-sm" title="Import, save, export, delete or reload run configs">Config &#9662;</summary>
+      <div class="header-menu-list">
+        <button class="btn btn-sm" id="importRunConfigBtn" type="button" title="Import custom run config JSON">📁 Import...</button>
+        <input type="file" id="importRunConfigFile" accept=".json" style="display:none;">
+        <button class="btn btn-sm" id="saveRunConfigBtn" type="button" title="Save current configuration to workspace or export JSON">Save Config</button>
+        <button class="btn btn-sm" id="exportRunConfigBtn" type="button" title="Export current configuration to JSON file" onclick="exportRunConfigDirectly()">Export Config</button>
+        <button class="btn btn-sm" id="reloadCatalogBtn" type="button" title="Reload files from workspace">Refresh</button>
+        <button class="btn btn-sm" id="deleteRunConfigBtn" type="button" title="Delete selected custom run config" style="display:none; color:var(--red);">🗑️ Delete Config</button>
+      </div>
+    </details>
     <button class="btn btn-sm" id="openDebuggerBtn" type="button" title="Open this setup in the Debugger: a traced fight with a timeline, proc and damage details">Debug</button>
     <button class="btn btn-purple btn-sm" id="openRotationBuilderBtn" title="Launch or switch to the Web Rotation Builder">Rotation Builder</button>
     <button class="btn btn-sm" id="tutorialBtn" type="button" style="border-color:var(--accent);color:var(--accent);background:var(--accent-bg);" title="Replay the Interactive Guided Tour">? Tutorial</button>
@@ -2598,7 +2670,7 @@
         cancelBtn.disabled = false;
         cancelBtn.style.display = "";
         updateSimProgressUI(0, totalIter, true);
-        setStatus(`Simulating 0 / ${totalIter} fights...`, "running");
+        setStatus("Simulating...", "running"); // the progress box next to it shows the count
         progressTimer = setInterval(async () => {
           try {
             const pRes = await fetch("/api/progress", { cache: "no-store" });
@@ -2606,7 +2678,6 @@
             const pData = await pRes.json();
             if (pData && pData.mode === "BATCH" && pData.total > 0) {
               updateSimProgressUI(pData.completed, pData.total, true);
-              setStatus(`Simulating ${pData.completed} / ${pData.total} fights...`, "running");
               runBtn.textContent = `⏳ ${pData.completed} / ${pData.total}`;
             }
           } catch (_e) {
@@ -2981,7 +3052,11 @@
         const res = await fetch("/api/launch_debugger", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         const data = await res.json();
         if (!res.ok || !data.url) throw new Error(data.error || "no address returned");
-        url = data.url;
+        // The debugger is another origin with its own storage: tell it this page's theme and where to link back to.
+        const target = new URL(data.url, window.location.href);
+        target.searchParams.set("from", window.location.origin);
+        target.searchParams.set("theme", document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+        url = target.href;
       } catch (e) {
         if (w) w.close();
         alert("Could not start the Debugger: " + e.message + "\n\nYou can start it by hand:\n  .\\tools\\pyclean.exe tools\\debugger.py");
@@ -3811,6 +3886,15 @@
     lvlInp.addEventListener("change", () => refreshComputedStats());
   }
   document.getElementById("reloadCatalogBtn").addEventListener("click", () => loadCatalog(true));
+
+  // Config menu (Import / Save / Export / Refresh / Delete): closes after a choice, on a click elsewhere and on Escape.
+  (function initConfigMenu() {
+    const menu = document.getElementById("configMenu");
+    if (!menu) return;
+    menu.querySelector(".header-menu-list").addEventListener("click", (e) => { if (e.target.closest("button")) menu.open = false; });
+    document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) menu.open = false; });
+  })();
   document.getElementById("runSimBtn").addEventListener("click", () => runSimulation());
   document.getElementById("cancelSimBtn").addEventListener("click", () => cancelSimulation());
 

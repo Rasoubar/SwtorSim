@@ -82,7 +82,8 @@
     flex-wrap: wrap;
   }
   [data-theme="dark"] header { color: var(--text-main); border-bottom: 1px solid var(--border); }
-  header h1 { font-size: 15px; margin: 0; }
+  header h1 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  .brand-badge { background: linear-gradient(135deg, #ff7818, #e65c00); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; }
   header .spacer { flex: 1; }
   header label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   header input[type=range] { width: 130px; accent-color: var(--accent); }
@@ -126,7 +127,7 @@
 </head>
 <body>
 <header>
-  <h1>Cast Timeline</h1>
+  <h1><span class="brand-badge">SwtorSim</span> Cast Timeline</h1>
   <span id="runInfo" style="font-size:12px;opacity:.9;"></span>
   <span class="spacer"></span>
   <button type="button" id="clearSelBtn" hidden>Clear step filter</button>
