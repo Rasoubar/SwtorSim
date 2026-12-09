@@ -77,6 +77,7 @@ from src.swtorsim.settings import (
     get_extractor_data_dir,
     set_default_combat_distance,
     set_default_discipline,
+    set_frame_timing,
     set_in_flashpoint_operation,
     set_projectile_flight_time,
     set_stem_matching,
@@ -651,6 +652,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     training_dummy_armor_debuff = bool(payload.get("training_dummy_armor_debuff", True))
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_projectile_flight_time = bool(payload.get("enable_projectile_flight_time", False))
+    enable_frame_timing = bool(payload.get("enable_frame_timing", False))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))
     gcd_stall = min(1.0, max(0.0, float(payload.get("gcd_stall") or 0.0)))
@@ -694,6 +696,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         training_dummy_armor_debuff=training_dummy_armor_debuff,
         enable_stem_matching=enable_stem_matching,
         enable_projectile_flight_time=enable_projectile_flight_time,
+        enable_frame_timing=enable_frame_timing,
         in_flashpoint_operation=in_flashpoint_operation,
         combat_distance=combat_distance,
         gcd_stall=gcd_stall,
@@ -710,6 +713,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     # Apply global simulation toggles
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(config.enable_projectile_flight_time)
+    set_frame_timing(config.enable_frame_timing)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
@@ -1328,6 +1332,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
 
     set_stem_matching(settings_dict["enable_stem_matching"])
     set_projectile_flight_time(settings_dict["enable_projectile_flight_time"])
+    set_frame_timing(settings_dict.get("enable_frame_timing", False))
     set_default_combat_distance(settings_dict["combat_distance"])
     set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
@@ -1457,6 +1462,7 @@ def _run_batch_monte_carlo_detailed(
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
+        "enable_frame_timing": config.enable_frame_timing,
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
@@ -1478,6 +1484,7 @@ def _run_batch_monte_carlo_detailed(
     settings_tuple = (
         settings_dict["enable_stem_matching"],
         settings_dict["enable_projectile_flight_time"],
+        settings_dict["enable_frame_timing"],
         settings_dict["combat_distance"],
         settings_dict["in_flashpoint_operation"],
         settings_dict["gcd_stall"],
@@ -1748,6 +1755,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
+        "enable_frame_timing": config.enable_frame_timing,
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,

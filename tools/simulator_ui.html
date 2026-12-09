@@ -1492,6 +1492,11 @@
           <span class="sig-help" title="Delays projectile damage and effects by travel time (Combat Distance / projectile speed) instead of landing instantaneously.">?</span>
         </label>
         <label class="checkbox-row">
+          <input type="checkbox" id="toggleFrameTiming">
+          <span>Server Frame Timing (0.1 s)</span>
+          <span class="sig-help" title="Channel ticks and channel ends land on the game's 0.1 s server frames, as combat logs show (e.g. Blazing Bolts gaps 1.0 / 0.9 / 0.9 s). A DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time.">?</span>
+        </label>
+        <label class="checkbox-row">
           <input type="checkbox" id="toggleInOperation" checked>
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
@@ -2508,6 +2513,7 @@
       document.getElementById("toggleArmorDebuff").checked = rc.training_dummy_armor_debuff !== undefined ? Boolean(rc.training_dummy_armor_debuff) : true;
       document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFlightTime").checked = Boolean(rc.enable_projectile_flight_time);
+      document.getElementById("toggleFrameTiming").checked = Boolean(rc.enable_frame_timing);
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;
@@ -2561,6 +2567,7 @@
       training_dummy_armor_debuff: document.getElementById("toggleArmorDebuff").checked,
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_projectile_flight_time: document.getElementById("toggleFlightTime").checked,
+      enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
       in_flashpoint_operation: document.getElementById("toggleInOperation").checked,
       combat_distance: parseFloat(document.getElementById("combatDistanceInput").value) || 30.0,
       gcd_stall: Math.min(1, Math.max(0, (parseFloat(document.getElementById("gcdStallInput").value) || 0) / 100)),
@@ -3741,6 +3748,7 @@
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
       enable_stem_matching: p.enable_stem_matching,
       enable_projectile_flight_time: p.enable_projectile_flight_time,
+      enable_frame_timing: p.enable_frame_timing,
       in_flashpoint_operation: p.in_flashpoint_operation,
       combat_distance: p.combat_distance,
       gcd_stall: p.gcd_stall,
