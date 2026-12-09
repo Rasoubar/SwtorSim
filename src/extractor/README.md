@@ -91,7 +91,7 @@ One file per `dis.*` node, path derived from the FQN with the `dis.` prefix remo
 Each file contains:
 
 - `tab_name`, `package_name` — resolved discipline display names
-- `active_abilities` — union of `ablPackageAbilitiesList` and `ablPackageTalentsList` from the class base APC (`apc.<origin>.base`), style base APC (`apc.<origin>.<style>.base`), and discipline APC, with ability-replacement rules applied. Proficiency, item, and legacy entries (`abl.player.proficiency.*`, `abl.itm.*`, `abl.legacy.*`) are omitted. The utility/mods APC from `disDisciplineUtilityPackageId` is used for replacements and the skill tree, not this baseline list.
+- `active_abilities` — union of `ablPackageAbilitiesList` and `ablPackageTalentsList` from the class base APC (`apc.<origin>.base`), style base APC (`apc.<origin>.<style>.base`), and discipline APC, with ability-replacement rules applied. Proficiency and legacy entries (`abl.player.proficiency.*`, `abl.legacy.*`) are omitted. Item entries (`abl.itm.*`) are kept: the Sorcerer and Sage base APCs grant the Energizing Speed passives (`abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02` and `_4piece`) to every character of the class. The utility/mods APC from `disDisciplineUtilityPackageId` is used for replacements and the skill tree, not this baseline list.
 - `skill_tree` — level → choice → ability FQN mapping from `disDisciplineUnlockLevelToListOfUtilityChoices` (formerly `disDisciplineUnlockLevelToUtilityBits`) and `disDisciplineUtilityBitToUnlockedAsset` (the mods/utility package choices)
 
 ### Abilities (`data/parsed/abl/`)

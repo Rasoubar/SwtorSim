@@ -108,6 +108,20 @@ class TargetsEnemyTests(unittest.TestCase):
     def test_non_damaging_self_buff_is_not_aggressive(self):
         self.assertFalse(_ability("sith_warrior/enrage.json", "self").is_aggressive)
 
+    def test_self_cast_whose_damage_only_listens_for_later_hits_is_not_aggressive(self):
+        # Deadly Saber: rule self, tagged aggressive_action; the cast gives the caster stacks, its bleed damage runs
+        # from an on_damage_dealt branch. Axeposed's Annihilation parse: Force Camouflage stays and Channel Hatred
+        # (needs out of combat) is cast 4.6 s after a pre-pull Deadly Saber.
+        saber = _ability("sith_warrior/skill/annihilation/deadly_saber.json")
+        self.assertEqual(saber.blueprint.target_rule, "self")
+        self.assertIn("tag.abl.utility.aggressive_action", saber.tags)
+        self.assertFalse(saber.is_aggressive)
+
+    def test_self_cast_reaching_enemies_at_cast_stays_aggressive(self):
+        # Intimidating Roar: rule self, the cast's on_apply branch calls a stun on an aoe_sphere.
+        self.assertTrue(_ability("sith_warrior/intimidating_roar.json").is_aggressive)
+        self.assertTrue(_ability("sith_warrior/sweeping_slash.json").is_aggressive)
+
 
 class SelfCenteredAoeCastTests(unittest.TestCase):
     """A rule=self AoE must still damage the enemy and put the caster in combat."""
@@ -126,6 +140,19 @@ class SelfCenteredAoeCastTests(unittest.TestCase):
             sim.run_until(1.0)
         self.assertLess(dummy.hp, hp)
         self.assertTrue(player.in_combat)
+
+    def test_deadly_saber_cast_does_not_enter_combat(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            cfg = rc.load_run_config(str(SWTORSIM_ROOT / "data/run_config/Carnage.json"), environment="live")
+            _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
+            sim, player, dummy = su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
+        saber = _ability("sith_warrior/skill/annihilation/deadly_saber.json")
+        player.ability_db[saber.fqn] = saber
+        player.resource.current = player.resource.max_value
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(saber.cast(player, dummy, sim))
+            sim.run_until(1.0)
+        self.assertFalse(player.in_combat)
 
 
 if __name__ == "__main__":

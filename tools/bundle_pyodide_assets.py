@@ -7,6 +7,7 @@ and packages only what the simulation engine and web UI need at runtime.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -39,6 +40,10 @@ INCLUDE_DIRS = [
     ("data/extractor/pts/disciplines", "data/extractor/pts/disciplines"),
 ]
 
+# Source folders whose git-ignored files are local-only work (listed in .git/info/exclude) and never shipped.
+# Not applied to data/extractor/*: that folder is git-ignored as a whole but must be bundled.
+SKIP_GIT_IGNORED_DIRS = {"src/swtorsim"}
+
 INCLUDE_FILES = [
     ("data/modifier_id_mapping.csv", "data/modifier_id_mapping.csv"),
     ("data/extractor/live/combat_curves.json", "data/extractor/live/combat_curves.json"),
@@ -61,6 +66,30 @@ def should_exclude(path: Path) -> bool:
     return False
 
 
+def git_ignored_files(paths: list[Path]) -> set[Path]:
+    """The given files git ignores (.gitignore or .git/info/exclude). Empty if git is not available."""
+    if not paths:
+        return set()
+    rel = [p.relative_to(SWTORSIM_ROOT).as_posix() for p in paths]
+    try:
+        result = subprocess.run(
+            # NUL-separated (-z): text mode would turn "\n" into "\r\n" on Windows and no path would match.
+            ["git", "check-ignore", "--stdin", "-z"],
+            cwd=SWTORSIM_ROOT,
+            input="\0".join(rel) + "\0",
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        print("[WARN] git not found: git-ignored source files are not filtered out of the bundle.")
+        return set()
+    if result.returncode not in (0, 1):  # 1 = nothing ignored
+        print(f"[WARN] git check-ignore failed ({result.stderr.strip()}): source files are not filtered.")
+        return set()
+    return {SWTORSIM_ROOT / name for name in result.stdout.split("\0") if name}
+
+
 def build_asset_bundle(output_path: Path = OUTPUT_ZIP) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     total_files = 0
@@ -74,9 +103,13 @@ def build_asset_bundle(output_path: Path = OUTPUT_ZIP) -> Path:
             if not src_path.is_dir():
                 print(f"[WARN] Optional directory not found: {src_rel}")
                 continue
-            for item in sorted(src_path.rglob("*")):
-                if not item.is_file() or should_exclude(item):
-                    continue
+            items = [item for item in sorted(src_path.rglob("*")) if item.is_file() and not should_exclude(item)]
+            if src_rel in SKIP_GIT_IGNORED_DIRS:
+                ignored = git_ignored_files(items)
+                for item in sorted(ignored):
+                    print(f"[INFO] Not bundled (git-ignored): {item.relative_to(SWTORSIM_ROOT).as_posix()}")
+                items = [item for item in items if item not in ignored]
+            for item in items:
                 rel_to_base = item.relative_to(src_path)
                 archive_name = (Path(arc_rel) / rel_to_base).as_posix()
                 zf.write(item, archive_name)

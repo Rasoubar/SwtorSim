@@ -13,9 +13,11 @@ _APC_SCOPE_LIST_FIELDS = (
     "ablPackageTalentsList",
 )
 
+# Proficiency markers have no effects; legacy abilities (Heroic Moment) only heal / dispel / grant packages.
+# `abl.itm.*` entries are kept: the Sorcerer and Sage base packages grant the Energizing Speed passives
+# (`abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02` and `_4piece`) to every character of the class.
 _EXCLUDED_ABILITY_PREFIXES = (
     "abl.player.proficiency.",
-    "abl.itm.",
     "abl.legacy.",
 )
 

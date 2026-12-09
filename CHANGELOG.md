@@ -4331,3 +4331,35 @@ Added a "Beta" pill next to the app name and a dismissible bug-report banner (li
 - **Engine**: unchanged.
 - **Tests**: new `tests/test_ui_consistency.py` (18 tests: Details column stretch, step-row wrap, theme key / env labels / badge on every page, steady Simulator header, unsaved-work guard and Undo / Redo buttons).
 - **Docs**: `ARCHITECTURE.md` (Builder and Debugger rows).
+
+## 2026-12-08 - A self-aimed cast that touches only the caster no longer enters combat or breaks stealth (`src/swtorsim/abilities.py`)
+- **What** (user decision on the Annihilation pilot finding): `Ability.is_aggressive` for abilities aimed at the caster or a friend now also needs a branch run by the cast itself (entry effects and the effects they call, cast-time triggers only) that attacks or aims past the caster (`_reaches_past_caster_at_cast`, `_CAST_TIME_TRIGGERS`). `attackable` abilities and the `ground` / `any` / no-rule fallback are unchanged.
+- **Why [log]:** Axeposed (Annihilation) casts Deadly Saber at -12.26 s, keeps Force Camouflage until -8.36 s and casts Channel Hatred (`is_not_in_combat`) at -7.66 s; EnterCombat is at 0.0. Deadly Saber is `target_rule: self`, tagged `tag.abl.utility.aggressive_action`; its cast only adds stacks to the caster, its bleed runs from an `on_damage_dealt` branch. The sim put the player in combat, so the replay refused Channel Hatred and the swap back to the fight tactical (Rupture's bleed 3 hits vs 157).
+- **Affected:** 52 live / 55 PTS abilities become non-aggressive (heals, dispels, guards, friendly leaps, self buffs, Supercharged Gas / Cell, Deadly Saber, Overload Saber); self-centred AoEs that hit or CC enemies at cast stay aggressive (Sweeping Slash, Intimidating Roar, Threatening Scream).
+- **Result:** Axeposed replay (20 seeds) 9.51M vs 10.00M in the log; Rupture's bleed 160.8 hits vs 157; skipped casts down from 99 to 45 (all in some seeds only). The weapon-attack crit gap seen on Andilim does not repeat here (Vicious Slash 39.4% log, 41.0% sim): likely noise or inputs. Both parses sit about 5% under the log with a rough build and no adrenal.
+- **DPS compare** (same seeds): Darkness 18789.08, Dirty Fighting 52340.92, Fury 632.34, Hatred 54392.78, Immortal 18875.76, Lethality 51139.12, Pyrotech 48916.96, all +0.00; live fallback copies Arsenal 43461.96, Carnage 42164.43, Marksmanship 45915.91, unchanged; Annihilation skipped (its run config names a missing rotation file).
+- **Tests**: `tests/test_target_rule.py` (+3: Deadly Saber not aggressive, Intimidating Roar / Sweeping Slash still aggressive, a Deadly Saber cast leaves the player out of combat).
+- **Docs**: `docs/engine_mechanics.md` (entering combat / aggressive cast).
+- **Generated**: `src/swtorsim/debug/generated/abilities_traced.py` rebuilt with `tools/gen_debug_engine.py`.
+
+## 2026-12-09 - Discipline files keep the Energizing Speed passives the Sorcerer / Sage base packages grant (`src/extractor/disciplines.py`)
+- **Bug**: `_EXCLUDED_ABILITY_PREFIXES` dropped every `abl.itm.*` package entry. The only such entries in any discipline package (live and PTS) are `abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02` and `..._4piece` (Energizing Speed) in `apc.sith_inquisitor.sorcerer.base` and `apc.jedi_consular.sage.base`, granted at level 1. So all 6 Sorcerer / Sage discipline files missed them: Force Speed granting 2 Volt Rush / Telekinetic Blitz charges, Energized / Energized Healing capped at 3 stacks instead of being removed at 3, and +10% Volt Rush / Telekinetic Blitz damage and healing.
+- **Evidence**: user check in live 2026-12-09, no set bonus worn: Force Speed restored 2 Volt Rush charges.
+- **Fix**: `abl.itm.` removed from the exclusion list; proficiency markers (no effects) and `abl.legacy.*` (Heroic Moment) stay excluded. The other 19 excluded entries were checked: none has an effect the sim models.
+- **Data**: not regenerated. Re-extract live and PTS to update `data/extractor/*/disciplines/sorcerer|sage/*.json`. No shipped run config uses a Sorcerer or Sage, so the DPS baseline does not move.
+- **Engine**: unchanged (baseline entries load like implant FQNs).
+- **Tests**: `tests/test_extractor_discipline_packages.py` (new, 2 tests).
+- **Docs**: `src/extractor/README.md` (`active_abilities` bullet).
+
+## 2026-12-09 - A charge grant with `reset_current_recharge` restarts the running recharge (`src/swtorsim/abilities.py`)
+- **Bug**: `handle_restore_charge` ignored `bools.reset_current_recharge`. The only action with it is Energizing Speed's Force Speed grant (2 Volt Rush / Telekinetic Blitz charges, `abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02`), so the third charge came back on the original schedule.
+- **Evidence**: user check in live 2026-12-09: 0 Volt Rush charges, Force Speed ~5 s into the recharge gives 2 charges, and the third comes back one full recharge after Force Speed.
+- **Fix**: after a positive grant with the flag, an ability still below max calls `schedule_recharge` (new length snapshotted now; the old `ChargeRestoreEvent` is no longer `active_charge_event`, so it is ignored). A grant that fills the ability clears the recharge as before. Negative amounts ignore the flag (no data or log for that case).
+- **DPS**: no shipped config loads the action (it reaches Sorcerer / Sage only after the discipline re-extract, TODO).
+- **Tests**: `tests/test_reset_current_recharge.py` (new, 2 tests). `src/swtorsim/debug/generated/abilities_traced.py` regenerated (hash only).
+- **Docs**: `docs/engine_mechanics.md` (Charges rule, action table); `TODO.md` (log-check line removed).
+
+## 2026-12-09 - Web bundle leaves out local-only engine files (`tools/bundle_pyodide_assets.py`)
+- **What**: `build_asset_bundle` asks git (`git_ignored_files`, `git check-ignore --stdin -z`) which files under `src/swtorsim` are ignored and leaves them out of `dist/swtorsim_assets.zip`, printing each one. Before, every file in the folder was bundled, including untracked local work. Only `src/swtorsim` is filtered: `data/extractor/` is git-ignored as a whole but must be bundled. Without git the bundle is built unfiltered with a `[WARN]`.
+- **Tests**: `tests/test_ui_consistency.py` now covers the five published pages only.
+- **Docs**: `ARCHITECTURE.md` (`bundle_pyodide_assets.py` row).

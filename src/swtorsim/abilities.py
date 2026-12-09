@@ -502,6 +502,11 @@ class Effect:
 _NON_HOSTILE_TARGET_RULES = frozenset(
     {"self", "friendly", "friendly_dead", "companion", "grouped", "ground_self", "cover_object"}
 )
+# Branch triggers that run as part of the cast itself (applying, ticking, ending the cast's own effects). Any other
+# trigger listens for a later event (on_damage_dealt, on_damage_taken, ...). Used by Ability._reaches_past_caster_at_cast.
+_CAST_TIME_TRIGGERS = frozenset(
+    {"on_apply", "on_refresh", "on_pre_remove", "on_tick", "on_timer_expired", "on_stack_charge_increased"}
+)
 
 
 @dataclass(slots=True)
@@ -1111,10 +1116,20 @@ def handle_restore_charge(sim, caster, action):
     amount = int(round(float(raw_amount)))
     if amount == 0:
         return
+    # reset_current_recharge: a grant that leaves the ability below max restarts its running recharge from now
+    # (user check in live 2026-12-09: Energizing Speed's Force Speed grant at 0 Volt Rush charges).
+    reset_recharge = bool((action.get("bools") or {}).get("reset_current_recharge", False))
 
     for ability in _find_target_abilities(caster, action):
         if amount > 0:
             ability.restore_charge(caster, sim, amount=amount, from_timer=False)
+            if (
+                reset_recharge
+                and ability.has_charges
+                and ability.charges is not None
+                and ability.charges < ability.max_charges
+            ):
+                ability.schedule_recharge(caster, sim)
         else:
             for _ in range(abs(amount)):
                 ability.consume_charge(caster, sim)
@@ -1606,8 +1621,47 @@ class Ability:
     def is_aggressive(self) -> bool:
         """True for a hostile action: casting it enters combat and breaks stealth. Attackable abilities and anything
         the tag/damage heuristic flags, including self-centered damaging AoEs whose rule is ``self``. Aiming at the
-        enemy only because the conditions exclude the caster (Holotraverse) does not make a cast hostile."""
-        return getattr(self.blueprint, "target_rule", None) == "attackable" or self._looks_hostile
+        enemy only because the conditions exclude the caster (Holotraverse) does not make a cast hostile.
+
+        An ability aimed at the caster or a friend (self / friendly / ... rules) is hostile only when what it runs at
+        the cast reaches past the caster (``_reaches_past_caster_at_cast``): Deadly Saber is tagged aggressive, but
+        the cast only gives the caster stacks; its damage comes later, from hits it listens for."""
+        rule = getattr(self.blueprint, "target_rule", None)
+        if rule == "attackable":
+            return True
+        if rule in _NON_HOSTILE_TARGET_RULES:
+            return self._looks_hostile and self._reaches_past_caster_at_cast
+        return self._looks_hostile
+
+    @property
+    def _reaches_past_caster_at_cast(self) -> bool:
+        """True when a branch run by the cast itself attacks or aims at someone other than the caster.
+
+        Walks the entry effects and the effects their branches call (``call_effect``), through branches whose
+        triggers are all cast-time ones (``_CAST_TIME_TRIGGERS``, or no trigger). Branches that listen for later
+        events (``on_damage_dealt``, ``on_damage_taken``, ...) are not part of the cast. A branch reaches past the
+        caster when it attacks or has a target override other than ``caster`` (area, trigger target, ...)."""
+        effects = self.effects or {}
+        stack = [num for num, eff in effects.items() if getattr(eff, "entry", False)]
+        seen = set()
+        while stack:
+            num = stack.pop()
+            if num in seen or num not in effects:
+                continue
+            seen.add(num)
+            for branch in getattr(effects[num], "branches", ()) or ():
+                triggers = {t.get("trigger") for t in (getattr(branch, "triggers", None) or ()) if isinstance(t, dict)}
+                if triggers and not triggers <= _CAST_TIME_TRIGGERS:
+                    continue
+                if getattr(branch, "is_attack", False):
+                    return True
+                for override in getattr(branch, "target_overrides", None) or ():
+                    if not (isinstance(override, dict) and override.get("type") == "caster"):
+                        return True
+                for action in getattr(branch, "actions", None) or ():
+                    if isinstance(action, dict) and action.get("action_type") == "call_effect":
+                        stack.append(action.get("effect"))
+        return False
 
     @property
     def is_channel(self) -> bool:
