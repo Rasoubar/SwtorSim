@@ -171,6 +171,19 @@ def check_ability_cooldown(data: dict, caster: "Player", _target: "Dummy", sim, 
     comparison = data.get("comparison", data.get("operator", "lt"))
     return compare_values(remaining_ability_cooldown(data["name"], caster, sim), comparison, data["value"])
 
+def check_ability_charges(data: Any, caster: "Player", _target: "Dummy", **_kwargs) -> bool:
+    """True when the charges currently held by ``data['name']`` match ``comparison`` (default >=) against ``value``.
+
+    An ability without charges, or one the caster does not have, holds 0.
+    """
+    if not isinstance(data, dict) or not data.get("name"):
+        return False
+    comparison = data.get("comparison", data.get("operator", "gte"))
+    expected = float(data.get("value", data.get("charges", data.get("count", 1))))
+    ability = _ability_for_cooldown_rule(caster, data["name"])
+    charges = getattr(ability, "charges", None) if ability is not None and getattr(ability, "has_charges", False) else None
+    return compare_values(charges if charges is not None else 0, comparison, expected)
+
 def check_ability_cooldown_under(data: dict, caster: "Player", _target: "Dummy", sim, **_kwargs) -> bool:
     """Legacy key: the remaining cooldown of ``data['name']`` is strictly below ``data['value']`` seconds."""
     return compare_values(remaining_ability_cooldown(data["name"], caster, sim), "lt", data["value"])
@@ -522,6 +535,7 @@ CONDITION_REGISTRY = {
     "proc_cooldown_above": check_proc_cooldown_above,
     "caster_does_not_have_buff": check_caster_does_not_have_buff,
     "ability_cooldown": check_ability_cooldown,
+    "ability_charges": check_ability_charges,
     "ability_cooldown_under": check_ability_cooldown_under,
     "ability_cooldown_above": check_ability_cooldown_above,
     "caster_buff_stacks": check_caster_buff_stacks,

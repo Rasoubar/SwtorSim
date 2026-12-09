@@ -4363,3 +4363,8 @@ Added a "Beta" pill next to the app name and a dismissible bug-report banner (li
 - **What**: `build_asset_bundle` asks git (`git_ignored_files`, `git check-ignore --stdin -z`) which files under `src/swtorsim` are ignored and leaves them out of `dist/swtorsim_assets.zip`, printing each one. Before, every file in the folder was bundled, including untracked local work. Only `src/swtorsim` is filtered: `data/extractor/` is git-ignored as a whole but must be bundled. Without git the bundle is built unfiltered with a `[WARN]`.
 - **Tests**: `tests/test_ui_consistency.py` now covers the five published pages only.
 - **Docs**: `ARCHITECTURE.md` (`bundle_pyodide_assets.py` row).
+
+## 2026-12-09 - `ability_charges` rotation rule
+- **Feature** **[choice]**: new rotation rule `ability_charges` (`{"name": ..., "value": N, "comparison": "gte"}`, default `gte`) true when the named ability holds charges matching the comparison. An ability without charges, or one the caster lacks, holds 0 (same reading as the extracted `has_ability_stack_charge`). Reason: the user asked for a charge-count condition shaped like `ability_cooldown`.
+- **Files**: `src/swtorsim/requirements.py` (`check_ability_charges`, registry), `src/swtorsim/rotation_builder.py` (`CONDITION_METADATA`), `tools/rotation_rule_form.js`, `tools/rotation_builder_ui.html`, `tools/share_image.js`, `docs/user_guide.md`, `docs/engine_mechanics.md`. `dist/` not rebuilt.
+- **Tests**: `tests/test_rule_comparisons.py :: AbilityChargesTests` (5 tests). Baseline had 1 pre-existing failure, `test_ability_sheet.AbilitySheetGearVariantsTest.test_slot_columns`. No damage math touched, so no DPS compare.

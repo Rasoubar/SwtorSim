@@ -3,6 +3,7 @@
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -241,6 +242,46 @@ class EffectRemainingTests(unittest.TestCase):
             {"caster_buff_remaining": {"name": "Recklessness", "value": 5, "comparison": "lt"}},
             caster, _Actor(), sim=sim,
         ))
+
+
+class AbilityChargesTests(unittest.TestCase):
+    def _caster(self, charges, has_charges=True):
+        caster = _Actor()
+        caster.ability_db["Volt Rush"] = SimpleNamespace(
+            name="Volt Rush", charges=charges, max_charges=3, has_charges=has_charges)
+        return caster
+
+    def test_each_operator_matches_compare_values(self):
+        caster = self._caster(2)
+        for op in OPERATORS:
+            for expected in (1, 2, 3):
+                with self.subTest(op=op, expected=expected):
+                    rule = {"name": "Volt Rush", "value": expected, "comparison": op}
+                    self.assertEqual(
+                        validate_all({"ability_charges": rule}, caster, _Actor(), sim=_Sim(0.0)),
+                        compare_values(2, op, expected),
+                    )
+
+    def test_default_comparison_is_at_least(self):
+        self.assertTrue(validate_all({"ability_charges": {"name": "Volt Rush", "value": 2}}, self._caster(2), _Actor()))
+        self.assertFalse(validate_all({"ability_charges": {"name": "Volt Rush", "value": 2}}, self._caster(1), _Actor()))
+
+    def test_no_charges_unknown_ability_and_bad_rule_hold_zero(self):
+        rule = {"name": "Volt Rush", "value": 0, "comparison": "eq"}
+        self.assertTrue(validate_all({"ability_charges": rule}, self._caster(None, has_charges=False), _Actor()))
+        self.assertTrue(validate_all({"ability_charges": rule}, _Actor(), _Actor()))
+        self.assertFalse(validate_all({"ability_charges": {"value": 1}}, self._caster(3), _Actor()))
+
+    def test_name_lookup_matches_the_cooldown_rule(self):
+        # Same keys as ability_cooldown: the display name, or the lower-case underscore form of it.
+        caster = _Actor()
+        caster.ability_db["volt_rush"] = SimpleNamespace(name="Volt Rush", charges=3, max_charges=3, has_charges=True)
+        rule = {"name": "Volt Rush", "value": 3, "comparison": "eq"}
+        self.assertTrue(validate_all({"ability_charges": rule}, caster, _Actor()))
+
+    def test_picker_lists_the_rule(self):
+        visible = {item["key"] for item in CONDITION_METADATA if item.get("picker", True)}
+        self.assertIn("ability_charges", visible)
 
 
 if __name__ == "__main__":

@@ -663,6 +663,7 @@ A condition set is a list of atomic conditions plus a logic tree (`and` / `or`).
 ## 13. Resources
 
 | Pool | Classes | Start | Passive rate per second |
+| `ability_charges` | charges the ability holds now, compared with `comparison` (default `gte`); an ability without charges holds 0 **[choice]** (same reading as the extracted `has_ability_stack_charge`) |
 |---|---|---|---|
 | Force | Assassin / Shadow, Sorcerer / Sage | full (100 by default) | 8 |
 | Energy | Operative / Scoundrel, Sniper / Gunslinger | full (100) | 5 at >= 60, 3 at 20-59, 2 below 20 |

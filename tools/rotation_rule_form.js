@@ -287,6 +287,28 @@
     `;
     }
 
+    if (key === "ability_charges") {
+      const curName = (existingVal && existingVal.name) ? existingVal.name : (abilityItems[0]?.name || "");
+      const curVal = (existingVal && existingVal.value !== undefined) ? existingVal.value : 1;
+      const curOp = (existingVal && (existingVal.comparison || existingVal.operator)) || "gte";
+      return `
+      <div class="form-group">
+        <label>Ability Name</label>
+        ${buildDatalistOrSelect("ruleAblChNameInput", abilityItems, curName, "Ability")}
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Comparison Operator</label>
+          ${comparisonSelect("ruleAblChOpInput", curOp)}
+        </div>
+        <div class="form-group">
+          <label>Charges</label>
+          <input type="number" id="ruleAblChCountInput" min="0" max="99" step="1" value="${escapeAttr(curVal)}" style="width:100%;">
+        </div>
+      </div>
+    `;
+    }
+
     return null;
   }
 
@@ -343,6 +365,11 @@
       const sec = readNonNegative(el("ruleAblCdSecInput"), 1.5);
       if (!name) return { error: "Please select or enter an ability name." };
       value = { name: name, value: sec, comparison: el("ruleAblCdOpInput").value };
+    } else if (key === "ability_charges") {
+      const name = el("ruleAblChNameInput").value.trim();
+      const count = parseInt(el("ruleAblChCountInput").value, 10);
+      if (!name) return { error: "Please select or enter an ability name." };
+      value = { name: name, value: Number.isFinite(count) && count >= 0 ? count : 1, comparison: el("ruleAblChOpInput").value };
     }
 
     return { value: value, key: key };

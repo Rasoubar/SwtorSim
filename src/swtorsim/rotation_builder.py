@@ -704,6 +704,13 @@ CONDITION_METADATA = [
         "description": "Compares an ability's remaining cooldown to a number of seconds. A charge ability uses the time until its next charge when none are left.",
     },
     {
+        "key": "ability_charges",
+        "label": "Ability Charges",
+        "category": "Cooldowns & Procs",
+        "value_type": "ability_charges",
+        "description": "Compares the charges an ability holds right now to a number (lt, lte, eq, gt, gte). An ability without charges holds 0.",
+    },
+    {
         "key": "target_hp_below_pct",
         "label": "Target HP Below % (Execute)",
         "category": "Target Health",

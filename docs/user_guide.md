@@ -264,6 +264,7 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 | `caster_energy_above` | `60` | Legacy name for `caster_energy` with `gte`. |
 | `caster_energy_below` | `40` | Legacy name for `caster_energy` with `lt`. |
 | `ability_cooldown` | `{"name": "eradicate", "value": 1.5, "comparison": "lt"}` | Compares remaining cooldown in seconds (`lt`, `lte`, `eq`, `gt`, `gte`). A charge ability uses the time until its next charge when none are left. `eq` is an exact second match. |
+| `ability_charges` | `{"name": "volt rush", "value": 2, "comparison": "gte"}` | Compares the charges an ability holds right now (`lt`, `lte`, `eq`, `gt`, `gte`; default `gte`). An ability without charges holds 0. |
 | `ability_cooldown_under` | `{"name": "eradicate", "value": 1.5}` | Legacy name for `ability_cooldown` with `lt`. |
 | `ability_cooldown_above` | `{"name": "eradicate", "value": 1.5}` | Legacy name for `ability_cooldown` with `gt`. |
 | `proc_cooldown` | `{"name": "Bloodletting", "value": 1.5, "comparison": "gt"}` | Compares remaining proc ICD / lockout in seconds. False while that proc buff is active, for every operator. |
