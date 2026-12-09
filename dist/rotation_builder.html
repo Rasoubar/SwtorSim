@@ -1356,7 +1356,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1796822021"></script>
+  <script src="pyodide_client.js?v=1796827592"></script>
 </head>
 <body>
 
@@ -3677,6 +3677,12 @@ function formatRulePillText(key, val) {
         return `<strong>Ability CD ${op} ${escapeHtml(String(obj.value))}s:</strong> ${escapeHtml(String(obj.name))}`;
       }
       return `<strong>${escapeHtml(key)}:</strong> ${escapeHtml(JSON.stringify(val))}`;
+    case "ability_charges":
+      if (obj) {
+        const op = comparisonHtml(obj.comparison || obj.operator || "gte");
+        return `<strong>Ability charges ${op} ${escapeHtml(String(obj.value))}:</strong> ${escapeHtml(String(obj.name))}`;
+      }
+      return `<strong>${escapeHtml(key)}:</strong> ${escapeHtml(JSON.stringify(val))}`;
     case "target_hp_below_pct":
       if (val && typeof val === "object") {
         const pct = Math.round((val.pct ?? 0.3) * 100);
@@ -4747,6 +4753,7 @@ function vizRuleList(rules) {
     else if (k === "proc_cooldown" && obj) { txt = `${obj.name} ICD ${obj.comparison || obj.operator || "gt"} ${obj.value}s`; }
     else if (k === "proc_cooldown_above" && obj) { txt = `${obj.name} ICD > ${obj.value}s`; }
     else if (k === "ability_cooldown" && obj) { txt = `${obj.name} CD ${obj.comparison || obj.operator || "lt"} ${obj.value}s`; }
+    else if (k === "ability_charges" && obj) { txt = `${obj.name} charges ${obj.comparison || obj.operator || "gte"} ${obj.value}`; }
     else if (k === "ability_cooldown_under" && obj) { txt = `${obj.name} CD < ${obj.value}s`; }
     else if (k === "ability_cooldown_above" && obj) { txt = `${obj.name} CD > ${obj.value}s`; }
     else if (k.includes("stacks") || k.includes("charges")) { cls = "buff"; txt = k.replace(/_/g, " "); }

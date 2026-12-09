@@ -116,6 +116,8 @@
         return `Energy/Force ${opOf(obj && (obj.comparison || obj.operator), "≥")} ${obj ? (obj.value ?? obj.threshold) : val}`;
       case "proc_cooldown": return named(`Proc ICD ${opOf(obj && (obj.comparison || obj.operator), ">")} {v}s`);
       case "ability_cooldown": return named(`Ability CD ${opOf(obj && (obj.comparison || obj.operator), "<")} {v}s`);
+      case "ability_charges":
+        return obj ? `Ability charges ${opOf(obj.comparison || obj.operator, "≥")} ${obj.value}: ${obj.name}` : `${key}: ${JSON.stringify(val)}`;
       case "target_hp_below_pct":
         if (val && typeof val === "object") return `Target HP ≤ ${pct(val.pct ?? 0.3)} (or buff: ${val.bypass_if_buff_active})`;
         return `Target HP ≤ ${pct(val)}`;
