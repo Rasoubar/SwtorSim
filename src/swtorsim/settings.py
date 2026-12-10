@@ -4,6 +4,7 @@ from pathlib import Path
 
 ENABLE_STEM_MATCHING: bool = False
 ENABLE_PROJECTILE_FLIGHT_TIME: bool = False
+ENABLE_FRAME_TIMING: bool = True
 DEFAULT_COMBAT_DISTANCE: float = 30.0
 DEFAULT_DISCIPLINE_FQN: str | None = None
 IN_FLASHPOINT_OPERATION: bool = True
@@ -56,6 +57,17 @@ def is_projectile_flight_time_enabled() -> bool:
     return ENABLE_PROJECTILE_FLIGHT_TIME
 
 
+def set_frame_timing(enabled: bool) -> None:
+    """Configures whether channel ticks, channel ends and same-time ordering follow the game's 0.1 s server frames."""
+    global ENABLE_FRAME_TIMING
+    ENABLE_FRAME_TIMING = bool(enabled)
+
+
+def is_frame_timing_enabled() -> bool:
+    """Returns True if the 0.1 s server-frame timing is enabled (see docs/engine_mechanics.md)."""
+    return ENABLE_FRAME_TIMING
+
+
 def set_default_combat_distance(distance: float) -> None:
     """Sets default combat distance in meters between caster and target."""
     global DEFAULT_COMBAT_DISTANCE
@@ -94,6 +106,7 @@ def snapshot_engine_settings() -> dict:
     return {
         "enable_stem_matching": ENABLE_STEM_MATCHING,
         "enable_projectile_flight_time": ENABLE_PROJECTILE_FLIGHT_TIME,
+        "enable_frame_timing": ENABLE_FRAME_TIMING,
         "combat_distance": DEFAULT_COMBAT_DISTANCE,
         "discipline_fqn": DEFAULT_DISCIPLINE_FQN,
         "in_flashpoint_operation": IN_FLASHPOINT_OPERATION,
@@ -105,6 +118,7 @@ def apply_engine_settings(snapshot: dict) -> None:
     """Applies a snapshot from snapshot_engine_settings() in the current (worker) process."""
     set_stem_matching(snapshot["enable_stem_matching"])
     set_projectile_flight_time(snapshot["enable_projectile_flight_time"])
+    set_frame_timing(snapshot.get("enable_frame_timing", True))
     set_default_combat_distance(snapshot["combat_distance"])
     set_default_discipline(snapshot.get("discipline_fqn"))
     set_in_flashpoint_operation(snapshot["in_flashpoint_operation"])

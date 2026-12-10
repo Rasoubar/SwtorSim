@@ -213,6 +213,7 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
         "engine_settings": {
             "enable_stem_matching": rc.enable_stem_matching,
             "enable_projectile_flight_time": rc.enable_projectile_flight_time,
+            "enable_frame_timing": rc.enable_frame_timing,
             "combat_distance": rc.combat_distance,
             "in_flashpoint_operation": rc.in_flashpoint_operation,
             "environment": rc.environment,

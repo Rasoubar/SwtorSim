@@ -10,6 +10,7 @@ from src.swtorsim.settings import (
     set_data_environment,
     set_stem_matching,
     set_projectile_flight_time,
+    set_frame_timing,
     set_default_combat_distance,
     set_default_discipline,
     set_in_flashpoint_operation,
@@ -147,6 +148,8 @@ class RunConfig:
     training_dummy_armor_debuff: bool = True
     enable_stem_matching: bool = False
     enable_projectile_flight_time: bool = False
+    # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
+    enable_frame_timing: bool = True
     in_flashpoint_operation: bool = True
     combat_distance: float = 30.0
     gcd_stall: float = 0.0
@@ -322,6 +325,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         enable_projectile_flight_time=_optional_config_bool(
             raw, "enable_projectile_flight_time", False
         ),
+        enable_frame_timing=_optional_config_bool(raw, "enable_frame_timing", True),
         in_flashpoint_operation=_optional_config_bool(
             raw, "in_flashpoint_operation", True
         ),
@@ -341,6 +345,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     set_data_environment(config.environment)
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(config.enable_projectile_flight_time)
+    set_frame_timing(config.enable_frame_timing)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)

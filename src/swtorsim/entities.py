@@ -569,8 +569,12 @@ class Player(Entity):
         ability: Any = None,
         converted_cast_time: float = 0.0,
         scaled_cast_time: float = 0.0,
+        unrounded: bool = False,
     ) -> float:
         """Calculates GCD duration scaled by Alacrity, rounded up to the nearest tenth of a second as ingame.
+
+        unrounded: return the same value before the round-up to 0.1 s (the formula is unchanged). Used for the GCD of
+        an instant that ends a channel early, whose end is rounded up from its start (Ability.apply_cooldown_locks).
 
         converted_cast_time: for a cast whose cast time an effect reduced to 0 (Convection, Power Surge, Tracer Beacon,
         Lightning Storm), the ability's raw cast time from the data. The GCD is the shorter of the ordinary GCD
@@ -634,6 +638,8 @@ class Player(Entity):
             gcd = min(gcd, converted_cast_time / ((1.0 + total_alacrity) * (1.0 + cast_bonus)))
         elif scaled_cast_time > 0.0:
             gcd = min(gcd, scaled_cast_time)
+        if unrounded:
+            return gcd
         scaled_gcd = math.ceil(round(gcd * 10, 6)) / 10
         return round(scaled_gcd, 2)
 

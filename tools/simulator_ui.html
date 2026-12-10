@@ -1492,9 +1492,9 @@
           <span class="sig-help" title="Delays projectile damage and effects by travel time (Combat Distance / projectile speed) instead of landing instantaneously.">?</span>
         </label>
         <label class="checkbox-row">
-          <input type="checkbox" id="toggleFrameTiming">
-          <span>Server Frame Timing (0.1 s)</span>
-          <span class="sig-help" title="Channel ticks and channel ends land on the game's 0.1 s server frames, as combat logs show (e.g. Blazing Bolts gaps 1.0 / 0.9 / 0.9 s). A DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time.">?</span>
+          <input type="checkbox" id="toggleFrameTiming" checked>
+          <span>Server Step Timing (0.1 s)</span>
+          <span class="sig-help" title="Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, as combat logs show (e.g. Blazing Bolts gaps 1.0 / 0.9 / 0.9 s). A press one step before a channel's last tick ends it and fires that tick at once. A DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time.">?</span>
         </label>
         <label class="checkbox-row">
           <input type="checkbox" id="toggleInOperation" checked>
@@ -2513,7 +2513,7 @@
       document.getElementById("toggleArmorDebuff").checked = rc.training_dummy_armor_debuff !== undefined ? Boolean(rc.training_dummy_armor_debuff) : true;
       document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFlightTime").checked = Boolean(rc.enable_projectile_flight_time);
-      document.getElementById("toggleFrameTiming").checked = Boolean(rc.enable_frame_timing);
+      document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;

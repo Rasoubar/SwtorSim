@@ -8,6 +8,7 @@ events.py :: ChannelEffectTick / ChannelEndEvent, on real extracted abilities:
 - a tick landing a hair after the end (4-decimal length rounding) still counts, before the channel ends;
 - only the applied channel effect ticks (Force Choke: 3 hits / 3 Rage per cast, not 5);
 - ground channels keep the effect on the caster but hit the enemy.
+These cover the exact-time rules (frame timing off); the 0.1 s frame rules are in tests/test_frame_timing.py.
 """
 
 import os
@@ -39,6 +40,7 @@ def _setup(fqns, class_name, parsed_dir=None, alacrity=0.0):
     sim, player, target = prepare_simulation([], {"class_name": class_name, "level": 80, "stats": {}}, loadout,
                                              10_000_000, {}, verbose=False, seed=1)
     player.stats["Alacrity"] = alacrity
+    sim.frame_timing = False  # exact-time rules; frame timing is on by default
     return sim, player, target
 
 

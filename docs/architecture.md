@@ -157,7 +157,7 @@ When a rotation step invokes `ability.cast(caster, target, sim)`:
    - Computes modified resource cost via `caster.calculate_resource_cost(name, energy_cost, apply=False)` and checks `caster.resource.can_afford(cost)`.
    - Evaluates top-level ability `conditions` via `validate_all()`.
 2. **Channel Clipping**:
-   - Only with `allow_clip=True`: a running channel is ended through `finish_channel` (dispatches `on_channeling_ended` with `is_successful: False`, then removes channel-bound effects, so the channel's own effect 1 still hears its interruption); a running cast bar is cancelled (no cost, no effects, no refund). Without `allow_clip` the rotation never clips.
+   - Only with `allow_clip=True`: a running channel is ended through `finish_channel` (dispatches `on_channeling_ended` with `is_successful: False`, then removes channel-bound effects, so the channel's own effect 1 still hears its interruption); a running cast bar is cancelled (no cost, no effects, no refund). Without `allow_clip` the rotation never clips. With step timing, a clip from one step before the channel's last tick's step fires that tick first (the early end, `finish_channel(..., pull_last_tick=True)`), and rotations pass `allow_clip` for on-GCD steps from that moment (`rotation.py :: early_end_open`).
 3. **Resource Spend & Cooldown / GCD Locks**:
    - Deducts `final_spend` (consuming single-use cost-reduction buffs when `apply=True`).
    - Calls `apply_cooldown_locks(caster, sim)` to update `caster.next_gcd` (if `triggers_gcd`) and either lock `caster.cooldowns[name]` or consume a charge and schedule `ChargeRestoreEvent`.

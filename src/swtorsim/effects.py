@@ -357,6 +357,7 @@ class ActiveChannel:
         self.is_finished = False
         self.started_at: Optional[float] = None  # sim time the channel began (clip gate)
         self.ends_at: Optional[float] = None  # sim time the channel ends unless clipped / cancelled
+        self.on_frames = False  # frame timing: ticks and end land on 0.1 s server frames (events.py :: channel_frame_time)
         self.attached_effects: list = []
         self.tick_events: list = []  # ChannelEffectTick events of the channel's ticking effect(s)
 

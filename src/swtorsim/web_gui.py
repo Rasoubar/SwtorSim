@@ -652,7 +652,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     training_dummy_armor_debuff = bool(payload.get("training_dummy_armor_debuff", True))
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_projectile_flight_time = bool(payload.get("enable_projectile_flight_time", False))
-    enable_frame_timing = bool(payload.get("enable_frame_timing", False))
+    enable_frame_timing = bool(payload.get("enable_frame_timing", True))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))
     gcd_stall = min(1.0, max(0.0, float(payload.get("gcd_stall") or 0.0)))
@@ -1332,7 +1332,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
 
     set_stem_matching(settings_dict["enable_stem_matching"])
     set_projectile_flight_time(settings_dict["enable_projectile_flight_time"])
-    set_frame_timing(settings_dict.get("enable_frame_timing", False))
+    set_frame_timing(settings_dict.get("enable_frame_timing", True))
     set_default_combat_distance(settings_dict["combat_distance"])
     set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
@@ -1462,7 +1462,7 @@ def _run_batch_monte_carlo_detailed(
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
-        "enable_frame_timing": config.enable_frame_timing,
+        "enable_frame_timing": getattr(config, "enable_frame_timing", True),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
@@ -1755,7 +1755,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": config.enable_projectile_flight_time,
-        "enable_frame_timing": config.enable_frame_timing,
+        "enable_frame_timing": getattr(config, "enable_frame_timing", True),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,

@@ -150,8 +150,13 @@ class CastTimelineRecorder:
                 channel = caster.active_channel if getattr(caster.active_channel, "ability", None) is a else None
                 if channel is not None:
                     kind, busy = "channel", float(channel.duration or 0.0)
+                    if getattr(channel, "on_frames", False) and channel.ends_at is not None:
+                        busy = channel.ends_at - s.current_time  # frame timing: the channel ends on its frame
                 elif act_type == "cast" and scaled_cast > 0.0:
-                    kind, busy = "cast", float(scaled_cast)
+                    from src.swtorsim.events import cast_finish_time
+                    # frame timing: the cast bar ends on its frame (events.py :: cast_finish_time)
+                    finish = cast_finish_time(s.current_time, float(scaled_cast), bool(getattr(s, "frame_timing", False)))
+                    kind, busy = "cast", finish - s.current_time
                 else:
                     kind, busy = "instant", 0.0
                 gcd = max(0.0, float(getattr(caster, "next_gcd", 0.0)) - s.current_time) if a.triggers_gcd else 0.0

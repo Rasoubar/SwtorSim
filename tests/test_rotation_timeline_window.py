@@ -9,6 +9,7 @@ from http.server import ThreadingHTTPServer
 from src.swtorsim import rotation_builder
 from src.swtorsim.rotation_builder import RotationBuilderRequestHandler
 from src.swtorsim import settings
+from src.swtorsim.events import frame_ceil
 
 
 class TimelineWindowRouteTests(unittest.TestCase):
@@ -256,7 +257,8 @@ class DryRunActivationTimingTests(unittest.TestCase):
             if c["activation"] == "channel":
                 self.assertGreater(c["ticks_total"], 0)
                 self.assertGreater(c["tick_interval"], 0.0)
-                self.assertAlmostEqual(c["ticks_total"] * c["tick_interval"], c["busy"], delta=0.02)
+                # frame timing (on by default): the channel lasts until its length's 0.1 s frame
+                self.assertAlmostEqual(frame_ceil(c["ticks_total"] * c["tick_interval"]), c["busy"], delta=0.02)
                 self.assertLessEqual(c["ticks"], c["ticks_total"])
 
     def test_next_gcd_cast_never_starts_before_previous_activation_ends(self):

@@ -1,5 +1,6 @@
 """Discrete simulation event classes resolved by the priority queue."""
 
+import math
 import random
 from contextlib import contextmanager
 from typing import TYPE_CHECKING #yellow warnings annoy me
@@ -688,6 +689,9 @@ class PlayerReady(Event):
 
 class EffectExpire(Event):
     """Handles the expiration of player buffs."""
+    # Frame timing: at the same time as a press, the expiry runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
+    runs_first_at_same_time = True
+
     def __init__(self, entity: "Entity", effect_name: str, instance_ref: "ActiveEffect"):
         super().__init__(f"{effect_name} Expired")
         self.entity = entity
@@ -742,6 +746,9 @@ class EffectExpire(Event):
 
 class DotTick(Event):
     """Represents a Dot Tick. Handles action execution, tick's value decrease and following tick scheduling."""
+    # Frame timing: at the same time as a press, the tick runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
+    runs_first_at_same_time = True
+
     def __init__(self, source: "Player", target: "Dummy", instance_ref, effect_key: str = None):
         super().__init__(f"DoT Tick: {instance_ref.name}")
         self.source = source
@@ -865,6 +872,99 @@ class DotTick(Event):
 # still counts. The first tick that must NOT count lands at least ~0.3 s after the end (every channel in the data).
 CHANNEL_END_MARGIN = 1e-4
 
+# Frame timing (run config enable_frame_timing): the game's server works in 0.1 s frames. A channel's tick k lands on
+# the first frame at or after its exact time, counted from the channel's start [log] (combat logs: Blazing Bolts at a
+# 0.93 s tick logs gaps of 1.0 / 0.9 / 0.9 s), and so does the channel's end [log]: in channels that run out on their
+# own the last tick lands on its frame, after the exact end where the two can be told apart (Marksmanship: 28 of 42),
+# and no press ever comes before it (docs/frame_timing_evidence.md 4.5). The start itself is not moved: the server's
+# frame phase is unknown, so frames are counted from each channel's own start. Only placement changes; the duration,
+# tick interval and tick count come from the same formulas.
+SERVER_FRAME = 0.1
+
+
+def frame_ceil(seconds: float) -> float:
+    """``seconds`` rounded up to a whole number of server frames (a time within 1e-6 frame of a frame stays on it)."""
+    return math.ceil(seconds / SERVER_FRAME - 1e-6) * SERVER_FRAME
+
+
+def channel_frame_time(channel, offset: float) -> float:
+    """Sim time of the frame on which something due ``offset`` seconds after the channel's start lands.
+
+    Rounded to 9 decimals only to clean float noise (35.400000000000006 -> 35.4), so a frame time compares equal to
+    the same frame reached another way.
+    """
+    return round(channel.started_at + frame_ceil(offset), 9)
+
+
+def cast_finish_time(started_at: float, cast_time: float, on_frames: bool) -> float:
+    """Sim time a cast bar started at ``started_at`` finishes.
+
+    With frame timing the bar ends on the first frame at or after its exact cast time, counted from its start [log]:
+    queued cast bars run step + exact cast time rounded up to the step (Lethal Shot 1.3886 s -> 1.4 s in 20 of 21,
+    Tracer Missile 1.1574 s -> 1.2 s in 5 of 5; docs/frame_timing_evidence.md 8.3). Only the finish moves; the cast
+    time comes from the same formula (entities.py :: Player.calculate_cast_time). Without frame timing: start + cast time.
+    """
+    if on_frames:
+        return round(started_at + frame_ceil(cast_time), 9)
+    return started_at + cast_time
+
+
+# Early end of a channel (frame timing) [log]: a press this many frames before a channel's last tick ends the channel
+# and fires that tick at once, so nothing is lost but the wait for the end. In the logs the pulled last tick lands one
+# frame before its frame in 151 of 185 casts (two frames in 7, lost in 3; docs/frame_timing_evidence.md 4.7), and the
+# user's in-game test pulled Depredating Volts one frame early (8.1). An earlier press cuts the channel and loses it.
+# The GCD of an instant the press starts counts from the later of the press and the last tick's exact due time, and ends
+# on the first frame after it; cast bars, cooldowns and recharge count from the channel's normal end
+# (abilities.py :: Ability.apply_cooldown_locks) [log] (8.3).
+EARLY_END_FRAMES = 1
+
+
+def channel_normal_end(channel) -> float | None:
+    """Frame on which ``channel`` ends if left to run out (frame timing only), or ``None``.
+
+    That is the frame of its last counted tick, or its end if that comes first. ``None`` without frame timing or
+    before the channel's ticks are known.
+    """
+    if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
+        return None
+    total = int(getattr(channel, "total_ticks", 0) or 0)
+    interval = float(getattr(channel, "tick_interval", 0.0) or 0.0)
+    if total <= 0 or interval <= 0.0:
+        return None
+    last = channel_frame_time(channel, total * interval)
+    ends_at = getattr(channel, "ends_at", None)
+    if ends_at is not None:
+        last = min(last, ends_at)
+    return last
+
+
+def channel_exact_end(channel) -> float | None:
+    """Exact time ``channel``'s last counted tick is due (frame timing only), before rounding to a frame, or ``None``.
+
+    The start plus total ticks x tick interval. The GCD of an instant that ends the channel early counts from the later
+    of the press and this time [log] (abilities.py :: Ability.apply_cooldown_locks).
+    """
+    if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
+        return None
+    total = int(getattr(channel, "total_ticks", 0) or 0)
+    interval = float(getattr(channel, "tick_interval", 0.0) or 0.0)
+    if total <= 0 or interval <= 0.0:
+        return None
+    return round(channel.started_at + total * interval, 9)
+
+
+def channel_pull_time(channel) -> float | None:
+    """Earliest time a press ends ``channel`` and still fires its last tick (frame timing only), or ``None``.
+
+    That is EARLY_END_FRAMES frames before ``channel_normal_end``. ``None`` without frame timing, before the
+    channel's ticks are known, or when that moment would not come after the channel's start.
+    """
+    last = channel_normal_end(channel)
+    if last is None:
+        return None
+    pull = round(last - EARLY_END_FRAMES * SERVER_FRAME, 9)
+    return pull if pull > channel.started_at + CHANNEL_END_MARGIN else None
+
 
 class ChannelEffectTick(Event):
     """One tick of a channel's own effect: the passive ("during channel") effect with a tick interval.
@@ -947,8 +1047,16 @@ class ChannelEffectTick(Event):
             schedule_next_decision(self.source, getattr(self.source, "current_target", self.channel.target), sim)
             return
 
-        next_at = sim.current_time + self.interval
         ends_at = getattr(self.channel, "ends_at", None)
+        if getattr(self.channel, "on_frames", False):
+            # Tick k is due k intervals after the start (exact), and lands on its frame; it counts when its exact
+            # time is within the channel's exact length, as without frames. The end is on a frame too, so a counted
+            # tick never lands after it; a tick on the end's frame runs before the channel ends (ChannelEndEvent).
+            offset = (self.ticks_done + 1) * self.interval
+            if offset <= self.channel.duration + CHANNEL_END_MARGIN:
+                self.schedule(sim, min(channel_frame_time(self.channel, offset), ends_at))
+            return
+        next_at = sim.current_time + self.interval
         if ends_at is not None and next_at <= ends_at + CHANNEL_END_MARGIN:
             self.schedule(sim, next_at)
 

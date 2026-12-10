@@ -4,6 +4,11 @@ import heapq
 from src.swtorsim.metrics import Metrics
 from src.swtorsim.triggers import TriggerManager
 
+# Frame timing: an event whose class sets ``runs_first_at_same_time`` (DoT tick, effect expiry) sorts before every
+# other event due at the same time; among themselves events keep scheduling order. Subtracting this offset from the
+# queue counter does it without changing the queue entries' (time, counter, event) shape.
+_SAME_TIME_FIRST_OFFSET = 1 << 62
+
 def sim_log(sim, message: str, timestamp: float | None = None) -> None:
     """Verbose console line stamped with fight-relative time (works with lightweight test sims)."""
     if sim is None or not getattr(sim, "verbose", True):
@@ -26,6 +31,7 @@ class Simulation:
         verbose: bool = True,
         seed: int | None = None,
         tracer=None,
+        frame_timing: bool | None = None,
     ):
         self.queue = []
         self.current_time = 0.0
@@ -54,16 +60,25 @@ class Simulation:
             if in_flashpoint_operation is not None
             else is_in_flashpoint_operation()
         )
+        # 0.1 s server frames (run config enable_frame_timing): channel ticks and ends on frames (abilities.py ::
+        # Ability._start_channel, events.py :: ChannelEffectTick), DoT ticks / expiries first at the same time.
+        from src.swtorsim.settings import is_frame_timing_enabled
+        self.frame_timing = bool(frame_timing) if frame_timing is not None else is_frame_timing_enabled()
+
+    def _queue_order(self, event) -> int:
+        """Tie-break counter of a new queue entry: scheduling order, same-time-first events ahead with frame timing."""
+        self.event_counter += 1
+        if self.frame_timing and getattr(event, "runs_first_at_same_time", False):
+            return self.event_counter - _SAME_TIME_FIRST_OFFSET
+        return self.event_counter
 
     def schedule_relative(self, delay, event):
         """Schedules an event to resolve at ``current_time + delay`` seconds."""
-        self.event_counter += 1
-        heapq.heappush(self.queue, (self.current_time + delay, self.event_counter, event))
+        heapq.heappush(self.queue, (self.current_time + delay, self._queue_order(event), event))
 
     def schedule_absolute(self, absolute_time, event):
         """Schedules an event to resolve at ``absolute_time`` seconds on the simulation clock."""
-        self.event_counter += 1
-        heapq.heappush(self.queue, (absolute_time,self.event_counter, event))
+        heapq.heappush(self.queue, (absolute_time, self._queue_order(event), event))
 
     def time_origin(self) -> float:
         """Raw sim time shown as 0.00: first damage, else pre-combat end, else 0."""
