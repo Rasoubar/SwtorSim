@@ -4666,3 +4666,41 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Extractor (`src/extractor/abilities.py`):** Removed `effCondition_InRange` from `DROPPED_CONDITION_TYPES` so range conditions are preserved in parsed blueprints with `floats: {min, max}` (decameters) and `ints: {range_check_type}`. Updated `tests/test_extractor_condition_logic.py` for Shoulder Cannon's preserved `in_range` OR gate.
 - **Engine (`src/swtorsim/requirements.py`):** Added `in_range` evaluation in `evaluate_single_extracted_condition`, comparing `combat_distance` (context -> target -> caster -> global default) against `[min * 10, max * 10]` m (with `1e-5` m float32 tolerance, open upper bound when `max == 0` and `min > 0`, and `0` m for `range_check_type == 3` ground-placed shields/markers).
 - **Docs & Tests:** Added `tests/test_in_range_condition.py` (unit, extractor, and Explosive Round distance-tier projectile speed tests), updated `docs/engine_mechanics.md` (sections 3.2, 12.1, 17) and `ARCHITECTURE.md`, and logged the live/PTS re-extract reminder in `TODO.md`.
+
+
+## 2026-12-11 - Parsely comparison scripted: report flags, auto-config, batch runner (tools only)
+
+- **What** (user request: make the parse comparison scriptable so an agent only reads what is flagged): three new
+  standalone tools; the engine is untouched.
+  - `tools/parsely_checks.py`: ranked **Flags** at the top of every `replay_report.md` (also in the JSON as
+    `checks`): Alacrity from the period of the player's periodic Restore rows (fitted grid; base intervals from the
+    sim's player: 1.0 s Energy regen, passive ticking effects such as Terminal Velocity 1.5 s) vs the config's;
+    added lateness of on-GCD presses attributed to the press before, with what the late press waited on and the
+    logged player buff that best separates late from on-time presses; hits and ApplyEffect counts log vs sim
+    (Poisson z; log counted up to the sim's earliest end when its dummy died first); crit % z; a normal-hit ratio
+    out of line with the median of all abilities.
+  - `tools/parsely_autoconfig.py`: a run config per parse with each input's source (log / estimated / fitted /
+    searched / base config / guessed): tactical, implants, relics from the log (missing ones from the saved config
+    of the same discipline); weapons and build from a class table [choice]; Alacrity Rating set by bisection through
+    the engine's own stat calculation to the Alacrity the Restore rows give; unobserved skill-tree levels searched by
+    short plain replays (fewest skipped casts + seconds of added lateness); Critical Rating / Power from
+    `tools/estimate_stats.py` when two or more fixed-damage abilities fit, else fitted on forced replays to a median
+    crit gap of 0 and a median normal-hit ratio of 1 (medians, so one ability out of line stays visible).
+  - `tools/parsely_batch.py`: auto-config + forced replay (20 seeds) + plain replay (3 seeds) for every parse under
+    an import root, then one `summary.md`; `--reuse-configs` reruns only the replays.
+- **Replay tool** (`tools/parsely_replay.py`, report only): each timed step records `wait_cause` (GCD, `Channel:` /
+  `Cast:` name, or the refusal reason) and `on_gcd`; each seed counts new effect applications by name
+  (`effect_applies`); `compare` adds `checks`; `restore_bases`.
+- **Tests:** `tests/test_parsely_checks.py` (period fit, lateness attribution and buff split, flags, wait cause on the
+  Hatred config, Alacrity Rating round trip through the engine, fit edge warning, summary).
+- **Docs:** `docs/parsely_replay_workflow.md` ("Scripted run (start here)"), `ARCHITECTURE.md` (Parsely tools row).
+
+## 2026-12-11 - Abilities check their own max range (min range extracted, not checked)
+
+- **What** (user request): an ability's own max range (`ablMaxRange`, already extracted as `max_range` but never read) now blocks the cast when the target is farther, and the extractor also writes `ablMinRange` as `min_range`. The min range is not checked (user decision: the sim has no movement and a player steps back to cast a gap closer). Both are decameters, like `in_range` condition floats (Backstab 0.4 = 4 m, Corrosive Dart 3.0 = 30 m, Force Charge min 1.0 = 10 m).
+- **Extractor** (`src/extractor/abilities.py :: _build_ability_payload`): writes `min_range` when `ablMinRange` is present (15 live abilities: gap closers and pulls such as Force Charge, Force Leap, Jet Charge, Storm, Grapple, Harpoon, Force Pull, Translocate / Transpose 0.5, Guard 0.01). Needs a live and PTS re-extract for the parsed files to carry it; the engine reads it into `AbilityBlueprint.min_range` but does not check it.
+- **Engine** (`src/swtorsim/abilities.py`): `AbilityBlueprint.min_range`; `Ability.range_limits_m` (base x 10 m plus active STAT_abl_range_min / STAT_abl_range_max (72 / 71) modifiers that apply to the ability, e.g. Lightning Swarm +0.5 = +5 m on Force attacks; percent ones scale the base first [choice]); `Ability.in_cast_range` (max range only, [choice] min range ignored; only for abilities aimed at the enemy; distance = target `combat_distance`, else caster, else default; 1e-5 m float32 tolerance as in `in_range`; ground abilities taken as placed on the target [choice]). `can_cast` refuses out of range; `check_cast_eligibility` reports "Out of range (...)". Generated `debug/generated/abilities_traced.py` regenerated.
+- **DPS** (TEST, saved seeds, 7 PTS configs): unchanged on every config (Darkness 18917.79, Dirty Fighting 55484.71, Fury 632.34, Hatred 54392.78, Immortal 18875.76, Lethality 51175.80, Pyrotech 48916.96). Live copies of the PTS-skipped configs (level 80, PTS build): Arsenal 41930.93, Carnage 42164.43, Marksmanship 46020.48, unchanged. Annihilation cannot run (missing rotation file).
+- **Why the min range is ignored:** with it checked (scratch, `min_range` patched in from the raw extracted files) Fury 632.34 -> 0, Immortal 18875.76 -> 0, Carnage (live copy) 42164.43 -> 15.27: their rotations open with Force Charge (min 10 m) at `combat_distance` 4 m and stall on it. With it ignored and `min_range` patched in, all 7 PTS configs are unchanged.
+- **Tests:** `tests/test_ability_range.py` (extractor payload, blueprint, max range and tolerance, min range ignored, self rule skipped, caster distance fallback, flat stat-71 modifier on a tag, percent stat-72 modifier, eligibility reason). Full suite passes.
+- **Docs:** `docs/engine_mechanics.md` 6.1 (new step 7) and fixed assumptions; `ARCHITECTURE.md` cast checks.

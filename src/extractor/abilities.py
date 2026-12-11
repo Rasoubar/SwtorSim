@@ -2208,6 +2208,10 @@ def _build_ability_payload(
         payload["base_gcd"] = base_gcd
         payload["activation"] = _activation(record)
         payload["target_rule"] = _target_rule(record)
+        # Both in decameters (1.0 = 10 m), like in_range condition floats.
+        min_range = _float_field(record, "ablMinRange")
+        if min_range is not None:
+            payload["min_range"] = min_range
         max_range = _float_field(record, "ablMaxRange")
         if max_range is not None:
             payload["max_range"] = max_range

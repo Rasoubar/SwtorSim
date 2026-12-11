@@ -531,7 +531,8 @@ class AbilityBlueprint:
     entry_effect_ids: List[int] = field(default_factory=list)
     file_path: Optional[Path] = None
     target_rule: Optional[str] = None  # extracted ablTargetRule ("attackable", "friendly", "self", ...); None in older data
-    max_range: Optional[float] = None
+    min_range: Optional[float] = None  # extracted ablMinRange, decameters (1.0 = 10 m)
+    max_range: Optional[float] = None  # extracted ablMaxRange, decameters (1.0 = 10 m)
     # False only for engine-made abilities that are not abilities in the game (Leave Cover): their cast does not
     # dispatch on_ability_activate / on_ability_post_activate.
     fires_cast_events: bool = True
@@ -586,6 +587,7 @@ class AbilityBlueprint:
             entry_effect_ids=entry_ids,
             file_path=file_path,
             target_rule=data.get("target_rule"),
+            min_range=float(data["min_range"]) if data.get("min_range") is not None else None,
             max_range=float(data["max_range"]) if data.get("max_range") is not None else None,
             fires_cast_events=data.get("fires_cast_events") is not False,
         )
@@ -1600,6 +1602,63 @@ class Ability:
             return True
         return self._looks_hostile
 
+    def range_limits_m(self, caster) -> tuple[Optional[float], Optional[float]]:
+        """(min, max) cast range in meters, or None for a side the data does not set.
+
+        The extracted ablMinRange / ablMaxRange are decameters (1.0 = 10 m), like in_range condition floats. Active
+        modifiers on STAT_abl_range_min (72) / STAT_abl_range_max (71) that apply to this ability are added in the
+        same unit [data] (Lightning Swarm: +0.5 to tag.abl.sith_inquisitor.force_attack = +5 m); percent ones scale
+        the base first (base * (1 + pct) + flat), as cooldown modifiers do [choice: no percent range modifier was
+        found to check against].
+        """
+        from src.swtorsim.entities import _effect_modifiers
+
+        bp = self.blueprint
+        bases = {"min": getattr(bp, "min_range", None), "max": getattr(bp, "max_range", None)}
+        stats = {"min": ("72", "STAT_abl_range_min"), "max": ("71", "STAT_abl_range_max")}
+        flat = {"min": 0.0, "max": 0.0}
+        pct = {"min": 0.0, "max": 0.0}
+        for effect in (getattr(caster, "effects", None) or {}).values():
+            if getattr(effect, "is_expired", False):
+                continue
+            for mod in _effect_modifiers(effect):
+                stat = str(mod.stat)
+                for side, ids in stats.items():
+                    if stat in ids and mod.applies_to(ability_fqn=self.fqn, ability_tags=self.tags):
+                        if mod.is_percent:
+                            pct[side] += float(mod.value)
+                        else:
+                            flat[side] += float(mod.value)
+        out = {}
+        for side, base in bases.items():
+            out[side] = None if base is None else max(0.0, (base * (1.0 + pct[side]) + flat[side]) * 10.0)
+        return out["min"], out["max"]
+
+    def in_cast_range(self, caster, target) -> bool:
+        """True when the target is within this ability's own max range (ablMaxRange).
+
+        Only for abilities aimed at the enemy (``targets_enemy``); self/friendly ones target the caster at 0 m. The
+        distance is the target's ``combat_distance`` (run config), as for the in_range condition; a ground ability
+        is taken as placed on the target [choice: the sim has no ground positions].
+
+        The min range (ablMinRange, ``range_limits_m``'s first value) is not checked [choice: the sim has no movement
+        and a player steps back to cast a gap closer such as Force Charge; at a fixed melee distance it would block
+        casts a player makes].
+        """
+        if not self.targets_enemy:
+            return True
+        _min_m, max_m = self.range_limits_m(caster)
+        if max_m is None or max_m <= 0.0:
+            return True
+        distance = getattr(target, "combat_distance", None)
+        if distance is None:
+            distance = getattr(caster, "combat_distance", None)
+        if distance is None:
+            from src.swtorsim.settings import get_default_combat_distance
+            distance = get_default_combat_distance()
+        eps = 1e-5  # float32 widening noise (0.4f * 10 = 4.0000001 m), as in requirements.py in_range
+        return distance <= max_m + eps
+
     @property
     def _requires_non_caster_target(self) -> bool:
         """True when the ability conditions' top-level AND contains a negated ``is_target_caster`` (the target must
@@ -1766,6 +1825,9 @@ class Ability:
         if not caster.resource.can_afford(modified_cost):
             return False
 
+        if not self.in_cast_range(caster, target):
+            return False
+
         ability_target = target if self.targets_enemy else caster
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
         return validate_all(conds, caster, ability_target, sim=sim)
@@ -1794,6 +1856,11 @@ class Ability:
         modified_cost = caster.calculate_resource_cost(self.name, self.energy_cost, apply=False)
         if not caster.resource.can_afford(modified_cost):
             return False, f"Insufficient resource (needs {modified_cost:.1f}, has {caster.resource.current:.1f})"
+
+        if not self.in_cast_range(caster, target):
+            _min_m, max_m = self.range_limits_m(caster)
+            dist = getattr(target, "combat_distance", None)
+            return False, f"Out of range (max {max_m:g} m, target at {dist if dist is not None else '?'} m)"
 
         ability_target = target if self.targets_enemy else caster
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}

@@ -199,7 +199,8 @@ While a cast bar or a channel is running, no ability can be cast, on-GCD or off-
 4. Charge ability with 0 charges: no.
 5. Cooldown has more than 0.0001 s left: no.
 6. The resource cost (after cost modifiers) cannot be paid: no.
-7. The ability's own conditions fail (checked against the enemy if the ability is aimed at the enemy, else against the caster): no.
+7. The ability is aimed at the enemy (section 6.3) and the target is farther than the ability's own max range: no (`Ability.in_cast_range`). The range is the extracted `ablMaxRange` (`max_range`, decameters as in `in_range`, so 0.4 = 4 m) **[data]**, plus active modifiers on stat 71 (`STAT_abl_range_max`) that apply to the ability, flat in decameters (Lightning Swarm: +0.5 to Force attacks = +5 m) **[data]**; a percent one scales the base first, `base x (1 + %) + flat` **[choice: no percent range modifier was found to check against; same form as cooldown modifiers]**. The distance is the target's `combat_distance` (else the caster's, else the global default), with the same `1e-5` m float32 tolerance as `in_range` (Backstab 0.4f = 4 m passes at 4 m). No `max_range`, or 0, is no limit. The min range (`ablMinRange`, extracted as `min_range`, 10 m on Force Charge / Force Leap) is **not** checked **[choice: the sim has no movement and a player steps back to cast a gap closer; checked at a fixed 4 m it stalls Fury, Immortal and Carnage on their opening Force Charge]**; `range_limits_m` still returns it, with stat 72 modifiers. A ground-targeted ability is taken as placed on the target **[choice: the sim has no ground positions]**. Abilities aimed at the caster skip the check (they are at 0 m). The diagnostic reason is "Out of range (min-max m, target at d m)".
+8. The ability's own conditions fail (checked against the enemy if the ability is aimed at the enemy, else against the caster): no.
 
 ### 6.2 What a cast does (in this order)
 
@@ -766,7 +767,7 @@ An optional opener phase from the rotation file, run on the simulation clock bef
 | `incoming_shield_chance` | 0 | temporary % of landed incoming swings marked shielded (`effResultGlance`; `TODO.md`) |
 | `environment` | live | Live (level 80) or PTS (level 85) data and curves |
 
-Other fixed assumptions: no movement (`in_range` conditions evaluate against the fixed `combat_distance`), no cover except through actions and the engine-made Leave Cover (section 15), the player is never stunned or interrupted, the dummy never dodges beyond its flat 10%, and console "MISSED" lines are printed for misses.
+Other fixed assumptions: no movement (`in_range` conditions and each ability's own max range, section 6.1, evaluate against the fixed `combat_distance`), no cover except through actions and the engine-made Leave Cover (section 15), the player is never stunned or interrupted, the dummy never dodges beyond its flat 10%, and console "MISSED" lines are printed for misses.
 
 ---
 
