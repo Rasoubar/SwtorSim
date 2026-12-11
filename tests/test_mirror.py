@@ -85,7 +85,7 @@ class TestMirror(unittest.TestCase):
         self.assertEqual(cfg_res.data["class"], "Commando")
         self.assertEqual(cfg_res.data["spec"], "Gunnery")
         self.assertEqual(cfg_res.data["spec_path"], "data/extractor/pts/disciplines/commando/gunnery.json")
-        self.assertEqual(cfg_res.data["rotation_path"], "data/rotations/commando/gunnery/Rotation.json")
+        self.assertEqual(cfg_res.data["rotation_path"], "data/rotations/commando/gunnery/Gunnery_Rotation.json")
         # Shared tactical FQN is preserved
         self.assertEqual(cfg_res.data["tactical_fqn"], arsenal_cfg["tactical_fqn"])
 
