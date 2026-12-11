@@ -4,6 +4,10 @@
 
 ## Completed Fixes
 
+### 129. Add Zhorrua to Contributors (`CREDITS.md`, `tools/credits_modal.js`, `dist/CREDITS.md`, `dist/credits_modal.js`)
+- Added **Zhorrua** (`Making most of the presets`) to the `## Contributors` list in `CREDITS.md`, the `FALLBACK_HTML` in `tools/credits_modal.js`, and their `dist/` copies.
+- Verification: `.\tools\pyclean.exe -m unittest discover -s tests -p "*test*.py"` ran 1135 tests, all passing (`OK`).
+
 ### 128. Dispatch `on_damage_taken` before `on_damage_dealt` (`src/swtorsim/events.py`, `tests/test_hit_group.py`, `docs/engine_mechanics.md`, `docs/parsely_audit_report.md`)
 - `HitGroup.release` and `DamageHit.resolve` now dispatch `on_damage_taken` before `on_damage_dealt`, matching SWTOR server log order (confirmed across 16/16 `Shock` casts with `Lightning Torrent` in `audit_parses/Lghtning.htm`: `RemoveEffect : Crushed (Crushing Darkness)` on `on_damage_taken` always fires before `Lightning Torrent` / `Lightning Effusion` / `Galvanized` on `on_damage_dealt`, with 0 `Crushed` ticks before `Shock_6` re-applies `Crushing Darkness` ~1s later).
 - Fixes PTS Lightning (`Lightning Torrent` stripping itself on `on_damage_dealt` before `Crushed (Crushing Darkness)` checked `has_effect(force_lightning_lightning_buff)` on `on_damage_taken`) and its PTS Telekinetics Sage mirror (`Kinetic Channel` / `Crushed (Force)`). Live 7.x has neither buff and is mechanically unaffected.
@@ -4704,3 +4708,8 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Why the min range is ignored:** with it checked (scratch, `min_range` patched in from the raw extracted files) Fury 632.34 -> 0, Immortal 18875.76 -> 0, Carnage (live copy) 42164.43 -> 15.27: their rotations open with Force Charge (min 10 m) at `combat_distance` 4 m and stall on it. With it ignored and `min_range` patched in, all 7 PTS configs are unchanged.
 - **Tests:** `tests/test_ability_range.py` (extractor payload, blueprint, max range and tolerance, min range ignored, self rule skipped, caster distance fallback, flat stat-71 modifier on a tag, percent stat-72 modifier, eligibility reason). Full suite passes.
 - **Docs:** `docs/engine_mechanics.md` 6.1 (new step 7) and fixed assumptions; `ARCHITECTURE.md` cast checks.
+
+## 2026-12-11 — Honor `is_percent` on Resource Regen Rate Modifiers (`140` / `142`)
+- **Fixed** `Player.calculate_resource_regen()` in `src/swtorsim/entities.py` to route `STAT_cbt_force_force_regen_rate` (`140`) and `STAT_cbt_tech_energy_regen_rate` (`142`) to `pct_bonus` when `mod.is_percent` is `True` (and `flat_bonus` when `False`), fixing percentage regen talents/effects such as Tainted Blood (`+30%`), One with the Force (`+30%`), Darkswell / Masked Assault (`+25%`), Charged Reaction / Mental Continuum (`+10%`), and Stealth Dark Embrace (`+25%`) that were previously added as flat fractions (`+0.30` instead of `+30%`).
+- **Tests:** Added `test_regen_rate_honors_is_percent_for_force_and_tech` and `test_darkness_tainted_blood_applies_30_percent_force_regen` in `tests/test_resource_tick_interval.py`.
+- **Docs:** Documented `is_percent` routing for stats `140` / `142` in `docs/engine_mechanics.md` §13.

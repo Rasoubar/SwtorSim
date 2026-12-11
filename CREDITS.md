@@ -8,6 +8,7 @@
 - **Azrael229** — Fixes & minor improvements
 - **Randomno** — HeroScripts for understanding game mechanics
 - **Dantiko** — Valuable debugging insights
+- **Zhorrua** — Making most of the presets
 
 ## Testing
 - **Perseus** — Early testing & feedback

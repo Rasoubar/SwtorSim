@@ -1161,14 +1161,20 @@ class Player(Entity):
                 # Force regen
                 if is_force:
                     if stat in ("140", "STAT_cbt_force_force_regen_rate"):
-                        flat_bonus += val
+                        if mod.is_percent:
+                            pct_bonus += val
+                        else:
+                            flat_bonus += val
                     elif stat in ("275", "STAT_cbt_force_force_regen_rate_modifier_percentage"):
                         pct_bonus += val
 
                 # Tech / Energy regen
                 if is_tech:
                     if stat in ("142", "STAT_cbt_tech_energy_regen_rate"):
-                        flat_bonus += val
+                        if mod.is_percent:
+                            pct_bonus += val
+                        else:
+                            flat_bonus += val
                     elif stat in ("276", "STAT_cbt_tech_energy_regen_rate_modifier_percentage"):
                         pct_bonus += val
 

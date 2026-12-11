@@ -23,6 +23,7 @@
         <li><strong>Azreal</strong> &mdash; Fixes &amp; minor improvements</li>
         <li><strong>Randomno</strong> &mdash; HeroScripts for understanding game mechanics</li>
         <li><strong>Dantiko</strong> &mdash; Valuable debugging insights</li>
+        <li><strong>Zhorrua</strong> &mdash; Making most of the presets</li>
       </ul>
     </div>
     <div class="cred-section">
