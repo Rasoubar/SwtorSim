@@ -10,7 +10,7 @@ on:
         required: false
         default: "data-latest"
   push:
-    branches: [main]
+    branches: [master]
     paths:
       - "data/run_config/*.json"
       - "data/rotations/**"
@@ -32,7 +32,7 @@ jobs:
       - name: Checkout SwtorSim
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: master
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
@@ -66,18 +66,16 @@ jobs:
         run: |
           python -m unittest tests.test_mirror -v
 
-      - name: Update Pyodide asset bundle for web app
+      - name: Update Pyodide asset bundle & commit to master if changed
         run: |
-          python tools/bundle_pyodide_assets.py
-
-      - name: Commit & push directly to main
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/ dist/swtorsim_assets.zip
-          if git diff --cached --quiet; then
+          if [ -z "$(git status --porcelain data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/)" ]; then
             echo "[OK] No mirror changes to commit."
             exit 0
           fi
+          python tools/bundle_pyodide_assets.py
+          python -c "import re, time, pathlib; v = str(int(time.time())); [p.write_text(re.sub(r'\?v=\d+', f'?v={v}', p.read_text(encoding='utf-8')), encoding='utf-8') for p in (pathlib.Path('dist/index.html'), pathlib.Path('dist/rotation_builder.html'), pathlib.Path('dist/debugger.html'), pathlib.Path('dist/pyodide_client.js')) if p.is_file()]"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/ dist/swtorsim_assets.zip dist/index.html dist/rotation_builder.html dist/debugger.html dist/pyodide_client.js
           git commit -m "chore: auto-mirror configs, rotations, and web bundle [skip ci]"
-          git push origin HEAD:main
+          git push origin HEAD:master
