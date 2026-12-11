@@ -1,0 +1,99 @@
+[
+    {
+        "type": "fixed",
+        "ability_id": "project"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "slow_time"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "force_breach"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "double_strike"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "project"
+    },
+    {
+        "type": "loop_anchor"
+    },
+    {
+        "type": "optional",
+        "ability_id": "mind_control",
+        "rules": {
+            "caster_buff_stacks": [
+                "Harnessed Shadows",
+                3,
+                "eq"
+            ]
+        }
+    },
+    {
+        "type": "optional",
+        "ability_id": "force_potency",
+        "rules": {
+            "caster_has_buff": "Particle Acceleration"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Priority Window 7",
+        "pool": [
+            {
+                "ability_id": "project",
+                "rules": {
+                    "caster_has_buff": "Particle Acceleration"
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "cascading_debris",
+                "rules": {
+                    "caster_buff_stacks": [
+                        "Harnessed Shadows",
+                        3,
+                        "eq"
+                    ]
+                }
+            },
+            {
+                "ability_id": "project",
+                "rules": {}
+            },
+            {
+                "ability_id": "slow_time",
+                "rules": {}
+            },
+            {
+                "ability_id": "force_breach",
+                "rules": {
+                    "caster_has_buff": "Double-bladed Saber Tactics"
+                }
+            },
+            {
+                "ability_id": "shadow_strike",
+                "rules": {
+                    "caster_has_buff": "Shadow Wrap"
+                }
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 20
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            }
+        ]
+    }
+]

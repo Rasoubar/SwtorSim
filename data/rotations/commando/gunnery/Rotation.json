@@ -1,0 +1,118 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "high_velocity_supercharged_cell",
+            "rules": {}
+        },
+        {
+            "ability_id": "recharge_cells",
+            "rules": {
+                "caster_energy_above": 85
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "plasma_grenade"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "electro_net"
+        },
+        {
+            "type": "optional",
+            "ability_id": "high_velocity_supercharged_cell",
+            "rules": {}
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vortex_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "demolition_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "boltstorm"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "boltstorm"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 14",
+            "pool": [
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy_above": 30,
+                        "ability_cooldown_above": {
+                            "name": "Recharge Cells",
+                            "value": 1.5
+                        }
+                    }
+                },
+                {
+                    "ability_id": "grav_round",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 15",
+            "pool": [
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy_above": 18,
+                        "ability_cooldown_above": {
+                            "name": "Recharge Cells",
+                            "value": 1.5
+                        }
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "grav_round",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/mercenary/arsenal/Rotation.json"
+}

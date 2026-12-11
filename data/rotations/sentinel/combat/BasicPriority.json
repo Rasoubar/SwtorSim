@@ -1,0 +1,137 @@
+[
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.valorous_call"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.dual_saber_throw"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.force_leap"
+    },
+    {
+        "type": "loop_anchor"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.jedi_knight.skill.combat.zen_ataru",
+        "rules": {}
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.jedi_knight.skill.combat.precision_slash",
+        "rules": {}
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.dispatch"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.clashing_blast"
+    },
+    {
+        "type": "priority_block",
+        "name": "massacre or gore",
+        "pool": [
+            {
+                "ability_id": "abl.jedi_knight.skill.combat.lance",
+                "rules": {
+                    "caster_energy_above": 8
+                }
+            },
+            {
+                "ability_id": "abl.jedi_knight.skill.combat.blade_rush",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.zealous_strike"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.jedi_knight.skill.combat.precision_slash",
+        "rules": {},
+        "lead_time": 0.5
+    },
+    {
+        "type": "priority_block",
+        "name": "gore or (<30 throw) or no_rage_compensation1",
+        "pool": [
+            {
+                "ability_id": "abl.jedi_knight.dispatch",
+                "rules": {
+                    "target_hp_below_pct": 0.3
+                }
+            },
+            {
+                "ability_id": "abl.jedi_knight.skill.combat.lance",
+                "rules": {}
+            },
+            {
+                "ability_id": "twin_saber_throw",
+                "rules": {
+                    "caster_energy_below": 4
+                }
+            }
+        ]
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.clashing_blast"
+    },
+    {
+        "type": "priority_block",
+        "name": "no_rage_compensation2",
+        "pool": [
+            {
+                "ability_id": "twin_saber_throw",
+                "rules": {}
+            },
+            {
+                "ability_id": "abl.jedi_knight.skill.combat.lance",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.zealous_strike"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.blade_barrage"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.jedi_knight.skill.combat.blade_rush"
+    }
+]

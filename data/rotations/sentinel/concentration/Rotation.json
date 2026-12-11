@@ -1,0 +1,193 @@
+{
+    "weave": [
+        {
+            "ability_id": "enlightenment",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_leap"
+        },
+        {
+            "type": "optional",
+            "ability_id": "enlightenment",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_exhaustion"
+        },
+        {
+            "type": "optional",
+            "ability_id": "zen",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blade_barrage"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blade_storm"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_exhaustion"
+        },
+        {
+            "type": "optional",
+            "ability_id": "zen",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blade_barrage"
+        }
+    ],
+    "_mirrored_from": "data/rotations/marauder/fury/Rotation.json"
+}

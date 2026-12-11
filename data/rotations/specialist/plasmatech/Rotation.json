@@ -1,0 +1,409 @@
+{
+    "pre_combat": [
+        {
+            "ability": "personal_heavy_ordnance"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "wait": 5
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "durasteel_armor",
+            "rules": {}
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {
+                "target_doesnt_have_debuff": "Burning (Shoulder Cannon)"
+            }
+        },
+        {
+            "ability_id": "recharge_cells",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Battle Focus",
+                    "value": 110
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "plasmatize"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "durasteel_armor",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "battle_focus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "recharge_cells",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasmatize"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "optional",
+            "ability_id": "battle_focus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 28 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy_below": 15
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/powertech/firebug/Rotation.json"
+}

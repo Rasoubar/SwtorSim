@@ -1,0 +1,143 @@
+{
+    "weave": [
+        {
+            "ability_id": "smuggler's_luck",
+            "rules": {}
+        },
+        {
+            "ability_id": "cool_head",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "crouch"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "smuggler's_luck"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "aimed_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vital_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "burst_volley"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "aimed_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "optional",
+            "ability_id": "burst_volley",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "penetrating_rounds",
+            "rules": {
+                "caster_has_buff": "Burst Volley"
+            },
+            "lead_time": 0
+        },
+        {
+            "type": "priority_block",
+            "name": "Sub 30: Takedown / Followthrough",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "target_hp_below_pct": 0.3
+                    }
+                },
+                {
+                    "ability_id": "trickshot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Sub 30: Takedown / Snipe",
+            "pool": [
+                {
+                    "ability_id": "trickshot",
+                    "rules": {
+                        "target_hp_below_pct": 0.3
+                    }
+                },
+                {
+                    "ability_id": "charged_burst",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "priority_block",
+            "name": "Sub 30: Takedown / Followthrough",
+            "pool": [
+                {
+                    "ability_id": "charged_burst",
+                    "rules": {
+                        "target_hp_below_pct": 0.3
+                    }
+                },
+                {
+                    "ability_id": "trickshot",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/sniper/marksmanship/FixedRotation.json"
+}

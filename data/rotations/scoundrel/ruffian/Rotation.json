@@ -1,0 +1,129 @@
+{
+    "pre_combat": [
+        {
+            "ability": "stealth"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "truculence",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Upper Hand",
+                    2,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "ability_id": "trick_move",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Upper Hand",
+                    2,
+                    "lt"
+                ]
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "optional",
+            "ability_id": "truculence",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "point_blank_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shrap_bomb"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sanguinary_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vital_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "brutal_shots"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blaster_whip"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "brutal_shots"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "brutal_shots"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "point_blank_shot"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13",
+            "pool": [
+                {
+                    "ability_id": "point_blank_shot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "bushwhack",
+                    "rules": {
+                        "ability_cooldown_under": {
+                            "name": "Sanguinary Shot",
+                            "value": 1.5
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sanguinary_shot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "shrap_bomb",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Shrap Bomb"
+                    }
+                },
+                {
+                    "ability_id": "vital_shot",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Vital Shot"
+                    }
+                },
+                {
+                    "ability_id": "blaster_whip",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            2,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "brutal_shots",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "flurry_of_bolts",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/operative/lethality/Rotation.json"
+}

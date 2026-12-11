@@ -1,0 +1,48 @@
+{
+  "class": "Gunslinger",
+  "spec": "Sharpshooter",
+  "spec_path": "data/extractor/pts/disciplines/gunslinger/sharpshooter.json",
+  "environment": "pts",
+  "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "main_hand": {
+    "min": 3556,
+    "max": 4346
+  },
+  "off_hand": {
+    "min": 3161,
+    "max": 4741
+  },
+  "rotation_path": "data/rotations/gunslinger/sharpshooter/FixedRotation.json",
+  "choices": {
+    "23": 3,
+    "27": 1,
+    "39": 2,
+    "43": 2,
+    "51": 2,
+    "64": 1,
+    "68": 2,
+    "73": 1
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_sust_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.generic.dps.berserkers",
+    "abl.itm.legendary.age_smu.locked_and_loaded"
+  ],
+  "relic_fqns": [
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating",
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating"
+  ],
+  "mode": "BATCH",
+  "iterations": 100,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 10000000,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "enable_stem_matching": false,
+  "enable_projectile_flight_time": true,
+  "in_flashpoint_operation": true,
+  "combat_distance": 30,
+  "gcd_stall": 0.0,
+  "_mirrored_from": "Marksmanship.json"
+}

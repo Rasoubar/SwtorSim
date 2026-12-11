@@ -1,0 +1,116 @@
+[
+    {
+        "type": "loop_anchor"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.corrosive_dart"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.lethality.corrosive_grenade"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.agent.skill.virulence.viral_targeting_plus",
+        "rules": {},
+        "lead_time": 0.5
+    },
+    {
+        "type": "optional",
+        "ability_id": "target_acquired",
+        "rules": {
+            "ability_cooldown_above": {
+                "name": "Targeted Outbreak",
+                "value": 30
+            }
+        },
+        "lead_time": 0.25
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.weakening_blast"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.cull"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.agent.skill.virulence.viral_targeting_plus",
+        "rules": {},
+        "lead_time": 0.5
+    },
+    {
+        "type": "optional",
+        "ability_id": "target_acquired",
+        "rules": {
+            "ability_cooldown_above": {
+                "name": "Targeted Outbreak",
+                "value": 30
+            }
+        },
+        "lead_time": 0.25
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.cull"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.lethal_shot"
+    },
+    {
+        "type": "optional",
+        "ability_id": "abl.agent.skill.virulence.viral_targeting_plus",
+        "rules": {},
+        "lead_time": 0.5
+    },
+    {
+        "type": "optional",
+        "ability_id": "target_acquired",
+        "rules": {
+            "ability_cooldown_above": {
+                "name": "Targeted Outbreak",
+                "value": 30
+            }
+        },
+        "lead_time": 0.25
+    },
+    {
+        "type": "fixed",
+        "ability_id": "abl.agent.skill.virulence.cull"
+    }
+]

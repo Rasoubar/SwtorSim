@@ -1,0 +1,433 @@
+[
+    {
+        "type": "priority_block",
+        "name": "Eradicate Opener Block",
+        "pool": [
+            {
+                "ability_id": "squelch",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Creeping Terror Opener Block",
+        "pool": [
+            {
+                "ability_id": "sever_force",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Discharge Opener Block",
+        "pool": [
+            {
+                "ability_id": "force_breach",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 1",
+        "pool": [
+            {
+                "ability_id": "strike_down",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Mid-Rotation Eradicate Block",
+        "pool": [
+            {
+                "ability_id": "squelch",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "force_potency",
+        "rules": {
+            "target_hp_above_pct": 0.4
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 1",
+        "pool": [
+            {
+                "ability_id": "serenity_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "force_in_balance",
+                "rules": {
+                    "caster_has_buff": "Force Potency"
+                }
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 70
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "force_potency",
+        "rules": {}
+    },
+    {
+        "type": "optional",
+        "ability_id": "shadow_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Crush Spirit",
+                "value": 1.5
+            },
+            "caster_does_not_have_buff": "Crush Spirit"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 2",
+        "pool": [
+            {
+                "ability_id": "force_in_balance",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 35
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "shadow_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Crush Spirit",
+                "value": 0.5
+            },
+            "caster_does_not_have_buff": "Crush Spirit"
+        }
+    },
+    {
+        "type": "optional",
+        "ability_id": "force_potency",
+        "rules": {}
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 2 Window",
+        "pool": [
+            {
+                "ability_id": "strike_down",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 35
+                }
+            },
+            {
+                "ability_id": "spinning_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "shadow_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Crush Spirit",
+                "value": 2
+            },
+            "caster_does_not_have_buff": "Crush Spirit"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Eradicate_block",
+        "pool": [
+            {
+                "ability_id": "squelch",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 35
+                }
+            },
+            {
+                "ability_id": "spinning_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "shadow_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Crush Spirit",
+                "value": 0.5
+            },
+            "caster_does_not_have_buff": "Crush Spirit"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 1 Window A",
+        "pool": [
+            {
+                "ability_id": "serenity_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 30
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "shadow_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Crush Spirit",
+                "value": 0.5
+            },
+            "caster_does_not_have_buff": "Crush Spirit"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 1 Window B",
+        "pool": [
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 30
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 3 Window",
+        "pool": [
+            {
+                "ability_id": "strike_down",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy_below": 50
+                }
+            },
+            {
+                "ability_id": "strike_down",
+                "rules": {}
+            },
+            {
+                "ability_id": "serenity_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "target_hp_below_pct": 0.4
+                }
+            },
+            {
+                "ability_id": "double_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    }
+]
