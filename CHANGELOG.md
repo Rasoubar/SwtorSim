@@ -4760,3 +4760,23 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
   - `docs/engine_mechanics.md`: Documented multi-wake lead-time scheduling and `[choice]` rule for `weave` early evaluation.
 - **Tests:** Added 5 unit tests in `tests/test_rotation_weave.py` (`RotationWeaveLeadTimeTests`).
 - **DPS baseline:** 6/7 configs identical (`+0.00%`); `Pyrotech.json` (only baseline config with a multi-entry `weave`) shifted `48916.96 -> 48463.82` (`-0.93%`) because `personal_heavy_ordnance` and `vent_heat` now fire `0.1s` early as configured.
+
+## 2026-12-11 - Web Simulator Mirror Config button & Rotation Builder toolbar fix
+- **Updated** `src/swtorsim/web_gui.py` (`mirror_and_save_run_config`, `POST /api/run_config/mirror`) and `tools/simulator_ui.html` (**Mirror Config** in `Config` menu / `mirrorCurrentRunConfig`): mirrors the full RunConfig (permuted skill-tree `choices`, tactical/implants/relics, and linked rotation) into `data/run_config/custom/` and `data/rotations/custom/<mirror_class>/<mirror_spec>/`, then loads the mirrored config in the UI.
+- **Updated** `tools/rotation_builder_ui.html` right-panel Save/Mirror bar so `saveFilename` sits on its own full-width row above a 4-column action grid.
+- **Updated** `src/swtorsim/mirror.py :: load_mirror_index` so `mirrors*.json` always wins over `data/mirror_overrides.json` (fallback-only).
+- **Tests:** Expanded `tests/test_mirror.py` (9 tests, including `test_web_gui_mirror_and_save_run_config_remaps_tree_and_rotation`).
+
+## 2026-12-11 - Mirrored filenames, name prompt, warning acknowledgement, and load confirmation
+- **Added** `mirror_filename()` in `src/swtorsim/mirror.py` (translates class/spec names inside config and rotation filenames, e.g. `Annihilation_Rotation_fixed.json` -> `Watchman_Rotation_fixed.json`, `Dirty Fighting.json` -> `Virulence.json`) and wired it into `mirror_rotation_path()` and `mirror_run_config_data()`.
+- **Updated** `mirror_and_save_rotation` (`src/swtorsim/rotation_builder.py`), `mirror_and_save_run_config` (`src/swtorsim/web_gui.py`), `tools/rotation_builder_ui.html`, and `tools/simulator_ui.html`:
+  - Prompts for the target filename pre-filled with the mirrored name (Cancel aborts).
+  - Shows a blocking warning alert whenever any ability, rule, or skill-tree choice fails to map so it must be acknowledged.
+  - Asks "Do you want to load the mirrored rotation/config now?" and switches/loads it automatically on confirmation.
+- **Tests:** Expanded `tests/test_mirror.py` (10 tests, including `test_mirror_filename_and_suggest_only`).
+
+## 2026-12-11 - Pyodide static web build support for Mirror / Mirror Config
+- **Updated** `tools/bundle_pyodide_assets.py` to bundle `data/mirrors.json`, `data/mirrors_live.json`, `data/mirrors_pts.json`, and `data/mirror_overrides.json` (when present) into `dist/swtorsim_assets.zip`.
+- **Updated** `src/swtorsim/pyodide_bridge.py` with `MIRROR_ROTATION` and `MIRROR_RUN_CONFIG` actions (returning mirrored file contents for multi-worker persistence).
+- **Updated** `tools/web/pyodide_client.js` to intercept `/api/rotation/mirror` and `/api/run_config/mirror`, persist generated files in `localStorage` (`saveCustomFilesToStorage`), and broadcast them to all workers (`pushFileToWorkers`).
+- **Verified:** Rebuilt `dist/` via `tools/build_web_release.py` and expanded `tests/test_mirror.py` (11 tests, including `test_pyodide_bridge_mirror_actions`).

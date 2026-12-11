@@ -1164,7 +1164,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1797019703"></script>
+  <script src="pyodide_client.js?v=1797021632"></script>
 </head>
 <body>
 
@@ -1201,6 +1201,7 @@
         <button class="btn btn-sm" id="importRunConfigBtn" type="button" title="Import custom run config JSON">📁 Import...</button>
         <input type="file" id="importRunConfigFile" accept=".json" style="display:none;">
         <button class="btn btn-sm" id="saveRunConfigBtn" type="button" title="Save current configuration to workspace or export JSON">Save Config</button>
+        <button class="btn btn-sm" id="mirrorRunConfigBtn" type="button" title="Mirror current configuration (skill tree, gear, and rotation) to its cross-faction counterpart under custom/" onclick="mirrorCurrentRunConfig()">Mirror Config</button>
         <button class="btn btn-sm" id="exportRunConfigBtn" type="button" title="Export current configuration to JSON file" onclick="exportRunConfigDirectly()">Export Config</button>
         <button class="btn btn-sm" id="reloadCatalogBtn" type="button" title="Reload files from workspace">Refresh</button>
         <button class="btn btn-sm" id="deleteRunConfigBtn" type="button" title="Delete selected custom run config" style="display:none; color:var(--red);">🗑️ Delete Config</button>
@@ -3794,6 +3795,76 @@
     closeModal("saveConfigModal");
     await loadCatalog(true);
     document.getElementById("presetConfigSelect").value = data.path;
+  }
+
+  async function mirrorCurrentRunConfig() {
+    const menu = document.getElementById("configMenu");
+    if (menu) menu.removeAttribute("open");
+    const rcObj = await buildExportRunConfigObject();
+    const curSel = document.getElementById("presetConfigSelect")?.value || "";
+    const sourceLabel = curSel ? curSel.split("/").pop() : (rcObj.spec || "custom_config");
+
+    // 1. Ask server for the mirrored default config name so the user can accept or rename it.
+    let suggestedName = `${rcObj.spec || "Mirrored"}.json`;
+    let targetLabel = "mirror discipline";
+    try {
+      const sRes = await fetch("/api/run_config/mirror", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_config: rcObj, source_label: sourceLabel, suggest_only: true }),
+      });
+      const sData = await sRes.json();
+      if (sRes.ok && sData.suggested_filename) {
+        suggestedName = sData.suggested_filename;
+        targetLabel = `${sData.target_class} / ${sData.target_spec}`;
+      }
+    } catch (_) {}
+
+    const chosenName = window.prompt(`Mirror config filename for ${targetLabel}:`, suggestedName);
+    if (chosenName === null) return; // user cancelled
+    let targetFilename = chosenName.trim() || suggestedName;
+    if (!targetFilename.endsWith(".json")) targetFilename += ".json";
+
+    let data;
+    try {
+      const res = await fetch("/api/run_config/mirror", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_config: rcObj, source_label: sourceLabel, filename: targetFilename }),
+      });
+      data = await res.json();
+      if (!res.ok) {
+        alert("Error mirroring run config: " + (data.error || `HTTP ${res.status}`));
+        return;
+      }
+    } catch (err) {
+      alert("Error mirroring run config: " + (err.message || err));
+      return;
+    }
+
+    await loadCatalog(true);
+
+    const warns = data.warnings || [];
+    if (warns.length > 0) {
+      window.alert(
+        `[WARN] Mirror to ${data.target_class} / ${data.target_spec} finished with ${warns.length} unmapped item(s) — please review:\n\n` +
+        warns.map(w => `- ${w}`).join("\n")
+      );
+    }
+
+    const loadNow = window.confirm(
+      `Mirrored to ${data.target_class} / ${data.target_spec}\n` +
+      `Config: ${data.path}` +
+      (data.rotation_path ? `\nRotation: ${data.rotation_path}` : "") +
+      `\n\nDo you want to load the mirrored config now?`
+    );
+    if (loadNow) {
+      const sel = document.getElementById("presetConfigSelect");
+      if (sel && data.path) {
+        sel.value = data.path;
+        await applyPresetRunConfig(data.path);
+      }
+    }
   }
 
   async function confirmSaveBuildStats() {

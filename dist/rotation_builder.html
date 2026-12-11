@@ -1356,7 +1356,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1797019703"></script>
+  <script src="pyodide_client.js?v=1797021632"></script>
 </head>
 <body>
 
@@ -1551,10 +1551,10 @@
       <span>3. Save, Verify & Simulate</span>
     </div>
     <div style="padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0;">
-      <div class="form-group" style="margin-bottom:8px;">
-        <label>Rotation Filename</label>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <input type="text" id="saveFilename" style="flex:1;" value="CustomRotation.json" placeholder="CustomRotation.json">
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="saveFilename">Rotation Filename</label>
+        <input type="text" id="saveFilename" style="width:100%;" value="CustomRotation.json" placeholder="CustomRotation.json">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px;">
           <button class="btn-success btn-sm" id="saveRotationBtn" onclick="saveRotationToDisk()" title="Save as a custom rotation (data/rotations/custom/); pre-sets are never overwritten" style="font-weight:600;white-space:nowrap;">Save</button>
           <button class="btn-sm" id="mirrorRotationBtn" onclick="mirrorRotationToDisk()" title="Mirror this rotation to its cross-faction counterpart and save under data/rotations/custom/" style="font-weight:600;white-space:nowrap;">Mirror</button>
           <button class="btn-sm" onclick="downloadRotationJson()" title="Download rotation .json file to PC" style="font-weight:600;white-space:nowrap;">Download</button>
@@ -5442,6 +5442,27 @@ async function mirrorRotationToDisk() {
   const legendaryFqns = (typeof getSelectedLegendaries === "function") ? getSelectedLegendaries() : [];
   const relicFqns = (typeof getSelectedRelics === "function") ? getSelectedRelics() : [];
 
+  // 1. Ask server for the mirrored default filename so the user can accept or rename it.
+  let suggestedName = filename;
+  let targetLabel = "mirror discipline";
+  try {
+    const sRes = await fetch("/api/rotation/mirror", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ spec_path: specPath, env: env, filename: filename, suggest_only: true })
+    });
+    const sData = await sRes.json();
+    if (sRes.ok && sData.suggested_filename) {
+      suggestedName = sData.suggested_filename;
+      targetLabel = `${sData.target_class} / ${sData.target_spec}`;
+    }
+  } catch (_) {}
+
+  const chosenName = window.prompt(`Mirror rotation filename for ${targetLabel}:`, suggestedName);
+  if (chosenName === null) return; // user cancelled
+  let targetFilename = chosenName.trim() || suggestedName;
+  if (!targetFilename.endsWith(".json")) targetFilename += ".json";
+
   let data;
   try {
     const res = await fetch("/api/rotation/mirror", {
@@ -5457,6 +5478,7 @@ async function mirrorRotationToDisk() {
         legendary_fqns: legendaryFqns,
         relic_fqns: relicFqns,
         filename: filename,
+        target_filename: targetFilename,
         steps: rotationSteps,
         pre_combat: preCombatSteps,
         weave: weaveSteps,
@@ -5475,9 +5497,38 @@ async function mirrorRotationToDisk() {
     return;
   }
   await loadWorkspaceCatalog(false);
-  const warnCount = (data.warnings || []).length;
-  const suffix = warnCount > 0 ? ` (${warnCount} warning${warnCount === 1 ? "" : "s"})` : "";
-  showToast(`[OK] Mirrored to ${data.target_class} / ${data.target_spec}: ${data.path}${suffix}`);
+
+  const warns = data.warnings || [];
+  if (warns.length > 0) {
+    window.alert(
+      `[WARN] Mirror to ${data.target_class} / ${data.target_spec} finished with ${warns.length} unmapped item(s) — please review:\n\n` +
+      warns.map(w => `- ${w}`).join("\n")
+    );
+  }
+
+  const loadNow = window.confirm(
+    `Mirrored to ${data.target_class} / ${data.target_spec}\nSaved: ${data.path}\n\nDo you want to load the mirrored rotation now?`
+  );
+  if (loadNow) {
+    const clsSel = document.getElementById("classSelect");
+    const specSel = document.getElementById("specSelect");
+    if (clsSel && data.target_class) {
+      clsSel.value = data.target_class;
+      if (typeof onClassChange === "function") onClassChange();
+      if (specSel && data.target_spec) {
+        specSel.value = data.target_spec;
+      }
+      if (typeof refreshLoadoutCatalog === "function") {
+        await refreshLoadoutCatalog(data.mirrored_choices || null);
+      }
+    }
+    if (typeof onSelectExistingRotation === "function" && data.path) {
+      await onSelectExistingRotation(data.path);
+    }
+    showToast(`[OK] Loaded mirrored rotation: ${data.path}`);
+  } else {
+    showToast(`[OK] Mirrored to ${data.target_class} / ${data.target_spec}: ${data.path}`);
+  }
 }
 
 function downloadRotationJson() {

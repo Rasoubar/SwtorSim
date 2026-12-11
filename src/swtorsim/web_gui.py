@@ -2189,6 +2189,11 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
                 return
 
+            if route == "/api/run_config/mirror":
+                result = mirror_and_save_run_config(payload)
+                self._send_json(result)
+                return
+
             if route == "/api/build_stats/save":
                 filename = str(payload.get("filename") or "custom_build.json").strip()
                 if not filename.endswith(".json"):
@@ -2298,6 +2303,127 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": f"Unknown endpoint: {route}"}, status=404)
         except Exception as exc:
             self._send_json({"error": str(exc)}, status=500)
+
+
+def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_ROOT) -> dict[str, Any]:
+    """Mirrors the simulator's current RunConfig (skill tree, gear, and linked rotation) and saves under custom/."""
+    from src.swtorsim.config_load import load_json_file
+    from src.swtorsim.mirror import (
+        build_mirror_spec_path,
+        load_mirror_index,
+        mirror_filename,
+        mirror_rotation_data,
+        mirror_run_config_data,
+    )
+    from src.swtorsim.run_config import custom_rotation_rel_dir, resolve_env_extractor_path
+
+    rc_obj = payload.get("run_config")
+    if not isinstance(rc_obj, dict):
+        raise ValueError("run_config must be a JSON object.")
+
+    rc_copy = dict(rc_obj)
+    env = str(payload.get("env") or payload.get("environment") or rc_copy.get("environment") or "live").strip().lower()
+    normalize_saved_run_config(rc_copy, env=env)
+    prune_unchanged_stats_override(rc_copy)
+
+    src_spec_resolved = resolve_env_extractor_path(str(rc_copy.get("spec_path") or ""), env)
+    tgt_spec_path, _target_faction = build_mirror_spec_path(src_spec_resolved, env=env)
+    src_spec_data = load_json_file(str(root / src_spec_resolved))
+    tgt_spec_data = load_json_file(str(root / tgt_spec_path))
+    src_cls_name = str(src_spec_data.get("tab_name") or "")
+    src_spec_name = str(src_spec_data.get("package_name") or "")
+    tgt_cls_name = str(tgt_spec_data.get("tab_name") or "")
+    tgt_spec_name = str(tgt_spec_data.get("package_name") or "")
+
+    source_label = str(payload.get("source_label") or f"{src_spec_name}.json").strip()
+    suggested_cfg_filename = mirror_filename(
+        source_label if source_label.endswith(".json") else f"{source_label}.json",
+        source_class=src_cls_name,
+        source_spec=src_spec_name,
+        target_class=tgt_cls_name,
+        target_spec=tgt_spec_name,
+        default_stem=tgt_spec_name or "Mirrored",
+    )
+    src_rot_rel = str(rc_copy.get("rotation_path") or "").strip()
+    suggested_rot_filename = (
+        mirror_filename(
+            Path(src_rot_rel).name,
+            source_class=src_cls_name,
+            source_spec=src_spec_name,
+            target_class=tgt_cls_name,
+            target_spec=tgt_spec_name,
+        )
+        if src_rot_rel
+        else ""
+    )
+
+    if payload.get("suggest_only"):
+        return {
+            "ok": True,
+            "suggested_filename": suggested_cfg_filename,
+            "suggested_rotation_filename": suggested_rot_filename,
+            "target_class": tgt_cls_name,
+            "target_spec": tgt_spec_name,
+        }
+
+    mirror_index = load_mirror_index(env=env, root=root)
+    cfg_result, ctx = mirror_run_config_data(rc_copy, mirror_index, root=root, source_label=source_label)
+    mirrored_cfg = cfg_result.data
+    warnings = list(cfg_result.warnings)
+
+    tgt_cls = ctx["target_class_folder"]
+    tgt_spec = ctx["target_spec_folder"]
+
+    # Mirror the linked rotation (if present on disk) into data/rotations/custom/<class>/<spec>/
+    rot_saved_rel = ""
+    if src_rot_rel:
+        src_rot_file = Path(src_rot_rel)
+        if not src_rot_file.is_absolute():
+            src_rot_file = root / src_rot_rel
+        if src_rot_file.is_file():
+            rot_data = load_json_file(str(src_rot_file))
+            rot_res = mirror_rotation_data(
+                rot_data,
+                ctx["maps"],
+                mirror_index,
+                target_faction=ctx["target_faction"],
+                source_label=src_rot_rel.replace("\\", "/"),
+            )
+            warnings.extend(rot_res.warnings)
+            rot_dir = root / custom_rotation_rel_dir(tgt_cls, tgt_spec)
+            rot_dir.mkdir(parents=True, exist_ok=True)
+            rot_name = str(payload.get("rotation_filename") or suggested_rot_filename or src_rot_file.name).strip()
+            if not rot_name.endswith(".json"):
+                rot_name += ".json"
+            rot_out_file = rot_dir / Path(rot_name).name
+            _write_json_crlf(rot_out_file, rot_res.data)
+            rot_saved_rel = rot_out_file.relative_to(root).as_posix()
+            mirrored_cfg["rotation_path"] = rot_saved_rel
+        else:
+            warnings.append(f"Source rotation file not found: {src_rot_rel}")
+
+    raw_filename = str(payload.get("filename") or suggested_cfg_filename).strip()
+    if not raw_filename.endswith(".json"):
+        raw_filename += ".json"
+    filename = Path(raw_filename).name
+
+    custom_cfg_dir = root / "data" / "run_config" / "custom"
+    custom_cfg_dir.mkdir(parents=True, exist_ok=True)
+    target_cfg_file = custom_cfg_dir / filename
+    _write_json_crlf(target_cfg_file, mirrored_cfg)
+
+    cfg_saved_rel = target_cfg_file.relative_to(root).as_posix()
+    dedup_warnings = list(dict.fromkeys(warnings))
+    print(f"[OK] Saved mirrored run config to {cfg_saved_rel}")
+    return {
+        "ok": True,
+        "path": cfg_saved_rel,
+        "rotation_path": rot_saved_rel,
+        "filename": filename,
+        "target_class": mirrored_cfg.get("class", tgt_cls),
+        "target_spec": mirrored_cfg.get("spec", tgt_spec),
+        "warnings": dedup_warnings,
+    }
 
 
 def launch_web_simulator(

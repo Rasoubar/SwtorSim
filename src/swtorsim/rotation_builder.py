@@ -1615,7 +1615,9 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
 def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT) -> dict[str, Any]:
     """Mirrors the builder's current rotation to its cross-faction counterpart and saves it under custom/."""
     from src.swtorsim.mirror import (
+        build_mirror_spec_path,
         load_mirror_index,
+        mirror_filename,
         mirror_rotation_data,
         mirror_run_config_data,
     )
@@ -1623,22 +1625,54 @@ def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT
     spec_path = str(payload.get("spec_path") or "").strip()
     if not spec_path:
         raise ValueError("spec_path is required to mirror a rotation.")
+
+    env = str(payload.get("env") or payload.get("environment") or "live").strip().lower()
+    src_spec_resolved = resolve_env_extractor_path(spec_path, env)
+    tgt_spec_path, _target_faction = build_mirror_spec_path(src_spec_resolved, env=env)
+    src_spec_data = load_json_file(str(root / src_spec_resolved))
+    tgt_spec_data = load_json_file(str(root / tgt_spec_path))
+    src_cls_name = str(src_spec_data.get("tab_name") or "")
+    src_spec_name = str(src_spec_data.get("package_name") or "")
+    tgt_cls_name = str(tgt_spec_data.get("tab_name") or "")
+    tgt_spec_name = str(tgt_spec_data.get("package_name") or "")
+
+    raw_filename = str(payload.get("filename") or "CustomRotation.json").strip()
+    if not raw_filename.endswith(".json"):
+        raw_filename += ".json"
+    raw_filename = Path(raw_filename).name
+    suggested_filename = mirror_filename(
+        raw_filename,
+        source_class=src_cls_name,
+        source_spec=src_spec_name,
+        target_class=tgt_cls_name,
+        target_spec=tgt_spec_name,
+        default_stem=f"{tgt_spec_name.replace(' ', '_')}_Rotation" if tgt_spec_name else "",
+    )
+
+    if payload.get("suggest_only"):
+        return {
+            "ok": True,
+            "suggested_filename": suggested_filename,
+            "target_class": tgt_cls_name,
+            "target_spec": tgt_spec_name,
+        }
+
     steps = payload.get("steps")
     if not isinstance(steps, list):
         raise ValueError("steps must be a list.")
 
-    env = str(payload.get("env") or payload.get("environment") or "live").strip().lower()
-    filename = str(payload.get("filename") or "CustomRotation.json").strip()
-    if not filename.endswith(".json"):
-        filename += ".json"
-    filename = Path(filename).name
+    # Use explicit target_filename if chosen by user; otherwise use mirrored default filename.
+    chosen_name = str(payload.get("target_filename") or suggested_filename).strip()
+    if not chosen_name.endswith(".json"):
+        chosen_name += ".json"
+    filename = Path(chosen_name).name
 
     src_class_folder = str(payload.get("class_folder") or "").strip().lower()
     src_spec_folder = str(payload.get("spec_folder") or "").strip().lower()
     source_label = (
-        f"{custom_rotation_rel_dir(src_class_folder, src_spec_folder)}/{filename}"
+        f"{custom_rotation_rel_dir(src_class_folder, src_spec_folder)}/{raw_filename}"
         if src_class_folder and src_spec_folder
-        else filename
+        else raw_filename
     )
 
     synthetic_cfg = {
@@ -1687,6 +1721,7 @@ def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT
         "filename": filename,
         "target_class": cfg_result.data.get("class", tgt_cls),
         "target_spec": cfg_result.data.get("spec", tgt_spec),
+        "mirrored_choices": cfg_result.data.get("choices") or {},
         "warnings": warnings,
     }
 

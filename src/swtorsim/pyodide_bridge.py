@@ -174,6 +174,27 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             rel_saved = full_path.relative_to(SWTORSIM_ROOT).as_posix()
             result = {"ok": True, "path": rel_saved, "filename": filename}
 
+        elif action == "MIRROR_ROTATION":
+            from src.swtorsim.rotation_builder import mirror_and_save_rotation
+            result = mirror_and_save_rotation(data, root=SWTORSIM_ROOT)
+            if not data.get("suggest_only") and result.get("path"):
+                saved_file = SWTORSIM_ROOT / result["path"]
+                if saved_file.is_file():
+                    result["content"] = saved_file.read_text(encoding="utf-8")
+
+        elif action == "MIRROR_RUN_CONFIG":
+            from src.swtorsim.web_gui import mirror_and_save_run_config
+            result = mirror_and_save_run_config(data, root=SWTORSIM_ROOT)
+            if not data.get("suggest_only"):
+                if result.get("path"):
+                    cfg_file = SWTORSIM_ROOT / result["path"]
+                    if cfg_file.is_file():
+                        result["content"] = cfg_file.read_text(encoding="utf-8")
+                if result.get("rotation_path"):
+                    rot_file = SWTORSIM_ROOT / result["rotation_path"]
+                    if rot_file.is_file():
+                        result["rotation_content"] = rot_file.read_text(encoding="utf-8")
+
         elif action == "PREVIEW_STATS":
             result = preview_character_stats(data)
 

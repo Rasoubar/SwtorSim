@@ -947,6 +947,27 @@
         });
       }
 
+      if (pathname === "/api/rotation/mirror") {
+        const payload = JSON.parse(options.body || "{}");
+        const result = await callPrimaryWorker("MIRROR_ROTATION", payload);
+        if (!result || result.error !== undefined) {
+          return new Response(JSON.stringify({ error: (result && result.error) || "Mirror rotation failed." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+        if (!payload.suggest_only && result.path && typeof result.content === "string") {
+          state.customFiles[result.path] = result.content;
+          saveCustomFilesToStorage(state.customFiles);
+          await pushFileToWorkers(result.path, result.content);
+        }
+        const { content, ...publicResult } = result;
+        return new Response(JSON.stringify(publicResult), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
       if (pathname === "/api/preview_stats") {
         const payload = JSON.parse(options.body || "{}");
         const result = await callPrimaryWorker("PREVIEW_STATS", payload);
@@ -1069,6 +1090,36 @@
         await removeFileFromWorkers(vPath);
 
         return new Response(JSON.stringify({ ok: true, path: vPath }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      if (pathname === "/api/run_config/mirror") {
+        const payload = JSON.parse(options.body || "{}");
+        const result = await callPrimaryWorker("MIRROR_RUN_CONFIG", payload);
+        if (!result || result.error !== undefined) {
+          return new Response(JSON.stringify({ error: (result && result.error) || "Mirror run config failed." }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+        if (!payload.suggest_only) {
+          let dirty = false;
+          if (result.path && typeof result.content === "string") {
+            state.customFiles[result.path] = result.content;
+            await pushFileToWorkers(result.path, result.content);
+            dirty = true;
+          }
+          if (result.rotation_path && typeof result.rotation_content === "string") {
+            state.customFiles[result.rotation_path] = result.rotation_content;
+            await pushFileToWorkers(result.rotation_path, result.rotation_content);
+            dirty = true;
+          }
+          if (dirty) saveCustomFilesToStorage(state.customFiles);
+        }
+        const { content, rotation_content, ...publicResult } = result;
+        return new Response(JSON.stringify(publicResult), {
           status: 200,
           headers: { "Content-Type": "application/json" }
         });

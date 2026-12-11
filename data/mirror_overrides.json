@@ -1,0 +1,37 @@
+[
+  {
+    "rep_fqn": "abl.jedi_knight.skill.mods.tier1.debilitating_slashes",
+    "imp_fqn": "abl.sith_warrior.skill.mods.tier1.overwhelming_slashes",
+    "rep_name": "Debilitating Slashes",
+    "imp_name": "Overwhelming Slashes",
+    "reason": "manual_override"
+  },
+  {
+    "rep_fqn": "abl.smuggler.skill.mods.tier1.flourish_burst",
+    "imp_fqn": "abl.agent.skill.mods.tier1.shatter_snipe",
+    "rep_name": "Flourish Shot",
+    "imp_name": "Shatter Shot",
+    "reason": "manual_override"
+  },
+  {
+    "rep_fqn": "abl.jedi_knight.skill.mods.tier1.blade_burst",
+    "imp_fqn": "abl.sith_warrior.skill.mods.tier1.projected_scream",
+    "rep_name": "Blade Burst",
+    "imp_name": "Projected Scream",
+    "reason": "manual_override"
+  },
+  {
+    "rep_fqn": "abl.smuggler.skill.dirty_fighting.mods.tier1.dodge_stance",
+    "imp_fqn": "abl.agent.skill.virulence.mods.tier1.evasive_maneuvers",
+    "rep_name": "Dodge Stance",
+    "imp_name": "Evasive Maneuvers",
+    "reason": "manual_override"
+  },
+  {
+    "rep_fqn": "abl.smuggler.skill.sharpshooter.mods.tier1.dodge_stance",
+    "imp_fqn": "abl.agent.skill.marksmanship.mods.tier1.evasive_maneuver",
+    "rep_name": "Dodge Stance",
+    "imp_name": "Evasive Maneuver",
+    "reason": "manual_override"
+  }
+]

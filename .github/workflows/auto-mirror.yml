@@ -1,0 +1,81 @@
+name: Auto-Mirror Configs & Rotations
+
+on:
+  repository_dispatch:
+    types: [mirrors-updated]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag on Rasoubar/dedicatedswtorsextractor"
+        required: false
+        default: "data-latest"
+  push:
+    branches: [main]
+    paths:
+      - "data/run_config/*.json"
+      - "data/rotations/**"
+      - "data/mirror_overrides.json"
+      - "src/swtorsim/mirror.py"
+      - "tools/mirror_config.py"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: auto-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SwtorSim
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Download mirror tables & blueprint bundle
+        env:
+          GH_TOKEN: ${{ secrets.EXTRACTOR_READ_TOKEN || github.token }}
+          RELEASE_TAG: ${{ github.event.client_payload.tag || github.event.inputs.release_tag || 'data-latest' }}
+        run: |
+          mkdir -p /tmp/extractor_release
+          gh release download "$RELEASE_TAG" \
+            --repo Rasoubar/dedicatedswtorsextractor \
+            --dir /tmp/extractor_release \
+            --pattern "mirrors_*.json" \
+            --pattern "swtorsim_data_bundle.zip" \
+            --clobber
+          if [ -f /tmp/extractor_release/mirrors_live.json ]; then
+            cp /tmp/extractor_release/mirrors_live.json data/mirrors_live.json
+          fi
+          if [ -f /tmp/extractor_release/mirrors_pts.json ]; then
+            cp /tmp/extractor_release/mirrors_pts.json data/mirrors_pts.json
+          fi
+          unzip -oq /tmp/extractor_release/swtorsim_data_bundle.zip -d .
+
+      - name: Mirror all source configs & rotations (with DPS parity check)
+        run: |
+          python tools/mirror_config.py --all --check-parity | tee /tmp/mirror_report.txt
+
+      - name: Run mirror unit tests
+        run: |
+          python -m unittest tests.test_mirror -v
+
+      - name: Open or update Auto-Mirror PR
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: auto-mirror/sync
+          delete-branch: true
+          commit-message: "chore: auto-mirror configs and rotations"
+          title: "chore: auto-mirror configs and rotations"
+          body: |
+            Automated cross-faction mirror update generated from `tools/mirror_config.py --all --check-parity`.
+
+            - Source files are mirrored one-way; generated files carry `"_mirrored_from"`.
+            - `data/extractor/` was hydrated temporarily in CI and is not committed.
+            - Review any `[WARN]` lines in the workflow log before merging.
