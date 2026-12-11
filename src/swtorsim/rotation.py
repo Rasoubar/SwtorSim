@@ -23,50 +23,59 @@ def parse_clip_policy(raw) -> dict | None:
     """Normalizes a step's optional ``clip`` field; ``None`` (no clipping) unless it is an object.
 
     ``channel_min_ticks``: ticks that must have landed before a channel may be clipped.
-    ``cast_min_progress``: fraction of the cast time that must have elapsed before a cast may be cancelled
-    (1.0 or more: never). ``rules``: extra step-style rules that must pass. Omitted thresholds are 0.
+    ``channel_min_seconds``: seconds that must have elapsed since the channel started before it may be clipped
+    (at or beyond the channel's end: never). ``rules``: extra step-style rules that must pass. Omitted thresholds are 0.
+    Timed casts are never clipped by a clip policy.
     """
     if not isinstance(raw, dict):
         return None
     ticks = raw.get("channel_min_ticks")
-    progress = raw.get("cast_min_progress")
+    seconds = raw.get("channel_min_seconds")
     return {
         "channel_min_ticks": max(0, int(ticks)) if ticks is not None else 0,
-        "cast_min_progress": max(0.0, float(progress)) if progress is not None else 0.0,
+        "channel_min_seconds": max(0.0, float(seconds)) if seconds is not None else 0.0,
         "rules": dict(raw.get("rules") or {}),
     }
 
 
 def _clip_timing(policy, player, now: float) -> tuple[bool, float | None]:
-    """(window_open, wake_time) for the player's cast or channel in flight.
+    """(window_open, wake_time) for the player's channel in flight.
 
     ``wake_time`` is when the window opens when that moment is known (``None`` if open, unreachable or idle).
+    Timed casts are never clipped by a clip policy.
     """
     channel = getattr(player, "active_channel", None)
-    if channel is not None:
-        need = min(policy["channel_min_ticks"], channel.total_ticks)
-        if channel.current_tick >= need:
-            return True, None
-        started = getattr(channel, "started_at", None)
+    if channel is None:
+        return False, None
+
+    started = getattr(channel, "started_at", None)
+    ends_at = getattr(channel, "ends_at", None)
+    pending_wakes: list[float] = []
+
+    need = min(policy["channel_min_ticks"], channel.total_ticks)
+    if channel.current_tick < need:
         if started is None:
             return False, None
         if getattr(channel, "on_frames", False):
             from src.swtorsim.events import channel_frame_time
-            return False, min(channel_frame_time(channel, need * channel.tick_interval), channel.ends_at)
-        return False, started + need * channel.tick_interval
-    if getattr(player, "active_cast", None) is not None:
-        started = getattr(player, "active_cast_started_at", None)
-        duration = getattr(player, "active_cast_duration", 0.0)
-        if started is None or duration <= 0.0:
-            return True, None
-        fraction = policy["cast_min_progress"]
-        if fraction >= 1.0:
+            tick_wake = min(channel_frame_time(channel, need * channel.tick_interval), channel.ends_at)
+        else:
+            tick_wake = started + need * channel.tick_interval
+        pending_wakes.append(tick_wake)
+
+    min_seconds = policy["channel_min_seconds"]
+    if min_seconds > 0.0:
+        if started is None:
             return False, None
-        opens_at = started + fraction * duration
-        if now >= opens_at - 1e-6:
-            return True, None
-        return False, opens_at
-    return False, None
+        time_opens = started + min_seconds
+        if ends_at is not None and time_opens >= ends_at - 1e-6:
+            return False, None
+        if now < time_opens - 1e-6:
+            pending_wakes.append(time_opens)
+
+    if pending_wakes:
+        return False, max(pending_wakes)
+    return True, None
 
 
 def clip_allowed(policy, player, target, sim) -> bool:

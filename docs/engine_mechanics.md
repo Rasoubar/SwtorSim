@@ -182,10 +182,10 @@ Rotation rules (`rules`) are ANDed. They are evaluated against the enemy as targ
 
 While a cast bar or a channel is running, no ability can be cast, on-GCD or off-GCD (`can_cast` refuses), unless the current step has a **clip policy** that allows it. Without a `clip` field the rotation never clips its own channels or casts **[choice]** (clipping is opt-in, so rotations without `clip` run exactly as before; CHANGELOG 2026-11-28).
 
-**Clip policy** (since 2026-11-28; `rotation.py :: parse_clip_policy, clip_allowed, clip_wake_time`). Any step (fixed, optional, a priority-block option, a weave entry) may carry `"clip": {"channel_min_ticks": N, "cast_min_progress": F, "rules": {...}}`. Omitted thresholds are 0.
-- **When it may clip:** a channel once at least N ticks have landed (N capped at the channel's total ticks); a timed cast once the fraction F of its cast time has passed (`F >= 1`: never). The `rules` must also pass (same rules as a step).
-- **What clipping does:** the step casts with `allow_clip`, which ends the cast or channel in flight (section 6.2 step 2). Ticks already dealt stay, the rest are dropped. A cancelled timed cast pays nothing and never lands its effects. No GCD, cooldown or charge is refunded, and clipping never moves the GCD: an on-GCD clipper still waits for the GCD end.
-- **Timing:** exact, no input delay. `Rotation.next_clip_wake` gives the moment the window opens (channel: `started_at + N x tick interval`; cast: `start + F x cast time`; not before the GCD end for an on-GCD ability), and the decision wakes then instead of at the next 0.1 s poll. A window that depends only on `rules` is polled every 0.1 s.
+**Clip policy** (`rotation.py :: parse_clip_policy, clip_allowed, clip_wake_time`). Any step (fixed, optional, a priority-block option, a weave entry) may carry `"clip": {"channel_min_ticks": N, "channel_min_seconds": S, "rules": {...}}`. Omitted thresholds are 0.
+- **When it may clip:** channels only **[choice]** (timed casts are never cancelled by a clip policy, since cancelling a timed cast loses the whole ability with no refund). A channel may be clipped once at least `N` ticks have landed (`N` capped at the channel's total ticks) **and** at least `S` seconds have passed since the channel started (`started_at + S >= ends_at`: never). The `rules` must also pass (same rules as a step).
+- **What clipping does:** the step casts with `allow_clip`, which ends the channel in flight (section 6.2 step 2). Ticks already dealt stay, the rest are dropped. No GCD, cooldown or charge is refunded, and clipping never moves the GCD: an on-GCD clipper still waits for the GCD end.
+- **Timing:** exact, no input delay. `Rotation.next_clip_wake` gives the moment the window opens (the later of the tick gate `started_at + N x tick interval` and the time gate `started_at + S`; not before the GCD end for an on-GCD ability), and the decision wakes then instead of at the next 0.1 s poll. A window that depends only on `rules` is polled every 0.1 s.
 
 ---
 
@@ -286,7 +286,7 @@ Two separate questions:
 - During the bar the player can do nothing else.
 - **At the end of the bar** the cost is computed again (modifiers as they are now) and paid. If it cannot be paid the cast fails: no effects, no post-activate, and the next decision is scheduled. If it can, the entry effects execute, `on_ability_post_activate` fires, and the next decision is scheduled.
 - An interrupted cast (`ability_cancel`) does nothing at the end of the bar. The GCD and cooldown were already spent at cast start.
-- **Step timing** (section 6.6): the bar ends on the first 0.1 s step at or after its exact cast time, counted from its start **[log]** (`events.py :: cast_finish_time`). Queued cast bars in the user's tests: Lethal Shot 1.3886 s ran 1.4 s in 20 of 21, Tracer Missile 1.1574 s ran 1.2 s in 5 of 5 (`docs/frame_timing_evidence.md` 8.3). Only the finish moves: the cast time, the GCD and the clip gate's progress use the exact cast time. A cast bar that cuts a channel short starts at the press here; in the logs it mostly starts inside the next step (open, `TODO.md`).
+- **Step timing** (section 6.6): the bar ends on the first 0.1 s step at or after its exact cast time, counted from its start **[log]** (`events.py :: cast_finish_time`). Queued cast bars in the user's tests: Lethal Shot 1.3886 s ran 1.4 s in 20 of 21, Tracer Missile 1.1574 s ran 1.2 s in 5 of 5 (`docs/frame_timing_evidence.md` 8.3). Only the finish moves: the cast time and the GCD use the exact cast time. A cast bar that cuts a channel short starts at the press here; in the logs it mostly starts inside the next step (open, `TODO.md`).
 
 ### 6.6 Channels
 

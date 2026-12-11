@@ -1356,7 +1356,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1797008152"></script>
+  <script src="pyodide_client.js?v=1797015052"></script>
 </head>
 <body>
 
@@ -2652,8 +2652,8 @@ function updatePoolRowLeadTime(idx, rIdx, val) {
   renderRightPanel();
 }
 
-// Cast / channel clipping: a step's optional `clip` policy lets it interrupt the cast or channel in flight
-// ({channel_min_ticks, cast_min_progress, rules}; see rotation.py parse_clip_policy). `rules` stay in the JSON.
+// Channel clipping: a step's optional `clip` policy lets it interrupt the channel in flight
+// ({channel_min_ticks, channel_min_seconds, rules}; see rotation.py parse_clip_policy). `rules` stay in the JSON.
 function clipHolder(scope, idx, rIdx) {
   if (scope === "weave") return weaveSteps[idx];
   const step = rotationSteps[idx];
@@ -2673,7 +2673,7 @@ function updateClip(scope, idx, rIdx, field, value) {
     } else if (field === "channel_min_ticks") {
       holder.clip[field] = Math.floor(num);
     } else {
-      holder.clip[field] = Math.min(num, 1);
+      holder.clip[field] = num;
     }
   }
   renderTimeline();
@@ -2716,19 +2716,19 @@ function clipControlsHtml(holder, scope, idx, rIdx) {
     // Steps that use clip stay visible with the button off; clicking the badge opens the controls.
     const parts = [];
     if (clip.channel_min_ticks) parts.push(`after tick ${clip.channel_min_ticks}`);
-    if (clip.cast_min_progress) parts.push(`cast ${Math.round(clip.cast_min_progress * 100)}%`);
+    if (clip.channel_min_seconds) parts.push(`after ${clip.channel_min_seconds}s`);
     if (clip.rules && Object.keys(clip.rules).length) parts.push("rules");
-    return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleClipOptions()" title="Clip previous: this step may interrupt the cast or channel still in progress. Click to edit.">clip previous${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
+    return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleClipOptions()" title="Clip previous: this step may interrupt the channel still in progress. Click to edit.">clip previous${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
   }
   const args = `'${scope}', ${idx}, ${rIdx === null || rIdx === undefined ? "null" : rIdx}`;
-  const box = `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="Clip previous: this step may interrupt the cast or channel still in progress from an earlier step. The interrupted ability's GCD and cooldown are not refunded; ticks already dealt stay.">
+  const box = `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="Clip previous: this step may interrupt the channel still in progress from an earlier step. The interrupted channel's GCD and cooldown are not refunded; ticks already dealt stay.">
       <input type="checkbox" ${clip ? "checked" : ""} onchange="updateClip(${args}, 'enabled', this.checked)">Clip previous</label>`;
   if (!clip) return box;
-  const input = (field, title, value, step, max, width) => `<label style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="${title}">${field.label}
-      <input type="number" min="0" ${max !== null ? `max="${max}"` : ""} step="${step}" style="width:${width}px;padding:1px 4px;font-size:11px;" value="${value !== undefined ? value : ""}" placeholder="0" onchange="updateClip(${args}, '${field.key}', this.value)"></label>`;
+  const input = (field, title, value, step, width, suffix = "") => `<label style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="${title}">${field.label}
+      <input type="number" min="0" step="${step}" style="width:${width}px;padding:1px 4px;font-size:11px;" value="${value !== undefined ? value : ""}" placeholder="0" onchange="updateClip(${args}, '${field.key}', this.value)">${suffix}</label>`;
   return box
-    + input({ label: "after tick", key: "channel_min_ticks" }, "If the previous ability is a channel: clip it only once this many of its ticks have landed (empty = 0)", clip.channel_min_ticks, 1, null, 44)
-    + input({ label: "cast %", key: "cast_min_progress" }, "If the previous ability is a timed cast: cancel it only once this fraction of its cast time has passed (0.5 = half; 1 = never; empty = 0)", clip.cast_min_progress, 0.05, 1, 52);
+    + input({ label: "after tick", key: "channel_min_ticks" }, "If the previous ability is a channel: clip it only once this many of its ticks have landed (empty = 0)", clip.channel_min_ticks, 1, 44)
+    + input({ label: "after time", key: "channel_min_seconds" }, "If the previous ability is a channel: clip it only once this many seconds have passed since it started (at or beyond channel end = never; empty = 0)", clip.channel_min_seconds, "any", 52, "s");
 }
 
 function rotationFileData() {

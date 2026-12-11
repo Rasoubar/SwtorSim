@@ -28,11 +28,11 @@ class ClipPolicyUnitTests(unittest.TestCase):
 
     def test_empty_policy_enables_clipping_with_zero_thresholds(self):
         self.assertEqual(
-            parse_clip_policy({}), {"channel_min_ticks": 0, "cast_min_progress": 0.0, "rules": {}}
+            parse_clip_policy({}), {"channel_min_ticks": 0, "channel_min_seconds": 0.0, "rules": {}}
         )
 
     def test_channel_window_opens_after_the_requested_ticks(self):
-        channel = SimpleNamespace(total_ticks=5, current_tick=1, tick_interval=0.5, started_at=10.0)
+        channel = SimpleNamespace(total_ticks=5, current_tick=1, tick_interval=0.5, started_at=10.0, ends_at=12.5)
         player = SimpleNamespace(active_channel=channel, active_cast=None)
         sim = SimpleNamespace(current_time=10.5)
         policy = parse_clip_policy({"channel_min_ticks": 3})
@@ -43,33 +43,51 @@ class ClipPolicyUnitTests(unittest.TestCase):
         self.assertIsNone(clip_wake_time(policy, player, sim))
 
     def test_channel_threshold_above_total_ticks_is_capped(self):
-        channel = SimpleNamespace(total_ticks=3, current_tick=3, tick_interval=1.0, started_at=0.0)
+        channel = SimpleNamespace(total_ticks=3, current_tick=3, tick_interval=1.0, started_at=0.0, ends_at=3.0)
         player = SimpleNamespace(active_channel=channel, active_cast=None)
         self.assertTrue(clip_allowed(parse_clip_policy({"channel_min_ticks": 9}), player, None, SimpleNamespace(current_time=3.0)))
 
-    def test_cast_window_opens_at_the_requested_progress(self):
-        player = SimpleNamespace(
-            active_channel=None, active_cast=object(), active_cast_started_at=4.0, active_cast_duration=2.0
-        )
-        policy = parse_clip_policy({"cast_min_progress": 0.5})
-        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=4.9)))
-        self.assertAlmostEqual(clip_wake_time(policy, player, SimpleNamespace(current_time=4.9)), 5.0)
-        self.assertTrue(clip_allowed(policy, player, None, SimpleNamespace(current_time=5.0)))
+    def test_channel_window_opens_after_the_requested_seconds(self):
+        channel = SimpleNamespace(total_ticks=5, current_tick=0, tick_interval=0.5, started_at=4.0, ends_at=6.5)
+        player = SimpleNamespace(active_channel=channel, active_cast=None)
+        policy = parse_clip_policy({"channel_min_seconds": 1.25})
+        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=5.0)))
+        self.assertAlmostEqual(clip_wake_time(policy, player, SimpleNamespace(current_time=5.0)), 5.25)
+        self.assertTrue(clip_allowed(policy, player, None, SimpleNamespace(current_time=5.25)))
+        self.assertIsNone(clip_wake_time(policy, player, SimpleNamespace(current_time=5.25)))
 
-    def test_full_progress_never_cancels_a_cast(self):
+    def test_channel_seconds_at_or_beyond_end_never_clips(self):
+        channel = SimpleNamespace(total_ticks=4, current_tick=2, tick_interval=0.5, started_at=0.0, ends_at=2.0)
+        player = SimpleNamespace(active_channel=channel, active_cast=None)
+        policy = parse_clip_policy({"channel_min_seconds": 2.0})
+        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=1.99)))
+        self.assertIsNone(clip_wake_time(policy, player, SimpleNamespace(current_time=1.99)))
+
+    def test_channel_ticks_and_seconds_both_must_pass(self):
+        channel = SimpleNamespace(total_ticks=6, current_tick=1, tick_interval=0.5, started_at=10.0, ends_at=13.0)
+        player = SimpleNamespace(active_channel=channel, active_cast=None)
+        # Tick 2 lands at 11.0; 1.75s opens at 11.75 -> wakes at 11.75.
+        policy = parse_clip_policy({"channel_min_ticks": 2, "channel_min_seconds": 1.75})
+        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=10.5)))
+        self.assertAlmostEqual(clip_wake_time(policy, player, SimpleNamespace(current_time=10.5)), 11.75)
+        channel.current_tick = 2
+        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=11.0)))
+        self.assertTrue(clip_allowed(policy, player, None, SimpleNamespace(current_time=11.75)))
+
+    def test_timed_cast_is_never_clipped_by_policy(self):
         player = SimpleNamespace(
             active_channel=None, active_cast=object(), active_cast_started_at=0.0, active_cast_duration=2.0
         )
-        policy = parse_clip_policy({"cast_min_progress": 1.0})
-        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=1.99)))
-        self.assertIsNone(clip_wake_time(policy, player, SimpleNamespace(current_time=1.99)))
+        policy = parse_clip_policy({})
+        self.assertFalse(clip_allowed(policy, player, None, SimpleNamespace(current_time=1.0)))
+        self.assertIsNone(clip_wake_time(policy, player, SimpleNamespace(current_time=1.0)))
 
     def test_idle_player_has_no_window(self):
         player = SimpleNamespace(active_channel=None, active_cast=None)
         self.assertFalse(clip_allowed(parse_clip_policy({}), player, None, SimpleNamespace(current_time=0.0)))
 
     def test_builder_normalizers_keep_the_clip_field(self):
-        clip = {"channel_min_ticks": 2, "cast_min_progress": 0.5, "rules": {"is_casting": True}}
+        clip = {"channel_min_ticks": 2, "channel_min_seconds": 1.25, "rules": {"is_casting": True}}
         steps, _ = normalize_rotation_steps(
             [
                 {"type": "fixed", "ability_id": "a", "clip": clip},
@@ -234,34 +252,112 @@ class ClipIntegrationTests(unittest.TestCase):
             timed_cast="kolto_infusion",
         )
 
-    def test_cast_is_cancelled_at_the_requested_progress_without_running_its_effects(self):
-        _, player, casts, effect_runs = self._run_cast({"cast_min_progress": 0.5}, until=1.0)
-        kolto_start = self._times(casts, "Kolto Infusion")[0]
-        probe_time, _, snapshot = next(c for c in casts if c[1] == "Shield Probe")
-        kind, started_at, duration = snapshot
-        self.assertEqual(kind, "cast")
-        self.assertAlmostEqual(probe_time, started_at + 0.5 * duration, places=6)  # exactly at the window
-        self.assertLess(probe_time, kolto_start + duration)
-        self.assertEqual(effect_runs, [])  # the cancelled cast never landed
-        self.assertIsNone(player.active_cast)
-        # No refund: Kolto Infusion's cooldown is still running from its start.
-        self.assertGreater(player.cooldowns["Kolto Infusion"], probe_time)
+    def test_channel_is_clipped_exactly_after_the_requested_seconds(self):
+        _, _, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {"type": "fixed", "ability_id": "whirlwind", "clip": {"channel_min_seconds": 2.5}},
+            ]
+        )
+        whirlwind_time, _, snapshot = next(c for c in casts if c[1] == "Whirlwind")
+        kind, ticks_done, total_ticks, started_at, _ = snapshot
+        self.assertEqual(kind, "channel")
+        self.assertLess(ticks_done, total_ticks)
+        self.assertAlmostEqual(whirlwind_time, started_at + 2.5, places=6)
+
+    def test_channel_seconds_beyond_end_lets_channel_finish(self):
+        _, _, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {"type": "fixed", "ability_id": "recklessness", "clip": {"channel_min_seconds": 99.0}},
+            ]
+        )
+        reck_time, _, snapshot = next(c for c in casts if c[1] == "Recklessness")
+        self.assertIsNone(snapshot)  # Seethe ran to completion before Recklessness started
+        self.assertGreater(reck_time, self._times(casts, "Seethe")[0] + 10.0)
 
     def test_clip_does_not_touch_the_gcd(self):
-        _, player, casts, _ = self._run_cast({"cast_min_progress": 0.5}, until=1.0)
-        gcd = player.calculate_gcd(
-            player.ability_db["kolto_infusion"].base_gcd, ability=player.ability_db["kolto_infusion"]
+        _, player, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {"type": "fixed", "ability_id": "recklessness", "clip": {"channel_min_seconds": 0.5}},
+            ],
+            until=1.0,
         )
-        # Shield Probe is off-GCD: after the clip the GCD still ends where Kolto Infusion's cast put it.
-        self.assertAlmostEqual(player.next_gcd, self._times(casts, "Kolto Infusion")[0] + gcd, places=4)
+        gcd = player.calculate_gcd(
+            player.ability_db["seethe"].base_gcd, ability=player.ability_db["seethe"]
+        )
+        seethe_start = self._times(casts, "Seethe")[0]
+        reck_time, _, snapshot = next(c for c in casts if c[1] == "Recklessness")
+        self.assertIsNotNone(snapshot)
+        self.assertAlmostEqual(reck_time, seethe_start + 0.5, places=6)
+        # Recklessness is off-GCD: after the clip the GCD still ends where Seethe put it.
+        self.assertAlmostEqual(player.next_gcd, seethe_start + gcd, places=4)
 
-    def test_unreachable_cast_threshold_lets_the_cast_finish_first(self):
-        _, _, casts, effect_runs = self._run_cast({"cast_min_progress": 1.0}, until=3.0)
+    def test_clip_never_cancels_a_timed_cast(self):
+        _, _, casts, effect_runs = self._run_cast({}, until=3.0)
         kolto_start = self._times(casts, "Kolto Infusion")[0]
         probe_time, _, snapshot = next(c for c in casts if c[1] == "Shield Probe")
-        self.assertIsNone(snapshot)  # nothing in flight any more: the cast completed before the probe
+        self.assertIsNone(snapshot)  # nothing in flight any more: the timed cast completed first
         self.assertGreater(probe_time, kolto_start + 1.0)
         self.assertTrue(effect_runs)  # the cast landed
+
+    def test_on_gcd_clipper_still_waits_for_the_gcd(self):
+        _, player, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {"type": "fixed", "ability_id": "whirlwind", "clip": {"channel_min_seconds": 0.5}},
+            ]
+        )
+        seethe_start = self._times(casts, "Seethe")[0]
+        gcd = player.calculate_gcd(
+            player.ability_db["seethe"].base_gcd, ability=player.ability_db["seethe"]
+        )
+        whirlwind_time, _, snapshot = next(c for c in casts if c[1] == "Whirlwind")
+        self.assertIsNotNone(snapshot)
+        self.assertAlmostEqual(whirlwind_time, seethe_start + gcd, places=4)
+
+    def test_off_grid_seconds_clips_at_exact_requested_time(self):
+        _, _, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {"type": "fixed", "ability_id": "recklessness", "clip": {"channel_min_seconds": 1.25}},
+            ],
+            until=3.0,
+        )
+        reck_time, _, snapshot = next(c for c in casts if c[1] == "Recklessness")
+        kind, ticks_done, total_ticks, started_at, _ = snapshot
+        self.assertEqual(kind, "channel")
+        self.assertLess(ticks_done, total_ticks)
+        self.assertAlmostEqual(reck_time, started_at + 1.25, places=6)
+
+    def test_combined_tick_and_seconds_gates_wait_for_the_later_one(self):
+        _, _, casts, _ = self._run(
+            [
+                {"type": "fixed", "ability_id": "seethe"},
+                {
+                    "type": "fixed",
+                    "ability_id": "whirlwind",
+                    "clip": {"channel_min_ticks": 2, "channel_min_seconds": 2.75},
+                },
+            ]
+        )
+        whirlwind_time, _, snapshot = next(c for c in casts if c[1] == "Whirlwind")
+        kind, ticks_done, total_ticks, started_at, _ = snapshot
+        self.assertEqual(kind, "channel")
+        self.assertEqual(ticks_done, 2)
+        self.assertLess(ticks_done, total_ticks)
+        self.assertAlmostEqual(whirlwind_time, started_at + 2.75, places=6)
+
+
+class ClipBuilderUiContractTests(unittest.TestCase):
+    def test_builder_ui_wires_channel_min_seconds_without_cast_percent(self):
+        html = (ROOT / "tools" / "rotation_builder_ui.html").read_text(encoding="utf-8")
+        self.assertIn('key: "channel_min_seconds"', html)
+        self.assertIn('label: "after time"', html)
+        self.assertIn('clip.channel_min_seconds, "any"', html)
+        self.assertIn("after ${clip.channel_min_seconds}s", html)
+        self.assertNotIn("cast_min_progress", html)
 
 
 if __name__ == "__main__":

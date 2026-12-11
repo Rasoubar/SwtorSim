@@ -4,6 +4,12 @@
 
 ## Completed Fixes
 
+### 130. Channel clip policy: time after start instead of cast % (`src/swtorsim/rotation.py`, `src/swtorsim/rotation_builder.py`, `tools/rotation_builder_ui.html`, `tests/test_cast_clip.py`, `tests/test_frame_timing.py`, `docs/engine_mechanics.md`)
+- Replaced `cast_min_progress` (fraction of timed cast) with **`channel_min_seconds`** (seconds elapsed since channel start) in `rotation.parse_clip_policy` / `_clip_timing` and `rotation_builder.normalize_clip`. Clip policies now apply to channels only (timed casts are never cancelled by `clip`).
+- When both `channel_min_ticks` and `channel_min_seconds` are set on a step, both must be met (`clip_wake_time` wakes at the later of the two; `started_at + channel_min_seconds >= ends_at` never clips).
+- Rotation Builder UI (`tools/rotation_builder_ui.html`): replaced the `cast %` input (`max="1"`, `step="0.05"`) with `after time` (`channel_min_seconds`, `min="0"`, `step="any"`, `s` suffix, no upper cap) and updated the collapsed badge (`after <N>s`).
+- Tests: updated `tests/test_cast_clip.py` (22/22 passing, incl. off-grid seconds, on-GCD floor, combined tick+time gate, and UI contract) and fixed `EarlyEndTests._setup` in `tests/test_frame_timing.py` (`target.combat_distance = 0.0`, 38/38 standalone).
+
 ### 129. Add Zhorrua to Contributors (`CREDITS.md`, `tools/credits_modal.js`, `dist/CREDITS.md`, `dist/credits_modal.js`)
 - Added **Zhorrua** (`Making most of the presets`) to the `## Contributors` list in `CREDITS.md`, the `FALLBACK_HTML` in `tools/credits_modal.js`, and their `dist/` copies.
 - Verification: `.\tools\pyclean.exe -m unittest discover -s tests -p "*test*.py"` ran 1135 tests, all passing (`OK`).

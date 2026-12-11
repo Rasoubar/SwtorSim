@@ -778,8 +778,8 @@ def normalize_clip(raw: Any) -> dict[str, Any] | None:
     out: dict[str, Any] = {}
     if raw.get("channel_min_ticks") is not None:
         out["channel_min_ticks"] = max(0, int(raw["channel_min_ticks"]))
-    if raw.get("cast_min_progress") is not None:
-        out["cast_min_progress"] = max(0.0, float(raw["cast_min_progress"]))
+    if raw.get("channel_min_seconds") is not None:
+        out["channel_min_seconds"] = max(0.0, float(raw["channel_min_seconds"]))
     if raw.get("rules"):
         out["rules"] = dict(raw["rules"])
     return out
