@@ -1356,7 +1356,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1796994272"></script>
+  <script src="pyodide_client.js?v=1797008152"></script>
 </head>
 <body>
 
@@ -1684,6 +1684,8 @@ let paletteTab = "abilities";
 let rightTab = "lint";
 let lastImportWarnings = [];
 let dryRunResult = null;
+// Preview Distance field (m), kept as typed: empty = the run config's combat_distance, else 30 m.
+let previewDistance = "";
 let dryRunRotationJson = null;     // JSON of rotationSteps at the time of the last dry-run (stale detection)
 let dryRunRotationSnapshot = null; // rotationSteps as they were dry-run; the cast step_index values refer to this
 let vizSelectedStep = null;        // 1-based executable step index shared by Visual Map, editor and Cast Timeline
@@ -4608,6 +4610,8 @@ function renderRightPanel() {
           <div style="font-size:11px;color:var(--text-muted);">Runs the pre-combat sequence, then 30s of combat from the pull, to verify cast order</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;">
+          <label style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:4px;justify-content:flex-end;" title="Distance to the target for the preview: ability ranges and range conditions use it. Empty: the run config's distance, else 30 m.">Distance
+            <input type="number" id="previewDistanceInput" min="0" step="1" style="width:52px;padding:2px 4px;font-size:11px;" placeholder="auto" value="${escapeHtml(previewDistance)}" oninput="previewDistance = this.value.trim()">m</label>
           <button class="btn-primary" onclick="runDryRunSimulation()">Run 30s Preview</button>
           <button class="btn-sm" onclick="openCastTimelineWindow()" title="Open the dry-run as a visual timeline in its own window">Open Cast Timeline</button>
         </div>
@@ -4633,6 +4637,7 @@ function renderRightPanel() {
           <span><strong>Total Damage:</strong> ${dryRunResult.total_damage.toLocaleString()}</span>
           <span><strong>Simulated DPS:</strong> ${dryRunResult.dps.toLocaleString()}</span>
           ${dryRunResult.build_path ? `<span title="${dryRunResult.build_source ? "Build and weapon damage from " + escapeHtml(dryRunResult.build_source) : "No run config for this discipline: first build file, no weapon damage"}"><strong>Build:</strong> ${escapeHtml(dryRunResult.build_path)}${dryRunResult.build_source ? "" : " (no matching run config)"}</span>` : ""}
+          ${dryRunResult.combat_distance !== undefined ? `<span title="${{ field: "From the Distance field", run_config: "From " + escapeHtml(dryRunResult.build_source || "the run config"), default: "No run config for this discipline: the 30 m default" }[dryRunResult.combat_distance_source] || ""}"><strong>Distance:</strong> ${dryRunResult.combat_distance} m${dryRunResult.combat_distance_source === "default" ? " (default)" : ""}</span>` : ""}
           ${dryRunResult.pre_combat_duration ? `<span><strong>Pre-pull:</strong> ${dryRunResult.pre_combat_duration.toFixed(2)}s</span>` : ""}
           ${(dryRunResult.tactical_swaps || []).length ? `<span><strong>Tactical at pull:</strong> ${escapeHtml(tacticalDisplayName(dryRunResult.final_tactical))}</span>` : ""}
           ${dryRunResult.pull_gate_wait !== null && dryRunResult.pull_gate_wait !== undefined ? `<span><strong>Pull gate held:</strong> ${dryRunResult.pull_gate_wait.toFixed(2)}s</span>` : ""}
@@ -5310,6 +5315,7 @@ async function runDryRunSimulation() {
         weave: weaveSteps,
         ...pullGatePayload(),
         ...defaultLeadPayload(),
+        ...(previewDistance !== "" ? { combat_distance: Number(previewDistance) } : {}),
         duration: 30.0
       })
     });

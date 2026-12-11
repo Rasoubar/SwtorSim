@@ -1167,6 +1167,33 @@ def find_preview_run_config(spec_path: str, preferred: str | None = None) -> tup
     return None
 
 
+def _preview_combat_distance(
+    run_config: dict[str, Any] | None, requested: Any = None
+) -> tuple[float, str]:
+    """(combat_distance in m, where it came from) for the preview.
+
+    The builder's Distance field (``requested``) when it holds a number, else the matched run config's
+    ``combat_distance``, else the run config default (RunConfig.combat_distance). Source: "field", "run_config",
+    "default".
+    """
+    from src.swtorsim.run_config import RunConfig
+
+    def _number(raw: Any) -> float | None:
+        if raw is None or (isinstance(raw, str) and not raw.strip()):
+            return None
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            return None
+        return max(0.0, value) if value == value else None  # NaN -> not set
+
+    for raw, source in ((requested, "field"), ((run_config or {}).get("combat_distance"), "run_config")):
+        value = _number(raw)
+        if value is not None:
+            return value, source
+    return float(RunConfig.__dataclass_fields__["combat_distance"].default), "default"
+
+
 def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     """Runs a quick single-iteration simulation preview for the current rotation and loadout."""
     env = payload.get("env") or payload.get("environment") or "live"
@@ -1262,6 +1289,14 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         pull_max_wait=gate.get("pull_max_wait"),
     )
     player.rotation = Rotation("PreviewRotation", rotation_steps)
+    # Distance: the builder's Distance field, else the matched run config's (like the build), else the run config
+    # default; set on both so an earlier run in the same process cannot leave its distance behind. Ability ranges
+    # and in_range conditions read it.
+    combat_distance, distance_source = _preview_combat_distance(
+        match[1] if match is not None else None, payload.get("combat_distance")
+    )
+    player.combat_distance = combat_distance
+    target.combat_distance = combat_distance
 
     # Per-cast rows (step, resource, buffs, cast/channel timing) for the preview table and Cast Timeline
     recorder = CastTimelineRecorder(player).install()
@@ -1297,6 +1332,8 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "final_tactical": getattr(player, "tactical_fqn", ""),
         "build_path": Path(stats_path).name,
         "build_source": build_source,
+        "combat_distance": combat_distance,
+        "combat_distance_source": distance_source,
         "pull_gate_wait": (
             round(runner.pull_time - runner.pull_gate_start, 2)
             if runner is not None and runner.pull_time is not None and runner.pull_gate_start is not None

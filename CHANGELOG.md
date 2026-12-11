@@ -4713,3 +4713,27 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Fixed** `Player.calculate_resource_regen()` in `src/swtorsim/entities.py` to route `STAT_cbt_force_force_regen_rate` (`140`) and `STAT_cbt_tech_energy_regen_rate` (`142`) to `pct_bonus` when `mod.is_percent` is `True` (and `flat_bonus` when `False`), fixing percentage regen talents/effects such as Tainted Blood (`+30%`), One with the Force (`+30%`), Darkswell / Masked Assault (`+25%`), Charged Reaction / Mental Continuum (`+10%`), and Stealth Dark Embrace (`+25%`) that were previously added as flat fractions (`+0.30` instead of `+30%`).
 - **Tests:** Added `test_regen_rate_honors_is_percent_for_force_and_tech` and `test_darkness_tainted_blood_applies_30_percent_force_regen` in `tests/test_resource_tick_interval.py`.
 - **Docs:** Documented `is_percent` routing for stats `140` / `142` in `docs/engine_mechanics.md` §13.
+
+## 2026-12-11 - Cross-faction mirroring of run configs and rotations (`dedicatedswtorsextractor`)
+- **Added** `data/mirrors.json` (synced from `dedicatedswtorsextractor/data/extracted/spec_abilities_strict_cascade_mirrors.json`: 1,018 bidirectional `abl.*`/`tal.*` pairs).
+- **Added** `src/swtorsim/mirror.py` (`MirrorIndex`, `DISCIPLINE_MIRROR_PAIRS`, `mirror_choices`, `build_loadout_mirror_maps`, `mirror_rotation_data`, `mirror_run_config_data`) to mirror `RunConfig` and rotation JSONs across all 24 Republic/Empire discipline pairs without touching any engine files: remaps `class`/`spec`/`spec_path` (preserving `environment`), remaps permuted skill-tree `choices` by FQN, and translates `pre_combat`, `sequence`, `weave`, and rule buff/debuff/proc/ability names via `rotation_builder.discover_loadout_catalog`.
+- **Added** `tools/mirror_config.py` CLI (`<config>`, `--all`, `--dry-run`, `--sync`).
+- **Tests:** `tests/test_mirror.py` (6 tests covering discipline pair files, path helpers, permuted skill-tree choices, Arsenal->Gunnery config/rotation mirroring, rule/FQN translation and warning reporting, and CLI dry-run).
+
+## 2026-12-11 - Rotation builder preview and debugger use their run config's distance
+
+- **Why** (user request: the range check must apply in the rotation builder and debug mode): both run the real `Ability.can_cast`, so the range check applies (the debugger's generated copy only replaces `Branch.execute` / `Effect.execute_triggered_branches`). But the distance it reads came from the global default, which was wrong in two places:
+  - **Rotation builder** (`rotation_builder.py :: run_dry_run_preview`): never set `combat_distance`, so a preview ran at 30 m or whatever the last run in the server process left. A melee rotation at 30 m now casts nothing. It now takes `combat_distance` from the run config it already takes the build and weapons from (`find_preview_run_config`), else the `RunConfig` default 30 m (`_preview_combat_distance`), and returns it as `combat_distance`.
+  - **Debugger** (`debug/proc_measure.py :: make_sim_builder`): a saved config's fight took the global default set when the config was loaded; the builder is cached (`debug_api.get_builder`), so a later request could change it. `build_sim` now sets the config's distance on player and target for saved configs too (it already did for the simulator setup).
+- **DPS:** not affected (the TEST / CLI paths are unchanged).
+- **Tests:** `tests/test_builder_preview_build.py` (`test_preview_uses_the_matching_distance`, `test_preview_distance_without_a_run_config_is_the_default`), `tests/test_ability_range.py` (`DebuggerDistanceTests`); both distance tests fail without the fix. Full suite passes.
+- **Docs:** `docs/engine_mechanics.md` (fixed position).
+
+## 2026-12-11 - Rotation builder: Distance field for the preview
+
+- **Why** (user request): a preview for a discipline with no run config (Lightning, ...) ran at the 30 m default, so a melee rotation there cast nothing once abilities check their range.
+- **Page** (`tools/rotation_builder_ui.html`, Dry-Run Sim tab): a Distance (m) field next to Run 30s Preview, empty by default ("auto"). Kept in `previewDistance` across re-renders, not saved to the rotation. When filled it is sent as `combat_distance`. The result line shows the distance used, with "(default)" when no run config gave one; its tooltip names the source.
+- **Server** (`rotation_builder.py`): `_preview_combat_distance(run_config, requested)` returns `(meters, source)`: the field ("field"), else the matched run config ("run_config"), else 30 m ("default"); blank or non-numeric field values are ignored, negative ones clamp to 0. The preview result adds `combat_distance_source`. The browser build passes the same payload (`pyodide_bridge.py` RUN_ROTATION_PREVIEW), no change there; `dist/` not rebuilt.
+- **Checked in the Browser pane** (local builder, Darkness preset): field empty -> 4 m from the run config, 23 casts; 30 typed -> 30 m from the field, 0 casts (melee), value kept after the panel re-renders.
+- **Tests:** `tests/test_builder_preview_build.py` (`test_distance_field_overrides_the_run_config`, `test_preview_distance_sources`). Full suite passes.
+- **Docs:** `docs/engine_mechanics.md` (fixed position).

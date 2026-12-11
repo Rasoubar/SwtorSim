@@ -431,9 +431,11 @@ def make_sim_builder(config_path, environment: str = "live", seed: int | None = 
                 incoming_avoid_chance=float(getattr(cfg, "incoming_avoid_chance", 0.0) or 0.0),
                 incoming_shield_chance=float(getattr(cfg, "incoming_shield_chance", 0.0) or 0.0),
             )
-            if from_setup:  # what the simulator's own TEST run does after preparing
-                player.combat_distance = cfg.combat_distance
-                target.combat_distance = cfg.combat_distance
+            # What the simulator's own TEST run does after preparing. Also for a saved config: the entities otherwise
+            # take the global default, which a later request for another fight may have changed since this builder
+            # was made (cached in debug_api.get_builder); range checks read this distance.
+            player.combat_distance = cfg.combat_distance
+            target.combat_distance = cfg.combat_distance
         sim.verbose = False
         _run_inside_traced_engine(sim, inputs.loadout_blueprints)
         return sim
