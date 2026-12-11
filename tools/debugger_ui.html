@@ -552,7 +552,7 @@ function hitMathHtml(h) {
   const pct = (v) => (100 * v).toFixed(2) + "%", by = (kind) => m.sources.filter((s) => s.kind === kind);
   const buckets = Object.entries(m.buckets || {}), c = m.crit;
   const flow = `<div class="kv"><span>Base damage</span><span>${Math.round(m.base_damage).toLocaleString()}</span>
-    <span>After armor</span><span>${Math.round(m.post_mit_damage).toLocaleString()}</span>
+    <span>After armor <span class="muted">(armor pen ${pct(Math.min(1, (m.armor_pen_stat || 0) + (m.bonus_armor_pen || 0)))})</span></span><span>${Math.round(m.post_mit_damage).toLocaleString()}</span>
     <span>&times; multiplier</span><span>${m.total_multiplier.toFixed(4)}</span>
     <span>= before crit</span><span>${Math.round(m.post_mod_damage).toLocaleString()}</span>
     <span>Result</span><span><b>${h.damage.toLocaleString()}</b>${h.is_crit ? " (crit)" : ""}</span></div>`;
@@ -574,7 +574,7 @@ function hitMathHtml(h) {
       <div class="muted" style="font-size:12px">A crit multiplies damage by 1 + modifier, and the modifier is multiplied by the crit chance when that is above 100%.</div>`;
   }
   let pen = "";
-  if (m.armor_pen_stat || m.bonus_armor_pen) {
+  {
     pen = `<h2>Armor penetration ${pct(Math.min(1, (m.armor_pen_stat || 0) + (m.bonus_armor_pen || 0)))}</h2>
       <div class="kv"><span>Character stat</span><span>${pct(m.armor_pen_stat || 0)}</span><span>From effects</span><span>${pct(m.bonus_armor_pen || 0)}</span></div>${sourceRows(by("armor_pen"))}
       <div class="muted" style="font-size:12px">The two add and are capped at 100%; the target's armor is reduced by this before the damage reduction.</div>`;
