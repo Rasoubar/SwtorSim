@@ -112,7 +112,7 @@ class TestEmpiricalModifierParity(unittest.TestCase):
         """
         caster = SimpleNamespace(effects={"Torment": make_effect("Torment", [make_mod(389, 0.15)])})
         target = SimpleNamespace(effects={
-            "AccDebuff": make_effect("AccDebuff", [], tags=["accuracy_reduced"]),
+            "AccDebuff": make_effect("AccDebuff", [], tags=["tag.abl.debuff.accuracy_reduced"]),
             "Vuln": make_effect("Vuln", [make_mod(386, 0.05)])
         })
         action = {"ability_fqn": "abl.test.force", "attack_type": 3, "damage_type": 4, "tags": []}
@@ -185,7 +185,7 @@ class TestEmpiricalModifierParity(unittest.TestCase):
         })
         target = SimpleNamespace(effects={
             "Susceptible": make_effect("Susceptible", [make_mod(388, 0.05)]),
-            "BleedDebuff": make_effect("BleedDebuff", [], tags=["bleed"])
+            "BleedDebuff": make_effect("BleedDebuff", [], tags=["tag.abl.debuff.bleed"])
         })
         action = {"ability_fqn": "abl.test.mag_blast", "attack_type": 4, "damage_type": 2, "tags": []}
         mods = handle_modifiers(caster, target, action)
@@ -230,7 +230,7 @@ class TestEmpiricalModifierParity(unittest.TestCase):
         target = SimpleNamespace(effects={
             "Beat Down": make_effect("Beat Down", [make_mod(384, 0.05)]),
             "Overwhelmed": make_effect("Overwhelmed", [make_mod(46, 0.10, targets=["tag.abl.utility.is_aoe"])]),
-            "BurnDebuff": make_effect("BurnDebuff", [], tags=["burn"])
+            "BurnDebuff": make_effect("BurnDebuff", [], tags=["tag.abl.debuff.burn"])
         })
         action = {"ability_fqn": "abl.test.cyclone_slash", "attack_type": 1, "damage_type": 2, "tags": ["tag.abl.utility.is_aoe"]}
         mods = handle_modifiers(caster, target, action)

@@ -4575,3 +4575,74 @@ Wording only; the engine is unchanged. The 0.1 s server step is now called a ste
 UI's checkbox ("Server Step Timing (0.1 s)"). Code names, the run config key `enable_frame_timing`, the doc file
 names and past CHANGELOG entries keep "frame". The UI help text and the user guide row now also name cast bar ends
 and the early end. `TODO.md`'s section is now "0.1 s server steps: open items".
+
+## 2026-12-10 - Fake stealth survives, exact condition tags
+
+**Fake stealth.** Breaking stealth removed every effect with "stealth" anywhere in a tag, so Critical Stims
+(Concealment) and Critical Feeling (Scrapper), tagged `tag.abl.agent.fake_stealth`, vanished on the first attack:
+only one Backstab got the -66% cooldown, the +15% armor penetration never reached a hit, and the buff's 15 s did
+nothing after the first cast. Their data has a fixed 15 s duration and no removal rule, and Backstab / Back Blast test
+`fake_stealth` apart from real stealth.
+- Fix: `entities.py :: _breaks_with_stealth` (new; `_NON_BREAKING_STEALTH_TAGS`) keeps fake-stealth effects;
+  `Player.break_stealth` uses it for both the early return and the removal list. Real Stealth breaks as before.
+- Check (scratch Concealment config from the PTS Lethality build, 60 s, Experimental Stim then Backstab only): Critical
+  Stims now lasts -0.1 to 14.9 s (was -0.1 to 0.0); Backstabs 7 -> 10 (3.3 s apart while the buff is up); the first
+  hit's mitigation ratio 0.7787 -> 0.8175 (armor penetration 0.30 -> 0.45); its base damage 33,865 -> 42,510 because
+  Backstab now takes its "stealthed" branch (coefficient 2.83 against 2.26) while the buff is up. Without Stim nothing
+  changes (6 Backstabs, 383,403 damage).
+
+**Exact condition tags.** The target-state and DoT conditions matched a word inside a tag. They now match the game's
+generic debuff tag exactly (user request; stat routing entries only, no formula changed), in `combat_math.py` and
+`combat_math_unbucketed.py` (`_entity_has_any_tag`, `_hit_has_any_tag`, `_BLEED_TAGS`, `_STUN_TAGS`, `_BURN_TAGS`,
+`_ACCURACY_REDUCED_TAGS`, `_DOT_TAGS`; `_entity_has_tag` removed):
+
+| Stats | Was | Now |
+|---|---|---|
+| 221 bleeding | "bleed" | `tag.abl.debuff.bleed` |
+| 222 / 223 stunned | "stun" or "incapacitate" | `tag.abl.debuff.stun` |
+| 250 on fire | "burn" or "fire" | `tag.abl.debuff.burn` |
+| 389 accuracy reduced | "accuracy_reduced" | `tag.abl.debuff.accuracy_reduced`, `..._stacks_by_tag` |
+| 457 / 466 / 467 DoT (hit tags) | "dot" or "periodic" | `tag.abl.debuff.damage_over_time` |
+
+- Every real bleed / stun / burn / DoT effect in PTS and live carries the generic tag. Effects that matched before
+  and do not now: direct hits (Smuggler `bleed_ability`, Sith Warrior `bleed` on Bleeding Offense / Blood Fury, Jedi
+  Knight `burn` on Burning Zen / Burning Offense, Plasma Flare), buffs on the player and helper trackers (Firefall,
+  Speed to Burn, Concentrated Fire, Curtain of Fire, the `burnmaster_*` effects, Gather Strength_4, Pooled Hatred_4),
+  channel ticks (Suppressive Fire, Sweeping Gunfire), heals over time (`periodic_healing`) and Firestorm's 45 s
+  `Impaired (Mental)` debuff, which counted as "on fire" before. New DoT matches: 39 ticking damage effects with the
+  generic tag but no "dot" / "periodic" word (Corrosive Dart, Orbital Strike, Vital Shot, ...).
+- Users in the data (talent `stat_changes`): 221 Bloodbath, Triumph, Blood Tracker, Relentless Assault / Ordnance;
+  223 seven defensive utilities; 250 Burning Storm; 389 Torment, Psychokinesis. 222 and the DoT stats have none.
+- Traced debug copy regenerated (`tools/gen_debug_engine.py`).
+
+Tests: `tests/test_condition_tags.py` (6; the data test lists every look-alike tag left out on purpose and fails on a
+new one), `tests/test_fake_stealth.py` (6; the three Concealment checks fail with the old stealth rule). Three fixtures in
+`tests/test_empirical_parity.py` (tests 7, 12/14, 16) now give their debuffs the real generic tag instead of the bare
+words "accuracy_reduced" / "bleed" / "burn"; expected values unchanged. Full suite 1094 OK (1082 before).
+DPS: saved configs 0.00% (Darkness, Dirty Fighting, Fury, Hatred, Immortal, Lethality, Pyrotech); live copies
+(Arsenal, Carnage, Marksmanship) 0.00%. No shipped config is Concealment or Scrapper.
+Docs: engine_mechanics 10.3 (exact tags) and 15 (fake stealth); TODO (stealth open items).
+
+## 2026-12-11 - An instant pressed from Stealth sees its stealth
+
+Backstab, Back Blast, Lethal Strike and Point Blank Shot have a weaker damage branch that runs only when the caster
+has no `tag.abl.buff.stealth` (and, for Backstab / Back Blast, no `tag.abl.agent.fake_stealth`) and a stronger one
+otherwise. `Ability.cast` broke stealth at the press, before the entry effects, so an opener from Stealth always took
+the weaker branch. User, in game: a Backstab pressed from Stealth takes the stealth branch.
+- Fix: `abilities.py :: Ability.cast` breaks stealth after the entry effects for an aggressive instant or 0 s cast
+  (`defer_stealth_break`, in the `finally`, so it always runs). Channels and cast bars still break it at the press.
+  A non-periodic hit that lands inside the cast still breaks stealth when it lands, and Backstab / Lethal Strike
+  dispel Stealth in their own stealth branch before their hit. No aggressive ability grants stealth to its caster
+  (checked in PTS and live), so the later break cannot remove a stealth the cast itself gave.
+- Branches that test the caster's stealth (PTS): Backstab and Back Blast (2.83 against 2.26), Lethal Strike and Point
+  Blank Shot (1.574 / 1.22 against 1.31 / 1.02), the Lethal Haze tactical.
+- Check: scratch Concealment config (PTS Lethality build), Stealth then Backstab only, 60 s: the opener's base damage
+  33,865 -> 42,510; the next Backstabs stay on the 2.26 branch; total 383,403 -> 392,611. With Experimental Stim
+  first nothing changes (Critical Stims already gave the stealth branch).
+- Traced debug copy regenerated.
+
+Tests: `tests/test_stealth_opener.py` (2; the opener test fails on the old order with 2.26). Full suite 1096 OK.
+DPS: Lethality +0.07% (51,139.12 -> 51,175.80: its Lethal Strike opener from Stealth, 17,299 -> 20,851, non-crit);
+the other 6 saved configs 0.00%; live copies (Arsenal, Carnage, Marksmanship) 0.00%.
+Docs: engine_mechanics 6.1 (steps 8 and 10), architecture.md (cast flow), ARCHITECTURE (Ability.cast); TODO (stealth
+open items: (a) done).

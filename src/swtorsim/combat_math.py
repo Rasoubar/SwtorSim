@@ -126,41 +126,41 @@ _CASTER_DAMAGE_DISPATCH = {
     # Stat 221: STAT_cbt_damage_done_if_target_bleeding_modifier_percentage (Conditional Bleeding; Test 12 & 14)
     "221": (
         BUCKET_5,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "bleed"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _BLEED_TAGS),
     ),
     "STAT_cbt_damage_done_if_target_bleeding_modifier_percentage": (
         BUCKET_5,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "bleed"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _BLEED_TAGS),
     ),
 
     # Stat 222: STAT_cbt_damage_done_if_target_stunned_modifier_percentage
     "222": (
         None,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "stun") or _entity_has_tag(target, "incapacitate"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _STUN_TAGS),
     ),
     "STAT_cbt_damage_done_if_target_stunned_modifier_percentage": (
         None,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "stun") or _entity_has_tag(target, "incapacitate"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _STUN_TAGS),
     ),
 
     # Stat 250: STAT_cbt_damage_done_if_target_on_fire_modifier_percentage (Conditional Burning/Fire; Test 16)
     "250": (
         BUCKET_6,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "burn") or _entity_has_tag(target, "fire"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _BURN_TAGS),
     ),
     "STAT_cbt_damage_done_if_target_on_fire_modifier_percentage": (
         BUCKET_6,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "burn") or _entity_has_tag(target, "fire"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _BURN_TAGS),
     ),
 
     # Stat 389: STAT_cbt_damage_done_if_target_accuracy_reduced_modifier_percentage (Conditional Accuracy Reduced; Test 7)
     "389": (
         BUCKET_4,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "accuracy_reduced"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _ACCURACY_REDUCED_TAGS),
     ),
     "STAT_cbt_damage_done_if_target_accuracy_reduced_modifier_percentage": (
         BUCKET_4,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "accuracy_reduced"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _ACCURACY_REDUCED_TAGS),
     ),
 
     # Stat 393: stat_cbt_damage_dealt_scale_type_elemental_modifier_percentage
@@ -244,8 +244,8 @@ _CASTER_DAMAGE_DISPATCH = {
     "stat_cbt_damage_dealt_scale_tag_aoe_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_is_aoe(tags)),
 
     # Stat 466: stat_cbt_damage_dealt_scale_tag_dot_modifier
-    "466": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
-    "stat_cbt_damage_dealt_scale_tag_dot_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
+    "466": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
+    "stat_cbt_damage_dealt_scale_tag_dot_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
 }
 
 # 2. Target Vulnerability Damage Dispatch Table: (bucket_key, filter_fn)
@@ -263,11 +263,11 @@ _TARGET_DAMAGE_DISPATCH = {
     # Stat 223: STAT_cbt_damage_received_if_target_stunned_modifier_percentage
     "223": (
         None,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "stun") or _entity_has_tag(target, "incapacitate"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _STUN_TAGS),
     ),
     "STAT_cbt_damage_received_if_target_stunned_modifier_percentage": (
         None,
-        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_tag(target, "stun") or _entity_has_tag(target, "incapacitate"),
+        lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _entity_has_any_tag(target, _STUN_TAGS),
     ),
 
     # Stat 369: stat_cbt_damage_taken_scale_type_elemental_modifier_fixed
@@ -339,8 +339,8 @@ _TARGET_DAMAGE_DISPATCH = {
     "stat_cbt_force_damage_taken_modifier": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_f),
 
     # Stat 457: stat_cbt_dot_amount_taken_modifier
-    "457": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
-    "stat_cbt_dot_amount_taken_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
+    "457": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
+    "stat_cbt_dot_amount_taken_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
 
     # Stat 458: stat_cbt_weapon_damage_taken_modifier
     "458": (BUCKET_1, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: is_m or is_r),
@@ -363,8 +363,8 @@ _TARGET_DAMAGE_DISPATCH = {
     "stat_cbt_damage_taken_scale_tag_aoe_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_is_aoe(tags)),
 
     # Stat 467: stat_cbt_damage_taken_scale_tag_dot_modifier
-    "467": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
-    "stat_cbt_damage_taken_scale_tag_dot_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: any("dot" in str(t).lower() or "periodic" in str(t).lower() for t in tags)),
+    "467": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
+    "stat_cbt_damage_taken_scale_tag_dot_modifier": (None, lambda target, is_m, is_r, is_f, is_t, dmg_type, tags, caster: _hit_has_any_tag(tags, _DOT_TAGS)),
 }
 
 # 3. Critical Chance Dispatch Table
@@ -558,21 +558,35 @@ def _hit_is_aoe(tags) -> bool:
     return any(str(tag).endswith("is_aoe") or str(tag).endswith("aoe_ability") for tag in tags)
 
 
-def _entity_has_tag(entity, tag_substr: str) -> bool:
-    """Checks if entity has any active, unexpired effect containing tag_substr in its tags."""
+# Exact effect tags behind the target-state and DoT conditions. The game's generic debuff tag is on every real
+# bleed / stun / burn / DoT effect; the class tags that only share a word ("firestorm", "periodic_healing",
+# "bleed_ability" on direct hits) are not states. tests/test_condition_tags.py checks these against the data.
+_BLEED_TAGS = frozenset({"tag.abl.debuff.bleed"})
+_STUN_TAGS = frozenset({"tag.abl.debuff.stun"})
+_BURN_TAGS = frozenset({"tag.abl.debuff.burn"})
+_ACCURACY_REDUCED_TAGS = frozenset({"tag.abl.debuff.accuracy_reduced", "tag.abl.debuff.accuracy_reduced_stacks_by_tag"})
+_DOT_TAGS = frozenset({"tag.abl.debuff.damage_over_time"})
+
+
+def _entity_has_any_tag(entity, wanted: frozenset) -> bool:
+    """Checks if entity has any active, unexpired effect carrying one of the exact tags in wanted."""
     if entity is None:
         return False
     effects = getattr(entity, "effects", None)
     if not effects:
         return False
-    substr = tag_substr.lower()
     for eff in effects.values():
         if getattr(eff, "is_expired", False):
             continue
         for t in getattr(eff, "tags", ()) or ():
-            if substr in str(t).lower():
+            if str(t) in wanted:
                 return True
     return False
+
+
+def _hit_has_any_tag(tags, wanted: frozenset) -> bool:
+    """Returns True if the hit carries one of the exact tags in wanted."""
+    return any(str(t) in wanted for t in tags)
 
 
 def handle_target_debuffs(target, action_tags, ability_fqn, attack_type, damage_type, buckets, modifiers, caster=None):

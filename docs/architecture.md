@@ -163,7 +163,7 @@ When a rotation step invokes `ability.cast(caster, target, sim)`:
    - Calls `apply_cooldown_locks(caster, sim)` to update `caster.next_gcd` (if `triggers_gcd`) and either lock `caster.cooldowns[name]` or consume a charge and schedule `ChargeRestoreEvent`.
 4. **Pre-Activation Trigger & Combat State**:
    - Dispatches `on_ability_activate` on `sim.triggers`.
-   - Determines if the ability is aggressive (`tag.abl.utility.aggressive_action`, `is_basic_attack`, or has attack branches). Aggressive abilities break stealth, put the caster in combat (dispatching `on_enter_combat` on initial entry), and target the enemy `Dummy`; non-aggressive abilities default their initial target to `caster`.
+   - Determines if the ability is aggressive (`tag.abl.utility.aggressive_action`, `is_basic_attack`, or has attack branches). Aggressive abilities break stealth (an instant or 0 s cast after its entry effects, so its branches see the stealth it was pressed from), put the caster in combat (dispatching `on_enter_combat` on initial entry), and target the enemy `Dummy`; non-aggressive abilities default their initial target to `caster`.
 5. **Activation Routing**:
    - **Channeled (`activation.type == "channel"`)**: Calls `_start_channel()`, creating an `ActiveChannel`, executing `entry_effect_ids` immediately for the initial impact, scheduling a `ChannelEffectTick` for each ticking channel effect and the `ChannelEndEvent`, then dispatches `on_ability_post_activate`.
    - **Cast-Time (`activation.type == "cast"` with `scaled_cast_time > 0`)**: Sets `caster.is_casting = True` and schedules `CastFinishEvent` at `current_time + scaled_cast_time`.

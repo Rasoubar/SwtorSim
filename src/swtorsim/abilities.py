@@ -1948,7 +1948,13 @@ class Ability:
 
         caster.current_target = target
         is_aggressive = self.is_aggressive
-        if is_aggressive and hasattr(caster, "break_stealth"):
+        # A cast that resolves now (instant, or a cast time reduced to 0) breaks stealth after its entry effects, so
+        # its branches see the stealth it was pressed from: Backstab / Back Blast take their stealth branch from a
+        # Stealth opener (user, in game). A hit landing inside the cast still breaks stealth when it lands. Channels
+        # and cast bars break it at the press, as before.
+        resolves_now = not (act_type == "channel" and act_dur > 0.0) and not is_timed_cast
+        defer_stealth_break = is_aggressive and resolves_now and hasattr(caster, "break_stealth")
+        if is_aggressive and not defer_stealth_break and hasattr(caster, "break_stealth"):
             caster.break_stealth(sim)
         if is_aggressive and not getattr(caster, "in_combat", False):
             caster.in_combat = True
@@ -2019,6 +2025,8 @@ class Ability:
         finally:
             if sim is not None:
                 sim.current_activation = prev_activation
+            if defer_stealth_break:
+                caster.break_stealth(sim)
 
         tracker = getattr(sim, "tracker", None)
         if tracker is not None:

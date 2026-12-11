@@ -530,14 +530,14 @@ class Player(Entity):
 
     def break_stealth(self, sim=None) -> None:
         """Breaks active stealth upon performing an aggressive combat action."""
-        if not self.is_stealthed and not any(any("stealth" in str(t).lower() for t in getattr(e, "tags", ())) for e in self.effects.values()):
+        if not self.is_stealthed and not any(_breaks_with_stealth(e) for e in self.effects.values()):
             return
         self.is_stealthed = False
         # Clean up general stealth buffs, preserving combat stealth windows (Force Camouflage / Cloaking Screen)
         stealth_keys = [
             key for key, eff in self.effects.items()
             if not getattr(eff, "is_expired", False)
-            and any("stealth" in str(t).lower() for t in getattr(eff, "tags", ()))
+            and _breaks_with_stealth(eff)
             and "combat_stealth" not in getattr(eff, "tags", ())
         ]
         if stealth_keys:
@@ -1266,6 +1266,19 @@ def _effect_modifiers(effect):
     if getter is None:
         return ()
     return getter()
+
+
+# "Fake stealth" buffs (Critical Stims, Critical Feeling) are their own state, not stealth: the data gives them a
+# fixed duration and no removal rule, and Backstab / Back Blast test them apart from real stealth.
+_NON_BREAKING_STEALTH_TAGS = frozenset({"tag.abl.agent.fake_stealth"})
+
+
+def _breaks_with_stealth(effect) -> bool:
+    """True when breaking stealth removes this effect: a stealth-tagged effect that is not a fake-stealth buff."""
+    tags = getattr(effect, "tags", ()) or ()
+    if any(str(t) in _NON_BREAKING_STEALTH_TAGS for t in tags):
+        return False
+    return any("stealth" in str(t).lower() for t in tags)
 
 
 _INSTANT_REDUCTION_STATS = frozenset({"274", "stat_cbt_instant_reduction_percentage", "STAT_cbt_instant_reduction_percentage"})
