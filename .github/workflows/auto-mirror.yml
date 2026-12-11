@@ -38,7 +38,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Download mirror tables & blueprint bundle
+      - name: Download mirror tables & hydrate blueprints
         env:
           GH_TOKEN: ${{ secrets.EXTRACTOR_READ_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.event.client_payload.tag || github.event.inputs.release_tag || 'data-latest' }}
@@ -48,7 +48,6 @@ jobs:
             --repo Rasoubar/dedicatedswtorsextractor \
             --dir /tmp/extractor_release \
             --pattern "mirrors_*.json" \
-            --pattern "swtorsim_data_bundle.zip" \
             --clobber
           if [ -f /tmp/extractor_release/mirrors_live.json ]; then
             cp /tmp/extractor_release/mirrors_live.json data/mirrors_live.json
@@ -56,7 +55,7 @@ jobs:
           if [ -f /tmp/extractor_release/mirrors_pts.json ]; then
             cp /tmp/extractor_release/mirrors_pts.json data/mirrors_pts.json
           fi
-          unzip -oq /tmp/extractor_release/swtorsim_data_bundle.zip -d .
+          unzip -oq dist/swtorsim_assets.zip "data/extractor/*" -d .
 
       - name: Mirror all source configs & rotations (with DPS parity check)
         run: |

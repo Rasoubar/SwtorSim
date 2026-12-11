@@ -3800,6 +3800,8 @@
     const menu = document.getElementById("configMenu");
     if (menu) menu.removeAttribute("open");
     const rcObj = await buildExportRunConfigObject();
+    const activeEnv = (typeof currentEnvironment === "string" && currentEnvironment) ? currentEnvironment : "live";
+    rcObj.environment = activeEnv;
     const curSel = document.getElementById("presetConfigSelect")?.value || "";
     const sourceLabel = curSel ? curSel.split("/").pop() : (rcObj.spec || "custom_config");
 
@@ -3810,7 +3812,7 @@
       const sRes = await fetch("/api/run_config/mirror", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ run_config: rcObj, source_label: sourceLabel, suggest_only: true }),
+        body: JSON.stringify({ run_config: rcObj, env: activeEnv, source_label: sourceLabel, suggest_only: true }),
       });
       const sData = await sRes.json();
       if (sRes.ok && sData.suggested_filename) {
@@ -3829,7 +3831,7 @@
       const res = await fetch("/api/run_config/mirror", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ run_config: rcObj, source_label: sourceLabel, filename: targetFilename }),
+        body: JSON.stringify({ run_config: rcObj, env: activeEnv, source_label: sourceLabel, filename: targetFilename }),
       });
       data = await res.json();
       if (!res.ok) {

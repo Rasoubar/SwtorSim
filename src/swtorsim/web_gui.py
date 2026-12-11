@@ -2322,7 +2322,12 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
         raise ValueError("run_config must be a JSON object.")
 
     rc_copy = dict(rc_obj)
-    env = str(payload.get("env") or payload.get("environment") or rc_copy.get("environment") or "live").strip().lower()
+    raw_env = payload.get("env") or payload.get("environment") or rc_copy.get("environment")
+    if not raw_env:
+        spec_norm = str(rc_copy.get("spec_path") or "").replace("\\", "/").lower()
+        raw_env = "pts" if "/pts/" in spec_norm else "live"
+    env = str(raw_env).strip().lower()
+    rc_copy["environment"] = env
     normalize_saved_run_config(rc_copy, env=env)
     prune_unchanged_stats_override(rc_copy)
 
