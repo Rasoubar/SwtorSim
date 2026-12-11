@@ -17,7 +17,7 @@ Unlike spreadsheet calculators or hardcoded rotation scripts, SwtorSim extracts 
   - Exact Level 80 (Live) and Level 85 (PTS) diminishing returns curves (`combat_curves.json`).
   - Calibrated **6-bucket multiplicative damage model** (`normal_percentage`, `sub_30`, `channel_scaling`, `damage_type_scaling`, `tag_scaling`, `target_state`).
   - Full support for dual-wield off-hand weapon penalties, flurry hit splitting, armor mitigation & armor penetration, alacrity time-scaling, and supercrit overflow (`crit_chance > 1.0`).
-- **Complete Reactive Event Bus**: Supports 22+ GOM trigger types (`on_damage_dealt`, `on_ability_activate`, `on_tick`, `on_travel_complete`, `on_stack_charge_increased`, `on_enter_combat`, etc.) with internal cooldown (`interval_61`) rate-limiting and 36 condition evaluators.
+- **Complete Reactive Event Bus**: Supports 22+ GOM trigger types (`on_damage_dealt`, `on_ability_activate`, `on_tick`, `on_travel_complete`, `on_stack_charge_increased`, `on_enter_combat`, etc.) with internal cooldown (`interval_61`) rate-limiting and 37 condition evaluators.
 - **Dual-Mode Execution**:
   - **Native Mode**: Fast CLI and local web dashboard powered by Python `multiprocessing.Pool`.
   - **Browser-Only WebAssembly Mode**: Standalone static build (`dist/`) running parallel Pyodide Web Workers in the user's browser—deployable to GitHub Pages, Cloudflare Pages, or Netlify with zero server cost.

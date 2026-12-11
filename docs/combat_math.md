@@ -1,6 +1,6 @@
 # SwtorSim Combat Math Reference
 
-> **Status.** Parts of this file predate later changes. The code is authoritative (the formulas are frozen, `AGENTS.md` rule 1), and [`engine_mechanics.md`](engine_mechanics.md) section 10 holds the current summary with its evidence. Sections 2.1, 3, 4, 5.2 and 7 were brought in line on 2026-12-02; line-number links into the code may be out of date.
+> **Status.** Parts of this file predate later changes. The code is authoritative (the formulas are frozen, `AGENTS.md` rule 1), and [`engine_mechanics.md`](engine_mechanics.md) section 10 holds the current summary with its evidence. Sections 2.1, 3, 4, 5.2 and 7 were brought in line on 2026-12-02.
 
 This document details the exact mathematical formulas implemented across [`combat_math.py`](../src/swtorsim/combat_math.py), [`combat_curves.py`](../src/swtorsim/combat_curves.py), [`entities.py`](../src/swtorsim/entities.py), and [`class_buffs.py`](../src/swtorsim/class_buffs.py).
 
@@ -8,16 +8,16 @@ This document details the exact mathematical formulas implemented across [`comba
 
 ## 1. Hit Resolution Pipeline Overview
 
-Every damaging action resolves through [`calculate_hit(caster, target, action_data)`](../src/swtorsim/combat_math.py#L8-L35):
+Every damaging action resolves through [`calculate_hit(caster, target, action_data)`](../src/swtorsim/combat_math.py):
 
 $$\text{Base Damage} \xrightarrow{\text{Mitigation}} \text{Post-Mitigation} \xrightarrow{\times \prod_{b} (1 + B_b)} \text{Post-Modifier} \xrightarrow{\text{Crit / Supercrit}} \lfloor \text{Final Damage} \rfloor$$
 
-1. **Accuracy Roll** ([`accuracy_roll`](../src/swtorsim/combat_math.py#L747-L760)): Evaluated in `handle_damage_action` before `DamageHit` is created.
-2. **Modifier Collection** ([`handle_modifiers`](../src/swtorsim/combat_math.py#L37-L66)): Evaluates all active buffs on the caster and debuffs on the target, sorting damage modifiers into **6 multiplicative buckets** and accumulating `bonus_crit_chance`, `bonus_crit_modifier`, `bonus_armor_pen`, and `base_weapon_damage_modifier`.
-3. **Base Damage** ([`calculate_base_damage`](../src/swtorsim/combat_math.py#L649-L717)): Computes raw pre-mitigation ability damage from `StandardDamage` (`20125.0` at Level 80), `Bonus Damage`, weapon damage ranges, off-hand penalties, and flurry hit splitting.
-4. **Armor Mitigation** ([`handle_mitigation`](../src/swtorsim/combat_math.py#L719-L728)): Reduces Kinetic (`1`) and Energy (`2`) damage by the target's effective armor damage reduction (after Sundered and caster Armor Penetration). Elemental (`3`) and Internal (`4`) bypass armor completely.
+1. **Accuracy Roll** ([`accuracy_roll`](../src/swtorsim/combat_math.py)): Evaluated in `handle_damage_action` before `DamageHit` is created.
+2. **Modifier Collection** ([`handle_modifiers`](../src/swtorsim/combat_math.py)): Evaluates all active buffs on the caster and debuffs on the target, sorting damage modifiers into **6 multiplicative buckets** and accumulating `bonus_crit_chance`, `bonus_crit_modifier`, `bonus_armor_pen`, and `base_weapon_damage_modifier`.
+3. **Base Damage** ([`calculate_base_damage`](../src/swtorsim/combat_math.py)): Computes raw pre-mitigation ability damage from `StandardDamage` (`20125.0` at Level 80), `Bonus Damage`, weapon damage ranges, off-hand penalties, and flurry hit splitting.
+4. **Armor Mitigation** ([`handle_mitigation`](../src/swtorsim/combat_math.py)): Reduces Kinetic (`1`) and Energy (`2`) damage by the target's effective armor damage reduction (after Sundered and caster Armor Penetration). Elemental (`3`) and Internal (`4`) bypass armor completely.
 5. **Bucket Multiplication**: Multiplies `post_mit_damage` by `modifiers['total_multiplier']`.
-6. **Critical & Supercrit Resolution** ([`calculate_crit`](../src/swtorsim/combat_math.py#L730-L745)): Rolls against effective critical chance, applies critical multiplier (including supercrit overflow when `crit_chance > 1.0`), and truncates to `int`.
+6. **Critical & Supercrit Resolution** ([`calculate_crit`](../src/swtorsim/combat_math.py)): Rolls against effective critical chance, applies critical multiplier (including supercrit overflow when `crit_chance > 1.0`), and truncates to `int`.
 
 ---
 
@@ -32,7 +32,7 @@ During setup, [`apply_class_buffs()`](../src/swtorsim/class_buffs.py) gives ever
 
 ### 2.2 Diminishing Returns Equation (`src/swtorsim/combat_curves.py`)
 
-SWTOR converts combat ratings (`Critical Rating`, `Alacrity Rating`, `Accuracy Rating`) into decimal percentage bonuses using an exponential diminishing returns formula ([`calc_dr`](../src/swtorsim/combat_curves.py#L38-L44)):
+SWTOR converts combat ratings (`Critical Rating`, `Alacrity Rating`, `Accuracy Rating`) into decimal percentage bonuses using an exponential diminishing returns formula ([`calc_dr`](../src/swtorsim/combat_curves.py)):
 
 $$f(R) = C \cdot \left(1 - \left(1 - \frac{1}{100 \cdot C}\right)^{\frac{R}{L \cdot D}}\right)$$
 
@@ -45,15 +45,15 @@ where:
 
 | Derived Stat | Function | Cap ($C$) | Level 80 Effective Divisor ($80 \cdot D$) | Base Ungeared Offset |
 | :--- | :--- | :--- | :--- | :--- |
-| **Mastery -> Crit Chance** | [`mastery_crit_chance`](../src/swtorsim/combat_curves.py#L47-L50) | `0.20` (20%) | `43459.40` | `+0.05` (5% base crit) |
-| **Crit Rating -> Crit Chance** | [`crit_rating_chance`](../src/swtorsim/combat_curves.py#L53-L56) | `0.30` (30%) | `19290.24` | `0.00` |
-| **Crit Rating -> Crit Multiplier** | [`crit_rating_multiplier`](../src/swtorsim/combat_curves.py#L59-L62) | `0.30` (30%) | `19290.24` | `+0.50` (50% base surge) |
-| **Alacrity Rating -> Alacrity %** | [`alacrity_pct`](../src/swtorsim/combat_curves.py#L65-L68) | `0.30` (30%) | `25720.32` | `0.00` |
-| **Accuracy Rating -> Accuracy %** | [`accuracy_pct`](../src/swtorsim/combat_curves.py#L71-L74) | `0.30` (30%) | `25720.32` | `+1.00` (100% base accuracy) |
+| **Mastery -> Crit Chance** | [`mastery_crit_chance`](../src/swtorsim/combat_curves.py) | `0.20` (20%) | `43459.40` | `+0.05` (5% base crit) |
+| **Crit Rating -> Crit Chance** | [`crit_rating_chance`](../src/swtorsim/combat_curves.py) | `0.30` (30%) | `19290.24` | `0.00` |
+| **Crit Rating -> Crit Multiplier** | [`crit_rating_multiplier`](../src/swtorsim/combat_curves.py) | `0.30` (30%) | `19290.24` | `+0.50` (50% base surge) |
+| **Alacrity Rating -> Alacrity %** | [`alacrity_pct`](../src/swtorsim/combat_curves.py) | `0.30` (30%) | `25720.32` | `0.00` |
+| **Accuracy Rating -> Accuracy %** | [`accuracy_pct`](../src/swtorsim/combat_curves.py) | `0.30` (30%) | `25720.32` | `+1.00` (100% base accuracy) |
 
 ### 2.3 Bonus Damage Derivation (`Player.recalculate_stats`)
 
-In [`Player.recalculate_stats()`](../src/swtorsim/entities.py#L220-L335):
+In [`Player.recalculate_stats()`](../src/swtorsim/entities.py):
 
 1. **Effective Mastery & Power**:
    $$\text{Mastery} = (\text{RawMastery} + \Delta\text{Mastery}_{\text{flat}}) \times (1 + \Delta\text{Mastery}_{\%})$$
@@ -70,7 +70,7 @@ In [`Player.recalculate_stats()`](../src/swtorsim/entities.py#L220-L335):
 
 ## 3. Alacrity, Time Scaling, and GCD Rounding
 
-[`Player.scale_time_modifier(base_duration)`](../src/swtorsim/entities.py#L337-L340) scales durations inversely with total Alacrity:
+[`Player.scale_time_modifier(base_duration)`](../src/swtorsim/entities.py) scales durations inversely with total Alacrity:
 
 $$T_{\text{scaled}} = \frac{T_{\text{base}}}{1 + \text{Alacrity}}$$
 
@@ -87,7 +87,7 @@ $$T_{\text{scaled}} = \frac{T_{\text{base}}}{1 + \text{Alacrity}}$$
 
 ## 4. Accuracy & Defense Roll
 
-Before a `"damage"` action creates a `DamageHit` event, [`accuracy_roll(caster, target, attack_type, is_offhand)`](../src/swtorsim/combat_math.py#L747-L760) determines whether the strike lands:
+Before a `"damage"` action creates a `DamageHit` event, [`accuracy_roll(caster, target, attack_type, is_offhand)`](../src/swtorsim/combat_math.py) determines whether the strike lands:
 
 $$\text{HitChance} = \text{Accuracy}_{\text{caster}} - \text{Defense}_{\text{target}}$$
 
@@ -99,7 +99,7 @@ $$\text{HitChance} = \text{Accuracy}_{\text{caster}} - \text{Defense}_{\text{tar
 
 ## 5. Base Damage Calculation (`calculate_base_damage`)
 
-[`calculate_base_damage(caster, action_data, attack_type, modifiers)`](../src/swtorsim/combat_math.py#L649-L717) computes pre-mitigation damage using the level-indexed `StandardHealth` / `StandardDamage` constant (`20,125.0` at Level 80; `36,245.0` at Level 85):
+[`calculate_base_damage(caster, action_data, attack_type, modifiers)`](../src/swtorsim/combat_math.py) computes pre-mitigation damage using the level-indexed `StandardHealth` / `StandardDamage` constant (`20,125.0` at Level 80; `36,245.0` at Level 85):
 
 ### 5.1 Force (`3`) & Tech (`4`) Attacks
 
@@ -127,7 +127,7 @@ $$\text{Base}_{\text{MH}} = \text{WeaponRoll}_{\text{MH}} \times (1 + \text{AMP}
 
 ## 6. Armor Mitigation (`handle_mitigation`)
 
-[`handle_mitigation(caster, target, base_damage, damage_type, modifiers)`](../src/swtorsim/combat_math.py#L719-L728) applies armor reduction:
+[`handle_mitigation(caster, target, base_damage, damage_type, modifiers)`](../src/swtorsim/combat_math.py) applies armor reduction:
 
 - **Elemental (`3`) and Internal (`4`)**: Ignore armor completely ($\text{Mitigation} = 0$).
 - **Kinetic (`1`) and Energy (`2`)**:
@@ -136,7 +136,7 @@ $$\text{Base}_{\text{MH}} = \text{WeaponRoll}_{\text{MH}} \times (1 + \text{AMP}
      With *Sundered* (`-20%`), a Level 80 boss's `11,049` base armor drops to `11049 * 0.80 = 8839.2`.
   2. Caster armor penetration (`bonus_armor_pen`, GOM Stat `166`) reduces the target's effective armor further:
      $$\text{Armor}_{\text{final}} = \max\left(0,\; \text{Armor}_{\text{target}} \times (1 - \text{ArmorPen}_{\text{caster}})\right)$$
-  3. Damage Reduction (`DR`) from [`armor_constants(level)`](../src/swtorsim/combat_curves.py#L31-L35) (`multiplier = 199.9` and `additive = 8000.0` at Level 80):
+  3. Damage Reduction (`DR`) from [`armor_constants(level)`](../src/swtorsim/combat_curves.py) (`multiplier = 199.9` and `additive = 8000.0` at Level 80):
      $$\text{DR} = \frac{\text{Armor}_{\text{final}}}{\text{Armor}_{\text{final}} + L \cdot 199.9 + 8000.0}$$
   4. Post-mitigation damage:
      $$\text{PostMitDamage} = \text{BaseDamage} \times (1 - \text{DR})$$
@@ -145,7 +145,7 @@ $$\text{Base}_{\text{MH}} = \text{WeaponRoll}_{\text{MH}} \times (1 + \text{AMP}
 
 ## 7. The 6 Multiplicative Damage Buckets (`handle_modifiers`)
 
-SWTOR groups damage-increasing buffs and target vulnerability debuffs into **6 distinct buckets** ([`combat_math.py`](../src/swtorsim/combat_math.py#L66-L73)). Modifiers **within** the same bucket sum additively, and the resulting bucket totals multiply together:
+SWTOR groups damage-increasing buffs and target vulnerability debuffs into **6 distinct buckets** ([`combat_math.py`](../src/swtorsim/combat_math.py)). Modifiers **within** the same bucket sum additively, and the resulting bucket totals multiply together:
 
 $$\text{TotalMultiplier} = \prod_{k \in \text{Buckets}} \left(1 + \sum_{i \in k} m_i\right)$$
 
@@ -165,7 +165,7 @@ Each assignment comes from an empirical test in [`modifier_bucketing_log.md`](mo
 ## 8. Critical Hit & Supercrit Resolution (`calculate_crit`)
 
 > [!IMPORTANT]
-> Per `AGENTS.md` Rule 1, the critical damage multiplier formula in [`calculate_crit()`](../src/swtorsim/combat_math.py#L730-L745) is calibrated strictly against live SWTOR combat logs and must **never** be altered.
+> Per `AGENTS.md` Rule 1, the critical damage multiplier formula in [`calculate_crit()`](../src/swtorsim/combat_math.py) is calibrated strictly against live SWTOR combat logs and must **never** be altered.
 
 1. **Effective Critical Chance**:
    $$\text{CritChance} = \text{BaseCrit}_{\text{caster}} + \Delta\text{CritChance}_{\text{modifiers}}$$

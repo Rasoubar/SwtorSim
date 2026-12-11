@@ -48,12 +48,16 @@ class ShoulderCannonMissileGateTests(unittest.TestCase):
     RAW = SWTORSIM_ROOT / "data" / "extractor" / "live" / "extracted" / "abl" / "bounty_hunter" / "shoulder_cannon_custom_17_1.json"
 
     @unittest.skipUnless(RAW.is_file(), "live extracted data not present")
-    def test_missile_header_has_no_efficient_suit_gate(self):
+    def test_missile_header_keeps_in_range_and_efficient_suit_or_gate(self):
         # Raw gate: IsAlive AND IsEnemy AND (InRange[10m] OR (InRange[20m] AND HasAbility efficient_suit)).
+        # IsAlive and IsEnemy are dropped; the OR of InRange[10m] and (InRange[20m] AND HasAbility) is kept.
         data = json.loads(self.RAW.read_text(encoding="utf-8"))
         subs = next(f for f in data["fields"] if f["name"] == "effSubEffects")["value"]["list"]
         _marker, conditions = _branch_conditions(subs[0], context="test")
-        self.assertIsNone(conditions)
+        self.assertIsNotNone(conditions)
+        types = sorted(c["type"] for c in conditions["list"])
+        self.assertEqual(types, ["has_ability", "in_range", "in_range"])
+        self.assertEqual(conditions["logic"]["op"], "or")
 
 
 if __name__ == "__main__":

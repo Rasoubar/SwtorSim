@@ -221,7 +221,6 @@ DROPPED_CONDITION_TYPES: frozenset[str] = frozenset(
         "effCondition_IsAlive",
         "effCondition_IsEnemy",
         "effCondition_IfWeaponType",
-        "effCondition_InRange",
     }
 )
 
@@ -1114,10 +1113,10 @@ def _filter_condition_logic(
     logic: dict[str, Any] | None,
     valid_ids: set[str],
 ) -> dict[str, Any] | None:
-    """Removes leaves whose condition was dropped (range, alive, enemy, ...), treating each as satisfied.
+    """Removes leaves whose condition was dropped (alive, enemy, weapon type, ...), treating each as satisfied.
 
     A dropped leaf is assumed true: an AND simply loses it, and an OR containing it is true as a whole
-    (``InRange OR (InRange2 AND HasAbility)`` must not shrink to ``HasAbility``). Returns None when
+    (``IsAlive OR (IsEnemy AND HasAbility)`` must not shrink to ``HasAbility``). Returns None when
     ``logic`` is None, ``ALWAYS_TRUE_LOGIC`` when the whole expression reduces to true, else the tree.
     """
     if logic is None:

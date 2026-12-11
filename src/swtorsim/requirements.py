@@ -921,6 +921,33 @@ def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "D
             source=_condition_source(item, caster),
         )
 
+    elif cond_type == "in_range":
+        # GOM stores min/max in decameters (1.0 = 10 m).
+        # range_check_type 3 checks distance to a ground-placed object/marker (Ballistic Shield,
+        # Scrambling Field, Phase Walk, Hololocate), which has no separate position in the sim -> 0 m.
+        range_check_type = item.get("ints", {}).get("range_check_type")
+        if range_check_type == 3:
+            distance_m = 0.0
+        elif context and "combat_distance" in context:
+            distance_m = float(context["combat_distance"])
+        elif getattr(target, "combat_distance", None) is not None:
+            distance_m = float(target.combat_distance)
+        elif getattr(caster, "combat_distance", None) is not None:
+            distance_m = float(caster.combat_distance)
+        else:
+            from src.swtorsim.settings import get_default_combat_distance
+            distance_m = float(get_default_combat_distance())
+        floats = item.get("floats") or {}
+        min_m = float(floats.get("min", 0.0)) * 10.0
+        max_m = float(floats.get("max", 0.0)) * 10.0
+        eps = 1e-5  # absorbs float32 widening noise (e.g. 0.7f * 10 = 6.99999988 vs 7.0 m)
+        if max_m > 0.0:
+            res = (min_m - eps <= distance_m <= max_m + eps)
+        elif min_m > 0.0:
+            res = (distance_m >= min_m - eps)
+        else:
+            res = True
+
     elif cond_type == "is_dead":
         res = getattr(actor, "hp", 1) <= 0
 

@@ -4654,3 +4654,15 @@ open items: (a) done).
 - Logging only: one audit field added in 	ools/gen_debug_engine.py; traced copy regenerated. Combat math untouched, damage unchanged.
 
 Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatred: sheet 0.0, hits carry the stat). The 	ools/debug_sim.py HTML report does not use the traced engine and is unchanged.
+
+
+## 2026-12-11 — Engine documentation drift cleanup
+- Updated `docs/engine_mechanics.md`: documented `IncomingAttack` and its toggles (`incoming_attack_interval`, `incoming_avoid_chance`, `incoming_shield_chance`) in §§1 & 17, corrected `from_actor` behavior (`from_actor: caster` enforced; `actor_1`/`target` unrestricted) in §§12.1 & 18, refreshed the header date, and removed 4 already-fixed bugs from §18.
+- Updated `docs/architecture.md`: added `IncomingAttack` to the Event Catalog and noted `Simulation._queue_order` for same-time tie-breaking with `enable_frame_timing`.
+- Updated `docs/developer_guide.md`, `docs/combat_math.md`, and `README.md`: removed stale `tools/catalog_game_data.py` instructions, stripped hardcoded `#L...` line links in favor of file/symbol links, standardized on `.\tools\pyclean.exe`, and updated condition evaluator count (`36` -> `37`).
+
+## 2026-12-11 — `in_range` condition extraction and evaluation
+
+- **Extractor (`src/extractor/abilities.py`):** Removed `effCondition_InRange` from `DROPPED_CONDITION_TYPES` so range conditions are preserved in parsed blueprints with `floats: {min, max}` (decameters) and `ints: {range_check_type}`. Updated `tests/test_extractor_condition_logic.py` for Shoulder Cannon's preserved `in_range` OR gate.
+- **Engine (`src/swtorsim/requirements.py`):** Added `in_range` evaluation in `evaluate_single_extracted_condition`, comparing `combat_distance` (context -> target -> caster -> global default) against `[min * 10, max * 10]` m (with `1e-5` m float32 tolerance, open upper bound when `max == 0` and `min > 0`, and `0` m for `range_check_type == 3` ground-placed shields/markers).
+- **Docs & Tests:** Added `tests/test_in_range_condition.py` (unit, extractor, and Explosive Round distance-tier projectile speed tests), updated `docs/engine_mechanics.md` (sections 3.2, 12.1, 17) and `ARCHITECTURE.md`, and logged the live/PTS re-extract reminder in `TODO.md`.

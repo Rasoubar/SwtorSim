@@ -114,7 +114,7 @@ flowchart TD
 - `tracker: Metrics`
 - `triggers: TriggerManager`
 
-When two events are scheduled for the exact same timestamp, `Event.__lt__` returns `False`, preserving insertion order without raising comparison errors on `Event` instances.
+Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With `enable_frame_timing` on (the default), `_queue_order` resolves `DotTick` and `EffectExpire` before other events at the same timestamp; ties preserve scheduling order.
 
 `run_timed(duration, target)` loops while `event_queue` is non-empty (measuring fight duration from `time_origin()`, i.e. `T0` = first damage, so pre-combat steps have negative `relative_time()` and do not count against `duration`):
 1. Pops `(timestamp, event)`.
@@ -141,6 +141,7 @@ When two events are scheduled for the exact same timestamp, `Event.__lt__` retur
 | **`ChargeRestoreEvent`** | `Ability.apply_cooldown_locks` / `Ability.restore_charge` | Restores 1 ability charge when `ability.active_charge_event is self`, rescheduling itself if `charges < max_charges`. |
 | **`ResourceTick`** | `prepare_simulation` (random `t` within one interval) and self-rescheduling | Ticks passive regeneration on `player.resource` for the pool's `regen_tick_base` (1.0 s for every pool) and schedules the next tick in `regen_tick_base / (1 + Alacrity)` s, Alacrity read at each tick. |
 | **`ResourceGainEvent`** | `handle_resource_gain_action` (with `delay > 0`) | Calls `player.resource.generate(amount)`. |
+| **`IncomingAttack`** | First landed damage (when `incoming_attack_interval > 0`) and self-rescheduling | Dispatches `on_pre_damage_taken` and `on_damage_taken` on the player for a 0-damage AoE melee swing (with optional temporary `effResultParry` / `effResultGlance` result from `incoming_attack_result`), then reschedules at `+interval`. |
 
 ---
 
