@@ -291,6 +291,7 @@ CALCULATE_HIT_PATCHES = [
         }
 """,
         """            "bonus_armor_pen": round(modifiers.get('bonus_armor_pen', 0.0), 4),
+            "armor_pen_stat": round(caster.stats.get("Armor Penetration", 0.0), 4),
             "base_weapon_damage_modifier": round(modifiers.get('base_weapon_damage_modifier', 0.0), 4),
             "dual_wield_damage_modifier": round(modifiers.get('dual_wield_damage_modifier', 0.0), 4),
             "sources": modifiers.get('_sources', []),

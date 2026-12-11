@@ -164,6 +164,7 @@ class CombatTracer:
             "alacrity_pct": alac_pct,
             "accuracy_rating": round(acc_rtg, 1),
             "accuracy_pct": main_acc_pct,
+            "armor_pen_pct": round(float(p_stats.get("Armor Penetration", 0.0)) * 100.0, 2),
             "armor_rating": round(armor_rtg, 1),
             "damage_reduction": round(float(p_stats.get("stat_cbt_armor_damage_reduction_factor", 0.0)) * 100.0, 2),
             "bonus_damage_force": round(float(p_stats.get("F_Bonus_Damage", 0.0)), 1),

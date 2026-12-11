@@ -4646,3 +4646,11 @@ DPS: Lethality +0.07% (51,139.12 -> 51,175.80: its Lethal Strike opener from Ste
 the other 6 saved configs 0.00%; live copies (Arsenal, Carnage, Marksmanship) 0.00%.
 Docs: engine_mechanics 6.1 (steps 8 and 10), architecture.md (cast flow), ARCHITECTURE (Ability.cast); TODO (stealth
 open items: (a) done).
+
+## 2026-12-11 - Debugger shows armor penetration
+
+- Character sheet: new Armor penetration row (derived.armor_pen_pct, the stat after gear, talents and passives; 	racer.py).
+- Hit detail: new Armor penetration section with the total (capped at 100%), the character stat at the moment of the hit (math.armor_pen_stat, debug audit only) and the bonus from effects (onus_armor_pen) with its sources. The old bonus-only block is replaced by it.
+- Logging only: one audit field added in 	ools/gen_debug_engine.py; traced copy regenerated. Combat math untouched, damage unchanged.
+
+Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatred: sheet 0.0, hits carry the stat). The 	ools/debug_sim.py HTML report does not use the traced engine and is unchanged.

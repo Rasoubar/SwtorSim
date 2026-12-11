@@ -108,7 +108,7 @@ body[data-backend="native"] .web-only { display: none; }
 .pill { display: inline-block; padding: 0 7px; border-radius: 9px; background: var(--stripe); border: 1px solid var(--line); font-size: 12px; }
 @media (max-width: 960px) { main { grid-template-columns: 1fr; } #detail { position: static; max-height: none; } }
 </style>
-  <script src="pyodide_client.js?v=1796955491"></script>
+  <script src="pyodide_client.js?v=1796958057"></script>
 </head>
 <body>
 <header>
@@ -427,6 +427,7 @@ function renderCharacter() {
     ["Crit multiplier", pct(d.crit_multiplier)],
     ["Alacrity rating", n(d.alacrity_rating)], ["Alacrity", pct(d.alacrity_pct)], ["GCD", d.gcd === undefined ? "-" : `${d.gcd}s`],
     ["Accuracy rating", n(d.accuracy_rating)], ["Accuracy", pct(d.accuracy_pct)],
+    ["Armor penetration", pct(d.armor_pen_pct)],
     ["Main hand", d.weapon_range || "-"],
     ...(d.armor_rating ? [["Armor rating", n(d.armor_rating)], ["Damage reduction", pct(d.damage_reduction)]] : []), // not set for a damage dummy fight
     ...(d.max_health ? [["Max health", n(d.max_health)]] : []),
@@ -573,9 +574,15 @@ function hitMathHtml(h) {
       <span>Crit damage</span><span>${c.multiplier === null ? "not used (no crit)" : "&times;" + c.multiplier.toFixed(4)}</span></div>${sourceRows(bonusMod)}
       <div class="muted" style="font-size:12px">A crit multiplies damage by 1 + modifier, and the modifier is multiplied by the crit chance when that is above 100%.</div>`;
   }
-  const extras = [["armor_pen", "Armor penetration", m.bonus_armor_pen], ["weapon_modifier", "Weapon damage modifier", m.base_weapon_damage_modifier],
+  let pen = "";
+  if (m.armor_pen_stat || m.bonus_armor_pen) {
+    pen = `<h2>Armor penetration ${pct(Math.min(1, (m.armor_pen_stat || 0) + (m.bonus_armor_pen || 0)))}</h2>
+      <div class="kv"><span>Character stat</span><span>${pct(m.armor_pen_stat || 0)}</span><span>From effects</span><span>${pct(m.bonus_armor_pen || 0)}</span></div>${sourceRows(by("armor_pen"))}
+      <div class="muted" style="font-size:12px">The two add and are capped at 100%; the target's armor is reduced by this before the damage reduction.</div>`;
+  }
+  const extras = [["weapon_modifier", "Weapon damage modifier", m.base_weapon_damage_modifier],
     ["dual_wield", "Off-hand modifier", m.dual_wield_damage_modifier]].filter(([, , v]) => v).map(([kind, title, v]) => `<h2>${title} ${pct(v)}</h2>${sourceRows(by(kind))}`).join("");
-  return flow + rangeHtml(h) + multiplier + crit + extras;
+  return flow + rangeHtml(h) + multiplier + crit + pen + extras;
 }
 
 function detailHit(el, h) {
