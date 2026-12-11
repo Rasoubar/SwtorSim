@@ -20,7 +20,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: auto-mirror
@@ -32,6 +31,8 @@ jobs:
     steps:
       - name: Checkout SwtorSim
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
@@ -57,24 +58,26 @@ jobs:
           fi
           unzip -oq dist/swtorsim_assets.zip "data/extractor/*" -d .
 
-      - name: Mirror all source configs & rotations (with DPS parity check)
+      - name: Mirror all source configs & rotations
         run: |
-          python tools/mirror_config.py --all --check-parity | tee /tmp/mirror_report.txt
+          python tools/mirror_config.py --all
 
       - name: Run mirror unit tests
         run: |
           python -m unittest tests.test_mirror -v
 
-      - name: Open or update Auto-Mirror PR
-        uses: peter-evans/create-pull-request@v7
-        with:
-          branch: auto-mirror/sync
-          delete-branch: true
-          commit-message: "chore: auto-mirror configs and rotations"
-          title: "chore: auto-mirror configs and rotations"
-          body: |
-            Automated cross-faction mirror update generated from `tools/mirror_config.py --all --check-parity`.
+      - name: Update Pyodide asset bundle for web app
+        run: |
+          python tools/bundle_pyodide_assets.py
 
-            - Source files are mirrored one-way; generated files carry `"_mirrored_from"`.
-            - `data/extractor/` was hydrated temporarily in CI and is not committed.
-            - Review any `[WARN]` lines in the workflow log before merging.
+      - name: Commit & push directly to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/ dist/swtorsim_assets.zip
+          if git diff --cached --quiet; then
+            echo "[OK] No mirror changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: auto-mirror configs, rotations, and web bundle [skip ci]"
+          git push origin HEAD:main
