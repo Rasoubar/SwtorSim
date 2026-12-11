@@ -1,0 +1,152 @@
+{
+    "pre_combat": [
+        {
+            "ability": "force_speed"
+        },
+        {
+            "wait": 10
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_leech"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "death_field"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "creeping_terror"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "maddening_torrent"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "affliction"
+        },
+        {
+            "type": "optional",
+            "ability_id": "polarity_shift",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shock"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "creeping_terror"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "affliction"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "demolish"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "maddening_torrent"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "lightning_strike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "recklessness",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "death_field"
+        },
+        {
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_leech"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "maddening_torrent"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "creeping_terror"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "affliction"
+        },
+        {
+            "type": "optional",
+            "ability_id": "polarity_shift",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shock"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "creeping_terror"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "affliction"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "demolish"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "maddening_torrent"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "lightning_strike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "recklessness",
+            "rules": {
+                "caster_has_buff": "Polarity Shift"
+            },
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "death_field"
+        },
+        {
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_leech"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "maddening_torrent"
+        }
+    ]
+}

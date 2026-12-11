@@ -1,0 +1,46 @@
+{
+  "class": "Sage",
+  "spec": "Telekinetics",
+  "spec_path": "data/extractor/pts/disciplines/sage/telekinetics.json",
+  "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "main_hand": {
+    "min": 2634,
+    "max": 3951
+  },
+  "off_hand": null,
+  "rotation_path": "data/rotations/sage/telekinetics/Telekinetics_Rotation.json",
+  "choices": {
+    "23": 1,
+    "27": 1,
+    "39": 2,
+    "43": 2,
+    "51": 3,
+    "64": 1,
+    "68": 3,
+    "73": 3
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
+    "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
+  ],
+  "relic_fqns": [
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
+  ],
+  "mode": "BATCH",
+  "iterations": 50,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 20000000,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "enable_stem_matching": false,
+  "enable_projectile_flight_time": false,
+  "in_flashpoint_operation": true,
+  "combat_distance": 30,
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0
+}

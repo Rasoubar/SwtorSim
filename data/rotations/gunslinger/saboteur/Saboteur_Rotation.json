@@ -1,0 +1,112 @@
+{
+    "pre_combat": [
+        {
+            "ability": "crouch"
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "bombing_run"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shock_charge"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "optional",
+            "ability_id": "exploit_vulnerability",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "explosive_charge"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "speed_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_grenade"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sabotage"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_grenade"
+        },
+        {
+            "type": "optional",
+            "ability_id": "cool_head",
+            "rules": {
+                "caster_has_buff": "Sequence Break"
+            }
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vital_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "exploit_vulnerability",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "speed_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_grenade"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 15",
+            "pool": [
+                {
+                    "ability_id": "bombing_run",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "charged_burst",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 17",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "thermal_grenade",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "optional",
+            "ability_id": "cool_head",
+            "rules": {
+                "caster_has_buff": "Sequence Break"
+            }
+        }
+    ]
+}

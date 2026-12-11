@@ -2,7 +2,6 @@
   "class": "Gunslinger",
   "spec": "Dirty Fighting",
   "spec_path": "data/extractor/pts/disciplines/gunslinger/dirty_fighting.json",
-  "environment": "pts",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "main_hand": {
     "min": 2305,
@@ -12,9 +11,9 @@
     "min": 2305,
     "max": 4280
   },
-  "rotation_path": "data/rotations/gunslinger/dirty_fighting/SimpleUV.json",
+  "rotation_path": "data/rotations/gunslinger/dirty_fighting/Dirty_Fighting_Rotation.json",
   "choices": {
-    "23": 2,
+    "23": 3,
     "27": 2,
     "39": 1,
     "43": 3,
@@ -25,23 +24,24 @@
   },
   "tactical_fqn": "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
   "legendary_fqns": [
-    "abl.itm.legendary.age_smu.locked_and_loaded",
-    "abl.itm.legendary.age_smu.sni_gun.improved_targeting"
+    "abl.itm.legendary.age_smu.sni_gun.improved_targeting",
+    "abl.itm.legendary.age_smu.locked_and_loaded"
   ],
   "relic_fqns": [
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
     "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 100,
+  "iterations": 50,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 10000000,
-  "seed": 48,
+  "dummy_hp": 20000000,
+  "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
-  "enable_projectile_flight_time": true,
+  "enable_projectile_flight_time": false,
   "in_flashpoint_operation": true,
   "combat_distance": 30,
-  "gcd_stall": 0.0
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 0
 }

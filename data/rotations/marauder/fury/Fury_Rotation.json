@@ -1,4 +1,9 @@
 {
+    "pre_combat": [
+        {
+            "ability": "channel_hatred"
+        }
+    ],
     "weave": [
         {
             "ability_id": "rabid",
@@ -11,22 +16,14 @@
             "ability_id": "force_charge"
         },
         {
-            "type": "optional",
-            "ability_id": "rabid",
-            "rules": {}
-        },
-        {
             "type": "fixed",
-            "ability_id": "force_crush"
+            "ability_id": "raging_burst"
         },
         {
             "type": "optional",
             "ability_id": "berserk",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "raging_burst"
+            "rules": {},
+            "lead_time": 0.9
         },
         {
             "type": "fixed",
@@ -34,15 +31,25 @@
         },
         {
             "type": "fixed",
+            "ability_id": "force_scream"
+        },
+        {
+            "type": "fixed",
             "ability_id": "obliterate"
         },
         {
             "type": "fixed",
-            "ability_id": "ravage"
+            "ability_id": "vicious_slash"
         },
         {
-            "type": "fixed",
-            "ability_id": "force_scream"
+            "type": "priority_block",
+            "name": "Priority Window 2",
+            "pool": [
+                {
+                    "ability_id": "force_crush",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "loop_anchor"
@@ -50,6 +57,12 @@
         {
             "type": "fixed",
             "ability_id": "raging_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "berserk",
+            "rules": {},
+            "lead_time": 0.1
         },
         {
             "type": "fixed",
@@ -61,7 +74,12 @@
             "pool": [
                 {
                     "ability_id": "vicious_throw",
-                    "rules": {}
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
                     "ability_id": "force_scream",
@@ -69,7 +87,12 @@
                 },
                 {
                     "ability_id": "vicious_slash",
-                    "rules": {}
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
                     "ability_id": "battering_assault",
@@ -91,7 +114,12 @@
             "pool": [
                 {
                     "ability_id": "vicious_throw",
-                    "rules": {}
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
                     "ability_id": "force_scream",
@@ -99,7 +127,12 @@
                 },
                 {
                     "ability_id": "vicious_slash",
-                    "rules": {}
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
                     "ability_id": "battering_assault",
@@ -110,83 +143,20 @@
                     "rules": {}
                 }
             ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "force_crush"
-        },
-        {
-            "type": "optional",
-            "ability_id": "berserk",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "raging_burst"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "furious_strike"
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 13 (Copy)",
+            "name": "Priority Window 16",
             "pool": [
                 {
-                    "ability_id": "vicious_throw",
+                    "ability_id": "force_crush",
                     "rules": {}
                 },
                 {
-                    "ability_id": "force_scream",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "vicious_slash",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "battering_assault",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "assault",
+                    "ability_id": "ravage",
                     "rules": {}
                 }
             ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "obliterate"
-        },
-        {
-            "type": "priority_block",
-            "name": "Priority Window 13 (Copy)",
-            "pool": [
-                {
-                    "ability_id": "vicious_throw",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "force_scream",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "vicious_slash",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "battering_assault",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "assault",
-                    "rules": {}
-                }
-            ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "ravage"
         }
     ]
 }

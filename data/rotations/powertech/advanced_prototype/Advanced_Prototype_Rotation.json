@@ -1,0 +1,303 @@
+{
+    "pre_combat": [
+        {
+            "ability": "personal_heavy_ordnance"
+        },
+        {
+            "ability": "recharge_and_reload"
+        },
+        {
+            "ability": "flame_sweep"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "explosive_fuel",
+            "rules": {}
+        },
+        {
+            "ability_id": "vent_heat",
+            "rules": {
+                "caster_energy": {
+                    "value": 65,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "ability_id": "power_yield",
+            "rules": {
+                "caster_does_not_have_buff": "Energy Lode"
+            }
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "ability_id": "energy_shield",
+            "rules": {}
+        },
+        {
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "priority_block",
+            "name": "Priority Window 1",
+            "pool": [
+                {
+                    "ability_id": "retractable_blade",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "magnetic_blast"
+        },
+        {
+            "type": "optional",
+            "ability_id": "explosive_fuel",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "energy_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "power_yield",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rocket_punch"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "energy_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "magnetic_blast"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "magnetic_blast"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rocket_punch"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 3",
+            "pool": [
+                {
+                    "ability_id": "rocket_punch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "magnetic_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 4",
+            "pool": [
+                {
+                    "ability_id": "thermal_detonator",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "energy_burst",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 5",
+            "pool": [
+                {
+                    "ability_id": "rocket_punch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {
+                        "caster_energy_above": 10
+                    }
+                },
+                {
+                    "ability_id": "magnetic_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 6",
+            "pool": [
+                {
+                    "ability_id": "thermal_detonator",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "energy_burst",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {
+                        "caster_energy_above": 10
+                    }
+                },
+                {
+                    "ability_id": "magnetic_blast",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

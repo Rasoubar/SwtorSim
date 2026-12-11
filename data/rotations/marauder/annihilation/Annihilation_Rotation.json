@@ -1,69 +1,60 @@
 {
     "pre_combat": [
         {
-            "ability": "channel_hatred"
-        },
+            "ability": "rabid"
+        }
+    ],
+    "weave": [
         {
-            "swap_tactical": "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
-        },
-        {
-            "ability": "force_camouflage"
-        },
-        {
-            "swap_tactical": "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_sust_01"
-        },
-        {
-            "wait": 8
+            "ability_id": "rabid",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
         }
     ],
     "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_charge"
+        },
         {
             "type": "optional",
             "ability_id": "deadly_saber",
             "rules": {}
         },
         {
-            "type": "priority_block",
-            "name": "Window 3",
-            "pool": [
-                {
-                    "ability_id": "rupture",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "battering_assault"
         },
         {
-            "type": "priority_block",
-            "name": "Window 4",
-            "pool": [
-                {
-                    "ability_id": "annihilate",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "annihilate"
         },
         {
             "type": "loop_anchor"
         },
         {
-            "type": "optional",
-            "ability_id": "berserk",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "berserk"
         },
         {
-            "type": "priority_block",
-            "name": "Window 5",
-            "pool": [
-                {
-                    "ability_id": "force_rend",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "force_rend"
         },
         {
             "type": "priority_block",
             "name": "Window 1",
             "pool": [
+                {
+                    "ability_id": "rupture",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Bleeding (Rupture)"
+                    }
+                },
                 {
                     "ability_id": "annihilate",
                     "rules": {}
@@ -79,17 +70,17 @@
             "name": "Window 1 (Copy)",
             "pool": [
                 {
-                    "ability_id": "battering_assault",
+                    "ability_id": "dual_saber_throw",
                     "rules": {
-                        "caster_energy_below": 11
+                        "caster_has_buff": "Pulverize"
                     }
                 },
                 {
-                    "ability_id": "dual_saber_throw",
+                    "ability_id": "ravage",
                     "rules": {}
                 },
                 {
-                    "ability_id": "ravage",
+                    "ability_id": "vicious_slash",
                     "rules": {}
                 }
             ]
@@ -117,6 +108,10 @@
             "name": "Window 7",
             "pool": [
                 {
+                    "ability_id": "annihilate",
+                    "rules": {}
+                },
+                {
                     "ability_id": "vicious_throw",
                     "rules": {}
                 },
@@ -137,24 +132,31 @@
                 {
                     "ability_id": "vicious_slash",
                     "rules": {}
+                },
+                {
+                    "ability_id": "battering_assault",
+                    "rules": {}
                 }
             ]
         },
         {
-            "type": "optional",
-            "ability_id": "deadly_saber",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "deadly_saber"
         },
         {
             "type": "priority_block",
             "name": "Window 9",
             "pool": [
                 {
+                    "ability_id": "annihilate",
+                    "rules": {}
+                },
+                {
                     "ability_id": "vicious_slash",
                     "rules": {}
                 },
                 {
-                    "ability_id": "ravage",
+                    "ability_id": "battering_assault",
                     "rules": {}
                 }
             ]
@@ -176,22 +178,65 @@
                     "rules": {}
                 },
                 {
-                    "ability_id": "ravage",
+                    "ability_id": "battering_assault",
                     "rules": {}
                 }
             ]
         },
         {
             "type": "optional",
-            "ability_id": "frenzy",
+            "ability_id": "vicious_slash",
             "rules": {
                 "caster_buff_stacks": [
                     "Fury",
                     30,
                     "lt"
                 ]
-            },
-            "lead_time": 0.1
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rupture",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "assault",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "vicious_slash",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rupture",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
         }
     ]
 }

@@ -1,0 +1,47 @@
+{
+  "class": "Powertech",
+  "spec": "Advanced Prototype",
+  "spec_path": "data/extractor/pts/disciplines/powertech/advanced_prototype.json",
+  "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "main_hand": {
+    "min": 2305,
+    "max": 4280
+  },
+  "off_hand": null,
+  "rotation_path": "data/rotations/powertech/advanced_prototype/Advanced_Prototype_Rotation.json",
+  "choices": {
+    "23": 2,
+    "27": 2,
+    "39": 1,
+    "43": 1,
+    "51": 1,
+    "64": 1,
+    "68": 2,
+    "73": 2
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
+    "abl.itm.legendary.bh_tr.powertech.combat_tech"
+  ],
+  "relic_fqns": [
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
+  ],
+  "mode": "BATCH",
+  "iterations": 50,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 20000000,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "enable_stem_matching": false,
+  "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
+  "in_flashpoint_operation": true,
+  "combat_distance": 4,
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0
+}

@@ -2,14 +2,13 @@
   "class": "Juggernaut",
   "spec": "Immortal",
   "spec_path": "data/extractor/pts/disciplines/juggernaut/immortal.json",
-  "environment": "pts",
   "stats_path": "data/builds/L85_Tank_14gcd.json",
   "main_hand": {
     "min": 2634,
     "max": 3951
   },
   "off_hand": null,
-  "rotation_path": "data/rotations/juggernaut/immortal/Priority.json",
+  "rotation_path": "data/rotations/juggernaut/immortal/Immortal_Rotation.json",
   "choices": {
     "23": 3,
     "27": 2,
@@ -27,16 +26,19 @@
   ],
   "relic_fqns": [],
   "mode": "BATCH",
-  "iterations": 100,
+  "iterations": 50,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 10000000,
-  "seed": 69,
+  "dummy_hp": 20000000,
+  "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
   "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
   "in_flashpoint_operation": true,
   "combat_distance": 4,
-  "gcd_stall": 0.0,
-  "incoming_attack_interval": 1.5
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 1.5,
+  "incoming_avoid_chance": 0.4,
+  "incoming_shield_chance": 0.5
 }

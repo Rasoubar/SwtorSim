@@ -1,0 +1,308 @@
+{
+    "pre_combat": [
+        {
+            "ability": "kolto_overload"
+        },
+        {
+            "ability": "personal_heavy_ordinance"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "searing_wave"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "ability": "flame_sweep"
+        },
+        {
+            "wait_until": {
+                "caster_energy": {
+                    "value": 5,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "thermal_yield",
+            "rules": {}
+        },
+        {
+            "ability_id": "vent_heat",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Explosive Fuel",
+                    "value": 110
+                }
+            }
+        },
+        {
+            "ability_id": "explosive_fuel",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Immolate",
+                    "value": 0.5,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "kolto_overload",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Thermal Yield",
+                    "value": 30,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "energy_shield",
+            "rules": {
+                "caster_has_buff": "Explosive Fuel"
+            }
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {
+                "target_doesnt_have_debuff": "Burning (Shoulder Cannon)"
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "scorch"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_missile"
+        },
+        {
+            "type": "optional",
+            "ability_id": "thermal_yield",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flaming_fist"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "searing_wave"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "explosive_fuel",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "energy_shield",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "immolate"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flaming_fist"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_missile"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flaming_fist"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "searing_wave"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "vent_heat",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "immolate"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "scorch"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_missile"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 30",
+            "pool": [
+                {
+                    "ability_id": "scorch",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Scorch"
+                    }
+                },
+                {
+                    "ability_id": "incendiary_missile",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Burning (Incendiary Missile)"
+                    }
+                },
+                {
+                    "ability_id": "immolate",
+                    "rules": {
+                        "caster_has_buff": "Consuming Flames"
+                    }
+                },
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {
+                        "caster_has_buff": "Primed Rail Shot"
+                    }
+                },
+                {
+                    "ability_id": "searing_wave",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Superheated Flamethrower",
+                            2,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "flaming_fist",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "flame_burst",
+                    "rules": {
+                        "caster_has_buff": "Explosive Fuel"
+                    }
+                },
+                {
+                    "ability_id": "flame_burst",
+                    "rules": {
+                        "caster_has_buff": "Flame Barrage"
+                    }
+                },
+                {
+                    "ability_id": "flame_burst",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

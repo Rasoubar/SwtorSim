@@ -1,0 +1,109 @@
+{
+    "weave": [
+        {
+            "ability_id": "polarity_shift",
+            "rules": {}
+        },
+        {
+            "ability_id": "recklessness",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Energized",
+                    2
+                ]
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "crushing_darkness"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "affliction"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "optional",
+            "ability_id": "volt_rush",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Force Speed",
+                    "value": 1.5,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "volt_rush",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Energized",
+                    1
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "volt_rush",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Energized",
+                    2
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Energized",
+                    3
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "volt_rush",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Energized",
+                    2
+                ]
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 3",
+            "pool": [
+                {
+                    "ability_id": "affliction",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Affliction"
+                    }
+                },
+                {
+                    "ability_id": "crushing_darkness",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_torrent",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "shock",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "lightning_strike",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

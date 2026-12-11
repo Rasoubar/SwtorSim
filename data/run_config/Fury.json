@@ -2,7 +2,6 @@
   "class": "Marauder",
   "spec": "Fury",
   "spec_path": "data/extractor/pts/disciplines/marauder/fury.json",
-  "environment": "pts",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "main_hand": {
     "min": 2634,
@@ -12,7 +11,7 @@
     "min": 2634,
     "max": 3951
   },
-  "rotation_path": "data/rotations/marauder/fury/Rotation.json",
+  "rotation_path": "data/rotations/marauder/fury/Fury_Rotation.json",
   "choices": {
     "23": 2,
     "27": 3,
@@ -33,16 +32,19 @@
     "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 100,
+  "iterations": 50,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 10000000,
-  "seed": 480276,
+  "dummy_hp": 20000000,
+  "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
   "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
   "in_flashpoint_operation": true,
   "combat_distance": 4,
-  "gcd_stall": 0.0,
-  "incoming_attack_interval": 0
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0
 }

@@ -22,7 +22,12 @@
                     "Tactical Advantage",
                     2,
                     "lt"
-                ]
+                ],
+                "ability_cooldown": {
+                    "name": "Experimental Stim",
+                    "value": 1.5,
+                    "comparison": "gt"
+                }
             }
         }
     ],
@@ -117,6 +122,15 @@
                 {
                     "ability_id": "corrosive_assault",
                     "rules": {}
+                },
+                {
+                    "ability_id": "overload_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 85,
+                            "comparison": "gt"
+                        }
+                    }
                 },
                 {
                     "ability_id": "rifle_shot",
