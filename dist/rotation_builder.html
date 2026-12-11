@@ -1356,7 +1356,7 @@
     font-size: 14px;
   }
 </style>
-  <script src="pyodide_client.js?v=1797015052"></script>
+  <script src="pyodide_client.js?v=1797019703"></script>
 </head>
 <body>
 
@@ -1556,6 +1556,7 @@
         <div style="display:flex;gap:6px;align-items:center;">
           <input type="text" id="saveFilename" style="flex:1;" value="CustomRotation.json" placeholder="CustomRotation.json">
           <button class="btn-success btn-sm" id="saveRotationBtn" onclick="saveRotationToDisk()" title="Save as a custom rotation (data/rotations/custom/); pre-sets are never overwritten" style="font-weight:600;white-space:nowrap;">Save</button>
+          <button class="btn-sm" id="mirrorRotationBtn" onclick="mirrorRotationToDisk()" title="Mirror this rotation to its cross-faction counterpart and save under data/rotations/custom/" style="font-weight:600;white-space:nowrap;">Mirror</button>
           <button class="btn-sm" onclick="downloadRotationJson()" title="Download rotation .json file to PC" style="font-weight:600;white-space:nowrap;">Download</button>
           <button class="btn-sm" id="rotationImageBtn" onclick="openRotationImage()" title="Make a PNG image of this rotation to copy or download" style="font-weight:600;white-space:nowrap;">Image</button>
         </div>
@@ -5407,6 +5408,76 @@ async function saveRotationToDisk() {
   } else {
     showToast(`[OK] Saved to workspace disk: ${data.path}`);
   }
+}
+
+async function mirrorRotationToDisk() {
+  if (!currentLoadout || !currentLoadout.class_name || !currentLoadout.spec_name) {
+    showToast("Please select a Class and Discipline before mirroring.", true);
+    return;
+  }
+  const cls = document.getElementById("classSelect")?.value || "";
+  const spec = document.getElementById("specSelect")?.value || "";
+  let specPath = (((workspaceCatalog || {}).disciplines || {})[cls] || {})[spec] || "";
+  if (!specPath) {
+    showToast("No discipline selected.", true);
+    return;
+  }
+  const env = (typeof currentEnvironment === "string" && currentEnvironment) ? currentEnvironment : "live";
+  if (specPath.includes("data/extractor/disciplines/")) {
+    specPath = specPath.replace("data/extractor/disciplines/", `data/extractor/${env}/disciplines/`);
+  } else if (env === "pts" && specPath.includes("data/extractor/live/")) {
+    specPath = specPath.replace("data/extractor/live/", "data/extractor/pts/");
+  } else if (env === "live" && specPath.includes("data/extractor/pts/")) {
+    specPath = specPath.replace("data/extractor/pts/", "data/extractor/live/");
+  }
+
+  let filename = (document.getElementById("saveFilename")?.value || "CustomRotation.json").trim();
+  if (!filename) filename = "CustomRotation.json";
+  if (!filename.endsWith(".json")) filename += ".json";
+  filename = filename.replace(/^.*[\\/]/, "");
+
+  const classFolder = (currentLoadout && currentLoadout.default_class_folder) || "";
+  const specFolder = (currentLoadout && currentLoadout.default_spec_folder) || "";
+  const tacticalFqn = document.getElementById("tacticalSelect")?.value || "";
+  const legendaryFqns = (typeof getSelectedLegendaries === "function") ? getSelectedLegendaries() : [];
+  const relicFqns = (typeof getSelectedRelics === "function") ? getSelectedRelics() : [];
+
+  let data;
+  try {
+    const res = await fetch("/api/rotation/mirror", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        spec_path: specPath,
+        env: env,
+        class_folder: classFolder,
+        spec_folder: specFolder,
+        choices: (currentLoadout && currentLoadout.choices) || {},
+        tactical_fqn: tacticalFqn,
+        legendary_fqns: legendaryFqns,
+        relic_fqns: relicFqns,
+        filename: filename,
+        steps: rotationSteps,
+        pre_combat: preCombatSteps,
+        weave: weaveSteps,
+        ...pullGatePayload(),
+        ...defaultLeadPayload()
+      })
+    });
+    data = await res.json();
+    if (!res.ok && !data.error) data.error = `HTTP ${res.status}`;
+  } catch (err) {
+    showToast(`Mirror failed: ${err.message || err}`, true);
+    return;
+  }
+  if (data.error) {
+    showToast(`Mirror failed: ${data.error}`, true);
+    return;
+  }
+  await loadWorkspaceCatalog(false);
+  const warnCount = (data.warnings || []).length;
+  const suffix = warnCount > 0 ? ` (${warnCount} warning${warnCount === 1 ? "" : "s"})` : "";
+  showToast(`[OK] Mirrored to ${data.target_class} / ${data.target_spec}: ${data.path}${suffix}`);
 }
 
 function downloadRotationJson() {

@@ -657,6 +657,10 @@ class PlayerReady(Event):
             if sim.current_time < self.player.next_gcd:
                 target_time = max(sim.current_time, self.player.next_gcd)
                 rotation = self.player.rotation
+                if hasattr(rotation, "next_early_wake"):
+                    early_wake = rotation.next_early_wake(self.player, sim)
+                    if early_wake is not None and sim.current_time < early_wake < target_time:
+                        target_time = early_wake
                 if _is_busy(self.player) and hasattr(rotation, "next_clip_wake"):
                     wake = rotation.next_clip_wake(self.player, sim)
                     if wake is not None and sim.current_time < wake < target_time:

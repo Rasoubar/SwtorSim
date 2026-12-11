@@ -143,9 +143,11 @@ class Rotation:
         self.loop = loop
         self.default_lead_time = resolve_default_lead_time(steps_config)
         # Loop-only "always weave" entries: each is tried like an optional step before every
-        # sequence step from the loop anchor on. weave_pos = entries already resolved at this step.
+        # sequence step from the loop anchor on. _weave_done = indices already resolved at this step.
         self.weave = []
-        self.weave_pos = 0
+        self._weave_done = set()
+        self._active_weave_idx = None
+        self._evaluating_sequence = False
 
         self.build_steps(steps_config)
         self.build_weave(steps_config)
@@ -191,22 +193,23 @@ class Rotation:
                 OptionalAbilityStep(entry["ability_id"], entry.get("rules", {}), lead_time=lead, clip=entry.get("clip"))
             )
 
+    def _unresolved_weave_entries(self):
+        """(index, step) pairs for weave entries not yet resolved on the current loop step."""
+        if not self.weave or self.current_step < self.loop_start_index:
+            return []
+        return [(i, w) for i, w in enumerate(self.weave) if i not in self._weave_done]
+
     def pending_weave_step(self):
-        """The weave entry to try before the current sequence step, or None (opener, or all tried)."""
-        if self.weave and self.weave_pos < len(self.weave) and self.current_step >= self.loop_start_index:
-            return self.weave[self.weave_pos]
-        return None
+        """The weave entry currently executing or next to try before the current sequence step, or None."""
+        if self._active_weave_idx is not None:
+            return self.weave[self._active_weave_idx]
+        if self._evaluating_sequence:
+            return None
+        unresolved = self._unresolved_weave_entries()
+        return unresolved[0][1] if unresolved else None
 
-    def get_next_lead_time(self, player=None, current_time: float = 0.0, sim=None) -> float:
-        """Returns the lead_time (in seconds) if the upcoming ability is off-GCD and can be cast early.
-
-        ``sim`` is passed to the priority-pool rule checks so clock-based rules (proc and ability
-        cooldowns) preview the same answer the real evaluation will get.
-        """
-        if self.current_step >= len(self.sequence):
-            return 0.0
-        step = self.pending_weave_step() or self.sequence[self.current_step]
-
+    def _step_lead_time(self, step, player=None, sim=None) -> float:
+        """Lead time (in seconds) for a single step when its upcoming ability is off-GCD, else 0.0."""
         # 1. Direct step with ability_id (FixedAbilityStep or OptionalAbilityStep)
         ability_id = getattr(step, "ability_id", None)
         if ability_id and player is not None:
@@ -244,6 +247,37 @@ class Rotation:
 
         return 0.0
 
+    def get_next_lead_time(self, player=None, current_time: float = 0.0, sim=None) -> float:
+        """Returns the largest lead_time (in seconds) among upcoming off-GCD weave entries and the current step.
+
+        ``sim`` is passed to the priority-pool rule checks so clock-based rules (proc and ability
+        cooldowns) preview the same answer the real evaluation will get.
+        """
+        if self.current_step >= len(self.sequence):
+            return 0.0
+        candidates = [w for _, w in self._unresolved_weave_entries()]
+        candidates.append(self.sequence[self.current_step])
+        return max((self._step_lead_time(step, player, sim) for step in candidates), default=0.0)
+
+    def next_early_wake(self, player, sim) -> float | None:
+        """Earliest upcoming lead-time wake strictly after ``sim.current_time`` and before ``player.next_gcd``."""
+        if self.current_step >= len(self.sequence) or player is None or sim is None:
+            return None
+        next_gcd = getattr(player, "next_gcd", 0.0)
+        now = sim.current_time
+        if now >= next_gcd - 1e-6:
+            return None
+        candidates = [w for _, w in self._unresolved_weave_entries()]
+        candidates.append(self.sequence[self.current_step])
+        wakes = []
+        for step in candidates:
+            lead = self._step_lead_time(step, player, sim)
+            if lead > 0.0:
+                wake = round(next_gcd - lead, 4)
+                if now + 1e-6 < wake < next_gcd - 1e-6:
+                    wakes.append(wake)
+        return min(wakes) if wakes else None
+
     def next_clip_wake(self, player, sim) -> float | None:
         """Earliest time a clip window of the step being evaluated opens, or ``None``.
 
@@ -252,27 +286,29 @@ class Rotation:
         """
         if self.current_step >= len(self.sequence):
             return None
-        step = self.pending_weave_step() or self.sequence[self.current_step]
-        if isinstance(step, PriorityBlockStep):
-            candidates = [(opt.get("ability_id"), pol) for opt, pol in zip(step.pool, step.clip_policies)]
-        else:
-            candidates = [(getattr(step, "ability_id", None), getattr(step, "clip", None))]
+        unresolved = [w for _, w in self._unresolved_weave_entries()]
+        steps_to_check = unresolved + [self.sequence[self.current_step]] if unresolved else [self.sequence[self.current_step]]
         wakes = []
         early_end = early_end_wake(player, sim)
-        for ability_id, policy in candidates:
-            wake = clip_wake_time(policy, player, sim)
-            ability = player.ability_db.get(ability_id) if ability_id else None
-            presses = ability is not None and getattr(ability, "triggers_gcd", True)
-            if early_end is not None and (presses or isinstance(step, OptionalAbilityStep)) and (
-                wake is None or early_end < wake
-            ):
-                # an on-GCD step may end the channel at its early-end moment [log]; an optional step resolves then
-                wake = early_end
-            if wake is None:
-                continue
-            if ability is None or getattr(ability, "triggers_gcd", True):
-                wake = max(wake, getattr(player, "next_gcd", 0.0))  # an on-GCD ability cannot clip before the GCD ends
-            wakes.append(wake)
+        for step in steps_to_check:
+            if isinstance(step, PriorityBlockStep):
+                candidates = [(opt.get("ability_id"), pol) for opt, pol in zip(step.pool, step.clip_policies)]
+            else:
+                candidates = [(getattr(step, "ability_id", None), getattr(step, "clip", None))]
+            for ability_id, policy in candidates:
+                wake = clip_wake_time(policy, player, sim)
+                ability = player.ability_db.get(ability_id) if ability_id else None
+                presses = ability is not None and getattr(ability, "triggers_gcd", True)
+                if early_end is not None and (presses or isinstance(step, OptionalAbilityStep)) and (
+                    wake is None or early_end < wake
+                ):
+                    # an on-GCD step may end the channel at its early-end moment [log]; an optional step resolves then
+                    wake = early_end
+                if wake is None:
+                    continue
+                if ability is None or getattr(ability, "triggers_gcd", True):
+                    wake = max(wake, getattr(player, "next_gcd", 0.0))  # an on-GCD ability cannot clip before the GCD ends
+                wakes.append(wake)
         return min(wakes) if wakes else None
 
     def evaluate(self, player, target, sim) -> bool:
@@ -284,16 +320,64 @@ class Rotation:
         """
         if self.current_step >= len(self.sequence):
             return False
-        weave_step = self.pending_weave_step()
-        if weave_step is not None:
-            # Same contract as an optional step placed here: resolves when cast or skipped at ready time.
-            if weave_step.evaluate(player, target, sim):
-                self.weave_pos += 1
+        unresolved = self._unresolved_weave_entries()
+        next_gcd = getattr(player, "next_gcd", 0.0)
+        is_early = next_gcd > sim.current_time
+
+        if unresolved:
+            if is_early:
+                # Try unresolved weave entries whose own lead window has opened, in list order.
+                # Entries that do not cast stay unresolved so they can still fire at a later wake or next_gcd.
+                for idx, weave_step in unresolved:
+                    lead = self._step_lead_time(weave_step, player, sim)
+                    if lead <= 0.0 or sim.current_time < next_gcd - lead - 1e-6:
+                        continue
+                    self._active_weave_idx = idx
+                    try:
+                        cast_ok = weave_step.evaluate(player, target, sim)
+                    finally:
+                        self._active_weave_idx = None
+                    if cast_ok:
+                        self._weave_done.add(idx)
+                        return True
+                # Fall through to the sequence step if it is itself an off-GCD step in its lead window.
+                step = self.sequence[self.current_step]
+                step_lead = self._step_lead_time(step, player, sim)
+                if step_lead <= 0.0 or sim.current_time < next_gcd - step_lead - 1e-6:
+                    return False
+                self._evaluating_sequence = True
+                try:
+                    step_ok = step.evaluate(player, target, sim)
+                finally:
+                    self._evaluating_sequence = False
+                if step_ok:
+                    self._weave_done.clear()
+                    self.current_step += 1
+                    if self.loop and self.current_step >= len(self.sequence):
+                        self.current_step = self.loop_start_index
+                    return True
+                return False
+
+            # At or after next_gcd: resolve unresolved weave entries one by one in list order.
+            idx, weave_step = unresolved[0]
+            self._active_weave_idx = idx
+            try:
+                resolved = weave_step.evaluate(player, target, sim)
+            finally:
+                self._active_weave_idx = None
+            if resolved:
+                self._weave_done.add(idx)
                 return True
             return False
+
         step = self.sequence[self.current_step]
-        if step.evaluate(player, target, sim): #evaluates different step kinds acording to their class rules
-            self.weave_pos = 0
+        self._evaluating_sequence = True
+        try:
+            step_ok = step.evaluate(player, target, sim)
+        finally:
+            self._evaluating_sequence = False
+        if step_ok:  # evaluates different step kinds according to their class rules
+            self._weave_done.clear()
             self.current_step += 1
             if self.loop and self.current_step >= len(self.sequence):
                 self.current_step = self.loop_start_index

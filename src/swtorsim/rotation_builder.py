@@ -1597,6 +1597,11 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
                 return
 
+            if route == "/api/rotation/mirror":
+                result = mirror_and_save_rotation(payload)
+                self._send_json(result)
+                return
+
             if route == "/api/preview":
                 result = run_dry_run_preview(payload)
                 self._send_json(result)
@@ -1605,6 +1610,85 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"error": f"Unknown endpoint: {route}"}, status=404)
         except Exception as exc:
             self._send_json({"error": str(exc)}, status=500)
+
+
+def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT) -> dict[str, Any]:
+    """Mirrors the builder's current rotation to its cross-faction counterpart and saves it under custom/."""
+    from src.swtorsim.mirror import (
+        load_mirror_index,
+        mirror_rotation_data,
+        mirror_run_config_data,
+    )
+
+    spec_path = str(payload.get("spec_path") or "").strip()
+    if not spec_path:
+        raise ValueError("spec_path is required to mirror a rotation.")
+    steps = payload.get("steps")
+    if not isinstance(steps, list):
+        raise ValueError("steps must be a list.")
+
+    env = str(payload.get("env") or payload.get("environment") or "live").strip().lower()
+    filename = str(payload.get("filename") or "CustomRotation.json").strip()
+    if not filename.endswith(".json"):
+        filename += ".json"
+    filename = Path(filename).name
+
+    src_class_folder = str(payload.get("class_folder") or "").strip().lower()
+    src_spec_folder = str(payload.get("spec_folder") or "").strip().lower()
+    source_label = (
+        f"{custom_rotation_rel_dir(src_class_folder, src_spec_folder)}/{filename}"
+        if src_class_folder and src_spec_folder
+        else filename
+    )
+
+    synthetic_cfg = {
+        "spec_path": spec_path,
+        "environment": env,
+        "choices": payload.get("choices") or {},
+        "tactical_fqn": str(payload.get("tactical_fqn") or ""),
+        "legendary_fqns": list(payload.get("legendary_fqns") or []),
+        "relic_fqns": list(payload.get("relic_fqns") or []),
+    }
+    mirror_index = load_mirror_index(env=env, root=root)
+    cfg_result, ctx = mirror_run_config_data(synthetic_cfg, mirror_index, root=root)
+
+    file_data = build_rotation_file_data(
+        steps,
+        payload.get("pre_combat"),
+        payload.get("pull_conditions"),
+        payload.get("pull_max_wait"),
+        weave=payload.get("weave"),
+        default_lead_time=payload.get("default_lead_time"),
+    )
+    rot_result = mirror_rotation_data(
+        file_data,
+        ctx["maps"],
+        mirror_index,
+        target_faction=ctx["target_faction"],
+        source_label=source_label,
+    )
+
+    tgt_cls = ctx["target_class_folder"]
+    tgt_spec = ctx["target_spec_folder"]
+    rotation_dir = root / custom_rotation_rel_dir(tgt_cls, tgt_spec)
+    rotation_dir.mkdir(parents=True, exist_ok=True)
+    full_path = rotation_dir / filename
+
+    formatted = json.dumps(rot_result.data, indent=4, ensure_ascii=False)
+    formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
+    full_path.write_bytes(formatted_crlf.encode("utf-8"))
+
+    rel_saved = full_path.relative_to(root).as_posix()
+    warnings = list(dict.fromkeys([*cfg_result.warnings, *rot_result.warnings]))
+    print(f"[OK] Saved mirrored custom rotation to {rel_saved}")
+    return {
+        "ok": True,
+        "path": rel_saved,
+        "filename": filename,
+        "target_class": cfg_result.data.get("class", tgt_cls),
+        "target_spec": cfg_result.data.get("spec", tgt_spec),
+        "warnings": warnings,
+    }
 
 
 def launch_web_builder(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:

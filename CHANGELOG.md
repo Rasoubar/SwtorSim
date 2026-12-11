@@ -4743,3 +4743,20 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Checked in the Browser pane** (local builder, Darkness preset): field empty -> 4 m from the run config, 23 casts; 30 typed -> 30 m from the field, 0 casts (melee), value kept after the panel re-renders.
 - **Tests:** `tests/test_builder_preview_build.py` (`test_distance_field_overrides_the_run_config`, `test_preview_distance_sources`). Full suite passes.
 - **Docs:** `docs/engine_mechanics.md` (fixed position).
+
+## 2026-12-11 - Auto-mirror pipeline (Live/PTS tables, overrides, Rotation Builder button, GitHub Actions)
+- **Added** `data/mirror_overrides.json` (5 verified level-27 tier-1 skill tree mod pairs) and environment-aware mirror loading (`mirrors_live.json` / `mirrors_pts.json`, fallback `mirrors.json`) + `"_mirrored_from"` source-tracking marker (Option 1A) in `src/swtorsim/mirror.py`.
+- **Updated** `tools/mirror_config.py` with `--sync-live`, `--sync-pts`, `--overrides`, `--check-parity` (single-seed TEST DPS comparison), `--strict`, and skipping `_mirrored_from` files during `--all`.
+- **Updated** `src/swtorsim/rotation_builder.py` (`mirror_and_save_rotation`, `POST /api/rotation/mirror`) and `tools/rotation_builder_ui.html` (toolbar **Mirror** button / `mirrorRotationToDisk`).
+- **Added** `.github/workflows/auto-mirror.yml` (downloads release bundle from `Rasoubar/dedicatedswtorsextractor`, hydrates temporary `data/extractor/`, runs `mirror_config.py --all --check-parity` + `tests.test_mirror`, and opens/updates an auto-mirror PR) and `dedicatedswtorsextractor/publish_bundle.py` (`--if-changed` `Assets/` fingerprinting, Live/PTS extraction, `swtorsim_data_bundle.zip` packaging, GitHub Release upload, and `repository_dispatch`).
+- **Tests:** Expanded `tests/test_mirror.py` (8 tests) covering overrides, Live/PTS mirror path resolution, `_mirrored_from` marking, and `rotation_builder.mirror_and_save_rotation`.
+
+## 2026-12-11 — Per-entry `lead_time` for `weave` ("Use on Cooldown") and loop off-GCD steps
+
+- **Root cause:** `Rotation.get_next_lead_time` only inspected `weave[0]`, and during early evaluation (`current_time < next_gcd`) an uncast `weave[0]` returned `False` without advancing, causing `PlayerReady.resolve` to jump straight to `next_gcd`. As a result, `weave[1:]` and any loop off-GCD sequence steps behind `weave` always fired at `0.0s` before `next_gcd` instead of their configured `lead_time`.
+- **Fix:**
+  - `src/swtorsim/rotation.py`: Track per-step resolved weave indices (`_weave_done`) and active weave/sequence evaluation state (keeping `CastTimelineRecorder` `weave` vs `rotation` phase tagging intact). `get_next_lead_time` now returns the largest lead time across all unresolved off-GCD weave entries and the current sequence step; `next_early_wake` returns the next distinct lead wake strictly between `current_time` and `next_gcd`; `evaluate` during early wakes tries only unresolved weave entries (and an off-GCD sequence step) whose own lead window has opened, leaving uncast weave entries unresolved until a later wake or `next_gcd`.
+  - `src/swtorsim/events.py`: `PlayerReady.resolve` now steps to `rotation.next_early_wake` when an early check returns `False` instead of jumping directly to `next_gcd`.
+  - `docs/engine_mechanics.md`: Documented multi-wake lead-time scheduling and `[choice]` rule for `weave` early evaluation.
+- **Tests:** Added 5 unit tests in `tests/test_rotation_weave.py` (`RotationWeaveLeadTimeTests`).
+- **DPS baseline:** 6/7 configs identical (`+0.00%`); `Pyrotech.json` (only baseline config with a multi-entry `weave`) shifted `48916.96 -> 48463.82` (`-0.93%`) because `personal_heavy_ordnance` and `vent_heat` now fire `0.1s` early as configured.

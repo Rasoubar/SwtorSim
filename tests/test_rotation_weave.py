@@ -115,6 +115,197 @@ class RotationWeaveEngineTests(unittest.TestCase):
         self.assertEqual(rot.get_next_lead_time(player), 0.0)  # loop_a, on GCD
 
 
+class RotationWeaveLeadTimeTests(unittest.TestCase):
+    """Tests that each weave entry and loop off-GCD sequence step honors its own lead_time."""
+
+    def _run_timeline(self, config, abilities, duration=3.0, extra_events=None):
+        from src.swtorsim.cast_timeline import CastTimelineRecorder
+        from src.swtorsim.engine import Simulation
+        from src.swtorsim.entities import Dummy, Player
+        from src.swtorsim.events import PlayerReady
+
+        sim = Simulation(verbose=False, seed=1)
+        player = Player("Tester")
+        target = Dummy("Dummy", 100000)
+        player.current_target = target
+        cast_log = []
+
+        class _TimedAbility:
+            def __init__(self, name, triggers_gcd=True, gcd=1.4, cooldown=0.0):
+                self.name = name
+                self.fqn = f"abl.test.{name}"
+                self.triggers_gcd = triggers_gcd
+                self.gcd = gcd
+                self.cooldown = cooldown
+                self.activation = {"type": "instant", "duration": 0.0}
+                self.blueprint = None
+
+            def can_cast(self, p, t, s):
+                if self.triggers_gcd and s.current_time < p.next_gcd - 1e-6:
+                    return False
+                if p.cooldowns.get(self.name, 0.0) > s.current_time + 1e-6:
+                    return False
+                return True
+
+            def cast(self, p, t, s):
+                if not self.can_cast(p, t, s):
+                    return False
+                if self.triggers_gcd:
+                    p.next_gcd = round(s.current_time + self.gcd, 4)
+                if self.cooldown > 0.0:
+                    p.cooldowns[self.name] = round(s.current_time + self.cooldown, 4)
+                cast_log.append((self.name, round(s.current_time, 4)))
+                return True
+
+        for aid, kw in abilities.items():
+            player.ability_db[aid] = _TimedAbility(aid, **kw)
+
+        player.rotation = Rotation("test", config)
+        rec = CastTimelineRecorder(player)
+        rec.install()
+        if extra_events:
+            for at, ev in extra_events(player, target):
+                sim.schedule_absolute(at, ev)
+        sim.schedule_absolute(0.0, PlayerReady(player, target))
+        sim.run_timed(duration)
+        return cast_log, rec.finalize(sim.time_origin())
+
+    def test_later_weave_entry_honors_larger_lead_time_when_earlier_entry_fails_rules(self):
+        """weave[0] (0.1s, false rule) must not block weave[1] (0.8s, true rule) from firing at -0.8s."""
+        config = {
+            "weave": [
+                {"ability_id": "off_a", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.1},
+                {"ability_id": "off_b", "rules": {}, "lead_time": 0.8},
+            ],
+            "sequence": [
+                {"type": "fixed", "ability_id": "opener"},
+                {"type": "loop_anchor"},
+                {"type": "fixed", "ability_id": "filler"},
+            ],
+        }
+        abilities = {
+            "opener": {"triggers_gcd": True, "gcd": 1.4},
+            "filler": {"triggers_gcd": True, "gcd": 1.4},
+            "off_a": {"triggers_gcd": False, "cooldown": 10.0},
+            "off_b": {"triggers_gcd": False, "cooldown": 10.0},
+        }
+        casts, rows = self._run_timeline(config, abilities, duration=2.0)
+        # opener at 0.0 -> next_gcd=1.4 -> off_b fires at 1.4 - 0.8 = 0.6 -> filler at 1.4
+        self.assertEqual(casts[:3], [("opener", 0.0), ("off_b", 0.6), ("filler", 1.4)])
+        off_b_row = next(r for r in rows if r["ability"] == "off_b")
+        self.assertEqual(off_b_row["phase"], "weave")
+
+    def test_smaller_lead_weave_entry_does_not_fire_at_larger_lead_wake(self):
+        """When weave[1] (0.8s) fails rules, weave[0] (0.1s) must wait for its own -0.1s window."""
+        config = {
+            "weave": [
+                {"ability_id": "off_a", "rules": {}, "lead_time": 0.1},
+                {"ability_id": "off_b", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.8},
+            ],
+            "sequence": [
+                {"type": "fixed", "ability_id": "opener"},
+                {"type": "loop_anchor"},
+                {"type": "fixed", "ability_id": "filler"},
+            ],
+        }
+        abilities = {
+            "opener": {"triggers_gcd": True, "gcd": 1.4},
+            "filler": {"triggers_gcd": True, "gcd": 1.4},
+            "off_a": {"triggers_gcd": False, "cooldown": 10.0},
+            "off_b": {"triggers_gcd": False, "cooldown": 10.0},
+        }
+        casts, _ = self._run_timeline(config, abilities, duration=2.0)
+        self.assertEqual(casts[:3], [("opener", 0.0), ("off_a", 1.3), ("filler", 1.4)])
+
+    def test_uncast_weave_does_not_block_loop_optional_sequence_lead_time(self):
+        """Uncast weave entries must not rob a loop optional off-GCD step of its lead_time or mistag its phase."""
+        config = {
+            "weave": [
+                {"ability_id": "off_a", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.1},
+                {"ability_id": "off_b", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.8},
+            ],
+            "sequence": [
+                {"type": "fixed", "ability_id": "opener"},
+                {"type": "loop_anchor"},
+                {"type": "optional", "ability_id": "seq_off", "rules": {}, "lead_time": 0.5},
+                {"type": "fixed", "ability_id": "filler"},
+            ],
+        }
+        abilities = {
+            "opener": {"triggers_gcd": True, "gcd": 1.4},
+            "filler": {"triggers_gcd": True, "gcd": 1.4},
+            "off_a": {"triggers_gcd": False, "cooldown": 10.0},
+            "off_b": {"triggers_gcd": False, "cooldown": 10.0},
+            "seq_off": {"triggers_gcd": False, "cooldown": 10.0},
+        }
+        casts, rows = self._run_timeline(config, abilities, duration=2.0)
+        # opener at 0.0 -> next_gcd=1.4 -> seq_off fires at 1.4 - 0.5 = 0.9 -> filler at 1.4
+        self.assertEqual(casts[:3], [("opener", 0.0), ("seq_off", 0.9), ("filler", 1.4)])
+        seq_row = next(r for r in rows if r["ability"] == "seq_off")
+        self.assertEqual(seq_row["phase"], "rotation")
+
+    def test_same_lead_weave_entries_skip_failed_and_fire_second_early(self):
+        """Two weave entries sharing lead_time=0.2: if the first fails rules, the second still fires at -0.2s."""
+        config = {
+            "weave": [
+                {"ability_id": "off_a", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.2},
+                {"ability_id": "off_b", "rules": {}, "lead_time": 0.2},
+            ],
+            "sequence": [
+                {"type": "fixed", "ability_id": "opener"},
+                {"type": "loop_anchor"},
+                {"type": "fixed", "ability_id": "filler"},
+            ],
+        }
+        abilities = {
+            "opener": {"triggers_gcd": True, "gcd": 1.4},
+            "filler": {"triggers_gcd": True, "gcd": 1.4},
+            "off_a": {"triggers_gcd": False, "cooldown": 10.0},
+            "off_b": {"triggers_gcd": False, "cooldown": 10.0},
+        }
+        casts, _ = self._run_timeline(config, abilities, duration=2.0)
+        self.assertEqual(casts[:3], [("opener", 0.0), ("off_b", 1.2), ("filler", 1.4)])
+
+    def test_weave_rule_becoming_true_mid_gcd_still_fires_at_its_lead_time(self):
+        """A weave entry whose rule turns true mid-GCD (before its lead wake) still fires at its lead_time."""
+        from types import SimpleNamespace
+        from src.swtorsim.events import Event
+
+        class _GrantBuff(Event):
+            def __init__(self, p):
+                super().__init__("GrantBuff")
+                self.p = p
+
+            def resolve(self, sim):
+                self.p.effects["Ready"] = SimpleNamespace(name="Ready", stacks=1, expires_at=None, is_expired=False)
+
+        config = {
+            "weave": [
+                {"ability_id": "off_a", "rules": {"caster_has_buff": "Ready"}, "lead_time": 0.2},
+                {"ability_id": "off_b", "rules": {"caster_has_buff": "Never"}, "lead_time": 0.8},
+            ],
+            "sequence": [
+                {"type": "fixed", "ability_id": "opener"},
+                {"type": "loop_anchor"},
+                {"type": "fixed", "ability_id": "filler"},
+            ],
+        }
+        abilities = {
+            "opener": {"triggers_gcd": True, "gcd": 1.4},
+            "filler": {"triggers_gcd": True, "gcd": 1.4},
+            "off_a": {"triggers_gcd": False, "cooldown": 10.0},
+            "off_b": {"triggers_gcd": False, "cooldown": 10.0},
+        }
+        casts, _ = self._run_timeline(
+            config,
+            abilities,
+            duration=2.0,
+            extra_events=lambda p, _t: [(0.9, _GrantBuff(p))],
+        )
+        # Buff arrives at 0.9s (after 0.6s wake, before 1.2s wake) -> off_a fires at 1.2s (-0.2s)
+        self.assertEqual(casts[:3], [("opener", 0.0), ("off_a", 1.2), ("filler", 1.4)])
+
+
 class RotationWeaveBuilderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
