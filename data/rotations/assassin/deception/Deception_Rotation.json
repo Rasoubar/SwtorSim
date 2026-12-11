@@ -1,0 +1,145 @@
+{
+    "pre_combat": [
+        {
+            "ability": "lacerate"
+        },
+        {
+            "ability": "lacerate"
+        },
+        {
+            "ability": "stealth"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "recklessness",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Static Charge",
+                    1,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "ability_id": "phantom_stride",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Static Charge",
+                    1,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "ability_id": "force_cloak",
+            "rules": {
+                "ability_cooldown_above": {
+                    "name": "Recklessness",
+                    "value": 60
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "voltaic_slash"
+        },
+        {
+            "type": "optional",
+            "ability_id": "reaping_strike",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ball_lightning"
+        },
+        {
+            "type": "optional",
+            "ability_id": "reaping_strike",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "recklessness"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "discharge"
+        },
+        {
+            "type": "optional",
+            "ability_id": "reaping_strike",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "phantom_stride"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "discharge"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10",
+            "pool": [
+                {
+                    "ability_id": "voltaic_slash",
+                    "rules": {
+                        "caster_buff_remaining": {
+                            "name": "Voltage",
+                            "value": 2,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "reaping_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "discharge",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Static Charge",
+                            3,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "ball_lightning",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "execution",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "maul",
+                    "rules": {
+                        "caster_has_buff": "Duplicity"
+                    }
+                },
+                {
+                    "ability_id": "maul",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 60,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "voltaic_slash",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

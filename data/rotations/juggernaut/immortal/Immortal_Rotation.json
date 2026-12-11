@@ -1,0 +1,113 @@
+{
+    "weave": [
+        {
+            "ability_id": "taunt",
+            "rules": {
+                "target_doesnt_have_debuff": "Taunt",
+                "ability_cooldown": {
+                    "name": "Crushing Blow",
+                    "value": 6,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "enrage",
+            "rules": {
+                "caster_energy": {
+                    "value": 7,
+                    "comparison": "lt"
+                },
+                "target_has_debuff": "Taunt"
+            }
+        },
+        {
+            "ability_id": "threatening_scream",
+            "rules": {
+                "target_doesnt_have_debuff": "Taunt",
+                "ability_cooldown": {
+                    "name": "Crushing Blow",
+                    "value": 6,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_charge"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "aegis_assault"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 4",
+            "pool": [
+                {
+                    "ability_id": "retaliation",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "crushing_blow",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "aegis_assault",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "saber_throw",
+                    "rules": {
+                        "caster_energy_below": 10
+                    }
+                },
+                {
+                    "ability_id": "force_scream",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "ravage",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "smash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "backhand",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_choke",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_push",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_charge",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "assault",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

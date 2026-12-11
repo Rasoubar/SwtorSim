@@ -2,15 +2,10 @@
   "class": "Marauder",
   "spec": "Carnage",
   "spec_path": "data/extractor/pts/disciplines/marauder/carnage.json",
-  "environment": "pts",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "stats_override": {
-    "Mastery": 17676,
-    "Power": 14503,
-    "Force-Tech Power": 9332,
-    "Critical Rating": 4722,
-    "Alacrity Rating": 1254,
-    "Accuracy Rating": 2722
+    "Critical Rating": 4445,
+    "Alacrity Rating": 4548
   },
   "main_hand": {
     "min": 2634,
@@ -20,18 +15,18 @@
     "min": 2634,
     "max": 3951
   },
-  "rotation_path": "data/rotations/marauder/carnage/BasicPriority.json",
+  "rotation_path": "data/rotations/marauder/carnage/Carnage_Rotation.json",
   "choices": {
     "23": 3,
     "27": 3,
     "39": 3,
     "43": 2,
     "51": 2,
-    "64": 1,
+    "64": 3,
     "68": 3,
     "73": 1
   },
-  "tactical_fqn": "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_burst_03",
+  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
   "legendary_fqns": [
     "abl.itm.legendary.war_kni.mar_sen.dispatcher",
     "abl.itm.legendary.war_kni.fearless_victor"
@@ -41,15 +36,19 @@
     "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 100,
+  "iterations": 50,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 10000000,
-  "seed": 18237,
+  "dummy_hp": 20000000,
+  "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
   "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
   "in_flashpoint_operation": true,
   "combat_distance": 4,
-  "gcd_stall": 0.0
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0
 }

@@ -1,0 +1,112 @@
+{
+    "weave": [
+        {
+            "ability_id": "payday",
+            "rules": {}
+        },
+        {
+            "ability_id": "energy_yield",
+            "rules": {}
+        },
+        {
+            "ability_id": "explosive_fuel",
+            "rules": {}
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "ability_id": "vent_heat",
+            "rules": {
+                "caster_energy": {
+                    "value": 55,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "ability_id": "energy_shield",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "heavy_flamethrower"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rocket_punch"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "flame_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rail_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "explosive_fuel",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "heavy_flamethrower"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 9",
+            "pool": [
+                {
+                    "ability_id": "heavy_flamethrower",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "rocket_punch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "deadly_onslaught",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "heavy_flamethrower",
+                    "rules": {
+                        "caster_has_buff": "Flame Engine"
+                    }
+                },
+                {
+                    "ability_id": "flame_burst",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Vent Heat",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {
+                        "caster_energy_above": 15
+                    }
+                },
+                {
+                    "ability_id": "flame_burst",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}
