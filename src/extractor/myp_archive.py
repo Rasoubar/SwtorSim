@@ -180,10 +180,10 @@ def iter_archive_files(
 def discover_archives(assets_path: Path, *, pts: bool = False) -> list[Path]:
     archives = sorted(assets_path.glob("*.tor"))
     if pts:
-        archives = [p for p in archives if "_test_" in p.name.lower()]
-    else:
-        archives = [p for p in archives if "_test_" not in p.name.lower()]
-    return archives
+        test_archives = [p for p in archives if "_test_" in p.name.lower()]
+        # A folder that is only this client (liveqa) has swtor_main_*.tor and no swtor_test_*.tor.
+        return test_archives or archives
+    return [p for p in archives if "_test_" not in p.name.lower()]
 
 
 def write_filtered_extract(

@@ -1,0 +1,121 @@
+{
+    "weave": [
+        {
+            "ability_id": "force_potency",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Turbulence",
+                    "value": 1.5
+                }
+            }
+        },
+        {
+            "ability_id": "mental_alacrity",
+            "rules": {}
+        },
+        {
+            "ability_id": "force_speed",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Turbulence",
+                    "value": 1.5
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "power_of_the_force"
+        },
+        {
+            "type": "optional",
+            "ability_id": "mental_alacrity",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "weaken_mind"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "telekinetic_gust"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mind_crush"
+        },
+        {
+            "type": "optional",
+            "ability_id": "force_potency",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "turbulence"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "power_of_the_force"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "kinetic_channel"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "project"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 11",
+            "pool": [
+                {
+                    "ability_id": "weaken_mind",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Weaken Mind"
+                    }
+                },
+                {
+                    "ability_id": "kinetic_channel",
+                    "rules": {
+                        "target_has_debuff": "Crushed (Force)"
+                    }
+                },
+                {
+                    "ability_id": "turbulence",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mind_crush",
+                    "rules": {
+                        "caster_has_buff": "Force Gust"
+                    }
+                },
+                {
+                    "ability_id": "telekinetic_gust",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "power_of_the_force",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "project",
+                    "rules": {
+                        "target_has_debuff": "Crushed (Force)"
+                    }
+                },
+                {
+                    "ability_id": "telekinetic_burst",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,251 @@
+{
+    "weave": [
+        {
+            "ability_id": "enrage",
+            "rules": {
+                "target_has_debuff": "Bleeding (Shatter)",
+                "caster_energy": {
+                    "value": 9,
+                    "comparison": "lte"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "sundering_assault"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shatter"
+        },
+        {
+            "type": "optional",
+            "ability_id": "enrage",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "impale"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_scream"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 6",
+            "pool": [
+                {
+                    "ability_id": "vengeful_slam",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ravage"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "hew"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10",
+            "pool": [
+                {
+                    "ability_id": "shatter",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vengeful_slam",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "saber_throw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {
+                        "caster_has_buff": "Destroyer"
+                    }
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "force_push",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_charge",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_choke",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "impale",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "shatter",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vengeful_slam",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "saber_throw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {
+                        "caster_has_buff": "Destroyer"
+                    }
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "force_push",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_charge",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_choke",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "force_scream",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "shatter",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "ravage",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "shatter",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vengeful_slam",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "saber_throw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {
+                        "caster_has_buff": "Destroyer"
+                    }
+                },
+                {
+                    "ability_id": "hew",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "force_push",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_charge",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_choke",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

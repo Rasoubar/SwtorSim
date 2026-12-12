@@ -4,6 +4,19 @@
 
 ## Completed Fixes
 
+### 132. PTS data is the liveqa client; the PTS button reads 8.0 (`data/extractor/pts/`, `data/mirrors_pts.json`, `data/mirrors.json`, `tools/simulator_ui.html`, `tools/rotation_builder_ui.html`, `src/extractor/myp_archive.py`)
+- Re-extracted `/home/sinrai/Downloads/liveqa/Assets` into `data/extractor/pts` at item rating 380 (parsed only, with icons: 48 disciplines, 1847 abilities, 1304 icons). The live tree was not replaced. This client does not match the previous PTS extract, and nothing was checked against it.
+- liveqa archives are `swtor_main_*.tor` (102 files, none named `swtor_test_`). A PTS extract of a folder with no `_test_` archives now reads the archives that are there (`src/extractor/myp_archive.py`). A folder that still has `swtor_test_*.tor` is unchanged. The same fallback is in `dedicatedabilitydataswtorsextractor`.
+- Mirror table regenerated from that client: 1,081 pairs copied to `data/mirrors_pts.json` and `data/mirrors.json`. `data/mirrors_live.json` was not replaced.
+- The PTS header button in the simulator and the rotation builder now reads `8.0`. The default environment stays PTS. The Live button stays `Live (7.9)`.
+- Full web release rebuilt. `dist/swtorsim_assets.zip` contains both `data/extractor/live/` and `data/extractor/pts/`, and the new `data/mirrors_pts.json`.
+
+### 131. Run configs point at the rotation and build files on disk (`data/run_config/`)
+- Every `rotation_path` now points at the matching `data/rotations/<class>/<spec>/<Spec>_Rotation.json`. The previous paths named `data/rotations/custom/...` files (and a few preset names with spaces) that are not in the tree.
+- Darkness, Immortal, and Shield Tech `stats_path` now point at `data/builds/L85_Tank_14gcd.json`. Telekinetics now points at `data/builds/L85_13gcd_yellow.json`. The `data/builds/custom/` files those configs named are not in the tree.
+- `spec_path` values were already valid. Line endings in `data/run_config/`, `data/rotations/`, and `data/builds/` are LF.
+- `tests/test_mirror.py` expects the Arsenal rotation mirror to land on `Gunnery_Rotation.json`, matching the renamed source file.
+
 ### 130. Channel clip policy: time after start instead of cast % (`src/swtorsim/rotation.py`, `src/swtorsim/rotation_builder.py`, `tools/rotation_builder_ui.html`, `tests/test_cast_clip.py`, `tests/test_frame_timing.py`, `docs/engine_mechanics.md`)
 - Replaced `cast_min_progress` (fraction of timed cast) with **`channel_min_seconds`** (seconds elapsed since channel start) in `rotation.parse_clip_policy` / `_clip_timing` and `rotation_builder.normalize_clip`. Clip policies now apply to channels only (timed casts are never cancelled by `clip`).
 - When both `channel_min_ticks` and `channel_min_seconds` are set on a step, both must be met (`clip_wake_time` wakes at the later of the two; `started_at + channel_min_seconds >= ends_at` never clips).

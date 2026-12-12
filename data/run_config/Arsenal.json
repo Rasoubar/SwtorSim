@@ -2,8 +2,11 @@
   "class": "Mercenary",
   "spec": "Arsenal",
   "spec_path": "data/extractor/pts/disciplines/mercenary/arsenal.json",
-  "environment": "pts",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "stats_override": {
+    "Critical Rating": 5200,
+    "Alacrity Rating": 3800
+  },
   "main_hand": {
     "min": 2305,
     "max": 4280
@@ -12,7 +15,7 @@
     "min": 2305,
     "max": 4280
   },
-  "rotation_path": "data/rotations/mercenary/arsenal/Rotation.json",
+  "rotation_path": "data/rotations/mercenary/arsenal/Arsenal_Rotation.json",
   "choices": {
     "23": 3,
     "27": 2,
@@ -33,15 +36,15 @@
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 100,
+  "iterations": 50,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 10000000,
+  "dummy_hp": 20000000,
   "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
   "enable_projectile_flight_time": true,
   "in_flashpoint_operation": true,
   "combat_distance": 30,
-  "gcd_stall": 0.0
+  "gcd_stall": 0.3
 }

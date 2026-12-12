@@ -1,0 +1,44 @@
+{
+  "class": "Powertech",
+  "spec": "Shield Tech",
+  "spec_path": "data/extractor/pts/disciplines/powertech/shield_tech.json",
+  "stats_path": "data/builds/L85_Tank_14gcd.json",
+  "main_hand": {
+    "min": 2305,
+    "max": 4280
+  },
+  "off_hand": null,
+  "rotation_path": "data/rotations/powertech/shieldtech/Shieldtech_Rotation.json",
+  "choices": {
+    "23": 3,
+    "27": 2,
+    "39": 3,
+    "43": 1,
+    "51": 1,
+    "64": 1,
+    "68": 2,
+    "73": 2
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.bh_tr.powertech.emergency_power",
+    "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments"
+  ],
+  "relic_fqns": [],
+  "mode": "BATCH",
+  "iterations": 50,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 20000000,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "enable_stem_matching": false,
+  "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
+  "in_flashpoint_operation": true,
+  "combat_distance": 4,
+  "gcd_stall": 0.3,
+  "incoming_attack_interval": 1.5,
+  "incoming_avoid_chance": 0.4,
+  "incoming_shield_chance": 0.5
+}

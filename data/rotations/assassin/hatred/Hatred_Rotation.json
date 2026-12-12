@@ -1,0 +1,422 @@
+[
+    {
+        "type": "priority_block",
+        "name": "Eradicate Opener Block",
+        "pool": [
+            {
+                "ability_id": "eradicate",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Creeping Terror Opener Block",
+        "pool": [
+            {
+                "ability_id": "creeping_terror",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Discharge Opener Block",
+        "pool": [
+            {
+                "ability_id": "discharge",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 1",
+        "pool": [
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_does_not_have_buff": "Escalating Terror"
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "proc_cooldown": {
+                        "name": "Bloodletting",
+                        "value": 6,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy": {
+                        "value": 35,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Mid-Rotation Eradicate Block",
+        "pool": [
+            {
+                "ability_id": "eradicate",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "recklessness",
+        "rules": {
+            "ability_cooldown": {
+                "name": "Leeching Strike",
+                "value": 0.4,
+                "comparison": "gt"
+            }
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 1",
+        "pool": [
+            {
+                "ability_id": "death_field",
+                "rules": {
+                    "caster_has_buff": "Recklessness"
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {}
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "recklessness",
+        "rules": {}
+    },
+    {
+        "type": "optional",
+        "ability_id": "phantom_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "caster_does_not_have_buff": "Bloodletting",
+            "proc_cooldown": {
+                "name": "Bloodletting",
+                "value": 4.7,
+                "comparison": "gt"
+            }
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "Reck+DF+MPRIO1 Window 2",
+        "pool": [
+            {
+                "ability_id": "death_field",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_does_not_have_buff": "Escalating Terror"
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "proc_cooldown": {
+                        "name": "Bloodletting",
+                        "value": 1.4,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "phantom_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "caster_does_not_have_buff": "Bloodletting",
+            "proc_cooldown": {
+                "name": "Bloodletting",
+                "value": 4.7,
+                "comparison": "gt"
+            }
+        }
+    },
+    {
+        "type": "optional",
+        "ability_id": "recklessness",
+        "rules": {}
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 2 Window",
+        "pool": [
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_does_not_have_buff": "Escalating Terror"
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "proc_cooldown": {
+                        "name": "Bloodletting",
+                        "value": 2.7,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "Eradicate_block",
+        "pool": [
+            {
+                "ability_id": "eradicate",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 1 Window A",
+        "pool": [
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_does_not_have_buff": "Escalating Terror"
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "proc_cooldown": {
+                        "name": "Bloodletting",
+                        "value": 1.4,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {}
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy": {
+                        "value": 30,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "phantom_stride",
+        "rules": {
+            "target_hp_above_pct": 0.4,
+            "proc_cooldown_above": {
+                "name": "Bloodletting",
+                "value": 0.5
+            },
+            "caster_does_not_have_buff": "Bloodletting"
+        }
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 1 Window B",
+        "pool": [
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "proc_cooldown": {
+                        "name": "Bloodletting",
+                        "value": 1.4,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_does_not_have_buff": "Escalating Terror"
+                }
+            },
+            {
+                "ability_id": "execution",
+                "rules": {
+                    "caster_buff_remaining": {
+                        "name": "Escalating Terror",
+                        "value": 3,
+                        "comparison": "lt"
+                    },
+                    "caster_buff_stacks": [
+                        "Hungering Blade",
+                        2,
+                        "lte"
+                    ]
+                }
+            },
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy": {
+                        "value": 30,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "priority_block",
+        "name": "MPRIO 3 Window",
+        "pool": [
+            {
+                "ability_id": "leeching_strike",
+                "rules": {}
+            },
+            {
+                "ability_id": "execution",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {
+                    "caster_energy": {
+                        "value": 30,
+                        "comparison": "lt"
+                    }
+                }
+            },
+            {
+                "ability_id": "thrash",
+                "rules": {}
+            },
+            {
+                "ability_id": "saber_strike",
+                "rules": {}
+            }
+        ]
+    }
+]

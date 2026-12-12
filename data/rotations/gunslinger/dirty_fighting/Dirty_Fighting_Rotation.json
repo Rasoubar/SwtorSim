@@ -1,0 +1,171 @@
+{
+    "pre_combat": [
+        {
+            "ability": "crouch"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "cool_head",
+            "rules": {
+                "caster_energy": {
+                    "value": 75,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "illegal_mods",
+            "rules": {
+                "caster_has_buff": "Smuggler's Chems"
+            },
+            "lead_time": 0.05
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.vital_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.shrap_bomb"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "illegal_mods",
+            "rules": {},
+            "lead_time": 0.05
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.hemorrhaging_blast"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "caster_does_not_have_buff": "Smuggler's Chems"
+                    }
+                },
+                {
+                    "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 17",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "caster_does_not_have_buff": "Smuggler's Chems"
+                    }
+                },
+                {
+                    "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 21",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "caster_does_not_have_buff": "Smuggler's Chems"
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vital_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shrap_bomb"
+        },
+        {
+            "type": "optional",
+            "ability_id": "heart_beat_acquired",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "hemorrhaging_blast"
+        }
+    ]
+}

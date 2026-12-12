@@ -1,0 +1,137 @@
+{
+    "pre_combat": [
+        {
+            "ability": "crouch"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "adrenaline_probe",
+            "rules": {
+                "caster_energy": {
+                    "value": 60,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "optional",
+            "ability_id": "double_tap_target",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ambush"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "corrosive_dart"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_blasts"
+        },
+        {
+            "type": "optional",
+            "ability_id": "sniper_volley",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_blasts"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "snipe"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "followthrough"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "snipe"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "snipe"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "followthrough"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ambush"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 14",
+            "pool": [
+                {
+                    "ability_id": "followthrough",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "snipe",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_blasts"
+        },
+        {
+            "type": "optional",
+            "ability_id": "sniper_volley",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "penetrating_blasts",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "followthrough"
+        },
+        {
+            "type": "optional",
+            "ability_id": "snipe",
+            "rules": {}
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 21",
+            "pool": [
+                {
+                    "ability_id": "takedown",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "snipe",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "followthrough"
+        },
+        {
+            "type": "optional",
+            "ability_id": "double_tap_target",
+            "rules": {
+                "caster_does_not_have_buff": "Double Tap Target"
+            }
+        }
+    ]
+}
