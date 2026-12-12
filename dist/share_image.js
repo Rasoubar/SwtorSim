@@ -349,6 +349,7 @@
           ["Time cap", `${s.duration}s`],
           ["Debuff Module", yesNo(s.armor_debuff)],
           ["In operation", yesNo(s.in_operation)],
+          ...((s.target_states || []).length ? [["Raid keeps on target", s.target_states.join(", ")]] : []),
           ["Distance", `${s.combat_distance}m`],
           ["Flight time", yesNo(s.flight_time)],
           ["GCD stall", `${Math.round(Number(s.gcd_stall || 0) * 100)}%`],
