@@ -58,7 +58,7 @@ class BuilderRunConfigClassSpecTests(unittest.TestCase):
     """#5: run configs carry only spec_path; the builder needs class, spec and environment resolved."""
 
     def test_pts_config_resolves_class_spec_and_environment(self):
-        bundle = rb.load_builder_run_config("data/run_config/Dirty Fighting.json")
+        bundle = rb.load_builder_run_config("data/run_config/Dirty_Fighting.json")
         self.assertEqual(bundle["environment"], "pts")
         self.assertEqual(bundle["class_name"], "Gunslinger")
         self.assertEqual(bundle["spec_name"], "Dirty Fighting")
@@ -79,7 +79,7 @@ class BuilderRunConfigClassSpecTests(unittest.TestCase):
             rb.load_builder_run_config("data/run_config/does_not_exist.json")
 
     def test_pyodide_bridge_returns_same_bundle(self):
-        out = json.loads(pyodide_bridge.dispatch("LOAD_BUILDER_RUN_CONFIG", json.dumps({"path": "data/run_config/Dirty Fighting.json"})))
+        out = json.loads(pyodide_bridge.dispatch("LOAD_BUILDER_RUN_CONFIG", json.dumps({"path": "data/run_config/Dirty_Fighting.json"})))
         self.assertEqual(out["environment"], "pts")
         self.assertEqual(out["spec_name"], "Dirty Fighting")
 

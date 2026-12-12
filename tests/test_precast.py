@@ -1,6 +1,7 @@
 """Unit tests for pre-cast options, pre-combat sequencing, and first-damage combat clock activation."""
 
 import copy
+import dataclasses
 import os
 from pathlib import Path
 import unittest
@@ -20,6 +21,15 @@ RUN_CONFIG_PATH = (
 )
 
 
+# These tests were written for Hatred.json on PTS with the generic damage tactical; the saved config has since moved
+# to live data and the Hatred dps_burst tactical, which changes the fight's timing, so pin what the tests rely on.
+GENERIC_TACTICAL = "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01"
+
+
+def _hatred_config():
+    return dataclasses.replace(load_run_config(str(RUN_CONFIG_PATH), environment="pts"), tactical_fqn=GENERIC_TACTICAL)
+
+
 class PreCastCombatClockTests(unittest.TestCase):
     """Test suite covering pre-cast abilities, pre-combat buff staging, and 1st damage clock triggers."""
 
@@ -33,7 +43,7 @@ class PreCastCombatClockTests(unittest.TestCase):
         os.chdir(cls._previous_cwd)
 
     def setUp(self):
-        self.base_config = load_run_config(str(RUN_CONFIG_PATH))
+        self.base_config = _hatred_config()
         self.inputs = load_from_run_config(self.base_config)
 
     def test_normalize_pre_combat_formats(self):
@@ -355,7 +365,7 @@ class PreCombatRunnerTests(unittest.TestCase):
     def setUpClass(cls):
         cls._previous_cwd = Path.cwd()
         os.chdir(ROOT)
-        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.config = _hatred_config()
         cls.inputs = load_from_run_config(cls.config)
 
     @classmethod
@@ -490,7 +500,7 @@ class WaitUntilAndPullGateTests(unittest.TestCase):
     def setUpClass(cls):
         cls._previous_cwd = Path.cwd()
         os.chdir(ROOT)
-        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.config = _hatred_config()
         cls.inputs = load_from_run_config(cls.config)
 
     @classmethod
@@ -583,7 +593,7 @@ class FightRelativeTimeOutputTests(unittest.TestCase):
     def setUpClass(cls):
         cls._previous_cwd = Path.cwd()
         os.chdir(ROOT)
-        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.config = _hatred_config()
         cls.inputs = load_from_run_config(cls.config)
 
     @classmethod

@@ -2,6 +2,7 @@
 effect only)."""
 
 import contextlib
+import dataclasses
 import io
 import unittest
 from pathlib import Path
@@ -66,9 +67,11 @@ class RemoveEffectWithoutOwnerTests(unittest.TestCase):
         self.assertEqual(after, before)
 
 
-def _sim(config):
+def _sim(config, tactical_fqn=None):
     with contextlib.redirect_stdout(io.StringIO()):
         cfg = rc.load_run_config(str(ROOT / "data/run_config" / config), environment="live")
+        if tactical_fqn:
+            cfg = dataclasses.replace(cfg, tactical_fqn=tactical_fqn)
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         return su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1)
 
@@ -95,7 +98,9 @@ class RefreshKeepsTriggerCooldownsTests(unittest.TestCase):
         return [s["next_allowed_time"] for s in sim.triggers._listeners.get("on_damage_taken", []) if "corrosive_dart" in s["owner_id"]]
 
     def _setup(self):
-        sim, p, d = _sim("Marksmanship.json")
+        # Pinned to the Marksmanship damage-sustain tactical these tests were written with; the saved config now
+        # wears the generic damage tactical, under which no Corrosive Dart trigger cooldown is still running at 1 s.
+        sim, p, d = _sim("Marksmanship.json", tactical_fqn="abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_sust_01")
         for key in ("Ranged Accuracy", "Main Accuracy", "Tech Accuracy", "Melee Accuracy", "Force Accuracy"):
             p.stats[key] = 1.10  # every dart lands
         p.resource.current = p.resource.max_value

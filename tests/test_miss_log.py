@@ -74,12 +74,12 @@ class FightTests(unittest.TestCase):
                 "enable_projectile_flight_time", "in_flashpoint_operation", "combat_distance", "gcd_stall",
                 "incoming_attack_interval")
         setup = {k: cfg[k] for k in keys if k in cfg}
-        setup.update(choices=cfg["choices"], choices_override=cfg["choices"], duration=120, environment="live",
-                     spec_path=cfg["spec_path"].replace("/pts/", "/live/"))
+        # PTS, the data the saved Carnage rotation is written for: on live it stalls after a few hits (no misses).
+        setup.update(choices=cfg["choices"], choices_override=cfg["choices"], duration=120, environment="pts")
         with contextlib.redirect_stdout(io.StringIO()):
             config, inputs = web_gui._resolve_simulation_inputs_from_payload(dict(setup, mode="TEST"))
             cls.simulator = web_gui._run_single_test_detailed(config, inputs)
-        cls.debugger = debug_api.run_trace(setup=setup, environment="live")
+        cls.debugger = debug_api.run_trace(setup=setup, environment="pts")
 
     def test_the_simulator_logs_its_misses(self):
         misses = self.simulator["misses"]

@@ -115,6 +115,59 @@ class RotationWeaveEngineTests(unittest.TestCase):
         self.assertEqual(rot.get_next_lead_time(player), 0.0)  # loop_a, on GCD
 
 
+class _ClipAbility(_Ability):
+    """Stub that accepts the ``allow_clip`` keyword the rotation passes while a channel is in flight."""
+
+    def can_cast(self, player, target, sim, allow_clip=False):
+        return self.ready and (allow_clip or player.active_channel is None)
+
+    def cast(self, player, target, sim, allow_clip=False):
+        self.log.append(self.name + ("+clip" if allow_clip else ""))
+        return True
+
+
+class _Channel:
+    started_at = 0.0
+    ends_at = 3.0
+    total_ticks = 3
+    current_tick = 0
+    tick_interval = 1.0
+    on_frames = False
+
+
+class RotationWeaveClipTests(unittest.TestCase):
+    """A step with an open clip window skips the weave wait instead of being held until the channel ends."""
+
+    def _rotation(self, clip):
+        loop_step = {"type": "fixed", "ability_id": "loop_a"}
+        if clip is not None:
+            loop_step["clip"] = clip
+        seq = [{"type": "loop_anchor"}, loop_step]
+        return Rotation("r", {"sequence": seq, "weave": WEAVE})
+
+    def _player(self, log):
+        player = _Player(log)
+        player.ability_db["loop_a"] = _ClipAbility("loop_a", log)
+        player.ability_db["weave_x"] = _ClipAbility("weave_x", log, triggers_gcd=False)
+        player.active_channel = _Channel()
+        return player
+
+    def test_clip_step_skips_the_weave_wait_during_a_channel(self):
+        log = []
+        _run(self._rotation({}), self._player(log), 1)
+        self.assertEqual(log, ["loop_a+clip"])
+
+    def test_clip_window_still_gates_the_skip(self):
+        log = []
+        _run(self._rotation({"channel_min_ticks": 2}), self._player(log), 1)
+        self.assertEqual(log, [])  # window closed: the weave still holds the rotation
+
+    def test_step_without_clip_policy_still_waits_for_the_weave(self):
+        log = []
+        _run(self._rotation(None), self._player(log), 1)
+        self.assertEqual(log, [])
+
+
 class RotationWeaveLeadTimeTests(unittest.TestCase):
     """Tests that each weave entry and loop off-GCD sequence step honors its own lead_time."""
 

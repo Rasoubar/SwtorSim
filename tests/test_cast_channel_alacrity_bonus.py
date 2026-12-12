@@ -42,7 +42,7 @@ class CastChannelAlacrityBonusTests(unittest.TestCase):
         os.chdir(cls._previous_cwd)
 
     def setUp(self):
-        config = load_run_config(str(RUN_CONFIG_PATH))
+        config = load_run_config(str(RUN_CONFIG_PATH), environment="pts")
         inputs = load_from_run_config(config)
         _, self.player, _ = prepare_simulation(
             inputs.rotation_config,
@@ -132,7 +132,7 @@ class ConvertedCastGcdTests(unittest.TestCase):
     def setUpClass(cls):
         cls._previous_cwd = Path.cwd()
         os.chdir(ROOT)
-        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.config = load_run_config(str(RUN_CONFIG_PATH), environment="pts")
         cls.inputs = load_from_run_config(cls.config)
 
     @classmethod
@@ -277,7 +277,7 @@ class ShortTimedCastGcdTests(unittest.TestCase):
     def setUpClass(cls):
         cls._previous_cwd = Path.cwd()
         os.chdir(ROOT)
-        cls.config = load_run_config(str(RUN_CONFIG_PATH))
+        cls.config = load_run_config(str(RUN_CONFIG_PATH), environment="pts")
         cls.inputs = load_from_run_config(cls.config)
 
     @classmethod

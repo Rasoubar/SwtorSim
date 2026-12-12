@@ -127,6 +127,21 @@ def _is_busy(player) -> bool:
     return getattr(player, "active_channel", None) is not None or getattr(player, "active_cast", None) is not None
 
 
+def _clip_step_open(step, player, target, sim) -> bool:
+    """True when ``step`` carries a clip policy whose window is open on the channel / cast in flight.
+
+    Such a step is tried before the loop's unresolved weave entries: those wait out the channel (OptionalAbilityStep),
+    which would otherwise hold the rotation until the channel ends and the clip never happens.
+    """
+    if not _is_busy(player):
+        return False
+    if isinstance(step, PriorityBlockStep):
+        policies = step.clip_policies
+    else:
+        policies = [getattr(step, "clip", None)]
+    return any(p is not None and clip_allowed(p, player, target, sim) for p in policies)
+
+
 def _clip_kw(allow_clip: bool) -> dict:
     """Extra ``cast`` / ``can_cast`` keyword: only passed when clipping, so plain calls stay unchanged."""
     return {"allow_clip": True} if allow_clip else {}
@@ -345,20 +360,15 @@ class Rotation:
                 step_lead = self._step_lead_time(step, player, sim)
                 if step_lead <= 0.0 or sim.current_time < next_gcd - step_lead - 1e-6:
                     return False
-                self._evaluating_sequence = True
-                try:
-                    step_ok = step.evaluate(player, target, sim)
-                finally:
-                    self._evaluating_sequence = False
-                if step_ok:
-                    self._weave_done.clear()
-                    self.current_step += 1
-                    if self.loop and self.current_step >= len(self.sequence):
-                        self.current_step = self.loop_start_index
-                    return True
-                return False
+                return self._evaluate_sequence_step(player, target, sim)
 
-            # At or after next_gcd: resolve unresolved weave entries one by one in list order.
+            # At or after next_gcd: a step whose clip window is open skips the weave wait (see _clip_step_open).
+            if _clip_step_open(self.sequence[self.current_step], player, target, sim) and self._evaluate_sequence_step(
+                player, target, sim
+            ):
+                return True
+
+            # Otherwise resolve unresolved weave entries one by one in list order.
             idx, weave_step = unresolved[0]
             self._active_weave_idx = idx
             try:
@@ -370,19 +380,22 @@ class Rotation:
                 return True
             return False
 
-        step = self.sequence[self.current_step]
+        return self._evaluate_sequence_step(player, target, sim)
+
+    def _evaluate_sequence_step(self, player, target, sim) -> bool:
+        """Evaluates the current sequence step (each step kind by its own class rules); on success clears the weave
+        entries resolved for it and advances the pointer, wrapping to the loop anchor."""
         self._evaluating_sequence = True
         try:
-            step_ok = step.evaluate(player, target, sim)
+            step_ok = self.sequence[self.current_step].evaluate(player, target, sim)
         finally:
             self._evaluating_sequence = False
-        if step_ok:  # evaluates different step kinds according to their class rules
+        if step_ok:
             self._weave_done.clear()
             self.current_step += 1
             if self.loop and self.current_step >= len(self.sequence):
                 self.current_step = self.loop_start_index
-            return True
-        return False
+        return bool(step_ok)
 
 
 class FixedAbilityStep:

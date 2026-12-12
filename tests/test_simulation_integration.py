@@ -344,6 +344,17 @@ class SimulationIntegrationTests(unittest.TestCase):
 
     def test_07_full_hatred_rotation_simulation_run(self):
         """[End-to-End] Runs a 30-second Hatred Assassin simulation and validates rotational execution."""
+        # The saved Hatred rotation is written for PTS: on live, Bloodletting adds a 15 s buff that keeps its
+        # "caster_does_not_have_buff: Bloodletting" rule from passing, so Phantom Stride never fires. Run it on PTS.
+        self.config = load_run_config(str(RUN_CONFIG_PATH), environment="pts")
+        self.inputs = load_from_run_config(self.config)
+        self.sim, self.player, self.target = prepare_simulation(
+            self.inputs.rotation_config,
+            self.inputs.stats_config,
+            self.inputs.loadout_blueprints,
+            self.config.dummy_hp,
+            self.inputs.debuff_module,
+        )
         try:
             self.sim.run_timed(duration=30.0, target=self.target)
         except Exception as exc:
@@ -384,7 +395,7 @@ class SimulationIntegrationTests(unittest.TestCase):
             self.assertIn(
                 "Phantom Stride",
                 history_names,
-                "Expected Phantom Stride to be cast during BasicMaliPS rotation once Bloodletting lockout is active",
+                "Expected Phantom Stride to be cast during the Hatred rotation once Bloodletting lockout is active",
             )
 
     def test_08_permanent_and_proper_named_effects_logged_in_metrics(self):

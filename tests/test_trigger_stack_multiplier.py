@@ -35,7 +35,7 @@ def _burst_setup():
 
 def _burst_setup_in_env():
     with contextlib.redirect_stdout(io.StringIO()):
-        cfg = rc.load_run_config(str(ROOT / "data/run_config/Dirty Fighting.json"))
+        cfg = rc.load_run_config(str(ROOT / "data/run_config/Dirty_Fighting.json"))
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         sim, player, dummy = su.prepare_simulation([], stats, bps, 10_000_000, debuffs, seed=100)
         abl = Ability(AbilityBlueprint.from_file(BURST))

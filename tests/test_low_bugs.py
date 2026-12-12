@@ -100,7 +100,7 @@ class BreakStealthExitActionsTests(unittest.TestCase):
     """#31: breaking stealth runs the stealth effect's on_pre_remove branches (its 6 s cooldown)."""
 
     def test_break_stealth_applies_the_stealth_cooldown(self):
-        sim, p, d = _sim("Dirty Fighting.json")
+        sim, p, d = _sim("Dirty_Fighting.json")
         with contextlib.redirect_stdout(io.StringIO()):
             stealth = Ability(AbilityBlueprint.from_file(ABL / "smuggler/stealth.json"))
             p.ability_db[stealth.fqn] = stealth
@@ -116,7 +116,7 @@ class BreakStealthExitActionsTests(unittest.TestCase):
         self.assertLessEqual(remaining, 6.0)  # the 6 s base, shortened by the player's Alacrity (ignore_alacrity is off)
 
     def test_break_stealth_without_a_sim_still_removes_the_effects(self):
-        sim, p, d = _sim("Dirty Fighting.json")
+        sim, p, d = _sim("Dirty_Fighting.json")
         with contextlib.redirect_stdout(io.StringIO()):
             stealth = Ability(AbilityBlueprint.from_file(ABL / "smuggler/stealth.json"))
             p.ability_db[stealth.fqn] = stealth

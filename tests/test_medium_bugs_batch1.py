@@ -23,7 +23,7 @@ class BridgeBuildStatsParityTests(unittest.TestCase):
     """#11: GET_BUILD_STATS returns the same raw build JSON as the native /api/build_stats route."""
 
     def test_bridge_returns_raw_build_without_force_tech_expansion(self):
-        rel = "data/builds/L80_14gcd_yellow.json"
+        rel = "data/builds/L85_13gcd_yellow.json"
         out = json.loads(pyodide_bridge.dispatch("GET_BUILD_STATS", json.dumps({"path": rel})))
         native = web_gui.load_json_file(str(web_gui._resolve_workspace_path(rel)))
         self.assertEqual(out["stats"], native)

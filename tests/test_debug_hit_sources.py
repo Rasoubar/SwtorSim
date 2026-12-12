@@ -27,6 +27,8 @@ def _plain_run(config_path):
             inputs.rotation_config, inputs.stats_config, inputs.loadout_blueprints, cfg.dummy_hp, inputs.debuff_module,
             seed=cfg.seed, config=cfg, gcd_stall=float(getattr(cfg, "gcd_stall", 0.0) or 0.0),
             incoming_attack_interval=float(getattr(cfg, "incoming_attack_interval", 0.0) or 0.0),
+            incoming_avoid_chance=float(getattr(cfg, "incoming_avoid_chance", 0.0) or 0.0),
+            incoming_shield_chance=float(getattr(cfg, "incoming_shield_chance", 0.0) or 0.0),
         )
         sim.verbose = False
         sim.run_timed(duration=float(getattr(cfg, "duration", 300.0) or 300.0), target=target)
