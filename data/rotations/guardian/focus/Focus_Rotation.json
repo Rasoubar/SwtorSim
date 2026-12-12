@@ -1,0 +1,205 @@
+[
+    {
+        "type": "fixed",
+        "ability_id": "force_leap"
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "fixed",
+        "ability_id": "focused_burst"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "concentrated_slice"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "blade_storm"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "zealous_leap"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "dispatch"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "force_exhaustion"
+    },
+    {
+        "type": "loop_anchor"
+    },
+    {
+        "type": "fixed",
+        "ability_id": "focused_burst"
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "fixed",
+        "ability_id": "concentrated_slice"
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "priority_block",
+        "name": "Priority Window 12",
+        "pool": [
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_energy_above": 6
+                }
+            },
+            {
+                "ability_id": "blade_storm",
+                "rules": {}
+            },
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_has_buff": "Battlefield Command"
+                }
+            },
+            {
+                "ability_id": "riposte",
+                "rules": {
+                    "caster_energy_above": 5
+                }
+            },
+            {
+                "ability_id": "slash",
+                "rules": {
+                    "caster_energy_above": 6
+                }
+            },
+            {
+                "ability_id": "sundering_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "optional",
+        "ability_id": "saber_throw",
+        "rules": {
+            "caster_energy_below": 3
+        }
+    },
+    {
+        "type": "fixed",
+        "ability_id": "zealous_leap"
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "priority_block",
+        "name": "Priority Window 12 (Copy)",
+        "pool": [
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_energy_above": 6
+                }
+            },
+            {
+                "ability_id": "blade_storm",
+                "rules": {}
+            },
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_has_buff": "Battlefield Command"
+                }
+            },
+            {
+                "ability_id": "riposte",
+                "rules": {
+                    "caster_energy_above": 5
+                }
+            },
+            {
+                "ability_id": "slash",
+                "rules": {
+                    "caster_energy_above": 6
+                }
+            },
+            {
+                "ability_id": "sundering_strike",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {}
+    },
+    {
+        "type": "priority_block",
+        "name": "Priority Window 13",
+        "pool": [
+            {
+                "ability_id": "force_exhaustion",
+                "rules": {}
+            },
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_energy_above": 10
+                }
+            },
+            {
+                "ability_id": "sundering_strike",
+                "rules": {
+                    "caster_energy_below": 5
+                }
+            },
+            {
+                "ability_id": "force_leap",
+                "rules": {
+                    "caster_buff_stacks": [
+                        "Felling Blow",
+                        2,
+                        "lt"
+                    ]
+                }
+            },
+            {
+                "ability_id": "blade_barrage",
+                "rules": {}
+            }
+        ]
+    },
+    {
+        "type": "optional",
+        "ability_id": "combat_focus",
+        "rules": {
+            "caster_buff_stacks": [
+                "Felling Blow",
+                2,
+                "lt"
+            ]
+        }
+    }
+]

@@ -1,0 +1,304 @@
+{
+    "pre_combat": [
+        {
+            "ability": "personal_heavy_ordnance"
+        },
+        {
+            "ability": "recharge_and_reload"
+        },
+        {
+            "ability": "explosive_surge"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "battle_focus",
+            "rules": {}
+        },
+        {
+            "ability_id": "recharge_cells",
+            "rules": {
+                "caster_energy": {
+                    "value": 65,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "ability_id": "balmorran_advanced_weaponry",
+            "rules": {
+                "caster_does_not_have_buff": "Energy Lode"
+            }
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "ability_id": "reactive_shield",
+            "rules": {}
+        },
+        {
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "priority_block",
+            "name": "Priority Window 1",
+            "pool": [
+                {
+                    "ability_id": "gut",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "assault_plastique"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "tactical_surge"
+        },
+        {
+            "type": "optional",
+            "ability_id": "battle_focus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "cell_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "balmorran_advanced_weaponry",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "stockstrike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "cell_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "tactical_surge"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "tactical_surge"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "stockstrike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance_salvo",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "assault_plastique"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 3",
+            "pool": [
+                {
+                    "ability_id": "stockstrike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "tactical_surge",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 4",
+            "pool": [
+                {
+                    "ability_id": "assault_plastique",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "cell_burst",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 5",
+            "pool": [
+                {
+                    "ability_id": "stockstrike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy_above": 10
+                    }
+                },
+                {
+                    "ability_id": "tactical_surge",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 6",
+            "pool": [
+                {
+                    "ability_id": "assault_plastique",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "cell_burst",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Energy Lode",
+                            4,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy_above": 10
+                    }
+                },
+                {
+                    "ability_id": "tactical_surge",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/powertech/advanced_prototype/Advanced_Prototype_Rotation.json"
+}

@@ -1,0 +1,113 @@
+{
+    "weave": [
+        {
+            "ability_id": "disruptor_rifle",
+            "rules": {}
+        },
+        {
+            "ability_id": "infused_kolto_packs",
+            "rules": {}
+        },
+        {
+            "ability_id": "battle_focus",
+            "rules": {}
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "ability_id": "recharge_cells",
+            "rules": {
+                "caster_energy": {
+                    "value": 55,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "ability_id": "reactive_shield",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "pulse_cannon"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "stockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "optional",
+            "ability_id": "battle_focus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "pulse_cannon"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 9",
+            "pool": [
+                {
+                    "ability_id": "pulse_cannon",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "stockstrike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "artillery_blitz",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "pulse_cannon",
+                    "rules": {
+                        "caster_has_buff": "Pulse Engine"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Recharge Cells",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy_above": 15
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/powertech/shieldtech/Shieldtech_Rotation.json"
+}

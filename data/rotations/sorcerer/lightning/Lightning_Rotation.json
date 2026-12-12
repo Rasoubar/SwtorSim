@@ -1,93 +1,46 @@
 {
     "weave": [
         {
+            "ability_id": "recklessness",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Thundering Blast",
+                    "value": 1.5
+                }
+            }
+        },
+        {
             "ability_id": "polarity_shift",
             "rules": {}
+        },
+        {
+            "ability_id": "force_speed",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Thundering Blast",
+                    "value": 1.5
+                }
+            }
         }
     ],
     "sequence": [
         {
-            "type": "optional",
-            "ability_id": "lightning_bolt",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "halted_offensive"
         },
         {
-            "type": "fixed",
-            "ability_id": "polarity_shift"
+            "type": "optional",
+            "ability_id": "polarity_shift",
+            "rules": {},
+            "lead_time": 0.1
         },
         {
             "type": "fixed",
             "ability_id": "affliction"
         },
         {
-            "type": "loop_anchor"
-        },
-        {
             "type": "fixed",
             "ability_id": "lightning_flash"
-        },
-        {
-            "type": "optional",
-            "ability_id": "recklessness",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "thundering_blast",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "halted_offensive"
-        },
-        {
-            "type": "optional",
-            "ability_id": "crushing_darkness",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "lightning_torrent"
-        },
-        {
-            "type": "optional",
-            "ability_id": "volt_rush",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "halted_offensive",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "shock",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "recklessness",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "thundering_blast"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "halted_offensive"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "lightning_flash"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "shock"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "volt_rush"
         },
         {
             "type": "fixed",
@@ -96,12 +49,8 @@
         {
             "type": "optional",
             "ability_id": "recklessness",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "halted_offensive",
-            "rules": {}
+            "rules": {},
+            "lead_time": 0.1
         },
         {
             "type": "fixed",
@@ -109,24 +58,65 @@
         },
         {
             "type": "fixed",
-            "ability_id": "lightning_torrent"
-        },
-        {
-            "type": "optional",
-            "ability_id": "shock",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
             "ability_id": "halted_offensive"
         },
         {
             "type": "fixed",
-            "ability_id": "volt_rush"
+            "ability_id": "kinetic_channel"
         },
         {
             "type": "fixed",
-            "ability_id": "halted_offensive"
+            "ability_id": "shock"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 11",
+            "pool": [
+                {
+                    "ability_id": "affliction",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Affliction"
+                    }
+                },
+                {
+                    "ability_id": "kinetic_channel",
+                    "rules": {
+                        "target_has_debuff": "Crushed (Crushing Darkness)"
+                    }
+                },
+                {
+                    "ability_id": "thundering_blast",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "crushing_darkness",
+                    "rules": {
+                        "caster_has_buff": "Force Flash"
+                    }
+                },
+                {
+                    "ability_id": "lightning_flash",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "halted_offensive",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "shock",
+                    "rules": {
+                        "target_has_debuff": "Crushed (Crushing Darkness)"
+                    }
+                },
+                {
+                    "ability_id": "lightning_bolt",
+                    "rules": {}
+                }
+            ]
         }
-    ]
+    ],
+    "_mirrored_from": "data/rotations/sage/telekinetics/Telekinetics_Rotation.json"
 }

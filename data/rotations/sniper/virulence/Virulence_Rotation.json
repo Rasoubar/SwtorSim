@@ -1,0 +1,172 @@
+{
+    "pre_combat": [
+        {
+            "ability": "crouch"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "adrenaline_probe",
+            "rules": {
+                "caster_energy": {
+                    "value": 75,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "target_acquired",
+            "rules": {
+                "caster_has_buff": "Integrated Toxins"
+            },
+            "lead_time": 0.05
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.corrosive_dart"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.lethality.corrosive_grenade"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "target_acquired",
+            "rules": {},
+            "lead_time": 0.05
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.weakening_blast"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.cull"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10",
+            "pool": [
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "caster_does_not_have_buff": "Integrated Toxins"
+                    }
+                },
+                {
+                    "ability_id": "abl.agent.skill.virulence.lethal_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.cull"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 17",
+            "pool": [
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "caster_does_not_have_buff": "Integrated Toxins"
+                    }
+                },
+                {
+                    "ability_id": "abl.agent.skill.virulence.lethal_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "abl.agent.skill.virulence.cull"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 21",
+            "pool": [
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "caster_does_not_have_buff": "Integrated Toxins"
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "corrosive_dart"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "corrosive_grenade"
+        },
+        {
+            "type": "optional",
+            "ability_id": "heart_beat_acquired",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "weakening_blast"
+        }
+    ],
+    "_mirrored_from": "data/rotations/gunslinger/dirty_fighting/Dirty_Fighting_Rotation.json"
+}

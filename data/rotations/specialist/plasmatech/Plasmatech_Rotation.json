@@ -1,0 +1,309 @@
+{
+    "pre_combat": [
+        {
+            "ability": "adrenaline_rush"
+        },
+        {
+            "ability": "personal_heavy_ordinance"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "ion_wave"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "ability": "explosive_surge"
+        },
+        {
+            "wait_until": {
+                "caster_energy": {
+                    "value": 5,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "durasteel_armor",
+            "rules": {}
+        },
+        {
+            "ability_id": "recharge_cells",
+            "rules": {
+                "ability_cooldown_under": {
+                    "name": "Battle Focus",
+                    "value": 110
+                }
+            }
+        },
+        {
+            "ability_id": "battle_focus",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Plasma Flare",
+                    "value": 0.5,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "adrenaline_rush",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Durasteel Armor",
+                    "value": 30,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "reactive_shield",
+            "rules": {
+                "caster_has_buff": "Battle Focus"
+            }
+        },
+        {
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {
+                "target_doesnt_have_debuff": "Burning (Shoulder Cannon)"
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "plasmatize"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "optional",
+            "ability_id": "durasteel_armor",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "battle_focus",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "reactive_shield",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "high_impact_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "shockstrike"
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_wave"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "optional",
+            "ability_id": "recharge_cells",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "personal_heavy_ordnance",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_flare"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasmatize"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ion_pulse"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 30",
+            "pool": [
+                {
+                    "ability_id": "plasmatize",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Plasmatize"
+                    }
+                },
+                {
+                    "ability_id": "incendiary_round",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Burning (Incendiary Round)"
+                    }
+                },
+                {
+                    "ability_id": "plasma_flare",
+                    "rules": {
+                        "caster_has_buff": "Overcharged Plasma"
+                    }
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {
+                        "caster_has_buff": "Incendiary Bolt"
+                    }
+                },
+                {
+                    "ability_id": "ion_wave",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Pulse Generator",
+                            2,
+                            "eq"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "shockstrike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Battle Focus"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_has_buff": "Plasma Barrage"
+                    }
+                },
+                {
+                    "ability_id": "ion_pulse",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/powertech/firebug/Pyrotech_Rotation.json"
+}
