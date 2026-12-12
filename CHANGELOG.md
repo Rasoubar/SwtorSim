@@ -4,6 +4,10 @@
 
 ## Completed Fixes
 
+### 133. Linux test failures: Windows PYTHONPATH fixtures and a flaky Agitating Energies hit (`tests/test_pool_worker_environment.py`, `tests/test_simulation_integration.py`)
+- The pool-worker tests build a Windows `PYTHONPATH` (`C:\...`) and split it on `os.pathsep`. On Linux that separator is `:`, so the drive letter breaks the path and three assertions fail. Those tests now split and take basenames with `ntpath`, which is what Windows does.
+- `test_12_agitating_energies_refreshes_dot_and_triggers_damage` set accuracy to 1.10 and left the dummy's default 0.10 defense. `1.10 - 0.10` is just under 1.0 in floating point, so the Followthrough tick can miss and the hit count stays flat. The dummy's defense and resistance are 0 for that test. No combat-math change.
+
 ### 132. PTS data is the liveqa client; the PTS button reads 8.0 (`data/extractor/pts/`, `data/mirrors_pts.json`, `data/mirrors.json`, `tools/simulator_ui.html`, `tools/rotation_builder_ui.html`, `src/extractor/myp_archive.py`)
 - Re-extracted `/home/sinrai/Downloads/liveqa/Assets` into `data/extractor/pts` at item rating 380 (parsed only, with icons: 48 disciplines, 1847 abilities, 1304 icons). The live tree was not replaced. This client does not match the previous PTS extract, and nothing was checked against it.
 - liveqa archives are `swtor_main_*.tor` (102 files, none named `swtor_test_`). A PTS extract of a folder with no `_test_` archives now reads the archives that are there (`src/extractor/myp_archive.py`). A folder that still has `swtor_test_*.tor` is unchanged. The same fallback is in `dedicatedabilitydataswtorsextractor`.

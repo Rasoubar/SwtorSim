@@ -1,5 +1,6 @@
 """Tests for the environment the BATCH worker pool hands to its worker processes (web_gui)."""
 
+import ntpath
 import os
 import unittest
 from unittest import mock
@@ -23,7 +24,22 @@ def _pycharm_python_path():
     )
 
 
-class PrepareWorkerEnvironmentTests(unittest.TestCase):
+class _WindowsPythonPathTests(unittest.TestCase):
+    """The fixtures are PyCharm-on-Windows paths (`C:\\...`). Split and basename follow `ntpath`,
+    so the same assertions run on Linux, where `os.pathsep` is `:` and `os.path` ignores backslashes."""
+
+    def setUp(self):
+        super().setUp()
+        for patcher in (
+            mock.patch("os.pathsep", ";"),
+            mock.patch("os.path.normpath", ntpath.normpath),
+            mock.patch("os.path.basename", ntpath.basename),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+
+class PrepareWorkerEnvironmentTests(_WindowsPythonPathTests):
     def test_pycharm_plot_helper_dirs_are_removed_and_order_is_kept(self):
         with mock.patch.dict(os.environ, {"PYTHONPATH": _pycharm_python_path()}):
             web_gui._prepare_worker_environment()
@@ -67,7 +83,7 @@ class PrepareWorkerEnvironmentTests(unittest.TestCase):
             self.assertEqual(os.environ["OPENBLAS_NUM_THREADS"], "8")
 
 
-class PoolCreationEnvironmentTests(unittest.TestCase):
+class PoolCreationEnvironmentTests(_WindowsPythonPathTests):
     def test_environment_is_cleaned_before_workers_are_spawned(self):
         seen = {}
 

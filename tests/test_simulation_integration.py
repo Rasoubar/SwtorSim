@@ -567,6 +567,10 @@ class SimulationIntegrationTests(unittest.TestCase):
         player.stats["Ranged Damage Max"] = 2000
         player.stats["Bonus Damage (Ranged)"] = 3000
         player.stats["Bonus Damage (Tech)"] = 3000
+        # 1.10 accuracy against the dummy's default 0.10 defense is 0.999... in float, so the
+        # extra Followthrough tick can miss and the hit-count check fails at random.
+        target.stats["Defense Chance"] = 0.0
+        target.stats["Resistance"] = 0.0
 
         cd = player.ability_db["abl.agent.corrosive_dart"]
         ft = player.ability_db["abl.agent.skill.marksmanship.followthrough"]
