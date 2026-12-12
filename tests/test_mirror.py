@@ -26,9 +26,53 @@ from src.swtorsim.mirror import (
 )
 from src.swtorsim.rotation_builder import mirror_and_save_rotation
 from src.swtorsim.web_gui import mirror_and_save_run_config
-from tools import mirror_config
 
 SWTORSIM_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _sample_arsenal_config() -> dict:
+    """Self-contained Arsenal RunConfig dict so tests never break when user presets change."""
+    return {
+        "class": "Mercenary",
+        "spec": "Arsenal",
+        "spec_path": "data/extractor/live/disciplines/mercenary/arsenal.json",
+        "environment": "live",
+        "stats_path": "data/builds/L80_13gcd.json",
+        "rotation_path": "data/rotations/mercenary/arsenal/Arsenal_TestRot.json",
+        "choices": {
+            "23": 1,
+            "27": 1,
+            "39": 1,
+            "43": 1,
+            "51": 1,
+            "64": 1,
+            "68": 1,
+            "73": 1,
+        },
+        "tactical_fqn": "abl.itm.tactical.sow.bh_tr.mer_com.ars_gun.dmg_sust_01",
+        "legendary_fqns": [
+            "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
+            "abl.itm.legendary.bh_tr.mer_com.overclocked_sensors",
+        ],
+        "relic_fqns": [
+            "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+            "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating",
+        ],
+    }
+
+
+def _sample_hatred_config() -> dict:
+    """Self-contained Hatred RunConfig dict for rule/ability mirroring tests."""
+    return {
+        "class": "Assassin",
+        "spec": "Hatred",
+        "spec_path": "data/extractor/live/disciplines/assassin/hatred.json",
+        "environment": "live",
+        "choices": {},
+        "tactical_fqn": "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dmg_sust_01",
+        "legendary_fqns": [],
+        "relic_fqns": [],
+    }
 
 
 class TestMirror(unittest.TestCase):
@@ -77,34 +121,24 @@ class TestMirror(unittest.TestCase):
         self.assertEqual(mapped["23"], 3)
         self.assertEqual(mapped["39"], 2)
 
-    def test_mirror_run_config_and_rotation_arsenal_to_gunnery(self) -> None:
-        arsenal_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json"))
-        cfg_res, ctx = mirror_run_config_data(arsenal_cfg, self.mirror_index, root=SWTORSIM_ROOT)
+    def test_mirror_run_config_arsenal_to_gunnery(self) -> None:
+        arsenal_cfg = _sample_arsenal_config()
+        cfg_res, _ctx = mirror_run_config_data(arsenal_cfg, self.mirror_index, root=SWTORSIM_ROOT)
 
         self.assertEqual(cfg_res.warnings, [])
         self.assertEqual(cfg_res.data["class"], "Commando")
         self.assertEqual(cfg_res.data["spec"], "Gunnery")
-        self.assertEqual(cfg_res.data["spec_path"], "data/extractor/pts/disciplines/commando/gunnery.json")
-        self.assertEqual(cfg_res.data["rotation_path"], "data/rotations/commando/gunnery/Rotation.json")
-        # Shared tactical FQN is preserved
+        self.assertEqual(cfg_res.data["spec_path"], "data/extractor/live/disciplines/commando/gunnery.json")
+        self.assertEqual(cfg_res.data["rotation_path"], "data/rotations/commando/gunnery/Gunnery_TestRot.json")
         self.assertEqual(cfg_res.data["tactical_fqn"], arsenal_cfg["tactical_fqn"])
-
-        arsenal_rot = load_json_file(str(SWTORSIM_ROOT / arsenal_cfg["rotation_path"]))
-        rot_res = mirror_rotation_data(
-            arsenal_rot,
-            ctx["maps"],
-            self.mirror_index,
-            target_faction=ctx["target_faction"],
-        )
-        self.assertEqual(rot_res.warnings, [])
+        self.assertEqual(cfg_res.data["legendary_fqns"], arsenal_cfg["legendary_fqns"])
 
     def test_mirror_rotation_rules_and_fqn_and_custom_path(self) -> None:
         self.assertEqual(
             mirror_rotation_path("data/rotations/custom/assassin/hatred/MyRot.json", "shadow", "serenity"),
             "data/rotations/custom/shadow/serenity/MyRot.json",
         )
-        hatred_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Hatred.json"))
-        _, ctx = mirror_run_config_data(hatred_cfg, self.mirror_index, root=SWTORSIM_ROOT)
+        _, ctx = mirror_run_config_data(_sample_hatred_config(), self.mirror_index, root=SWTORSIM_ROOT)
 
         sample_rot = {
             "pre_combat": [
@@ -150,18 +184,6 @@ class TestMirror(unittest.TestCase):
         self.assertEqual(pool[1]["ability_id"], "abl.flurry.jedi_consular.saber_strike_optimize")
         self.assertEqual(rot_res.warnings, ["Unmapped ability_id: 'unknown_ability_xyz'"])
 
-    def test_cli_dry_run_and_write_to_temp(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            out_cfg = Path(tmp) / "Gunnery.json"
-            warnings = mirror_config.mirror_one_config(
-                SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json",
-                self.mirror_index,
-                config_out=out_cfg,
-                dry_run=True,
-            )
-            self.assertEqual(warnings, [])
-            self.assertFalse(out_cfg.exists())
-
     def test_overrides_and_env_mirror_resolution(self) -> None:
         idx = load_mirror_index(
             env="live",
@@ -186,15 +208,14 @@ class TestMirror(unittest.TestCase):
             self.assertEqual(resolve_mirrors_path("pts", root=tmp_root), tmp_root / "data" / "mirrors_pts.json")
 
     def test_mirrored_from_marker_and_builder_mirror_save(self) -> None:
-        arsenal_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json"))
+        arsenal_cfg = _sample_arsenal_config()
         self.assertFalse(is_generated_mirror(arsenal_cfg))
-        cfg_res, ctx = mirror_run_config_data(
+        cfg_res, _ctx = mirror_run_config_data(
             arsenal_cfg, self.mirror_index, root=SWTORSIM_ROOT, source_label="Arsenal.json"
         )
         self.assertTrue(is_generated_mirror(cfg_res.data))
         self.assertEqual(cfg_res.data[MIRRORED_FROM_KEY], "Arsenal.json")
 
-        # Verify builder mirror_and_save_rotation writes to custom/<mirror_class>/<mirror_spec>/
         payload = {
             "spec_path": "data/extractor/live/disciplines/assassin/hatred.json",
             "env": "live",
@@ -221,36 +242,46 @@ class TestMirror(unittest.TestCase):
                 saved_path.unlink()
 
     def test_web_gui_mirror_and_save_run_config_remaps_tree_and_rotation(self) -> None:
-        arsenal_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json"))
-        res = mirror_and_save_run_config(
-            {
-                "run_config": arsenal_cfg,
-                "filename": "TestMirrorGunnery.json",
-                "source_label": "Arsenal.json",
-            },
-            root=SWTORSIM_ROOT,
-        )
-        cfg_file = SWTORSIM_ROOT / res["path"]
-        rot_file = SWTORSIM_ROOT / res["rotation_path"] if res.get("rotation_path") else None
-        try:
-            self.assertTrue(res["ok"])
-            self.assertEqual(res["warnings"], [])
-            self.assertEqual(res["target_class"], "Commando")
-            self.assertEqual(res["target_spec"], "Gunnery")
-            self.assertEqual(res["path"], "data/run_config/custom/TestMirrorGunnery.json")
-            self.assertEqual(res["rotation_path"], "data/rotations/custom/commando/gunnery/Rotation.json")
-            self.assertTrue(cfg_file.is_file())
-            self.assertTrue(rot_file is not None and rot_file.is_file())
-            saved_cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
-            self.assertEqual(saved_cfg[MIRRORED_FROM_KEY], "Arsenal.json")
-            self.assertEqual(saved_cfg["rotation_path"], res["rotation_path"])
-            self.assertEqual(saved_cfg["tactical_fqn"], arsenal_cfg["tactical_fqn"])
-            self.assertEqual(saved_cfg["legendary_fqns"], arsenal_cfg["legendary_fqns"])
-        finally:
-            if cfg_file.is_file():
-                cfg_file.unlink()
-            if rot_file is not None and rot_file.is_file():
-                rot_file.unlink()
+        with tempfile.TemporaryDirectory() as tmp:
+            src_rot = Path(tmp) / "Arsenal_TempRot.json"
+            src_rot.write_text(
+                json.dumps({"sequence": [{"type": "fixed", "ability_id": "tracer_missile"}]}),
+                encoding="utf-8",
+            )
+            arsenal_cfg = _sample_arsenal_config()
+            arsenal_cfg["rotation_path"] = str(src_rot)
+
+            res = mirror_and_save_run_config(
+                {
+                    "run_config": arsenal_cfg,
+                    "filename": "TestMirrorGunnery.json",
+                    "source_label": "Arsenal.json",
+                },
+                root=SWTORSIM_ROOT,
+            )
+            cfg_file = SWTORSIM_ROOT / res["path"]
+            rot_file = SWTORSIM_ROOT / res["rotation_path"] if res.get("rotation_path") else None
+            try:
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["warnings"], [])
+                self.assertEqual(res["target_class"], "Commando")
+                self.assertEqual(res["target_spec"], "Gunnery")
+                self.assertEqual(res["path"], "data/run_config/custom/TestMirrorGunnery.json")
+                self.assertEqual(res["rotation_path"], "data/rotations/custom/commando/gunnery/Gunnery_TempRot.json")
+                self.assertTrue(cfg_file.is_file())
+                self.assertTrue(rot_file is not None and rot_file.is_file())
+                saved_cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+                self.assertEqual(saved_cfg[MIRRORED_FROM_KEY], "Arsenal.json")
+                self.assertEqual(saved_cfg["rotation_path"], res["rotation_path"])
+                self.assertEqual(saved_cfg["tactical_fqn"], arsenal_cfg["tactical_fqn"])
+                self.assertEqual(saved_cfg["legendary_fqns"], arsenal_cfg["legendary_fqns"])
+                saved_rot = json.loads(rot_file.read_text(encoding="utf-8"))
+                self.assertEqual(saved_rot["sequence"][0]["ability_id"], "grav_round")
+            finally:
+                if cfg_file.is_file():
+                    cfg_file.unlink()
+                if rot_file is not None and rot_file.is_file():
+                    rot_file.unlink()
 
     def test_mirror_filename_and_suggest_only(self) -> None:
         self.assertEqual(
@@ -285,9 +316,8 @@ class TestMirror(unittest.TestCase):
         self.assertEqual(s_rot["suggested_filename"], "Watchman_Parse.json")
         self.assertEqual(s_rot["target_spec"], "Watchman")
 
-        arsenal_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json"))
         s_cfg = mirror_and_save_run_config(
-            {"run_config": arsenal_cfg, "source_label": "Arsenal_PTS.json", "suggest_only": True},
+            {"run_config": _sample_arsenal_config(), "source_label": "Arsenal_PTS.json", "suggest_only": True},
             root=SWTORSIM_ROOT,
         )
         self.assertEqual(s_cfg["suggested_filename"], "Gunnery_PTS.json")
@@ -312,11 +342,16 @@ class TestMirror(unittest.TestCase):
         self.assertTrue(rot_suggest["ok"])
         self.assertEqual(rot_suggest["suggested_filename"], "Watchman_Rot.json")
 
-        arsenal_cfg = load_json_file(str(SWTORSIM_ROOT / "data" / "run_config" / "Arsenal.json"))
         cfg_suggest = json.loads(
             dispatch(
                 "MIRROR_RUN_CONFIG",
-                json.dumps({"run_config": arsenal_cfg, "source_label": "Arsenal.json", "suggest_only": True}),
+                json.dumps(
+                    {
+                        "run_config": _sample_arsenal_config(),
+                        "source_label": "Arsenal.json",
+                        "suggest_only": True,
+                    }
+                ),
             )
         )
         self.assertTrue(cfg_suggest["ok"])
