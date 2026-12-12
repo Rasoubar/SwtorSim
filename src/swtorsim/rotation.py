@@ -115,6 +115,104 @@ def early_end_wake(player, sim) -> float | None:
     return pull_at if pull_at is not None and pull_at > sim.current_time + 1e-6 else None
 
 
+def parse_stop_policy(raw) -> dict | None:
+    """Normalizes a channel step's optional ``stop`` field; ``None`` (the channel runs out) unless it sets something.
+
+    ``after_ticks``: stop once this many of the channel's ticks have landed (the tick lands first).
+    ``after_seconds``: stop this many seconds after the channel started.
+    ``after_gcds``: stop this many GCDs after the channel started; one GCD is the channel's own GCD (Alacrity
+    included), so ``1`` stops it the moment the next GCD ability is ready.
+    ``rules``: step-style rules that must also pass; from the threshold on they are checked every 0.1 s.
+    Every threshold that is set must be reached (the latest wins). Omitted thresholds are 0.
+    """
+    if not isinstance(raw, dict):
+        return None
+
+    def number(key, cast):
+        try:
+            value = cast(raw.get(key)) if raw.get(key) is not None else cast(0)
+        except (TypeError, ValueError):
+            value = cast(0)
+        return max(cast(0), value)
+
+    policy = {
+        "after_ticks": number("after_ticks", int),
+        "after_seconds": number("after_seconds", float),
+        "after_gcds": number("after_gcds", float),
+        "rules": dict(raw.get("rules") or {}),
+    }
+    if not (policy["after_ticks"] or policy["after_seconds"] or policy["after_gcds"] or policy["rules"]):
+        return None
+    return policy
+
+
+def _channel_gcd_length(channel, player) -> float | None:
+    """Length of one GCD for a stop policy: the GCD the channel's own cast started (it ends at ``player.next_gcd``),
+    or for an off-GCD channel the player's GCD now (``Player.calculate_gcd``, Alacrity included)."""
+    started = getattr(channel, "started_at", None)
+    ability = getattr(channel, "ability", None)
+    next_gcd = getattr(player, "next_gcd", None)
+    if (ability is None or getattr(ability, "triggers_gcd", True)) and next_gcd is not None and started is not None:
+        if next_gcd > started + 1e-9:
+            return next_gcd - started
+    if hasattr(player, "calculate_gcd"):
+        return player.calculate_gcd()
+    return None
+
+
+def channel_stop_time(policy, channel, player) -> float | None:
+    """Sim time a stop policy ends ``channel`` (rules aside: they are checked from then on), or ``None`` when that
+    moment is at or after the channel's own end (the channel runs out) or unknown."""
+    if policy is None or channel is None:
+        return None
+    started = getattr(channel, "started_at", None)
+    if started is None:
+        return None
+    times = [started]
+    ticks = policy["after_ticks"]
+    if ticks:
+        total = int(getattr(channel, "total_ticks", 0) or 0)
+        interval = float(getattr(channel, "tick_interval", 0.0) or 0.0)
+        if ticks >= total or interval <= 0.0:
+            return None
+        if getattr(channel, "on_frames", False):
+            from src.swtorsim.events import channel_frame_time
+            times.append(channel_frame_time(channel, ticks * interval))
+        else:
+            times.append(started + ticks * interval)
+    if policy["after_seconds"]:
+        times.append(started + policy["after_seconds"])
+    gcds = policy["after_gcds"]
+    if gcds:
+        length = _channel_gcd_length(channel, player)
+        if length is None:
+            return None
+        at_gcd = started + gcds * length
+        next_gcd = getattr(player, "next_gcd", None)
+        if gcds == 1 and next_gcd is not None and abs(at_gcd - next_gcd) < 1e-9:
+            at_gcd = next_gcd  # exactly the moment the next GCD ability is ready (no float noise)
+        times.append(at_gcd)
+    at = max(times)
+    ends_at = getattr(channel, "ends_at", None)
+    if ends_at is not None and at >= ends_at - 1e-6:
+        return None
+    return at
+
+
+def arm_channel_stop(policy, ability, player, sim) -> None:
+    """After a step cast ``ability``: if it started a channel and the step has a stop policy, schedule the stop."""
+    if policy is None or sim is None or ability is None:
+        return
+    channel = getattr(player, "active_channel", None)
+    if channel is None or getattr(channel, "ability", None) is not ability or getattr(channel, "is_finished", False):
+        return
+    at = channel_stop_time(policy, channel, player)
+    if at is None:
+        return
+    from src.swtorsim.events import ChannelStopEvent
+    sim.schedule_absolute(max(at, sim.current_time), ChannelStopEvent(channel, policy["rules"]))
+
+
 def clip_wake_time(policy, player, sim) -> float | None:
     """Time the policy's timing window opens, or ``None`` (no policy, already open, unknown or unreachable)."""
     if policy is None:
@@ -178,7 +276,9 @@ class Rotation:
             if step_data["type"] == "fixed":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
                 self.sequence.append(
-                    FixedAbilityStep(step_data["ability_id"], lead_time=lead, clip=step_data.get("clip"))
+                    FixedAbilityStep(
+                        step_data["ability_id"], lead_time=lead, clip=step_data.get("clip"), stop=step_data.get("stop")
+                    )
                 )
             elif step_data["type"] == "priority_block":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
@@ -191,6 +291,7 @@ class Rotation:
                         step_data.get("rules", {}),
                         lead_time=lead,
                         clip=step_data.get("clip"),
+                        stop=step_data.get("stop"),
                     )
                 )
             elif step_data["type"] == "loop_anchor": #discriminates rotation from opener if applicable
@@ -205,7 +306,9 @@ class Rotation:
                 continue
             lead = entry.get("lead_time") if "lead_time" in entry else entry.get("pre_cast_offset")
             self.weave.append(
-                OptionalAbilityStep(entry["ability_id"], entry.get("rules", {}), lead_time=lead, clip=entry.get("clip"))
+                OptionalAbilityStep(
+                    entry["ability_id"], entry.get("rules", {}), lead_time=lead, clip=entry.get("clip"), stop=entry.get("stop")
+                )
             )
 
     def _unresolved_weave_entries(self):
@@ -401,10 +504,11 @@ class Rotation:
 class FixedAbilityStep:
     """Mandatory rotation step that blocks until its target ability is successfully cast."""
 
-    def __init__(self, ability_id, lead_time: float | None = None, clip=None):
+    def __init__(self, ability_id, lead_time: float | None = None, clip=None, stop=None):
         self.ability_id = ability_id
         self.lead_time = float(lead_time) if lead_time is not None else None
         self.clip = parse_clip_policy(clip)
+        self.stop = parse_stop_policy(stop)
 
     def evaluate(self, player, target, sim) -> bool:
         """Mandatory step. Resolves (returns True) if the ability casts successfully.
@@ -418,7 +522,10 @@ class FixedAbilityStep:
             return False
         allow_clip = _is_busy(player) and (clip_allowed(self.clip, player, target, sim) or early_end_open(player, sim, ability))
         if ability and ability.can_cast(player, target, sim, **_clip_kw(allow_clip)):
-            return ability.cast(player, target, sim, **_clip_kw(allow_clip))
+            cast_ok = ability.cast(player, target, sim, **_clip_kw(allow_clip))
+            if cast_ok:
+                arm_channel_stop(self.stop, ability, player, sim)
+            return cast_ok
         return False
 
 
@@ -430,6 +537,7 @@ class PriorityBlockStep:
         self.pool = pool
         self.lead_time = float(lead_time) if lead_time is not None else None
         self.clip_policies = [parse_clip_policy(option.get("clip")) for option in pool]
+        self.stop_policies = [parse_stop_policy(option.get("stop")) for option in pool]
 
     def evaluate(self, player, target, sim) -> bool:
         """Mandatory block step. Resolves if any valid priority option casts successfully."""
@@ -438,7 +546,7 @@ class PriorityBlockStep:
 
         # Fast path when no diagnostic tracer is attached
         if tracer is None:
-            for option, clip in zip(self.pool, self.clip_policies):
+            for option, clip, stop in zip(self.pool, self.clip_policies, self.stop_policies):
                 wanna_cast = validate_all(option.get("rules", {}), player, target, sim)
                 if wanna_cast:
                     ability = player.ability_db.get(option["ability_id"])
@@ -447,12 +555,13 @@ class PriorityBlockStep:
                         continue
                     allow_clip = _is_busy(player) and (clip_allowed(clip, player, target, sim) or early_end_open(player, sim, ability))
                     if ability and ability.cast(player, target, sim, **_clip_kw(allow_clip)):
+                        arm_channel_stop(stop, ability, player, sim)
                         return True
             return False
 
         # Diagnostic path when tracer is active
         candidates_trace = []
-        for option, clip in zip(self.pool, self.clip_policies):
+        for option, clip, stop in zip(self.pool, self.clip_policies, self.stop_policies):
             wanna_cast = validate_all(option.get("rules", {}), player, target, sim)
             ability = player.ability_db.get(option["ability_id"])
             allow_clip = _is_busy(player) and (clip_allowed(clip, player, target, sim) or early_end_open(player, sim, ability))
@@ -483,6 +592,7 @@ class PriorityBlockStep:
                 )
                 if can_cast:
                     if ability.cast(player, target, sim, **_clip_kw(allow_clip)):
+                        arm_channel_stop(stop, ability, player, sim)
                         candidates_trace.append({
                             "ability": ability_name,
                             "rules_passed": True,
@@ -534,11 +644,12 @@ class PriorityBlockStep:
 class OptionalAbilityStep:
     """Non-blocking step (typically off-GCD buffs/adrenals) that attempts to cast and advances."""
 
-    def __init__(self, ability_id, rules=None, lead_time: float | None = None, clip=None):
+    def __init__(self, ability_id, rules=None, lead_time: float | None = None, clip=None, stop=None):
         self.ability_id = ability_id
         self.rules = rules if rules is not None else {}
         self.lead_time = float(lead_time) if lead_time is not None else None
         self.clip = parse_clip_policy(clip)
+        self.stop = parse_stop_policy(stop)
 
     def evaluate(self, player, target, sim) -> bool:
         """Non-blocking step. Tries to cast if rules allow.
@@ -583,7 +694,8 @@ class OptionalAbilityStep:
             if ability and ability.can_cast(player, target, sim, **_clip_kw(allow_clip)):
                 if tracer is not None:
                     self._trace(tracer, sim, ability, True, True, "Cast initiated", self.ability_id)
-                ability.cast(player, target, sim, **_clip_kw(allow_clip))
+                if ability.cast(player, target, sim, **_clip_kw(allow_clip)):
+                    arm_channel_stop(self.stop, ability, player, sim)
                 return True
             if tracer is not None and not should_wait:
                 if ability and hasattr(ability, "check_cast_eligibility"):

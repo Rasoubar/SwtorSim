@@ -39,6 +39,7 @@ from src.swtorsim.config_load import (
     load_complete_loadout,
     load_json_file,
     load_rotation_from_json,
+    load_target_state_effects,
     load_training_dummy_armor_debuffs,
 )
 from src.swtorsim.miss_log import log_misses
@@ -56,6 +57,7 @@ from src.swtorsim.run_config import (
     RELICS_PATH,
     ROTATIONS_DIR,
     TACTICAL_PREFIX,
+    TARGET_STATES,
     TRAINING_DUMMY_ARMOR_DEBUFF_LABEL,
     RunConfig,
     apply_weapon_ranges,
@@ -331,6 +333,7 @@ def get_simulator_catalog(env: str = "live") -> dict[str, Any]:
         "relics": relics_list,
         "hp_presets": COMMON_HP_PRESETS,
         "stat_keys": list(DEFAULT_STAT_KEYS),
+        "target_states": [{"id": s["id"], "label": s["label"], "tag": s["tag"]} for s in TARGET_STATES],
     }
 
 
@@ -650,6 +653,8 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     off_hand_min, off_hand_max = parse_hand_range(payload.get("off_hand"), "off_hand")
 
     training_dummy_armor_debuff = bool(payload.get("training_dummy_armor_debuff", True))
+    raw_target_states = payload.get("target_states") or []
+    target_states = [str(s) for s in raw_target_states] if isinstance(raw_target_states, list) else []
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_projectile_flight_time = bool(payload.get("enable_projectile_flight_time", False))
     enable_frame_timing = bool(payload.get("enable_frame_timing", True))
@@ -694,6 +699,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         duration=duration,
         dummy_hp=dummy_hp,
         training_dummy_armor_debuff=training_dummy_armor_debuff,
+        target_states=target_states,
         enable_stem_matching=enable_stem_matching,
         enable_projectile_flight_time=enable_projectile_flight_time,
         enable_frame_timing=enable_frame_timing,
@@ -762,6 +768,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     debuff_module: dict[str, Any] = {}
     if config.training_dummy_armor_debuff:
         debuff_module.update(load_training_dummy_armor_debuffs())
+    debuff_module.update(load_target_state_effects(config.target_states))
 
     return config, {
         "rotation_config": rotation_config,
@@ -1502,6 +1509,7 @@ def _run_batch_monte_carlo_detailed(
         stats_tuple,
         settings_tuple,
         config.training_dummy_armor_debuff,
+        tuple(getattr(config, "target_states", None) or ()),
     )
 
     t0 = time.perf_counter()

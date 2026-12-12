@@ -85,6 +85,13 @@ class CastTimelineRecorder:
         else:
             row["end_time"] = round(planned_end, 3)
         channel = info.get("channel")
+        stopped_at = getattr(channel, "stopped_at", None) if channel is not None else None
+        if stopped_at is not None:
+            # Ended by its step's stop policy: the row ends at the stop, not at the next cast.
+            row["end_time"] = round(stopped_at, 3)
+            row["clipped"] = True
+            row["ticks"] = int(getattr(channel, "current_tick", 0) or 0)
+            return
         if channel is not None:
             done = int(getattr(channel, "current_tick", 0) or 0)
             row["ticks"] = min(done, row["ticks_total"]) if row.get("clipped") else max(done, row["ticks_total"])

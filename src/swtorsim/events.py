@@ -1087,6 +1087,46 @@ class ChannelEndEvent(Event):
         from src.swtorsim.abilities import finish_channel
         finish_channel(channel, sim, successful=True, schedule_next=True)
 
+class ChannelStopEvent(Event):
+    """A channel step's ``stop`` policy ends its own channel (rotation.py :: parse_stop_policy, arm_channel_stop).
+
+    Exact and free [choice: the user's call; stopping a channel in game is a key press with no cost]: at the stop time
+    a tick due now lands first (as at a normal end), then the channel ends unsuccessfully through ``finish_channel``
+    and the next decision runs. With ``rules`` the stop waits until they pass, checked every 0.1 s until the channel's
+    own end. A channel already ended (clipped, cancelled, interrupted) makes this a no-op.
+    """
+
+    def __init__(self, channel, rules=None):
+        super().__init__(f"Channel Stop: {getattr(channel, 'name', 'Channel')}")
+        self.channel = channel
+        self.rules = dict(rules or {})
+
+    def resolve(self, sim):
+        channel = self.channel
+        caster = getattr(channel, "caster", None)
+        if getattr(channel, "is_finished", False) or getattr(caster, "active_channel", None) is not channel:
+            return
+        if self.rules:
+            from src.swtorsim.requirements import validate_all
+            target = getattr(caster, "current_target", None) or getattr(channel, "target", None)
+            if not validate_all(self.rules, caster, target, sim):
+                next_at = sim.current_time + SERVER_FRAME
+                ends_at = getattr(channel, "ends_at", None)
+                if ends_at is None or next_at < ends_at - 1e-6:
+                    sim.schedule_absolute(next_at, self)
+                return
+        for tick_event in list(getattr(channel, "tick_events", ())):
+            if tick_event.due_at is not None and tick_event.due_at <= sim.current_time + CHANNEL_END_MARGIN:
+                tick_event.run_early(sim)
+                if getattr(channel, "is_finished", False):
+                    return  # cancelled during that tick; the tick resumed the rotation
+        channel.stopped_at = sim.current_time
+        if getattr(sim, "verbose", True):
+            sim_log(sim, f"{channel.name} channel stopped after {getattr(channel, 'current_tick', 0)} ticks.")
+        from src.swtorsim.abilities import finish_channel
+        finish_channel(channel, sim, successful=False, schedule_next=True)
+
+
 class CastFinishEvent(Event):
     """Fired when an ability with a cast time finishes casting."""
 

@@ -577,10 +577,11 @@ def _mirror_step_list(
             )
         if "rules" in cloned and isinstance(cloned["rules"], dict):
             cloned["rules"] = _mirror_rules(cloned["rules"], maps, mirror_index, target_faction, warnings)
-        if isinstance(cloned.get("clip"), dict) and isinstance(cloned["clip"].get("rules"), dict):
-            cloned["clip"]["rules"] = _mirror_rules(
-                cloned["clip"]["rules"], maps, mirror_index, target_faction, warnings
-            )
+        for policy_key in ("clip", "stop"):
+            if isinstance(cloned.get(policy_key), dict) and isinstance(cloned[policy_key].get("rules"), dict):
+                cloned[policy_key]["rules"] = _mirror_rules(
+                    cloned[policy_key]["rules"], maps, mirror_index, target_faction, warnings
+                )
         if isinstance(cloned.get("pool"), list):
             new_pool = []
             for opt in cloned["pool"]:
@@ -596,10 +597,11 @@ def _mirror_step_list(
                     opt_copy["rules"] = _mirror_rules(
                         opt_copy["rules"], maps, mirror_index, target_faction, warnings
                     )
-                if isinstance(opt_copy.get("clip"), dict) and isinstance(opt_copy["clip"].get("rules"), dict):
-                    opt_copy["clip"]["rules"] = _mirror_rules(
-                        opt_copy["clip"]["rules"], maps, mirror_index, target_faction, warnings
-                    )
+                for policy_key in ("clip", "stop"):
+                    if isinstance(opt_copy.get(policy_key), dict) and isinstance(opt_copy[policy_key].get("rules"), dict):
+                        opt_copy[policy_key]["rules"] = _mirror_rules(
+                            opt_copy[policy_key]["rules"], maps, mirror_index, target_faction, warnings
+                        )
                 new_pool.append(opt_copy)
             cloned["pool"] = new_pool
         out.append(cloned)

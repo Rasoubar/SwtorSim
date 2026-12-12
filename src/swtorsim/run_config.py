@@ -26,6 +26,22 @@ GEAR_PATH = "data/extractor/live/gear_abilities_talents.json"
 RELICS_PATH = "data/extractor/live/relics.json"
 TRAINING_DUMMY_ARMOR_DEBUFF_LABEL = "Training Dummy Armor Debuff"
 
+# Run config `target_states`: states other raid members keep on the target, put on the dummy for the whole fight as
+# tag-only placeholders (config_load.py :: load_target_state_effects). Stun is left out: the dummy is immune to it.
+TARGET_STATES: tuple[dict[str, str], ...] = (
+    {"id": "damage_over_time", "label": "Damage over time", "tag": "tag.abl.debuff.damage_over_time"},
+    {"id": "bleed", "label": "Bleeding", "tag": "tag.abl.debuff.bleed"},
+    {"id": "burn", "label": "Burning", "tag": "tag.abl.debuff.burn"},
+    {"id": "accuracy_reduced", "label": "Accuracy reduced", "tag": "tag.abl.debuff.accuracy_reduced"},
+)
+TARGET_STATE_IDS = tuple(s["id"] for s in TARGET_STATES)
+TARGET_STATE_FQN_PREFIX = "run_config.target_state."
+
+
+def is_target_state_effect(effect) -> bool:
+    """True for a run config target-state placeholder (config_load.py :: load_target_state_effects)."""
+    return str(getattr(effect, "fqn", "") or "").startswith(TARGET_STATE_FQN_PREFIX)
+
 
 def resolve_env_extractor_path(path_str: str, env: str | None = None) -> str:
     """Normalizes an extractor path to the specified or active environment ('live' or 'pts')."""
@@ -146,6 +162,8 @@ class RunConfig:
     duration: int = 1000
     dummy_hp: int = 10_000_000
     training_dummy_armor_debuff: bool = True
+    # TARGET_STATES ids kept on the dummy all fight, as if other raid members applied them (off by default).
+    target_states: list[str] = field(default_factory=list)
     enable_stem_matching: bool = False
     enable_projectile_flight_time: bool = False
     # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
@@ -321,6 +339,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         training_dummy_armor_debuff=_optional_config_bool(
             raw, "training_dummy_armor_debuff", True
         ),
+        target_states=_optional_config_str_list(raw, "target_states"),
         enable_stem_matching=_optional_config_bool(
             raw, "enable_stem_matching", False
         ),
@@ -409,6 +428,15 @@ def validate_run_config(
         value = getattr(config, label)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 100.0:
             errors.append(f"{label} must be a number from 0 to 100.")
+    target_states = config.target_states
+    if not isinstance(target_states, list) or not all(isinstance(s, str) for s in target_states):
+        errors.append("target_states must be a list of names.")
+    else:
+        unknown = [s for s in target_states if s not in TARGET_STATE_IDS]
+        if unknown:
+            errors.append(
+                "Unknown target_states: " + ", ".join(unknown) + " (known: " + ", ".join(TARGET_STATE_IDS) + ")."
+            )
     if not isinstance(config.training_dummy_armor_debuff, bool):
         errors.append("training_dummy_armor_debuff must be true or false.")
     elif config.training_dummy_armor_debuff and not _is_file(actual_debuff):

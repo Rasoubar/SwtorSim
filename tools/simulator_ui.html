@@ -1502,6 +1502,10 @@
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
         </label>
+        <div class="form-label" style="margin-top:4px;">
+          <span>Kept on Target by the Raid <span class="sig-help" title="States other raid members keep on the boss, put on the dummy for the whole fight. Each only marks the target (no damage, no stat change), so abilities that need it can be used, e.g. Rail Shot / High Impact Bolt need a DoT on the target. Your own DoTs and bleeds are unaffected.">?</span></span>
+        </div>
+        <div id="targetStatesList"></div>
 
         <div class="form-row" style="margin-top:4px;">
           <div class="form-label">
@@ -1892,6 +1896,42 @@
     await loadCatalog(true);
   }
 
+  // Run config target_states: one checkbox per state the catalog lists; a catalog reload keeps the ticks.
+  function readTargetStates() {
+    return [...document.querySelectorAll("#targetStatesList input[data-ts]:checked")].map(cb => cb.dataset.ts);
+  }
+
+  function setTargetStates(ids) {
+    const wanted = new Set(Array.isArray(ids) ? ids : []);
+    document.querySelectorAll("#targetStatesList input[data-ts]").forEach(cb => { cb.checked = wanted.has(cb.dataset.ts); });
+  }
+
+  function renderTargetStates() {
+    const box = document.getElementById("targetStatesList");
+    const ticked = readTargetStates();
+    box.innerHTML = "";
+    ((CATALOG && CATALOG.target_states) || []).forEach(s => {
+      const row = document.createElement("label");
+      row.className = "checkbox-row";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.dataset.ts = s.id;
+      const text = document.createElement("span");
+      text.textContent = s.label;
+      row.append(cb, text);
+      if (s.tag) {
+        row.title = s.tag;
+        const help = document.createElement("span");
+        help.className = "sig-help";
+        help.title = s.tag;
+        help.textContent = "?";
+        row.appendChild(help);
+      }
+      box.appendChild(row);
+    });
+    setTargetStates(ticked);
+  }
+
   // Load workspace catalog
   async function loadCatalog(preserveSelections = false) {
     try {
@@ -1900,6 +1940,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load catalog");
       CATALOG = data;
+      renderTargetStates();
 
       function populateSelectWithOptions(selectElem, items, defaultPlaceholder) {
         const prevVal = selectElem.value;
@@ -2516,6 +2557,7 @@
       document.getElementById("toggleFlightTime").checked = Boolean(rc.enable_projectile_flight_time);
       document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
+      setTargetStates(rc.target_states || []);
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;
       document.getElementById("incomingAttackInput").value = rc.incoming_attack_interval !== undefined ? Number(rc.incoming_attack_interval) : 0;
@@ -2566,6 +2608,7 @@
       level: parseInt(document.getElementById("levelInput").value, 10) || (currentEnvironment === "pts" ? 85 : 80),
       seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
       training_dummy_armor_debuff: document.getElementById("toggleArmorDebuff").checked,
+      target_states: readTargetStates(),
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_projectile_flight_time: document.getElementById("toggleFlightTime").checked,
       enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
@@ -3111,6 +3154,8 @@
         dummy_hp: payload.dummy_hp,
         duration: payload.duration,
         armor_debuff: payload.training_dummy_armor_debuff,
+        target_states: ((CATALOG && CATALOG.target_states) || [])
+          .filter(s => (payload.target_states || []).includes(s.id)).map(s => s.label),
         in_operation: payload.in_flashpoint_operation,
         flight_time: payload.enable_projectile_flight_time,
         combat_distance: payload.combat_distance,
@@ -3747,6 +3792,7 @@
       dummy_hp: p.dummy_hp,
       seed: p.seed,
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
+      target_states: p.target_states,
       enable_stem_matching: p.enable_stem_matching,
       enable_projectile_flight_time: p.enable_projectile_flight_time,
       enable_frame_timing: p.enable_frame_timing,

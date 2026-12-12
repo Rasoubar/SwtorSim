@@ -785,6 +785,30 @@ def normalize_clip(raw: Any) -> dict[str, Any] | None:
     return out
 
 
+def normalize_stop(raw: Any) -> dict[str, Any] | None:
+    """Canonical ``stop`` policy of a channel step (``None`` when absent or empty): only the keys that were set are kept.
+
+    Same fields as ``rotation.py :: parse_stop_policy`` (``after_ticks``, ``after_seconds``, ``after_gcds``, ``rules``).
+    """
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, Any] = {}
+    if raw.get("after_ticks"):
+        out["after_ticks"] = max(0, int(raw["after_ticks"]))
+    for key in ("after_seconds", "after_gcds"):
+        if raw.get(key):
+            out[key] = max(0.0, float(raw[key]))
+    if raw.get("rules"):
+        out["rules"] = dict(raw["rules"])
+    return out or None
+
+
+def _put_stop(dest: dict[str, Any], src: dict[str, Any]) -> None:
+    """Copies the canonical ``stop`` policy of ``src`` onto ``dest`` when it has one."""
+    if (stop := normalize_stop(src.get("stop"))) is not None:
+        dest["stop"] = stop
+
+
 def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list[str]]:
     """
     Normalizes loaded rotation steps and repairs common hand-authored JSON issues
@@ -816,6 +840,7 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
                 norm_fixed["lead_time"] = float(lead_val)
             if (clip := normalize_clip(step.get("clip"))) is not None:
                 norm_fixed["clip"] = clip
+            _put_stop(norm_fixed, step)
             normalized.append(norm_fixed)
         elif step_type == "optional":
             rules = dict(step.get("rules") or {})
@@ -836,6 +861,7 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
                 norm_step["lead_time"] = float(lead_val)
             if (clip := normalize_clip(step.get("clip"))) is not None:
                 norm_step["clip"] = clip
+            _put_stop(norm_step, step)
             normalized.append(norm_step)
         elif step_type == "priority_block":
             block_name = str(step.get("name") or f"Priority Block {idx + 1}")
@@ -861,6 +887,7 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
                     entry["lead_time"] = float(lead_val)
                 if (clip := normalize_clip(item.get("clip"))) is not None:
                     entry["clip"] = clip
+                _put_stop(entry, item)
                 clean_pool.append(entry)
             norm_block: dict[str, Any] = {
                 "type": "priority_block",
@@ -925,6 +952,7 @@ def normalize_weave_steps(raw: Any) -> list[dict[str, Any]]:
             out["lead_time"] = float(lead_val)
         if (clip := normalize_clip(entry.get("clip"))) is not None:
             out["clip"] = clip
+        _put_stop(out, entry)
         clean.append(out)
     return clean
 
@@ -1194,6 +1222,17 @@ def _preview_combat_distance(
     return float(RunConfig.__dataclass_fields__["combat_distance"].default), "default"
 
 
+def _preview_target_states(run_config: dict[str, Any] | None, requested: Any = None) -> list[str]:
+    """Run config ``target_states`` for the preview: the payload's list when given, else the matched run config's
+    (like the build), else none. Unknown ids are dropped."""
+    from src.swtorsim.run_config import TARGET_STATE_IDS
+
+    raw = requested if isinstance(requested, list) else (run_config or {}).get("target_states")
+    if not isinstance(raw, list):
+        return []
+    return [s for s in raw if isinstance(s, str) and s in TARGET_STATE_IDS]
+
+
 def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     """Runs a quick single-iteration simulation preview for the current rotation and loadout."""
     env = payload.get("env") or payload.get("environment") or "live"
@@ -1204,6 +1243,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     from src.swtorsim.config_load import (
         load_character_stats_from_json,
         load_complete_loadout,
+        load_target_state_effects,
         load_training_dummy_armor_debuffs,
     )
     from src.swtorsim.events import PlayerReady, ResourceTick
@@ -1273,6 +1313,8 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         debuff_mod.update(load_training_dummy_armor_debuffs())
     except Exception:
         pass
+    target_states = _preview_target_states(match[1] if match is not None else None, payload.get("target_states"))
+    debuff_mod.update(load_target_state_effects(target_states))
 
     precast_opt = payload.get("precast")
     pre_combat_opt = payload.get("pre_combat")
@@ -1334,6 +1376,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "build_source": build_source,
         "combat_distance": combat_distance,
         "combat_distance_source": distance_source,
+        "target_states": target_states,
         "pull_gate_wait": (
             round(runner.pull_time - runner.pull_gate_start, 2)
             if runner is not None and runner.pull_time is not None and runner.pull_gate_start is not None

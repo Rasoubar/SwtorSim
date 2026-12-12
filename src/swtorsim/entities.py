@@ -15,6 +15,7 @@ from src.swtorsim.combat_curves import (
 )
 from src.swtorsim.combat_math import calc_dr
 from src.swtorsim.settings import get_default_combat_distance, get_default_discipline
+from src.swtorsim.run_config import is_target_state_effect
 from src.swtorsim.modifiers import LIMIT_MAX
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
 
@@ -218,6 +219,10 @@ class Entity:
             rel_tags = {rel_tags_raw} if isinstance(rel_tags_raw, str) else set(rel_tags_raw)
             for existing_k, existing_eff in list(self.effects.items()):
                 if getattr(existing_eff, "is_expired", False):
+                    continue
+                # A run config target-state placeholder stands for another player's effect: never replaced, so
+                # the incoming effect cannot take over its permanence.
+                if is_target_state_effect(existing_eff):
                     continue
                 is_dummy_debuff = (
                     getattr(existing_eff, "is_passive", False)

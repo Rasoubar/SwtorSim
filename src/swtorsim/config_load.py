@@ -44,6 +44,7 @@ def load_from_run_config(config: RunConfig) -> SimulationInputs:
     if config.training_dummy_armor_debuff:
         debuff_path = get_training_dummy_armor_debuff_path(env)
         debuff_module.update(load_training_dummy_armor_debuffs(debuff_path=debuff_path))
+    debuff_module.update(load_target_state_effects(config.target_states))
     stats_config = load_character_stats_from_json(
         config.class_name, config.stats_path, config.level
     )
@@ -144,6 +145,45 @@ def load_training_dummy_armor_debuffs(debuff_path: str | None = None) -> Dict[st
             is_passive=True,
         )
     return debuffs
+
+
+class RaidAllySource:
+    """Stand-in applier of the target-state placeholders: another raid member, never the player, so a
+    `from_actor: caster` condition (the player's own DoT, bleed, ...) does not see them."""
+
+    name = "Raid Ally"
+
+
+def load_target_state_effects(state_ids) -> Dict[str, ParsedEffect]:
+    """Permanent tag-only dummy effects for the run config's `target_states` (TARGET_STATES ids).
+
+    Each carries only its state tag: no stat changes, no ticks, no damage. It stands in for the same state kept up
+    by other raid members, so conditions on any applier (e.g. Rail Shot's `has_effect` on
+    `tag.abl.debuff.damage_over_time` with `from_actor: actor_1`) pass all fight."""
+    from src.swtorsim.run_config import TARGET_STATE_FQN_PREFIX, TARGET_STATES
+
+    by_id = {s["id"]: s for s in TARGET_STATES}
+    source = RaidAllySource()
+    effects: Dict[str, ParsedEffect] = {}
+    for state_id in state_ids or ():
+        state = by_id.get(state_id)
+        if state is None:
+            raise ValueError(f"Unknown target state '{state_id}' (known: {', '.join(by_id)}).")
+        name = f"{state['label']} (raid)"
+        effects[name] = ParsedEffect(
+            fqn=TARGET_STATE_FQN_PREFIX + state_id,
+            name=name,
+            number=0,
+            tags=frozenset((state["tag"],)),
+            expires_at=None,
+            duration=0.0,
+            tick_interval=None,
+            modifiers=[],
+            branches=[],
+            is_passive=True,
+            caster_ref=source,
+        )
+    return effects
 
 
 def selected_fqns_from_config(config: RunConfig) -> List[str]:

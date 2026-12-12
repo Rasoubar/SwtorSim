@@ -1515,6 +1515,7 @@
       <div style="display:inline-flex;align-items:stretch;height:40px;flex-shrink:0;margin-left:auto;">
         <button class="mode-tab-btn" id="btnTimingOptions" onclick="toggleTimingOptions()" title="Show the per-step Lead inputs (seconds before the GCD ends that an off-GCD ability fires). The rotation-wide default stays in the toolbar below.">Show Leads</button>
         <button class="mode-tab-btn" id="btnClipOptions" onclick="toggleClipOptions()" title="Show the 'Clip previous' controls on every step (a step may interrupt the cast or channel still running from an earlier step)">Clipping options</button>
+        <button class="mode-tab-btn" id="btnStopOptions" onclick="toggleStopOptions()" title="Show the 'Stop after' controls on channel steps (a channel step may end its own channel after a number of ticks, seconds or GCDs)">Channel stops</button>
       </div>
     </div>
 
@@ -1660,6 +1661,7 @@ let rotationSteps = [];
 let preCombatSteps = []; // [{ability, target?, wait_for_cooldown?} | {swap_tactical} | {wait} | {wait_until, max_wait?}]
 let timingEditMode = false; // "Show Leads" button: show the per-step Lead inputs (else only a badge on steps with their own lead)
 let clipEditMode = false; // "Clipping options" button: show the per-step "Clip previous" controls (else only a badge on steps that use it)
+let stopEditMode = false; // "Channel stops" button: show the "Stop after" controls on channel steps (else only a badge on steps that use it)
 let weaveSteps = []; // loop-only "always weave": [{ability_id, rules, lead_time?}] tried before every loop step
 let dryRunWeaveJson = "[]"; // JSON of weaveSteps at the time of the last dry-run (stale detection)
 let dryRunDefaultLead = null; // defaultLeadTime at the time of the last dry-run (stale detection)
@@ -2731,6 +2733,78 @@ function clipControlsHtml(holder, scope, idx, rIdx) {
     + input({ label: "after time", key: "channel_min_seconds" }, "If the previous ability is a channel: clip it only once this many seconds have passed since it started (at or beyond channel end = never; empty = 0)", clip.channel_min_seconds, "any", 52, "s");
 }
 
+// Channel stop: a channel step's optional `stop` policy ends its own channel after N ticks / seconds / GCDs
+// ({after_ticks, after_seconds, after_gcds, rules}; see rotation.py parse_stop_policy). The editor sets one threshold;
+// `rules` and combined thresholds stay in the JSON.
+const STOP_UNITS = [["after_ticks", "ticks"], ["after_seconds", "s"], ["after_gcds", "GCDs"]];
+const stopUnitChoice = new Map(); // unit picked on a step that has no amount yet (not saved)
+
+function stopUnitOf(stop, key) {
+  const set = stop && STOP_UNITS.find(([k]) => stop[k]);
+  return set ? set[0] : (stopUnitChoice.get(key) || "after_gcds"); // default unit: GCDs
+}
+
+function updateStop(scope, idx, rIdx, field, value) {
+  const holder = clipHolder(scope, idx, rIdx);
+  if (!holder) return;
+  const key = `${scope}:${idx}:${rIdx}`;
+  let unit = stopUnitOf(holder.stop, key);
+  let amount = holder.stop ? holder.stop[unit] : undefined;
+  if (field === "unit") {
+    unit = value;
+    stopUnitChoice.set(key, value);
+  } else {
+    amount = parseFloat(value);
+  }
+  const stop = holder.stop ? JSON.parse(JSON.stringify(holder.stop)) : {};
+  STOP_UNITS.forEach(([k]) => delete stop[k]);
+  if (isFinite(amount) && amount > 0) {
+    const val = unit === "after_ticks" ? Math.floor(amount) : amount;
+    if (val > 0) stop[unit] = val;
+  }
+  if (Object.keys(stop).length) holder.stop = stop; else delete holder.stop;
+  renderTimeline();
+  renderRightPanel();
+}
+
+function toggleStopOptions() {
+  stopEditMode = !stopEditMode;
+  const btn = document.getElementById("btnStopOptions");
+  if (btn) btn.classList.toggle("active", stopEditMode);
+  renderTimeline();
+  renderRightPanel();
+}
+
+// "Stop after" control. Button off: only a badge on steps that have a stop (clicking it opens the controls).
+// Button on: the controls on channel steps (and on any step that already has a stop).
+function stopControlsHtml(holder, scope, idx, rIdx) {
+  if (!holder) return "";
+  const stop = holder.stop;
+  const key = `${scope}:${idx}:${rIdx}`;
+  const unit = stopUnitOf(stop, key);
+  const amount = stop && stop[unit] ? stop[unit] : "";
+  const extras = stop
+    ? STOP_UNITS.filter(([k]) => k !== unit && stop[k]).length + (stop.rules && Object.keys(stop.rules).length ? 1 : 0)
+    : 0;
+  if (!stopEditMode) {
+    if (!stop) return "";
+    const plural = (STOP_UNITS.find(([k]) => k === unit) || STOP_UNITS[0])[1];
+    const unitLabel = Number(amount) === 1 && plural !== "s" ? plural.replace(/s$/, "") : plural; // 1 GCD, 1 tick
+    const parts = [];
+    if (amount !== "") parts.push(`after ${amount} ${unitLabel}`);
+    if (extras) parts.push(`+${extras} in JSON`);
+    return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleStopOptions()" title="Stop: this step ends its own channel early. Click to edit.">stop${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
+  }
+  const meta = resolveAbilityDisplay(holder.ability_id);
+  if (!stop && !(meta && meta.activation_type === "channel")) return "";
+  const args = `'${scope}', ${idx}, ${rIdx === null || rIdx === undefined ? "null" : rIdx}`;
+  const opts = STOP_UNITS.map(([k, label]) => `<option value="${k}" ${k === unit ? "selected" : ""}>${label}</option>`).join("");
+  return `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);white-space:nowrap;" onclick="event.stopPropagation()" title="Channel: stop it after this many ticks, seconds or GCDs from its start (1 GCD = the moment the next GCD ability is ready). The stop is exact and free; ticks already dealt stay, the rest are dropped. Empty = the channel runs to its end. Rules and combined thresholds: edit in Raw JSON.">Stop after
+      <input type="number" min="0" step="${unit === "after_ticks" ? 1 : "any"}" style="width:46px;padding:1px 4px;font-size:11px;" value="${amount}" placeholder="-" onchange="updateStop(${args}, 'amount', this.value)">
+      <select style="font-size:11px;padding:1px 2px;" onchange="updateStop(${args}, 'unit', this.value)">${opts}</select>
+      ${extras ? `<span class="badge badge-sub30" title="More stop conditions are set in the Raw JSON">+${extras} in JSON</span>` : ""}</label>`;
+}
+
 function rotationFileData() {
   if (!preCombatSteps.length && !hasPullGate() && !weaveSteps.length && defaultLeadTime === null) return rotationSteps;
   const data = {};
@@ -3073,6 +3147,7 @@ function renderWeave() {
         ${renderScopedRulesHtml(entry.rules || {}, "weave", idx)}
         ${leadControlHtml(entry.lead_time, leadInputAttrs(entry.lead_time, effectiveDefaultLead()), `updateWeaveStep(${idx}, 'lead_time', this.value)`, "How long before the GCD ends an off-GCD ability may fire (empty = rotation default lead)", "", "width:54px;")}
         ${clipControlsHtml(entry, "weave", idx, null)}
+        ${stopControlsHtml(entry, "weave", idx, null)}
         ${onGcd ? '<span class="badge badge-sub30" title="This ability uses the GCD: it will take a whole GCD in front of the next loop step whenever it is ready">uses GCD</span>' : ""}
         <span class="pc-spacer"></span>
         <button class="btn-sm" title="Higher priority" onclick="moveWeaveStep(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>&uarr;</button>
@@ -3132,6 +3207,7 @@ function changeStepType(idx, newType) {
     const poolRow = { ability_id: ablId, rules: rules };
     if (step.lead_time !== undefined) poolRow.lead_time = step.lead_time;
     if (step.clip) poolRow.clip = JSON.parse(JSON.stringify(step.clip));
+    if (step.stop) poolRow.stop = JSON.parse(JSON.stringify(step.stop));
     rotationSteps[idx] = {
       type: "priority_block",
       name: `Priority Window ${idx + 1}`,
@@ -3154,6 +3230,8 @@ function changeStepType(idx, newType) {
     if (step.lead_time !== undefined) newStep.lead_time = step.lead_time;
     const keptClip = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].clip) : step.clip;
     if (keptClip) newStep.clip = JSON.parse(JSON.stringify(keptClip));
+    const keptStop = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].stop) : step.stop;
+    if (keptStop) newStep.stop = JSON.parse(JSON.stringify(keptStop));
     rotationSteps[idx] = newStep;
     if (activeBlockIndex === idx) activeBlockIndex = null;
     showToast(`Converted Step #${idx + 1} to Fixed Cast.`);
@@ -3179,6 +3257,8 @@ function changeStepType(idx, newType) {
     if (leadTime !== undefined) newStep.lead_time = leadTime;
     const keptClip = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].clip) : step.clip;
     if (keptClip) newStep.clip = JSON.parse(JSON.stringify(keptClip));
+    const keptStop = step.type === "priority_block" ? (step.pool && step.pool[0] && step.pool[0].stop) : step.stop;
+    if (keptStop) newStep.stop = JSON.parse(JSON.stringify(keptStop));
     rotationSteps[idx] = newStep;
     if (activeBlockIndex === idx) activeBlockIndex = null;
     showToast(`Converted Step #${idx + 1} to Optional Step.`);
@@ -4117,6 +4197,7 @@ function renderTimeline() {
             ${selectHtml}
             ${offGcdControlsHtml}
             ${clipControlsHtml(step, "step", idx, null)}
+            ${stopControlsHtml(step, "step", idx, null)}
           </div>
           <div class="step-actions">
             <button class="btn-sm" onclick="moveStep(${idx}, -1)" title="Move Up">&uarr;</button>
@@ -4178,6 +4259,7 @@ function renderTimeline() {
             ${selectHtml}
             ${offGcdControlsHtml}
             ${clipControlsHtml(step, "step", idx, null)}
+            ${stopControlsHtml(step, "step", idx, null)}
           </div>
           <div class="step-actions">
             <button class="btn-sm" onclick="saveStepToTemplates(${idx})" title="Save to Clipboard">Save Template</button>
@@ -4257,6 +4339,7 @@ function renderTimeline() {
                   ${sub30Pill}
                   ${rowOffGcdBadge}
                   ${clipControlsHtml(row, "pool", idx, rIdx)}
+                  ${stopControlsHtml(row, "pool", idx, rIdx)}
                 </div>
                 ${renderRulesHtml(row.rules || {}, idx, rIdx)}
               </div>
@@ -5013,6 +5096,7 @@ function vizMapApplyCommand(msg) {
         const first = { ability_id: step.ability_id, rules: step.rules ? JSON.parse(JSON.stringify(step.rules)) : {} };
         if (step.lead_time !== undefined) first.lead_time = step.lead_time;
         if (step.clip) first.clip = JSON.parse(JSON.stringify(step.clip));
+        if (step.stop) first.stop = JSON.parse(JSON.stringify(step.stop));
         rotationSteps[msg.step] = { type: "priority_block", name: `Priority Window ${msg.step + 1}`, pool: [first, row] };
       } else {
         return false;
@@ -5046,6 +5130,7 @@ function vizMapApplyCommand(msg) {
         : { type: "fixed", ability_id: row.ability_id };
       if (row.lead_time !== undefined) step.lead_time = row.lead_time;
       if (row.clip) step.clip = JSON.parse(JSON.stringify(row.clip));
+      if (row.stop) step.stop = JSON.parse(JSON.stringify(row.stop));
       rotationSteps.splice(msg.at, 0, step);
       vizMapShiftActiveBlock(msg.at, 1);
       const srcIdx = msg.fromStep + (msg.at <= msg.fromStep ? 1 : 0);
