@@ -160,6 +160,8 @@ class RunConfig:
     level: int = 85
     seed: int = 42
     environment: str = "live"
+    # Applied on top of the build file. The diminishing-returns sweep starts from this result.
+    stats_override: dict[str, float] = field(default_factory=dict)
 
 
 def normalize_pre_combat(
@@ -341,6 +343,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         level=_optional_config_int(raw, "level", 85),
         seed=_optional_config_int(raw, "seed", 42),
         environment=active_env,
+        stats_override=_optional_stats_override(raw),
     )
     set_data_environment(config.environment)
     set_stem_matching(config.enable_stem_matching)
@@ -663,6 +666,21 @@ def _validate_relics(fqns: Any, relic_catalog: list) -> list[str]:
         if fqn not in known:
             errors.append(f"relic_fqns entry '{fqn}' is not a known relic.")
     return errors
+
+
+def _optional_stats_override(raw: dict) -> dict[str, float]:
+    """Stat replacements applied after the build file. Absent means no replacements."""
+    value = raw.get("stats_override")
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("'stats_override' must be an object of stat names to numbers.")
+    parsed: dict[str, float] = {}
+    for key, number in value.items():
+        if isinstance(number, bool) or not isinstance(number, (int, float)):
+            raise ValueError(f"stats_override '{key}' must be a number.")
+        parsed[str(key)] = float(number)
+    return parsed
 
 
 def _require_config_str(raw: dict, key: str) -> str:

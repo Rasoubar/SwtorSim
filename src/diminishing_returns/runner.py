@@ -19,10 +19,21 @@ from src.diminishing_returns.config import (
     relic_line,
     with_relics,
 )
-from src.diminishing_returns.fit import fit_sqrt_polynomial
+from src.diminishing_returns.fit import CritCurves, fit_surface
 from src.diminishing_returns.raw import RawRun, load_raw, raw_results_path, save_raw
-from src.swtorsim.config_load import load_from_run_config
-from src.swtorsim.settings import apply_engine_settings, set_stem_matching
+from src.swtorsim.combat_curves import (
+    CRITICAL_CHANCE_TARGET,
+    CRITICAL_DAMAGE_TARGET,
+    CRITICAL_RATING,
+    derived_stat,
+)
+from src.swtorsim.config_load import expand_force_tech_power, load_from_run_config
+from src.swtorsim.settings import (
+    apply_engine_settings,
+    get_data_environment,
+    set_data_environment,
+    set_stem_matching,
+)
 from src.swtorsim.setup import prepare_simulation
 
 GRID_POINTS = 201
@@ -116,6 +127,39 @@ def refit_raw(path: str, dr: DrConfig) -> SpecResult:
     )
 
 
+def _crit_curves(level: int) -> CritCurves:
+    """Caps and divisors calc_dr uses for critical chance and critical damage.
+
+    The curve row is whatever the active data environment has at this level.
+    The exponent still divides by this level, including when the row is clamped.
+    """
+    chance_divisor, chance_cap = derived_stat(CRITICAL_RATING, level, CRITICAL_CHANCE_TARGET)
+    damage_divisor, damage_cap = derived_stat(CRITICAL_RATING, level, CRITICAL_DAMAGE_TARGET)
+    return CritCurves(
+        level=level,
+        chance_cap=chance_cap,
+        chance_divisor=chance_divisor,
+        damage_cap=damage_cap,
+        damage_divisor=damage_divisor,
+    )
+
+
+def _crit_curves_for_spec(dr: DrConfig, spec_name: str) -> CritCurves:
+    """The critical-rating curve for one spec, read from that spec's data set."""
+    spec = next((item for item in dr.specs if item.name == spec_name), None)
+    if spec is None:
+        names = ", ".join(item.name for item in dr.specs) or "none"
+        raise ValueError(
+            f"No DR spec named '{spec_name}' to take the critical-rating curve from ({names})."
+        )
+    previous = get_data_environment()
+    set_data_environment(spec.run_config.environment)
+    try:
+        return _crit_curves(dr.level)
+    finally:
+        set_data_environment(previous)
+
+
 def _fit_result(
     dr: DrConfig,
     spec_name: str,
@@ -133,8 +177,9 @@ def _fit_result(
     started: float,
 ) -> SpecResult:
     """Fits each relic variant and packages the curves for plotting."""
+    curves = _crit_curves_for_spec(dr, spec_name)
     fits = {
-        key: fit_sqrt_polynomial(crit, mastery, power, dps[key], mastery0, power0)
+        key: fit_surface(crit, mastery, power, dps[key], mastery0, power0, curves)
         for key in VARIANT_ORDER
     }
     for key in VARIANT_ORDER:
@@ -149,8 +194,8 @@ def _fit_result(
             continue
         # The four variants share seeds, so the relic gain is fit on the paired
         # DPS difference. Its standard error then leaves out noise that cancels.
-        gain = fit_sqrt_polynomial(
-            crit, mastery, power, dps[key] - dps["none"], mastery0, power0
+        gain = fit_surface(
+            crit, mastery, power, dps[key] - dps["none"], mastery0, power0, curves
         ).evaluate(grid)
         relic_gains.append((PAIR_LABELS[key], PAIR_COLORS[key], gain.dps, gain.dps_sigma))
 
@@ -268,7 +313,7 @@ def _initializer(payload: dict) -> None:
         _STATE["dummy_hp"] = payload["dummy_hp"]
         _STATE["sweep_stat"] = payload["sweep_stat"]
         _STATE["variants"] = {
-            key: load_from_run_config(run_config)
+            key: _load_for_dr(run_config)
             for key, run_config in payload["variants"]
         }
     finally:
@@ -287,12 +332,9 @@ def _worker(task) -> float:
         stats_config = {
             "class_name": base["class_name"],
             "level": base["level"],
-            "stats": {
-                **base["stats"],
-                build_stat_name(_STATE["sweep_stat"]): sweep_value,
-                "Mastery": mastery,
-                "Power": power,
-            },
+            "stats": _fight_stats(
+                base["stats"], _STATE["sweep_stat"], sweep_value, mastery, power
+            ),
         }
         sim, _player, target = prepare_simulation(
             inputs.rotation_config,
@@ -314,11 +356,39 @@ def _worker(task) -> float:
         sys.stdout = old
 
 
+_WEAPON_STAT_KEYS = ("Main_hand_min", "Main_hand_max", "Off_hand_min", "Off_hand_max")
+
+
+def _apply_stats_override(stats: dict, override: dict[str, float]) -> None:
+    """Writes the run config's stat replacements onto the build. Weapon ranges stay put."""
+    for key, value in override.items():
+        if key in _WEAPON_STAT_KEYS:
+            continue
+        stats[key] = value
+    expand_force_tech_power(stats)
+
+
+def _load_for_dr(run_config):
+    """Loads a run config, then applies its stat overrides. That result is the sweep's base."""
+    inputs = load_from_run_config(run_config)
+    _apply_stats_override(inputs.stats_config["stats"], run_config.stats_override)
+    return inputs
+
+
+def _fight_stats(base_stats: dict, sweep_stat: str, sweep_value: float, mastery: float, power: float) -> dict:
+    """The base stats, with the swept rating and the jittered mastery and power written over them."""
+    stats = dict(base_stats)
+    stats[build_stat_name(sweep_stat)] = sweep_value
+    stats["Mastery"] = mastery
+    stats["Power"] = power
+    return stats
+
+
 def _load_quietly(run_config):
     old = sys.stdout
     sys.stdout = open(os.devnull, "w")
     try:
-        return load_from_run_config(run_config)
+        return _load_for_dr(run_config)
     finally:
         sys.stdout.close()
         sys.stdout = old

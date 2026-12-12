@@ -4,11 +4,11 @@ At base mastery m0 and base power p0 the surface is
 
     DPS(c, m, p) = S(c) + (m - m0) * gM(c) + (p - p0) * gP(c)
 
-S, gM, and gP are linear combinations of the sim's diminishing-return curve
-for Critical Rating. Critical chance and critical damage use that curve; when
-the two share a cap and a divisor, the basis is 1, the curve, and its square.
-When they differ, critical damage is a second curve and the basis also
-includes the product.
+S, gM, and gP are linear in the sim's diminishing-return curve for Critical
+Rating. Critical chance and critical damage use that curve. When the two share
+a cap and a divisor, the basis is 1 and the curve, so each slope moves in one
+direction. When they differ, the basis is 1, the chance curve, and the damage
+curve. There is no square and no product.
 
     dDPS/dCrit = S'(c)
     dDPS/dMastery = gM(c)
@@ -159,19 +159,15 @@ def _features(rating, curves: CritCurves):
         rating, curves.chance_cap, curves.chance_divisor, curves.level
     )
     if curves.shared:
-        values = np.column_stack((np.ones_like(chance), chance, chance**2))
-        derivs = np.column_stack((np.zeros_like(chance), chance_slope, 2.0 * chance * chance_slope))
+        values = np.column_stack((np.ones_like(chance), chance))
+        derivs = np.column_stack((np.zeros_like(chance), chance_slope))
         return values, derivs
 
     damage, damage_slope = crit_curve(
         rating, curves.damage_cap, curves.damage_divisor, curves.level
     )
-    product = chance * damage
-    product_slope = chance_slope * damage + chance * damage_slope
-    values = np.column_stack((np.ones_like(chance), chance, damage, product))
-    derivs = np.column_stack((
-        np.zeros_like(chance), chance_slope, damage_slope, product_slope
-    ))
+    values = np.column_stack((np.ones_like(chance), chance, damage))
+    derivs = np.column_stack((np.zeros_like(chance), chance_slope, damage_slope))
     return values, derivs
 
 
