@@ -6,7 +6,7 @@
   "duration": 1000,
   "dummy_hp": 10000000,
   "training_dummy_armor_debuff": true,
-  "enable_stem_matching": true,
+  "enable_stem_matching": false,
   "seed": 42,
   "sweep": {"stat": "Crit Rating", "min": 0, "max": 9000},
   "jitter": {"Mastery": 2000, "Power": 2000},
@@ -71,7 +71,7 @@
     },
     {
       "name": "Concealment/Scrapper",
-      "run_config": "data/run_config/Saboteur.json"
+      "run_config": "data/run_config/Concealment.json"
     },
     {
       "name": "Lethality/Ruffian",

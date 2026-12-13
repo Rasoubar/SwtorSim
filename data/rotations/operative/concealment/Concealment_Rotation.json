@@ -1,0 +1,259 @@
+{
+    "weave": [
+        {
+            "ability_id": "adrenaline_probe",
+            "rules": {
+                "caster_energy": {
+                    "value": 35,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "experimental_stim"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "backstab"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Window 1",
+            "pool": [
+                {
+                    "ability_id": "volatile_substance",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "crippling_slice",
+                    "rules": {
+                        "target_has_debuff": "Volatile Substance"
+                    }
+                },
+                {
+                    "ability_id": "veiled_strike",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "target_has_debuff": "Crippling Wounds"
+                    }
+                },
+                {
+                    "ability_id": "backstab",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            2
+                        ],
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            1
+                        ],
+                        "proc_cooldown": {
+                            "name": "Tactical Opportunity",
+                            "value": 0,
+                            "comparison": "eq"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "ability_charges": {
+                            "name": "Holotraverse",
+                            "value": 1,
+                            "comparison": "gte"
+                        },
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            1
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "veiled_strike",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "ability_cooldown": {
+                            "name": "Volatile Substance",
+                            "value": 1.5,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "holotraverse",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "corrosive_dart",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "target_doesnt_have_debuff": "Corrosive Dart"
+                    }
+                },
+                {
+                    "ability_id": "overload_shot",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim",
+                        "caster_energy": {
+                            "value": 75,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rifle_shot",
+                    "rules": {
+                        "caster_has_buff": "Experimental Stim"
+                    }
+                },
+                {
+                    "ability_id": "volatile_substance",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "crippling_slice",
+                    "rules": {
+                        "target_has_debuff": "Volatile Substance"
+                    }
+                },
+                {
+                    "ability_id": "veiled_strike",
+                    "rules": {
+                        "target_has_debuff": "Crippling Wounds"
+                    }
+                },
+                {
+                    "ability_id": "backstab",
+                    "rules": {
+                        "target_has_debuff": "Revealing Weakness"
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            2
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            1
+                        ],
+                        "proc_cooldown": {
+                            "name": "Tactical Opportunity",
+                            "value": 0,
+                            "comparison": "eq"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Tactical Advantage",
+                            1
+                        ],
+                        "ability_charges": {
+                            "name": "Holotraverse",
+                            "value": 1,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "holotraverse",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "veiled_strike",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Volatile Substance",
+                            "value": 1.5,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "corrosive_dart",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Corrosive Dart"
+                    }
+                },
+                {
+                    "ability_id": "laceration",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "backstab",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Experimental Stim",
+                            "value": 10,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "backstab",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Volatile Substance",
+                            "value": 3,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "overload_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 75,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rifle_shot",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}
