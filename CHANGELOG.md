@@ -4,6 +4,9 @@
 
 ## Completed Fixes
 
+### 136. `quick_run_all` prints rotation deadlocks (`tools/quick_run_all.py`)
+- After each spec, the script prints `[WARN] <spec>: deadlock detected (n/N runs)` when `permanent_stall` is set (TEST) or any Monte Carlo iteration deadlocks (BATCH), including up to 10 deadlocked seeds.
+
 ### 135. CLI and UI used different data for the same run config (`src/swtorsim/run_config.py`, `src/swtorsim/config_load.py`, `src/swtorsim/web_gui.py`, `main.py`, `tools/simulator_ui.html`)
 - Shipped configs have no ``environment`` field and keep ``spec_path`` under ``data/extractor/pts/``. The CLI treated a missing field as Live (7.9) unless ``--pts`` was passed; the simulator page defaults to 8.0 and, when Live was selected, remapped the discipline to live data without switching the header. A Vengeance TEST fight with the same payload already matched (49,675.1 DPS); the mismatch was which data set the form loaded.
 - ``load_run_config`` now infers PTS from a ``/extractor/pts/`` discipline path (same rule the diminishing-returns loader already used). The simulator reports that file environment and switches to it before applying the preset. Saved configs write ``environment``. ``load_from_run_config`` applies ``stats_override``. The CLI ``Tester`` gets ``config.seed``.

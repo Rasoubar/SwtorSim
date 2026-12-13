@@ -36,7 +36,18 @@ def _dps_from_sim(sim: Any) -> float:
     return float(sim.tracker.total_damage) / eff_dur
 
 
-def _run_spec(config_path: str, environment: str = "pts") -> float:
+def _deadlock_message(count: int, iterations: int, seeds: list[Any] | None = None) -> str | None:
+    if count <= 0:
+        return None
+    msg = f"deadlock detected ({count}/{iterations} runs)"
+    if seeds:
+        shown = seeds[:10]
+        extra = "..." if len(seeds) > 10 else ""
+        msg += f"; seeds {shown}{extra}"
+    return msg
+
+
+def _run_spec(config_path: str, environment: str = "pts") -> tuple[float, str | None]:
     cfg = load_run_config(config_path, environment=environment)
     random.seed(getattr(cfg, "seed", None))
     mode = (getattr(cfg, "mode", "TEST") or "TEST").upper()
@@ -60,10 +71,18 @@ def _run_spec(config_path: str, environment: str = "pts") -> float:
             iterations = int(getattr(cfg, "iterations", 50) or 50)
             harvested = tester._run_parallel_tests(iterations)
             summary = Tester._aggregate_results(harvested)
-            return float(summary["avg_dps"])
+            deadlock = _deadlock_message(
+                int(summary.get("deadlocked_runs_count", 0) or 0),
+                iterations,
+                list(summary.get("deadlocked_seeds") or []),
+            )
+            return float(summary["avg_dps"]), deadlock
         if mode == "TEST":
             sim, _player, _target = tester.run_test(show_buffs=False)
-            return _dps_from_sim(sim)
+            deadlock = None
+            if getattr(sim.tracker, "permanent_stall", False):
+                deadlock = _deadlock_message(1, 1, [getattr(cfg, "seed", None)])
+            return _dps_from_sim(sim), deadlock
         raise ValueError(f"unsupported mode {mode!r}")
 
 
@@ -125,9 +144,11 @@ def main() -> int:
         try:
             if not abs_path.is_file():
                 raise FileNotFoundError(f"run_config not found: {rel}")
-            dps = _run_spec(str(abs_path), environment=environment)
+            dps, deadlock = _run_spec(str(abs_path), environment=environment)
             rows.append((name, _format_dps(dps)))
             print(f"[OK] {name}")
+            if deadlock:
+                print(f"[WARN] {name}: {deadlock}")
         except Exception as exc:
             print(f"[SKIP] {name}: {exc}")
             skip += 1
