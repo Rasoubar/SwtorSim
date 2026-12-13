@@ -161,6 +161,9 @@ class RunConfig:
     iterations: int = 1000
     duration: int = 1000
     dummy_hp: int = 10_000_000
+    # Dummy HP at the fight start, in % of `dummy_hp` (max HP is unchanged). 100 = full HP (default);
+    # e.g. 30 starts the fight in the sub-30% phase.
+    target_start_hp_pct: float = 100.0
     training_dummy_armor_debuff: bool = True
     # TARGET_STATES ids kept on the dummy all fight, as if other raid members applied them (off by default).
     target_states: list[str] = field(default_factory=list)
@@ -335,6 +338,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         iterations=_optional_config_int(raw, "iterations", 1000),
         duration=_optional_config_int(raw, "duration", 1000),
         dummy_hp=_optional_config_int(raw, "dummy_hp", 10_000_000),
+        target_start_hp_pct=_optional_config_float(raw, "target_start_hp_pct", 100.0),
         training_dummy_armor_debuff=_optional_config_bool(
             raw, "training_dummy_armor_debuff", True
         ),
@@ -415,6 +419,12 @@ def validate_run_config(
         or not 0.0 <= config.gcd_stall <= 1.0
     ):
         errors.append("gcd_stall must be a number from 0 to 1.")
+    if (
+        isinstance(config.target_start_hp_pct, bool)
+        or not isinstance(config.target_start_hp_pct, (int, float))
+        or not 0.0 < config.target_start_hp_pct <= 100.0
+    ):
+        errors.append("target_start_hp_pct must be a number greater than 0 and at most 100.")
     if (
         isinstance(config.incoming_attack_interval, bool)
         or not isinstance(config.incoming_attack_interval, (int, float))

@@ -2306,6 +2306,15 @@
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
         </label>
+        <div class="form-row">
+          <div class="checkbox-row">
+            <input type="checkbox" id="toggleTargetStartHp" onchange="updateTargetStartHpInput()">
+            <label for="toggleTargetStartHp">Start target at</label>
+            <input type="number" id="targetStartHpInput" value="30" min="1" max="100" step="1" style="width:64px;" disabled>
+            <span>% HP</span>
+            <span class="sig-help" title="The dummy starts the fight at this share of its HP (max HP stays the Target Dummy HP in section 1). 30 starts the fight below 30% HP, so execute effects (sub-30% damage bonuses, below-30% conditions) apply from the first hit. The fight ends when the remaining HP is gone or at Max Time.">?</span>
+          </div>
+        </div>
         <div class="form-label" style="margin-top:4px;">
           <span>Kept on Target by the Raid <span class="sig-help" title="States other raid members keep on the boss, put on the dummy for the whole fight. Each only marks the target (no damage, no stat change), so abilities that need it can be used, e.g. Rail Shot / High Impact Bolt need a DoT on the target. Your own DoTs and bleeds are unaffected.">?</span></span>
         </div>
@@ -2730,6 +2739,7 @@
         const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
         const on = toggles.filter(id => $(id)?.checked).length;
         const parts = [`${on} of ${toggles.length} toggles on`, `${$("combatDistanceInput")?.value || 0} m`];
+        if (readTargetStartHpPct() < 100) parts.push(`target from ${readTargetStartHpPct()}% HP`);
         if (num("gcdStallInput") > 0) parts.push(`GCD stall ${num("gcdStallInput")}%`);
         if (num("incomingAttackInput") > 0) parts.push(`attacked every ${num("incomingAttackInput")} s`);
         return parts.join(" \u00b7 ");
@@ -2852,7 +2862,8 @@
     const engine = toggles.map(id => {
       const name = ($(id)?.closest("label")?.querySelector("span")?.textContent || id).replace(/\s*\(.*$/, "").trim();
       return row(name, $(id)?.checked ? "On" : "Off", $(id)?.checked ? "on" : "");
-    }).join("") + row("Combat distance", `${$("combatDistanceInput")?.value || 0} m`)
+    }).join("") + row("Target starts at", readTargetStartHpPct() < 100 ? `${readTargetStartHpPct()}% HP` : "Full HP")
+      + row("Combat distance", `${$("combatDistanceInput")?.value || 0} m`)
       + (Number($("gcdStallInput")?.value) > 0 ? row("GCD stall", `${$("gcdStallInput").value}%`) : "")
       + (Number($("incomingAttackInput")?.value) > 0 ? row("Attacked every", `${$("incomingAttackInput").value} s`) : "");
     return '<div class="sp-setup">' + card(0, "Execution", "✓", exec) + card(1, "Loadout", problem || "✓", loadout, !!problem)
@@ -3141,6 +3152,25 @@
 
   function setDummyHp(val) {
     document.getElementById("dummyHpInput").value = val;
+  }
+
+  // Run config target_start_hp_pct: off (unticked) = 100, the dummy starts at full HP. Ticked = the input, 30 by default.
+  function updateTargetStartHpInput() {
+    document.getElementById("targetStartHpInput").disabled = !document.getElementById("toggleTargetStartHp").checked;
+  }
+
+  function readTargetStartHpPct() {
+    if (!document.getElementById("toggleTargetStartHp").checked) return 100;
+    const v = parseFloat(document.getElementById("targetStartHpInput").value);
+    return Number.isFinite(v) ? Math.min(100, Math.max(1, v)) : 30;
+  }
+
+  function setTargetStartHpPct(pct) {
+    const v = Number(pct);
+    const on = Number.isFinite(v) && v > 0 && v < 100;
+    document.getElementById("toggleTargetStartHp").checked = on;
+    document.getElementById("targetStartHpInput").value = on ? v : 30;
+    updateTargetStartHpInput();
   }
 
   function setDistance(val) {
@@ -3854,6 +3884,7 @@
       setSimMode((rc.mode || "TEST").toUpperCase());
       if (rc.iterations) document.getElementById("iterationsInput").value = rc.iterations;
       if (rc.dummy_hp) document.getElementById("dummyHpInput").value = rc.dummy_hp;
+      setTargetStartHpPct(rc.target_start_hp_pct !== undefined ? rc.target_start_hp_pct : 100);
       if (rc.duration) document.getElementById("durationInput").value = rc.duration;
       if (rc.level) document.getElementById("levelInput").value = rc.level;
       if (rc.seed !== undefined) document.getElementById("seedInput").value = rc.seed;
@@ -3910,6 +3941,7 @@
       mode: CURRENT_MODE,
       iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
       dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
+      target_start_hp_pct: readTargetStartHpPct(),
       duration: parseFloat(document.getElementById("durationInput").value) || 1000,
       level: parseInt(document.getElementById("levelInput").value, 10) || (currentEnvironment === "pts" ? 85 : 80),
       seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
@@ -4565,6 +4597,7 @@
       treePicks: window.ShareImage ? ShareImage.treePicks(CURRENT_SKILL_TREE, CURRENT_CHOICES) : [],
       settings: {
         dummy_hp: payload.dummy_hp,
+        target_start_hp_pct: payload.target_start_hp_pct,
         duration: payload.duration,
         armor_debuff: payload.training_dummy_armor_debuff,
         target_states: ((CATALOG && CATALOG.target_states) || [])
@@ -5204,6 +5237,7 @@
       duration: p.duration,
       level: p.level,
       dummy_hp: p.dummy_hp,
+      target_start_hp_pct: p.target_start_hp_pct,
       seed: p.seed,
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
       target_states: p.target_states,

@@ -1345,7 +1345,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
 
     sim.run_timed(duration=duration)
 
-    total_dmg = getattr(sim.tracker, "total_damage", 0.0) if hasattr(sim, "tracker") and sim.tracker else (target.max_hp - target.hp)
+    total_dmg = getattr(sim.tracker, "total_damage", 0.0) if hasattr(sim, "tracker") and sim.tracker else (getattr(target, "start_hp", target.max_hp) - target.hp)
     combat_dur = sim.get_combat_duration() if getattr(sim, "combat_start_time", None) is not None else duration
     dps = total_dmg / combat_dur if combat_dur > 0 else 0.0
 

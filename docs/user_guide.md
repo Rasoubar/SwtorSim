@@ -107,7 +107,8 @@ At the end of the prompts, you can optionally save your selections back to `run_
 | `mode` | `string` | `"TEST"` | `"TEST"` for a single verbose run, or `"MONTE_CARLO"` for a multi-core statistical batch. |
 | `iterations` | `int` | `1000` | Number of fights to simulate when `mode` is `"MONTE_CARLO"`. |
 | `duration` | `int` | `1000` | Maximum fight duration in seconds (simulation stops early if the target dummy reaches `0` HP). |
-| `dummy_hp` | `int` | `10000000` | Starting HP of the Operations Training Dummy (`10,000,000` = standard parsing dummy). |
+| `dummy_hp` | `int` | `10000000` | Max HP of the Operations Training Dummy (`10,000,000` = standard parsing dummy). |
+| `target_start_hp_pct` | `float` | `100` | The dummy's HP at the fight start, in % of `dummy_hp` (more than 0, at most 100). `30` starts the fight in the sub-30% phase, so execute effects apply from the first hit; the fight ends at the kill or at `duration`. Simulator page: *Start target at % HP* in *Engine Mechanics & Toggles* (off = 100; ticking it uses the box, 30 by default). |
 | `training_dummy_armor_debuff` | `bool` | `true` | Applies the 7 standard Operations Training Dummy raid debuffs (*Sundered*, *Beat Down*, *Marked*, *Vulnerable*, *Susceptible*, *Assailable*, *Overwhelmed*). |
 | `target_states` | `list[str]` | `[]` | States other raid members keep on the boss, put on the dummy for the whole fight: `damage_over_time`, `bleed`, `burn`, `accuracy_reduced`. Each only marks the target (no damage, no stat change), so abilities that need it can be used, e.g. Rail Shot / High Impact Bolt need a DoT on the target. Your own DoT / bleed checks do not see them. Simulator page: *Kept on Target by the Raid*. |
 | `enable_stem_matching` | `bool` | `false` | Enables ability stem matching (so modifiers targeting a base ability FQN also match upgraded `_plus` variants). |

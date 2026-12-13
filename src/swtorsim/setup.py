@@ -290,6 +290,17 @@ def swap_tactical(player, new_fqn: str, sim) -> bool:
     return True
 
 
+def apply_target_start_hp(target, start_hp_pct: float) -> None:
+    """Starts ``target`` at ``start_hp_pct`` % of its max HP (run config ``target_start_hp_pct``).
+
+    Max HP is unchanged, so ``hp_ratio`` starts at the chosen fraction (30 -> sub-30% from the first hit).
+    Rounded down, never above the chosen fraction; at least 1 HP.
+    """
+    pct = min(100.0, max(0.0, float(start_hp_pct)))
+    target.hp = max(1, int(target.max_hp * pct / 100.0))
+    target.start_hp = target.hp
+
+
 def prepare_simulation(
     rotation_config,
     stats_config,
@@ -308,8 +319,13 @@ def prepare_simulation(
     incoming_attack_interval: float = 0.0,
     incoming_avoid_chance: float = 0.0,
     incoming_shield_chance: float = 0.0,
+    target_start_hp_pct: float | None = None,
 ):
-    """Prepares simulation entities from unified loadout blueprints."""
+    """Prepares simulation entities from unified loadout blueprints.
+
+    ``target_start_hp_pct``: dummy HP at the fight start in % of ``dummy_hp`` (max HP stays ``dummy_hp``).
+    None reads ``config.target_start_hp_pct`` when a run config is given, else 100 (full HP).
+    """
     active_abilities = {}
     passive_blueprints = {}
 
@@ -347,6 +363,9 @@ def prepare_simulation(
 
     # Set up dummy
     target = Dummy("Target Dummy", hp=dummy_hp)
+    if target_start_hp_pct is None:
+        target_start_hp_pct = getattr(config, "target_start_hp_pct", 100.0) if config is not None else 100.0
+    apply_target_start_hp(target, target_start_hp_pct)
     from src.swtorsim.effects import EffectCollection
     target.effects = EffectCollection(copy.deepcopy(debuff_module))
     target.recalculate_stats()

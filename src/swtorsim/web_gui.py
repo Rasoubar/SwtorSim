@@ -672,6 +672,12 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     iterations = max(1, min(10_000, int(payload.get("iterations") or 50)))
     duration = max(1, int(float(payload.get("duration") or 1000)))
     dummy_hp = max(1_000, int(float(payload.get("dummy_hp") or 10_000_000)))
+    # Dummy HP at the fight start in % of max HP; missing / unset = 100 (full). validate_run_config checks the range.
+    raw_start_pct = payload.get("target_start_hp_pct")
+    if isinstance(raw_start_pct, bool) or raw_start_pct is None or str(raw_start_pct).strip() == "":
+        target_start_hp_pct = 100.0
+    else:
+        target_start_hp_pct = float(raw_start_pct)
     level = max(1, min(100, int(payload.get("level") or 85)))
 
     raw_seed = payload.get("seed")
@@ -724,6 +730,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         iterations=iterations,
         duration=duration,
         dummy_hp=dummy_hp,
+        target_start_hp_pct=target_start_hp_pct,
         training_dummy_armor_debuff=training_dummy_armor_debuff,
         target_states=target_states,
         enable_stem_matching=enable_stem_matching,
@@ -906,6 +913,7 @@ def _run_single_test_detailed(
             incoming_attack_interval=config.incoming_attack_interval,
             incoming_avoid_chance=config.incoming_avoid_chance,
             incoming_shield_chance=config.incoming_shield_chance,
+            target_start_hp_pct=config.target_start_hp_pct,
         )
         player.combat_distance = config.combat_distance
         target.combat_distance = config.combat_distance
@@ -1216,6 +1224,7 @@ def _run_single_test_detailed(
         "spec": config.spec,
         "level": config.level,
         "dummy_hp": config.dummy_hp,
+        "target_start_hp_pct": config.target_start_hp_pct,
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(fight_duration, 2),
@@ -1388,6 +1397,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
             incoming_attack_interval=settings_dict.get("incoming_attack_interval", 0.0),
             incoming_avoid_chance=settings_dict.get("incoming_avoid_chance", 0.0),
             incoming_shield_chance=settings_dict.get("incoming_shield_chance", 0.0),
+            target_start_hp_pct=settings_dict.get("target_start_hp_pct", 100.0),
         )
         player.combat_distance = settings_dict["combat_distance"]
         target.combat_distance = settings_dict["combat_distance"]
@@ -1502,6 +1512,7 @@ def _run_batch_monte_carlo_detailed(
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
+        "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
     }
 
     sim_context = {
@@ -1523,6 +1534,7 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["incoming_attack_interval"],
         settings_dict["incoming_avoid_chance"],
         settings_dict["incoming_shield_chance"],
+        settings_dict["target_start_hp_pct"],
     )
     selected_fqns_tuple = tuple(sim_inputs.get("selected_fqns") or ())
     cores = max(1, min(cpu_count() or 2, iterations))
@@ -1735,6 +1747,7 @@ def _aggregate_batch_results(
         "spec": config.spec,
         "level": config.level,
         "dummy_hp": config.dummy_hp,
+        "target_start_hp_pct": config.target_start_hp_pct,
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(avg_duration, 2),
@@ -1796,6 +1809,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
+        "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
     }
     sim_context = {
         "rotation_config": sim_inputs["rotation_config"],

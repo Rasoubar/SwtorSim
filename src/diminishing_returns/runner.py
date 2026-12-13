@@ -268,6 +268,7 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
         "incoming_attack_interval": rc.incoming_attack_interval,
         "incoming_avoid_chance": rc.incoming_avoid_chance,
         "incoming_shield_chance": rc.incoming_shield_chance,
+        "target_start_hp_pct": rc.target_start_hp_pct,
         "duration": spec.run_config.duration,
         "dummy_hp": spec.run_config.dummy_hp,
         "sweep_stat": dr.sweep_stat,
@@ -308,7 +309,10 @@ def _initializer(payload: dict) -> None:
         apply_engine_settings(payload["engine_settings"])
         _STATE["sim_settings"] = {
             key: payload[key]
-            for key in ("gcd_stall", "incoming_attack_interval", "incoming_avoid_chance", "incoming_shield_chance")
+            for key in (
+                "gcd_stall", "incoming_attack_interval", "incoming_avoid_chance", "incoming_shield_chance",
+                "target_start_hp_pct",
+            )
         }
         _STATE["duration"] = payload["duration"]
         _STATE["dummy_hp"] = payload["dummy_hp"]

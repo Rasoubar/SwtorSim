@@ -1315,6 +1315,8 @@ class Dummy(Entity):
         super().__init__(name)
         self.max_hp = hp
         self.hp = hp
+        # HP at the fight start (setup.py :: apply_target_start_hp may start below max_hp).
+        self.start_hp = hp
         self.toughness = 5
         self.creature_type = 1
         self.is_droid = False

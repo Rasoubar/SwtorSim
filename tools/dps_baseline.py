@@ -47,6 +47,7 @@ def _run_config_dps(config_path: str) -> dict[str, Any]:
             cfg.dummy_hp,
             inputs.debuff_module,
             seed=cfg.seed,
+            target_start_hp_pct=cfg.target_start_hp_pct,
         )
         sim.verbose = False
         duration = float(getattr(cfg, "duration", 300.0) or 300.0)
