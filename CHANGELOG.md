@@ -4,6 +4,10 @@
 
 ## Completed Fixes
 
+### 138. Compare 1.3 yellow (Mastery+Crit) vs 1.4 red (Mastery+Power) (`tools/compare_13_14_builds.py`)
+- New CLI over DR-listed run configs: skips any with a non-empty `stats_override`, then runs each remaining config twice with forced `stats_path` / `relic_fqns` (1.3 yellow + Mastery/Crit vs 1.4 red + Mastery/Power). Relic FQNs come from `dr_config.json` when present.
+- Prints a four-column table: Spec, DPS 14, DPS 13, Diff (absolute, 14 minus 13). No engine or combat-math change.
+
 ### 137. Full live + PTS re-extract and web release (`data/extractor/`, `tools/web/icons`, `dist/`)
 - Deleted the previous live and PTS trees (plus cached `hashes.bin`, `gom.js`, `fnv1a64.js`), then parsed-only re-extracted with icons: Live from the default Linux Steam path (`~/.steam/steam/steamapps/common/Star Wars - The Old Republic/Assets`, item rating 344: 48 disciplines, 1717 abilities, 1214 icons) and PTS from `/home/sinrai/Downloads/liveqa/Assets/` (item rating 380: 48 disciplines, 1847 abilities, 1304 icons).
 - All six Sorcerer/Sage discipline files now list both Energizing Speed passives (`abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02` and `_4piece`).
