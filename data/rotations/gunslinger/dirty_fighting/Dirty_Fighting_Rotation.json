@@ -59,13 +59,33 @@
             "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "type": "priority_block",
+            "name": "Priority Window 12",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 10",
+            "name": "Priority Window 12 (Copy)",
             "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "quickdraw",
                     "rules": {
@@ -73,18 +93,50 @@
                     }
                 },
                 {
-                    "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast",
+                    "ability_id": "dirty_blast",
                     "rules": {}
                 }
             ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "caster_does_not_have_buff": "Smuggler's Chems"
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
@@ -94,16 +146,37 @@
         },
         {
             "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot",
+            "clip": {}
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 17",
+            "name": "Priority Window 12 (Copy)",
             "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "quickdraw",
                     "rules": {
@@ -111,18 +184,50 @@
                     }
                 },
                 {
-                    "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast",
+                    "ability_id": "dirty_blast",
                     "rules": {}
                 }
             ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {
+                        "caster_does_not_have_buff": "Smuggler's Chems"
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.dirty_blast"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "dirty_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
@@ -132,12 +237,20 @@
         },
         {
             "type": "fixed",
-            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot"
+            "ability_id": "abl.smuggler.skill.dirty_fighting.wounding_shot",
+            "clip": {}
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 21",
+            "name": "Priority Window 12 (Copy) (Copy)",
             "pool": [
+                {
+                    "ability_id": "speed_shot",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "quickdraw",
                     "rules": {

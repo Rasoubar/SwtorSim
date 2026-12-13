@@ -29,6 +29,10 @@
             "ability_id": "halted_offensive"
         },
         {
+            "type": "fixed",
+            "ability_id": "lightning_flash"
+        },
+        {
             "type": "optional",
             "ability_id": "polarity_shift",
             "rules": {},
@@ -37,10 +41,6 @@
         {
             "type": "fixed",
             "ability_id": "affliction"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "lightning_flash"
         },
         {
             "type": "fixed",
@@ -62,7 +62,7 @@
         },
         {
             "type": "fixed",
-            "ability_id": "kinetic_channel"
+            "ability_id": "lightning_torrent"
         },
         {
             "type": "fixed",
@@ -82,10 +82,8 @@
                     }
                 },
                 {
-                    "ability_id": "kinetic_channel",
-                    "rules": {
-                        "target_has_debuff": "Crushed (Crushing Darkness)"
-                    }
+                    "ability_id": "lightning_torrent",
+                    "rules": {}
                 },
                 {
                     "ability_id": "thundering_blast",
@@ -103,7 +101,9 @@
                 },
                 {
                     "ability_id": "halted_offensive",
-                    "rules": {}
+                    "rules": {
+                        "caster_has_buff": "Lightning Storm"
+                    }
                 },
                 {
                     "ability_id": "shock",
@@ -117,6 +117,5 @@
                 }
             ]
         }
-    ],
-    "_mirrored_from": "data/rotations/sage/telekinetics/Telekinetics_Rotation.json"
+    ]
 }

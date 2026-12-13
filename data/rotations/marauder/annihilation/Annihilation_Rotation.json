@@ -6,14 +6,8 @@
     ],
     "weave": [
         {
-            "ability_id": "rabid",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Fury",
-                    30,
-                    "lt"
-                ]
-            }
+            "ability_id": "cloak_of_pain",
+            "rules": {}
         }
     ],
     "sequence": [
@@ -185,29 +179,7 @@
         },
         {
             "type": "optional",
-            "ability_id": "vicious_slash",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Fury",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "rupture",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Fury",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "assault",
+            "ability_id": "rabid",
             "rules": {
                 "caster_buff_stacks": [
                     "Fury",
@@ -219,17 +191,6 @@
         {
             "type": "optional",
             "ability_id": "vicious_slash",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Fury",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "rupture",
             "rules": {
                 "caster_buff_stacks": [
                     "Fury",

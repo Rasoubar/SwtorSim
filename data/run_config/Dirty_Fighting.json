@@ -32,16 +32,17 @@
     "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 50,
+  "iterations": 100,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 20000000,
+  "dummy_hp": 10000000,
   "seed": 42,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
   "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
   "in_flashpoint_operation": true,
-  "combat_distance": 30,
-  "gcd_stall": 0.3,
+  "combat_distance": 4,
+  "gcd_stall": 0.15,
   "incoming_attack_interval": 0
 }

@@ -1,0 +1,286 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 70,
+                    "comparison": "gte"
+                }
+            }
+        },
+        {
+            "ability_id": "supercharged_gas",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "serrated_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_missile"
+        },
+        {
+            "type": "optional",
+            "ability_id": "supercharged_gas",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "unload"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "electro_net"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sweeping_blasters",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sweeping_blasters",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        }
+    ]
+}

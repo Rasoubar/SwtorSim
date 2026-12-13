@@ -1,0 +1,107 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "supercharged_kolto_gas",
+            "rules": {}
+        },
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 65,
+                    "comparison": "gt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "fusion_missile"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 3",
+            "pool": [
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "death_from_above",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "unload",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "fusion_missile",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "fusion_missile",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "fusion_missile",
+                    "rules": {
+                        "caster_has_buff": "Explosive Ventilation"
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_has_buff": "Explosive Ventilation"
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}
