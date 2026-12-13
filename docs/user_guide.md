@@ -82,7 +82,6 @@ At the end of the prompts, you can optionally save your selections back to `run_
   "dummy_hp": 10000000,
   "training_dummy_armor_debuff": true,
   "enable_stem_matching": false,
-  "enable_projectile_flight_time": true,
   "default_combat_distance": 4.0,
   "in_flashpoint_operation": true,
   "environment": "live",
@@ -112,7 +111,6 @@ At the end of the prompts, you can optionally save your selections back to `run_
 | `training_dummy_armor_debuff` | `bool` | `true` | Applies the 7 standard Operations Training Dummy raid debuffs (*Sundered*, *Beat Down*, *Marked*, *Vulnerable*, *Susceptible*, *Assailable*, *Overwhelmed*). |
 | `target_states` | `list[str]` | `[]` | States other raid members keep on the boss, put on the dummy for the whole fight: `damage_over_time`, `bleed`, `burn`, `accuracy_reduced`. Each only marks the target (no damage, no stat change), so abilities that need it can be used, e.g. Rail Shot / High Impact Bolt need a DoT on the target. Your own DoT / bleed checks do not see them. Simulator page: *Kept on Target by the Raid*. |
 | `enable_stem_matching` | `bool` | `false` | Enables ability stem matching (so modifiers targeting a base ability FQN also match upgraded `_plus` variants). |
-| `enable_projectile_flight_time` | `bool` | `false` | Enables distance-based projectile travel time (`distance / (travel_speed * 10.0)`). Timed projectiles (`interval "41"`) always use their fixed flight time. |
 | `enable_frame_timing` | `bool` | `true` | Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, counted from each channel's or cast's start; a press one step before a channel's last tick ends it and fires that tick at once; a DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time. Matches the combat logs (`docs/frame_timing_case.md`). |
 | `default_combat_distance` | `float` | `4.0` | Distance from player to target in meters (`0.0` to `35.0`). Used for distance-based projectiles and range checks. |
 | `in_flashpoint_operation` | `bool` | `true` | Marks the player as inside a Flashpoint/Operation (required by certain relic/implant conditions). |

@@ -18,7 +18,7 @@ def _slow_worker(args):
 def _config(iterations):
     return types.SimpleNamespace(
         iterations=iterations, dummy_hp=1, seed=1, duration=1,
-        enable_stem_matching=True, enable_projectile_flight_time=True,
+        enable_stem_matching=True,
         combat_distance=5.0, in_flashpoint_operation=False,
         stats_path="s", rotation_path="r", training_dummy_armor_debuff=False,
     )

@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from src.swtorsim import abilities
+from src.swtorsim import abilities, settings
 from src.swtorsim.abilities import Ability, AbilityBlueprint
 from src.swtorsim.engine import Simulation
 from src.swtorsim.entities import Dummy, Player
@@ -39,6 +39,10 @@ def _ability(path):
 @unittest.skipUnless(HB_PATH.exists() and TACTICAL_PATH.exists() and VITAL_SHOT_PATH.exists(), "live data missing")
 class HemorrhagingBlastBloodChokeTests(unittest.TestCase):
     def setUp(self):
+        # Flight time is always on in a run; this fixture checks the order of hits and expects projectiles to land at once.
+        self._flight = settings.is_projectile_flight_time_enabled()
+        settings.set_projectile_flight_time(False)
+        self.addCleanup(settings.set_projectile_flight_time, self._flight)
         self.sim = Simulation(verbose=False, seed=1)
         self.player = Player("gunslinger")
         for stat in ("Main_hand_min", "Main_hand_max", "Off_hand_min", "Off_hand_max"):

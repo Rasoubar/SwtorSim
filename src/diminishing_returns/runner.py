@@ -31,6 +31,7 @@ from src.swtorsim.config_load import expand_force_tech_power, load_from_run_conf
 from src.swtorsim.settings import (
     apply_engine_settings,
     get_data_environment,
+    is_projectile_flight_time_enabled,
     set_data_environment,
     set_stem_matching,
 )
@@ -257,7 +258,7 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
         # Every engine toggle of the spec's run config: spawned workers start from the module defaults.
         "engine_settings": {
             "enable_stem_matching": rc.enable_stem_matching,
-            "enable_projectile_flight_time": rc.enable_projectile_flight_time,
+            "enable_projectile_flight_time": is_projectile_flight_time_enabled(),  # always on; no run-config option
             "enable_frame_timing": rc.enable_frame_timing,
             "combat_distance": rc.combat_distance,
             "in_flashpoint_operation": rc.in_flashpoint_operation,

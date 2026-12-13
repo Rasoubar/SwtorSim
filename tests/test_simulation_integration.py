@@ -33,6 +33,9 @@ class SimulationIntegrationTests(unittest.TestCase):
         os.chdir(cls._previous_cwd)
 
     def setUp(self):
+        from src.swtorsim import settings as _settings
+        self._flight = _settings.is_projectile_flight_time_enabled()
+        self.addCleanup(_settings.set_projectile_flight_time, self._flight)
         # These tests (and their direct loadouts, which follow the global data environment) are written for
         # live data; Hatred.json itself is a PTS preset.
         self.config = load_run_config(str(RUN_CONFIG_PATH), environment="live")
@@ -44,6 +47,9 @@ class SimulationIntegrationTests(unittest.TestCase):
             self.config.dummy_hp,
             self.inputs.debuff_module,
         )
+        # Flight time is always on in a run (the loader forces it on); these tests assert exact times written for
+        # projectiles that land at once, so the developer switch is pinned off after the load.
+        _settings.set_projectile_flight_time(False)
 
     # -------------------------------------------------------------------------
     # 1. Completed Fixes Verification

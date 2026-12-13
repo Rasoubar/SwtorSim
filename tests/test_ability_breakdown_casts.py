@@ -87,7 +87,7 @@ class BreakdownCastIntegrationTests(unittest.TestCase):
 
             settings_dict = {
                 "enable_stem_matching": cfg.enable_stem_matching,
-                "enable_projectile_flight_time": cfg.enable_projectile_flight_time,
+                "enable_projectile_flight_time": True,
                 "combat_distance": cfg.combat_distance,
                 "in_flashpoint_operation": cfg.in_flashpoint_operation,
             }

@@ -164,6 +164,77 @@
     flex-wrap: wrap;
   }
 
+  /* Settings cog (game data, theme, guided tour), as on the Combat Simulator. */
+  .header-menu {
+    position: relative;
+  }
+
+  .header-menu > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .header-menu > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .header-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    font-size: 15px;
+    line-height: 1;
+    padding: 4px 9px;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .header-icon-btn:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--text-muted);
+  }
+
+  .header-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 230px;
+    padding: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .header-menu-list > button {
+    justify-content: flex-start;
+  }
+
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    padding: 2px 2px 2px 4px;
+    white-space: nowrap;
+  }
+
+  .env-switch {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
   /* Main 3-Column Workspace */
   .workspace {
     display: grid;
@@ -1365,7 +1436,7 @@
     <span class="beta-pill" title="Beta: expect some bugs. Please report anything that looks wrong (see the banner below).">Beta</span>
     <span>Rotation Builder</span>
     <span class="spec-pill" id="activeSpecBadge" title="Class and discipline being edited">Loading...</span>
-    <div style="display:inline-flex;align-items:center;background:var(--bg-input);border:1px solid var(--border);border-radius:5px;overflow:hidden;margin-left:6px;">
+    <div class="env-switch" style="margin-left:6px;" title="Game data version">
       <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('live')">Live (7.9)</button>
       <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--amber-bg);color:var(--amber);" onclick="setEnvironment('pts')">8.0</button>
     </div>
@@ -1383,8 +1454,16 @@
       <option value="">-- Open Existing Rotation JSON --</option>
     </select>
     <button onclick="triggerLocalFileImport()" title="Import any .json file from disk">Import File...</button>
-    <button class="btn-sm" id="tutorialBtn" type="button" style="border-color:var(--accent);color:var(--accent);background:var(--accent-bg);" title="Replay the Interactive Guided Tour">? Tutorial</button>
-    <button class="btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Toggle Dark / Light Theme">Dark</button>
+    <details class="header-menu" id="settingsMenu">
+      <summary class="header-icon-btn" title="Settings: theme, guided tour" aria-label="Settings">&#9881;</summary>
+      <div class="header-menu-list">
+        <div class="settings-row">
+          <span>Theme</span>
+          <button class="btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Toggle Dark / Light Theme">Dark</button>
+        </div>
+        <button class="btn-sm" id="tutorialBtn" type="button" title="Replay the Interactive Guided Tour">? Replay guided tour</button>
+      </div>
+    </details>
     <input type="file" id="localFileInput" accept=".json" style="display:none" onchange="handleLocalFileImport(event)">
   </div>
 </header>
@@ -5699,6 +5778,15 @@ function escapeHtml(str) {
 function escapeAttr(str) {
   return escapeHtml(str).replace(/'/g, "&#39;");
 }
+
+// Settings cog: closes on a click elsewhere, on Escape and when the tour starts (stays open for Game data and Theme).
+(function initSettingsMenu() {
+  const menu = document.getElementById("settingsMenu");
+  if (!menu) return;
+  menu.querySelector(".header-menu-list").addEventListener("click", (e) => { if (e.target.closest("#tutorialBtn")) menu.open = false; });
+  document.addEventListener("click", (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && menu.open) menu.open = false; });
+})();
 
 if (window.SwtorTutorial) {
   window.SwtorTutorial.init({

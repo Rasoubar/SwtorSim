@@ -81,6 +81,7 @@ from src.swtorsim.settings import (
     set_default_discipline,
     set_frame_timing,
     set_in_flashpoint_operation,
+    is_projectile_flight_time_enabled,
     set_projectile_flight_time,
     set_stem_matching,
 )
@@ -223,6 +224,31 @@ def _write_json_crlf(target_path: Path, data: Any) -> None:
     target_path.write_bytes(formatted_crlf.encode("utf-8"))
 
 
+def _annotate_run_configs(items: list[dict[str, Any]]) -> None:
+    """Adds ``cls`` (class name), ``disc_key`` ("class/spec" folders), ``faction`` ("rep"/"imp") and ``twin_key`` (the
+    mirrored discipline on the other faction) to each run config, read from the config's own ``class`` / ``spec_path``.
+    A config without a readable ``spec_path`` (or with a discipline the mirror table does not know) gets empty values.
+    The page uses them to group the run-config picker by faction and class and to offer the twin."""
+    try:
+        from src.swtorsim.mirror import get_mirror_discipline, parse_discipline_rel
+    except ImportError:
+        for it in items:
+            it.update({"cls": "", "disc_key": "", "faction": "", "twin_key": ""})
+        return
+    for it in items:
+        it.update({"cls": "", "disc_key": "", "faction": "", "twin_key": ""})
+        try:
+            data = load_json_file(str(_resolve_workspace_path(it["path"])))
+            cls_folder, spec_folder = parse_discipline_rel(str(data.get("spec_path") or ""))
+            mirror_cls, mirror_spec, mirror_faction = get_mirror_discipline(cls_folder, spec_folder)
+        except Exception:
+            continue
+        it["cls"] = str(data.get("class") or cls_folder.title())
+        it["disc_key"] = f"{cls_folder}/{spec_folder}"
+        it["twin_key"] = f"{mirror_cls}/{mirror_spec}"
+        it["faction"] = "imp" if mirror_faction == "rep" else "rep"  # the mirror's faction is the other one
+
+
 def get_simulator_catalog(env: str = "live") -> dict[str, Any]:
     """Discovers all run configs, disciplines, builds, choices, rotations, and relics."""
     active_env = str(env).lower().strip()
@@ -278,6 +304,7 @@ def get_simulator_catalog(env: str = "live") -> dict[str, Any]:
         return items
 
     run_configs = _scan_dir("data/run_config")
+    _annotate_run_configs(run_configs)
     builds_raw = _scan_dir(BUILDS_DIR)
     builds: list[dict[str, Any]] = []
     for b in builds_raw:
@@ -656,7 +683,6 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     raw_target_states = payload.get("target_states") or []
     target_states = [str(s) for s in raw_target_states] if isinstance(raw_target_states, list) else []
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
-    enable_projectile_flight_time = bool(payload.get("enable_projectile_flight_time", False))
     enable_frame_timing = bool(payload.get("enable_frame_timing", True))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))
@@ -701,7 +727,6 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         training_dummy_armor_debuff=training_dummy_armor_debuff,
         target_states=target_states,
         enable_stem_matching=enable_stem_matching,
-        enable_projectile_flight_time=enable_projectile_flight_time,
         enable_frame_timing=enable_frame_timing,
         in_flashpoint_operation=in_flashpoint_operation,
         combat_distance=combat_distance,
@@ -718,7 +743,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
 
     # Apply global simulation toggles
     set_stem_matching(config.enable_stem_matching)
-    set_projectile_flight_time(config.enable_projectile_flight_time)
+    set_projectile_flight_time(True)  # always on; the page and saved configs no longer carry the option
     set_frame_timing(config.enable_frame_timing)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
@@ -1468,7 +1493,7 @@ def _run_batch_monte_carlo_detailed(
 
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
-        "enable_projectile_flight_time": config.enable_projectile_flight_time,
+        "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
@@ -1762,7 +1787,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
 
     settings_dict = {
         "enable_stem_matching": config.enable_stem_matching,
-        "enable_projectile_flight_time": config.enable_projectile_flight_time,
+        "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),

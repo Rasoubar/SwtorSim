@@ -165,7 +165,6 @@ class RunConfig:
     # TARGET_STATES ids kept on the dummy all fight, as if other raid members applied them (off by default).
     target_states: list[str] = field(default_factory=list)
     enable_stem_matching: bool = False
-    enable_projectile_flight_time: bool = False
     # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
     enable_frame_timing: bool = True
     in_flashpoint_operation: bool = True
@@ -343,9 +342,6 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         enable_stem_matching=_optional_config_bool(
             raw, "enable_stem_matching", False
         ),
-        enable_projectile_flight_time=_optional_config_bool(
-            raw, "enable_projectile_flight_time", False
-        ),
         enable_frame_timing=_optional_config_bool(raw, "enable_frame_timing", True),
         in_flashpoint_operation=_optional_config_bool(
             raw, "in_flashpoint_operation", True
@@ -366,7 +362,8 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     )
     set_data_environment(config.environment)
     set_stem_matching(config.enable_stem_matching)
-    set_projectile_flight_time(config.enable_projectile_flight_time)
+    # Projectile flight time is always on; an old `enable_projectile_flight_time` key in a saved config is ignored.
+    set_projectile_flight_time(True)
     set_frame_timing(config.enable_frame_timing)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))

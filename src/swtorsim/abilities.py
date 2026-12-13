@@ -2516,6 +2516,7 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
     """
     if channel is None or getattr(channel, "is_finished", False):
         return False
+    early_end = False
     if not successful and sim is not None and getattr(channel, "on_frames", False):
         # Frame timing: a clip / cancel / interrupt on the very frame a tick is due lets that tick land first [log]
         # (logs show the last tick, the cancel and the next press on the same millisecond). Only a tick due now:
@@ -2525,6 +2526,7 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
         from src.swtorsim.events import CHANNEL_END_MARGIN, channel_exact_end, channel_normal_end, channel_pull_time
         pull_at = channel_pull_time(channel) if pull_last_tick else None
         pulling = pull_at is not None and sim.current_time >= pull_at - CHANNEL_END_MARGIN
+        early_end = pulling
         if pulling and getattr(channel, "caster", None) is not None:
             # Early end: what the press starts counts its clocks from the channel's normal end, an instant's GCD from
             # the later of the press and the last tick's exact due time (apply_cooldown_locks).
@@ -2544,6 +2546,13 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
                 tick_event.run_early(sim)
                 if getattr(channel, "is_finished", False):
                     return False  # that tick cancelled the channel itself
+    if early_end:
+        # An early end (a press inside the early-end window, last tick fired) counts as a completed channel: its
+        # is_successful = true end branches run (Maddening Torrent's Deathmark hit, Force Torrent's Force).
+        # [choice: no log shows an early-ended channel's end effect either way; the press and the last tick share
+        # one server step, so the channel ran its full length]. A press before the window, a cancel off the window
+        # and an interrupt stay unsuccessful.
+        successful = True
     caster = getattr(channel, "caster", None)
     channel.is_finished = True
     if caster is not None and getattr(caster, "active_channel", None) is channel:

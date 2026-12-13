@@ -53,7 +53,7 @@ flowchart TD
 1. **`validate_run_config(config)`**: Validates paths, ensures the Tactical FQN starts with `abl.itm.tactical.`, verifies that 2 distinct Legendary Implants (`abl.itm.legendary.*`) and up to 2 Relics (`abl.itm.relic.*`) are selected, and synchronizes global settings (`settings.py`):
    - `set_data_environment(config.environment)` (`"live"` vs `"pts"`)
    - `set_stem_matching(config.enable_stem_matching)`
-   - `set_projectile_flight_time(config.enable_projectile_flight_time)`
+   - `set_projectile_flight_time(True)` (flight time is always on; an old `enable_projectile_flight_time` key is ignored)
    - `set_default_combat_distance(config.default_combat_distance)`
    - `set_in_flashpoint_operation(config.in_flashpoint_operation)`
 2. **`selected_fqns_from_config(config)`**: Combines:

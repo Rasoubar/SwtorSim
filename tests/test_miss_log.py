@@ -71,7 +71,7 @@ class FightTests(unittest.TestCase):
         cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
         keys = ("spec_path", "stats_path", "rotation_path", "tactical_fqn", "legendary_fqns", "relic_fqns", "level", "seed",
                 "dummy_hp", "class", "spec", "main_hand", "off_hand", "training_dummy_armor_debuff", "enable_stem_matching",
-                "enable_projectile_flight_time", "in_flashpoint_operation", "combat_distance", "gcd_stall",
+                "in_flashpoint_operation", "combat_distance", "gcd_stall",
                 "incoming_attack_interval")
         setup = {k: cfg[k] for k in keys if k in cfg}
         # PTS, the data the saved Carnage rotation is written for: on live it stalls after a few hits (no misses).

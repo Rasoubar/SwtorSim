@@ -3,7 +3,9 @@
 from pathlib import Path
 
 ENABLE_STEM_MATCHING: bool = False
-ENABLE_PROJECTILE_FLIGHT_TIME: bool = False
+# Always on [log]: distance-based projectiles land after distance / (speed x 10). There is no run-config or UI option for it;
+# set_projectile_flight_time stays only as a developer switch (tests, tools/ability_sheet.py).
+ENABLE_PROJECTILE_FLIGHT_TIME: bool = True
 ENABLE_FRAME_TIMING: bool = True
 DEFAULT_COMBAT_DISTANCE: float = 30.0
 DEFAULT_DISCIPLINE_FQN: str | None = None
