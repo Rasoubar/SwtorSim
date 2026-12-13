@@ -351,7 +351,6 @@
           ["In operation", yesNo(s.in_operation)],
           ...((s.target_states || []).length ? [["Raid keeps on target", s.target_states.join(", ")]] : []),
           ["Distance", `${s.combat_distance}m`],
-          ["Flight time", yesNo(s.flight_time)],
           ["GCD stall", `${Math.round(Number(s.gcd_stall || 0) * 100)}%`],
           ["Attacked every", Number(s.incoming_attack_interval) > 0 ? `${Number(s.incoming_attack_interval)}s` : "off"],
           // TEMPORARY stand-in for a defense / shield roll (see TODO.md): shown only when used.
