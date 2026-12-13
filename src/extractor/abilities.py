@@ -1285,6 +1285,8 @@ def _decode_action(
             decoded["flurry_min"] = _int_param(int_params, "effParam_FlurryBlowsMin")
         if "effParam_FlurryBlowsMax" in int_params:
             decoded["flurry_max"] = _int_param(int_params, "effParam_FlurryBlowsMax")
+        if bool_params.get("effParam_DisableCritRoll"):
+            decoded["disable_crit_roll"] = True  # Trishin's Retort 4/2 (live and PTS)
         if "effParam_HealthStealPercentage" in float_params:
             decoded["health_steal_percent"] = _float_param(
                 float_params, "effParam_HealthStealPercentage"
@@ -1305,6 +1307,15 @@ def _decode_action(
             "shp_min": _float_param(float_params, "effParam_StandardHealthPercentMin"),
             "shp_max": _float_param(float_params, "effParam_StandardHealthPercentMax"),
         }
+        # Flat damage (effParam_AmountMin/Max). Written only when non-zero: on PTS just two marker hits carry it
+        # (Maddening Torrent 7/6, Telekinetic Throw 8/6, both 1 damage with coefficient 0); live has none.
+        amount_min = _float_param(float_params, "effParam_AmountMin")
+        amount_max = _float_param(float_params, "effParam_AmountMax")
+        if amount_min or amount_max:
+            decoded["amount_min"] = amount_min
+            decoded["amount_max"] = amount_max
+        if bool_params.get("effParam_DisableCritRoll"):
+            decoded["disable_crit_roll"] = True  # the same two PTS marker hits
         if "effParam_HealthStealPercentage" in float_params:
             decoded["health_steal_percent"] = _float_param(
                 float_params, "effParam_HealthStealPercentage"

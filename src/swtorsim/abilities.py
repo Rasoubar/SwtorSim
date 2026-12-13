@@ -2553,6 +2553,7 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
         # one server step, so the channel ran its full length]. A press before the window, a cancel off the window
         # and an interrupt stay unsuccessful.
         successful = True
+        channel.early_ended = True  # read by the Cast Timeline (cast_timeline.py): complete, not cut short
     caster = getattr(channel, "caster", None)
     channel.is_finished = True
     if caster is not None and getattr(caster, "active_channel", None) is channel:

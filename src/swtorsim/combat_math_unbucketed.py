@@ -31,8 +31,18 @@ def calculate_hit(caster, target, action_data):
     post_mod_damage = post_mit_damage * modifiers['total_multiplier']
 
     post_crit_damage, is_crit = calculate_crit(caster, post_mod_damage, modifiers)
+    if action_data.get("disable_crit_roll"):
+        # effParam_DisableCritRoll: the hit cannot crit (the roll above still runs, so seeded fights keep their draws).
+        post_crit_damage, is_crit = post_mod_damage, False
 
-    return int(post_crit_damage), is_crit
+    final_damage = int(post_crit_damage)
+    # A flat amount (effParam_AmountMin/Max) bounds the final hit: at least AmountMin, never more than AmountMax
+    # (user decision 2026-12-13; only the 1-damage marker hits carry one).
+    if action_data.get("amount_min"):
+        final_damage = max(final_damage, int(action_data["amount_min"]))
+    if action_data.get("amount_max"):
+        final_damage = min(final_damage, int(action_data["amount_max"]))
+    return final_damage, is_crit
 
 def handle_modifiers(caster, target, action_data, damage_type=None):
     """Determines numeric modifiers to the hit. Both direct and that affect mitigation. Returns Modifiers dict"""

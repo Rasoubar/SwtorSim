@@ -240,7 +240,11 @@ class DryRunActivationTimingTests(unittest.TestCase):
             if c["activation"] == "instant":
                 self.assertEqual(c["busy"], 0.0)
                 self.assertFalse(c["clipped"])
-            if not c["clipped"]:
+            if c.get("early_end"):
+                # Early end: complete, but the press ends it up to one 0.1 s step before its planned end.
+                self.assertFalse(c["clipped"])
+                self.assertLessEqual(c["busy"] - (c["end_time"] - c["time"]), 0.11)
+            elif not c["clipped"]:
                 self.assertAlmostEqual(c["end_time"] - c["time"], c["busy"], delta=0.01)
             if c["triggers_gcd"]:
                 self.assertGreater(c["gcd"], 0.0)

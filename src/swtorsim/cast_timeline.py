@@ -60,7 +60,8 @@ class CastTimelineRecorder:
 
     Row fields: time, ability, slug, triggers_gcd, resource, step_index, step_label,
     phase ('pre_combat' | 'rotation' | 'weave'; a weave row's step_index is the step it fired before), buffs,
-    activation ('instant' | 'cast' | 'channel'), gcd, busy, end_time, clipped, and for channels
+    activation ('instant' | 'cast' | 'channel'), gcd, busy, end_time, clipped, early_end (channels ended by a press in
+    the early-end window: complete, up to one 0.1 s step short of busy), and for channels
     ticks / ticks_total / tick_interval. `finalize(time_origin)` adds combat_time / combat_end_time.
     """
 
@@ -79,12 +80,17 @@ class CastTimelineRecorder:
             return
         row = info["row"]
         planned_end = info["start"] + row["busy"]
+        channel = info.get("channel")
         if now is not None and now < planned_end - 1e-6:
             row["end_time"] = round(now, 3)
-            row["clipped"] = True
+            # An early end (press in the early-end window, last tick fired) is a completed channel, not cut short;
+            # it stops up to one 0.1 s step before its planned end.
+            if getattr(channel, "early_ended", False):
+                row["early_end"] = True
+            else:
+                row["clipped"] = True
         else:
             row["end_time"] = round(planned_end, 3)
-        channel = info.get("channel")
         stopped_at = getattr(channel, "stopped_at", None) if channel is not None else None
         if stopped_at is not None:
             # Ended by its step's stop policy: the row ends at the stop, not at the next cast.

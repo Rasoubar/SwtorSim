@@ -358,6 +358,7 @@ class ActiveChannel:
         self.started_at: Optional[float] = None  # sim time the channel began (clip gate)
         self.ends_at: Optional[float] = None  # sim time the channel ends unless clipped / cancelled
         self.stopped_at: Optional[float] = None  # sim time a step's stop policy ended it (rotation.py :: parse_stop_policy)
+        self.early_ended = False  # ended by a press in the early-end window, last tick fired (abilities.py :: finish_channel)
         self.on_frames = False  # frame timing: ticks and end land on 0.1 s server frames (events.py :: channel_frame_time)
         self.attached_effects: list = []
         self.tick_events: list = []  # ChannelEffectTick events of the channel's ticking effect(s)
