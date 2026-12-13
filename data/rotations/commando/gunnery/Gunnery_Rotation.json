@@ -1,0 +1,120 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 85,
+                    "comparison": "gte"
+                }
+            }
+        },
+        {
+            "ability_id": "high_velocity_supercharged_cell",
+            "rules": {}
+        },
+        {
+            "ability_id": "electro_net",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "plasma_grenade"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "electro_net"
+        },
+        {
+            "type": "optional",
+            "ability_id": "high_velocity_supercharged_cell",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vortex_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "demolition_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "boltstorm"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "boltstorm"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "grav_round"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 11",
+            "pool": [
+                {
+                    "ability_id": "vortex_bolt",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Charged Barrel",
+                            4,
+                            "gt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "demolition_round",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "boltstorm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "grav_round",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 25,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "grav_round",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/mercenary/arsenal/Arsenal_Rotation.json"
+}

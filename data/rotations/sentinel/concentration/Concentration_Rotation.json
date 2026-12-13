@@ -1,0 +1,235 @@
+{
+    "pre_combat": [
+        {
+            "ability": "introspection"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "rabid",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_leap"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "zen",
+            "rules": {},
+            "lead_time": 0.9
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blade_storm"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "slash"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_exhaustion"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "optional",
+            "ability_id": "zen",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "blade_barrage"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "concentrated_slice"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "zealous_leap"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "dispatch",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "blade_storm",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 5,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "zealous_strike",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "strike",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_exhaustion"
+        }
+    ],
+    "_mirrored_from": "data/rotations/marauder/fury/Fury_Rotation.json"
+}

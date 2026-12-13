@@ -1,0 +1,138 @@
+{
+    "pre_combat": [
+        {
+            "ability": "crouch"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "cool_head",
+            "rules": {
+                "caster_energy": {
+                    "value": 60,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "optional",
+            "ability_id": "double_tap_target",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "aimed_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vital_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "optional",
+            "ability_id": "burst_volley",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "aimed_shot"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 14",
+            "pool": [
+                {
+                    "ability_id": "trickshot",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "charged_burst",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "penetrating_rounds"
+        },
+        {
+            "type": "optional",
+            "ability_id": "burst_volley",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "penetrating_rounds",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "charged_burst",
+            "rules": {}
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 21",
+            "pool": [
+                {
+                    "ability_id": "quickdraw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "charged_burst",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "trickshot"
+        },
+        {
+            "type": "optional",
+            "ability_id": "double_tap_target",
+            "rules": {
+                "caster_does_not_have_buff": "Double Tap Target"
+            }
+        }
+    ],
+    "_mirrored_from": "data/rotations/sniper/marksmanship/Marksmanship_Rotation.json"
+}

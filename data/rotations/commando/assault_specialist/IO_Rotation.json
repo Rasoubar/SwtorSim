@@ -1,0 +1,287 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 70,
+                    "comparison": "gte"
+                }
+            }
+        },
+        {
+            "ability_id": "supercharged_cell",
+            "rules": {}
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "serrated_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_round"
+        },
+        {
+            "type": "optional",
+            "ability_id": "supercharged_cell",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "full_auto"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "assault_plastique"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "electro_net"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "hail_of_bolts",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "hail_of_bolts",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "assault_plastique"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds",
+                        "caster_buff_stacks": [
+                            "Supercharge",
+                            9,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        }
+    ],
+    "_mirrored_from": "data/rotations/mercenary/innovative_ordnance/IO_Rotation.json"
+}
