@@ -346,6 +346,9 @@
         ];
         const settings = sc.settings ? [
           ["Dummy HP", fmt0(s.dummy_hp)],
+          // Run config target_start_hp_pct: shown only when the dummy starts below full HP.
+          ...(Number(s.target_start_hp_pct) > 0 && Number(s.target_start_hp_pct) < 100
+            ? [["Target starts at", `${Number(s.target_start_hp_pct)}% HP`]] : []),
           ["Time cap", `${s.duration}s`],
           ["Debuff Module", yesNo(s.armor_debuff)],
           ["In operation", yesNo(s.in_operation)],
