@@ -43,6 +43,26 @@ def is_target_state_effect(effect) -> bool:
     return str(getattr(effect, "fqn", "") or "").startswith(TARGET_STATE_FQN_PREFIX)
 
 
+def infer_run_config_environment(raw: dict[str, Any]) -> str:
+    """The data set a run config belongs to.
+
+    An ``environment`` / ``env`` field wins. Otherwise a discipline path under
+    ``data/extractor/pts/`` is PTS, and every other path is live. Shipped configs
+    omit the field and point ``spec_path`` at PTS, so this is what the CLI uses
+    when neither ``--pts`` nor ``--live`` is passed.
+    """
+    if not isinstance(raw, dict):
+        return "live"
+    for key in ("environment", "env"):
+        explicit = raw.get(key)
+        if isinstance(explicit, str) and explicit.strip():
+            return "pts" if explicit.strip().lower() == "pts" else "live"
+    spec_path = str(raw.get("spec_path") or "").replace("\\", "/").lower()
+    if "/extractor/pts/" in spec_path:
+        return "pts"
+    return "live"
+
+
 def resolve_env_extractor_path(path_str: str, env: str | None = None) -> str:
     """Normalizes an extractor path to the specified or active environment ('live' or 'pts')."""
     if not path_str:
@@ -312,7 +332,10 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     main_hand_min, main_hand_max = parse_hand_range(raw.get("main_hand"), "main_hand")
     off_hand_min, off_hand_max = parse_hand_range(raw.get("off_hand"), "off_hand")
 
-    active_env = (environment or raw.get("environment") or "live").lower().strip()
+    if environment is not None and str(environment).strip():
+        active_env = "pts" if str(environment).strip().lower() == "pts" else "live"
+    else:
+        active_env = infer_run_config_environment(raw)
     spec_path = _require_config_str(raw, "spec_path")
     cand_spec = resolve_env_extractor_path(spec_path, active_env)
     if Path(cand_spec).exists():

@@ -3824,9 +3824,22 @@
     if (!path) return;
     try {
       setStatus("Loading preset...", "running");
-      const res = await fetch(`/api/run_config?path=${encodeURIComponent(path)}&env=${encodeURIComponent(currentEnvironment)}`);
-      const bundle = await res.json();
-      if (!res.ok) throw new Error(bundle.error || "Failed to load preset");
+      const fetchBundle = async (env) => {
+        const res = await fetch(`/api/run_config?path=${encodeURIComponent(path)}&env=${encodeURIComponent(env)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Failed to load preset");
+        return data;
+      };
+      let bundle = await fetchBundle(currentEnvironment);
+      // Shipped configs omit "environment" and keep spec_path under pts/. Loading one
+      // while Live is selected used to remap the discipline to 7.9 silently.
+      const fileEnv = (bundle.environment === "pts" || bundle.environment === "live")
+        ? bundle.environment
+        : currentEnvironment;
+      if (fileEnv !== currentEnvironment) {
+        await setEnvironment(fileEnv);
+        bundle = await fetchBundle(fileEnv);
+      }
 
       const rc = bundle.run_config || (fallbackParsed || {});
       const rawCls = (!isUnsetClassSpecLabel(rc.class) && rc.class)
@@ -5222,6 +5235,7 @@
       spec: p.spec,
       spec_path: p.spec_path,
       stats_path: p.stats_path,
+      environment: currentEnvironment === "pts" ? "pts" : "live",
     };
     if (Object.keys(diff).length) rc.stats_override = diff;
     Object.assign(rc, {

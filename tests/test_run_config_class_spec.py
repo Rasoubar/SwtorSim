@@ -172,5 +172,94 @@ class RunConfigStatsOverrideTests(unittest.TestCase):
         self.assertNotIn("stats_override", out)
 
 
+class RunConfigEnvironmentTests(unittest.TestCase):
+    """Shipped configs omit ``environment`` and keep ``spec_path`` under pts/."""
+
+    def test_infer_pts_from_spec_path(self):
+        from src.swtorsim.run_config import infer_run_config_environment, load_run_config
+
+        raw = json.loads((ROOT / "data/run_config/Vengeance.json").read_text(encoding="utf-8"))
+        self.assertNotIn("environment", raw)
+        self.assertEqual(infer_run_config_environment(raw), "pts")
+        cfg = load_run_config(str(ROOT / "data/run_config/Vengeance.json"))
+        self.assertEqual(cfg.environment, "pts")
+        self.assertIn("/pts/", cfg.spec_path.replace("\\", "/"))
+
+    def test_explicit_environment_field_wins(self):
+        from src.swtorsim.run_config import infer_run_config_environment
+
+        self.assertEqual(
+            infer_run_config_environment({
+                "environment": "live",
+                "spec_path": "data/extractor/pts/disciplines/juggernaut/vengeance.json",
+            }),
+            "live",
+        )
+
+    def test_bundle_reports_file_environment_even_when_query_is_live(self):
+        bundle = load_run_config_bundle("data/run_config/Vengeance.json", env="live")
+        self.assertEqual(bundle["environment"], "pts")
+        self.assertIn("/live/", bundle["run_config"]["spec_path"].replace("\\", "/"))
+
+    def test_cli_applies_stats_override(self):
+        import dataclasses
+
+        from src.swtorsim.config_load import load_from_run_config
+        from src.swtorsim.run_config import load_run_config
+
+        cfg = load_run_config(str(ROOT / "data/run_config/Vengeance.json"), environment="pts")
+        cfg = dataclasses.replace(cfg, stats_override={"Power": 1})
+        inputs = load_from_run_config(cfg)
+        self.assertEqual(inputs.stats_config["stats"]["Power"], 1)
+
+    def test_cli_runner_forwards_config_seed(self):
+        text = (ROOT / "main.py").read_text(encoding="utf-8")
+        self.assertIn("seed=getattr(config, \"seed\", 42)", text)
+
+    def test_simulator_ui_switches_environment_when_loading_a_preset(self):
+        html = (ROOT / "tools/simulator_ui.html").read_text(encoding="utf-8")
+        start = html.index("async function applyPresetRunConfig")
+        body = html[start : start + 2200]
+        self.assertIn("setEnvironment(fileEnv)", body)
+        self.assertIn("bundle.environment", body)
+        self.assertIn("environment: currentEnvironment === \"pts\" ? \"pts\" : \"live\"", html)
+
+    def test_vengeance_cli_and_ui_single_fight_match(self):
+        import contextlib
+        import io
+
+        from src.swtorsim.config_load import load_from_run_config
+        from src.swtorsim.run_config import load_run_config
+        from src.swtorsim.setup import prepare_simulation
+        from src.swtorsim.web_gui import execute_simulation_from_payload
+
+        cfg = load_run_config(str(ROOT / "data/run_config/Vengeance.json"), environment="pts")
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            inputs = load_from_run_config(cfg)
+            sim, _player, target = prepare_simulation(
+                inputs.rotation_config,
+                inputs.stats_config,
+                inputs.loadout_blueprints,
+                cfg.dummy_hp,
+                inputs.debuff_module,
+                verbose=False,
+                seed=cfg.seed,
+                gcd_stall=cfg.gcd_stall,
+                incoming_attack_interval=cfg.incoming_attack_interval,
+                incoming_avoid_chance=cfg.incoming_avoid_chance,
+                incoming_shield_chance=cfg.incoming_shield_chance,
+                target_start_hp_pct=cfg.target_start_hp_pct,
+            )
+            sim.run_timed(cfg.duration, target)
+            payload = json.loads((ROOT / "data/run_config/Vengeance.json").read_text(encoding="utf-8"))
+            payload["environment"] = "pts"
+            payload["mode"] = "TEST"
+            ui = execute_simulation_from_payload(payload)
+        elapsed = max(0.0, sim.current_time - (sim.combat_start_time or 0.0))
+        cli_dps = sim.tracker.total_damage / elapsed if elapsed else 0.0
+        self.assertAlmostEqual(cli_dps, ui["dps"], places=1)
+
+
 if __name__ == "__main__":
     unittest.main()
