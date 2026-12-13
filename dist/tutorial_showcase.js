@@ -580,6 +580,12 @@
       }
     },
 
+    // Draw the current step again (a step's action may have changed the page or the step's own action).
+    rerender() {
+      if (!state.active) return;
+      renderStep(state.index);
+    },
+
     close() {
       if (!state.active) return;
       state.active = false;
