@@ -1,0 +1,260 @@
+{
+    "weave": [
+        {
+            "ability_id": "cool_head",
+            "rules": {
+                "caster_energy": {
+                    "value": 35,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "truculence"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "back_blast"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Window 1",
+            "pool": [
+                {
+                    "ability_id": "blood_boiler",
+                    "rules": {
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "shank_shot",
+                    "rules": {
+                        "target_has_debuff": "Blood Boiler"
+                    }
+                },
+                {
+                    "ability_id": "bludgeon",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "target_has_debuff": "Crippling Wounds"
+                    }
+                },
+                {
+                    "ability_id": "back_blast",
+                    "rules": {
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            2
+                        ],
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            1
+                        ],
+                        "proc_cooldown": {
+                            "name": "Round Two",
+                            "value": 0,
+                            "comparison": "eq"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "ability_charges": {
+                            "name": "Trick Move",
+                            "value": 1,
+                            "comparison": "gte"
+                        },
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            1
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "bludgeon",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "ability_cooldown": {
+                            "name": "Blood Boiler",
+                            "value": 1.5,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "trick_move",
+                    "rules": {
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "vital_shot",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "target_doesnt_have_debuff": "Vital Shot"
+                    }
+                },
+                {
+                    "ability_id": "quick_shot",
+                    "rules": {
+                        "caster_has_buff": "Truculence",
+                        "caster_energy": {
+                            "value": 75,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "flurry_of_bolts",
+                    "rules": {
+                        "caster_has_buff": "Truculence"
+                    }
+                },
+                {
+                    "ability_id": "blood_boiler",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "shank_shot",
+                    "rules": {
+                        "target_has_debuff": "Blood Boiler"
+                    }
+                },
+                {
+                    "ability_id": "bludgeon",
+                    "rules": {
+                        "target_has_debuff": "Crippling Wounds"
+                    }
+                },
+                {
+                    "ability_id": "back_blast",
+                    "rules": {
+                        "target_has_debuff": "Hot and Ready"
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            2
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            1
+                        ],
+                        "proc_cooldown": {
+                            "name": "Round Two",
+                            "value": 0,
+                            "comparison": "eq"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Upper Hand",
+                            1
+                        ],
+                        "ability_charges": {
+                            "name": "Trick Move",
+                            "value": 1,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "trick_move",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "bludgeon",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Blood Boiler",
+                            "value": 1.5,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "vital_shot",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Vital Shot"
+                    }
+                },
+                {
+                    "ability_id": "sucker_punch",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "back_blast",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Truculence",
+                            "value": 10,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "back_blast",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Blood Boiler",
+                            "value": 3,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "quick_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 75,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "flurry_of_bolts",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/operative/concealment/Concealment_Rotation.json"
+}

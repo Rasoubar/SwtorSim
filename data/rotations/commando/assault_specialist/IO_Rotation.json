@@ -1,25 +1,36 @@
 {
-    "pre_combat": [
-        {
-            "ability": "recharge_and_reload"
-        }
-    ],
+    "default_lead_time": 0,
     "weave": [
+        {
+            "ability_id": "supercharged_cell",
+            "rules": {}
+        },
         {
             "ability_id": "explosive_ventilation",
             "rules": {
                 "caster_energy": {
-                    "value": 70,
+                    "value": 85,
                     "comparison": "gte"
                 }
             }
-        },
-        {
-            "ability_id": "supercharged_cell",
-            "rules": {}
         }
     ],
     "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "recharge_and_reload"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "supercharged_cell"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "recharge_and_reload",
+            "stop": {
+                "after_ticks": 8
+            }
+        },
         {
             "type": "fixed",
             "ability_id": "serrated_bolt"
@@ -27,11 +38,6 @@
         {
             "type": "fixed",
             "ability_id": "incendiary_round"
-        },
-        {
-            "type": "optional",
-            "ability_id": "supercharged_cell",
-            "rules": {}
         },
         {
             "type": "fixed",
@@ -42,12 +48,53 @@
             "ability_id": "full_auto"
         },
         {
+            "type": "priority_block",
+            "name": "Window 1",
+            "pool": [
+                {
+                    "ability_id": "electro_net",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds"
+                    },
+                    "clip": {
+                        "channel_min_ticks": 1
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                }
+            ]
+        },
+        {
             "type": "fixed",
             "ability_id": "assault_plastique"
         },
         {
             "type": "fixed",
-            "ability_id": "electro_net"
+            "ability_id": "supercharged_cell"
+        },
+        {
+            "type": "optional",
+            "ability_id": "explosive_round",
+            "rules": {
+                "caster_has_buff": "Hyper Assault Rounds"
+            }
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_bolts"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "hail_of_bolts",
+            "stop": {
+                "after_gcds": 1
+            }
         },
         {
             "type": "fixed",
@@ -57,25 +104,36 @@
             "type": "loop_anchor"
         },
         {
-            "type": "fixed",
-            "ability_id": "hail_of_bolts",
-            "stop": {
-                "after_gcds": 1
-            }
-        },
-        {
             "type": "priority_block",
-            "name": "Priority Window 10 (Copy)",
+            "name": "Filler 3",
             "pool": [
+                {
+                    "ability_id": "hail_of_bolts",
+                    "rules": {
+                        "target_debuff_remaining": {
+                            "name": "Bleeding",
+                            "value": 3,
+                            "comparison": "lt"
+                        }
+                    },
+                    "stop": {
+                        "after_gcds": 1
+                    }
+                },
                 {
                     "ability_id": "explosive_round",
                     "rules": {
-                        "caster_has_buff": "Hyper Assault Rounds",
-                        "caster_buff_stacks": [
-                            "Supercharge",
-                            9,
-                            "lt"
-                        ]
+                        "caster_has_buff": "Hyper Assault Rounds"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mag_bolt",
+                    "rules": {
+                        "caster_has_buff": "Ionic Accelerator"
                     }
                 },
                 {
@@ -89,59 +147,6 @@
                     }
                 },
                 {
-                    "ability_id": "charged_bolts",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 15,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "hammer_shot",
-                    "rules": {}
-                }
-            ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "mag_bolt"
-        },
-        {
-            "type": "priority_block",
-            "name": "Priority Window 10 (Copy) (Copy)",
-            "pool": [
-                {
-                    "ability_id": "explosive_round",
-                    "rules": {
-                        "caster_has_buff": "Hyper Assault Rounds",
-                        "caster_buff_stacks": [
-                            "Supercharge",
-                            9,
-                            "lt"
-                        ]
-                    }
-                },
-                {
-                    "ability_id": "charged_bolts",
-                    "rules": {
-                        "ability_cooldown": {
-                            "name": "Explosive Ventilation",
-                            "value": 10,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "charged_bolts",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 15,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
                     "ability_id": "hammer_shot",
                     "rules": {}
                 }
@@ -149,34 +154,30 @@
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "name": "Filler 4",
             "pool": [
+                {
+                    "ability_id": "mag_bolt",
+                    "rules": {
+                        "caster_has_buff": "Ionic Accelerator"
+                    }
+                },
                 {
                     "ability_id": "explosive_round",
                     "rules": {
-                        "caster_has_buff": "Hyper Assault Rounds",
-                        "caster_buff_stacks": [
-                            "Supercharge",
-                            9,
-                            "lt"
-                        ]
+                        "caster_has_buff": "Hyper Assault Rounds"
                     }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
                 },
                 {
                     "ability_id": "charged_bolts",
                     "rules": {
                         "ability_cooldown": {
                             "name": "Explosive Ventilation",
-                            "value": 10,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "charged_bolts",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 15,
+                            "value": 5,
                             "comparison": "lt"
                         }
                     }
@@ -196,18 +197,17 @@
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 10 (Copy)",
+            "name": "Filler 5",
             "pool": [
                 {
                     "ability_id": "explosive_round",
                     "rules": {
-                        "caster_has_buff": "Hyper Assault Rounds",
-                        "caster_buff_stacks": [
-                            "Supercharge",
-                            9,
-                            "lt"
-                        ]
+                        "caster_has_buff": "Hyper Assault Rounds"
                     }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
                 },
                 {
                     "ability_id": "charged_bolts",
@@ -220,10 +220,31 @@
                     }
                 },
                 {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 6",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
                     "ability_id": "charged_bolts",
                     "rules": {
-                        "caster_energy": {
-                            "value": 15,
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
                             "comparison": "lt"
                         }
                     }
@@ -239,18 +260,64 @@
             "ability_id": "assault_plastique"
         },
         {
+            "type": "fixed",
+            "ability_id": "mag_bolt"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "charged_bolts"
+        },
+        {
             "type": "priority_block",
-            "name": "Priority Window 10 (Copy) (Copy) (Copy)",
+            "name": "Filler 1",
             "pool": [
                 {
                     "ability_id": "explosive_round",
                     "rules": {
-                        "caster_has_buff": "Hyper Assault Rounds",
-                        "caster_buff_stacks": [
-                            "Supercharge",
-                            9,
-                            "lt"
-                        ]
+                        "caster_has_buff": "Hyper Assault Rounds"
+                    }
+                },
+                {
+                    "ability_id": "hail_of_bolts",
+                    "rules": {},
+                    "stop": {
+                        "after_gcds": 1
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mag_bolt",
+                    "rules": {
+                        "caster_has_buff": "Ionic Accelerator"
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 2",
+            "pool": [
+                {
+                    "ability_id": "explosive_round",
+                    "rules": {
+                        "caster_has_buff": "Hyper Assault Rounds"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mag_bolt",
+                    "rules": {
+                        "caster_has_buff": "Ionic Accelerator"
                     }
                 },
                 {
@@ -264,23 +331,10 @@
                     }
                 },
                 {
-                    "ability_id": "charged_bolts",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 15,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
                     "ability_id": "hammer_shot",
                     "rules": {}
                 }
             ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "mag_bolt"
         }
     ],
     "_mirrored_from": "data/rotations/mercenary/innovative_ordnance/IO_Rotation.json"

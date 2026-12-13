@@ -2,7 +2,7 @@
   "class": "Sentinel",
   "spec": "Watchman",
   "spec_path": "data/extractor/live/disciplines/sentinel/watchman.json",
-  "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "stats_path": "data/builds/L85_14gcd_red.json",
   "main_hand": {
     "min": 2634,
     "max": 3951
@@ -29,7 +29,7 @@
   ],
   "relic_fqns": [
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
-    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
+    "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
   ],
   "mode": "BATCH",
   "iterations": 100,

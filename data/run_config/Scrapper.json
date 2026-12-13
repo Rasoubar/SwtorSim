@@ -1,0 +1,50 @@
+{
+  "class": "Scoundrel",
+  "spec": "Scrapper",
+  "spec_path": "data/extractor/pts/disciplines/scoundrel/scrapper.json",
+  "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "environment": "pts",
+  "main_hand": {
+    "min": 2634,
+    "max": 3951
+  },
+  "off_hand": null,
+  "rotation_path": "data/rotations/scoundrel/scrapper/Scrapper_Rotation.json",
+  "choices": {
+    "23": 1,
+    "27": 2,
+    "39": 3,
+    "43": 1,
+    "51": 3,
+    "64": 2,
+    "68": 3,
+    "73": 1
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_burst_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.age_smu.ope_sco.tactician",
+    "abl.itm.legendary.age_smu.locked_and_loaded"
+  ],
+  "relic_fqns": [
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
+  ],
+  "mode": "BATCH",
+  "iterations": 100,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 10000000,
+  "target_start_hp_pct": 100,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "target_states": [],
+  "enable_stem_matching": false,
+  "enable_frame_timing": true,
+  "in_flashpoint_operation": true,
+  "combat_distance": 4,
+  "gcd_stall": 0.15,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0,
+  "_mirrored_from": "Concealment.json"
+}
