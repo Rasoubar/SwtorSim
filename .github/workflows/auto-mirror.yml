@@ -1,4 +1,4 @@
-name: Auto-Mirror Configs & Rotations
+name: Sync Mirror Tables to Web
 
 on:
   repository_dispatch:
@@ -9,14 +9,6 @@ on:
         description: "Release tag on Rasoubar/dedicatedswtorsextractor"
         required: false
         default: "data-latest"
-  push:
-    branches: [master]
-    paths:
-      - "data/run_config/*.json"
-      - "data/rotations/**"
-      - "data/mirror_overrides.json"
-      - "src/swtorsim/mirror.py"
-      - "tools/mirror_config.py"
 
 permissions:
   contents: write
@@ -26,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mirror:
+  sync-mirrors:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout SwtorSim
@@ -39,7 +31,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Download mirror tables & hydrate blueprints
+      - name: Download mirror tables from dedicatedswtorsextractor
         env:
           GH_TOKEN: ${{ secrets.EXTRACTOR_READ_TOKEN || github.token }}
           RELEASE_TAG: ${{ github.event.client_payload.tag || github.event.inputs.release_tag || 'data-latest' }}
@@ -56,26 +48,19 @@ jobs:
           if [ -f /tmp/extractor_release/mirrors_pts.json ]; then
             cp /tmp/extractor_release/mirrors_pts.json data/mirrors_pts.json
           fi
-          unzip -oq dist/swtorsim_assets.zip "data/extractor/*" -d .
 
-      - name: Mirror all source configs & rotations
+      - name: Rebuild web bundle & push to master if mirror tables changed
         run: |
-          python tools/mirror_config.py --all
-
-      - name: Run mirror unit tests
-        run: |
-          python -m unittest tests.test_mirror -v
-
-      - name: Update Pyodide asset bundle & commit to master if changed
-        run: |
-          if [ -z "$(git status --porcelain data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/)" ]; then
-            echo "[OK] No mirror changes to commit."
+          if [ -z "$(git status --porcelain data/mirrors_live.json data/mirrors_pts.json)" ]; then
+            echo "[OK] Mirror tables unchanged; nothing to update."
             exit 0
           fi
+          unzip -oq dist/swtorsim_assets.zip "data/extractor/*" -d .
+          python -m unittest tests.test_mirror -v
           python tools/bundle_pyodide_assets.py
           python -c "import re, time, pathlib; v = str(int(time.time())); [p.write_text(re.sub(r'\?v=\d+', f'?v={v}', p.read_text(encoding='utf-8')), encoding='utf-8') for p in (pathlib.Path('dist/index.html'), pathlib.Path('dist/rotation_builder.html'), pathlib.Path('dist/debugger.html'), pathlib.Path('dist/pyodide_client.js')) if p.is_file()]"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/mirrors_live.json data/mirrors_pts.json data/run_config/ data/rotations/ dist/swtorsim_assets.zip dist/index.html dist/rotation_builder.html dist/debugger.html dist/pyodide_client.js
-          git commit -m "chore: auto-mirror configs, rotations, and web bundle [skip ci]"
+          git add data/mirrors_live.json data/mirrors_pts.json dist/swtorsim_assets.zip dist/index.html dist/rotation_builder.html dist/debugger.html dist/pyodide_client.js
+          git commit -m "chore: sync mirror tables to web bundle [skip ci]"
           git push origin HEAD:master
