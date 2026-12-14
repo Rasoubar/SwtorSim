@@ -4,26 +4,25 @@
             "ability": "introspection"
         }
     ],
-    "weave": [
-        {
-            "ability_id": "rabid",
-            "rules": {}
-        }
-    ],
     "sequence": [
         {
             "type": "fixed",
             "ability_id": "force_leap"
         },
         {
-            "type": "fixed",
-            "ability_id": "focused_burst"
-        },
-        {
             "type": "optional",
             "ability_id": "zen",
             "rules": {},
-            "lead_time": 0.9
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "focused_burst"
         },
         {
             "type": "fixed",
@@ -68,12 +67,7 @@
             "pool": [
                 {
                     "ability_id": "dispatch",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
+                    "rules": {}
                 },
                 {
                     "ability_id": "blade_storm",
@@ -81,19 +75,6 @@
                 },
                 {
                     "ability_id": "slash",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "zealous_strike",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "strike",
                     "rules": {}
                 }
             ]
@@ -103,17 +84,16 @@
             "ability_id": "zealous_leap"
         },
         {
+            "type": "fixed",
+            "ability_id": "blade_barrage"
+        },
+        {
             "type": "priority_block",
             "name": "Priority Window 13 (Copy)",
             "pool": [
                 {
                     "ability_id": "dispatch",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
+                    "rules": {}
                 },
                 {
                     "ability_id": "blade_storm",
@@ -121,26 +101,9 @@
                 },
                 {
                     "ability_id": "slash",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "zealous_strike",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "strike",
                     "rules": {}
                 }
             ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "blade_barrage"
         },
         {
             "type": "fixed",
@@ -156,12 +119,7 @@
             "pool": [
                 {
                     "ability_id": "dispatch",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
+                    "rules": {}
                 },
                 {
                     "ability_id": "blade_storm",
@@ -169,19 +127,6 @@
                 },
                 {
                     "ability_id": "slash",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "zealous_strike",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "strike",
                     "rules": {}
                 }
             ]
@@ -191,40 +136,8 @@
             "ability_id": "zealous_leap"
         },
         {
-            "type": "priority_block",
-            "name": "Priority Window 13 (Copy) (Copy)",
-            "pool": [
-                {
-                    "ability_id": "dispatch",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "blade_storm",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "slash",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 5,
-                            "comparison": "gte"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "zealous_strike",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "strike",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "zealous_strike"
         },
         {
             "type": "fixed",

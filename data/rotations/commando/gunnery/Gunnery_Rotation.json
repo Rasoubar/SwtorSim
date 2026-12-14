@@ -17,10 +17,6 @@
         {
             "ability_id": "high_velocity_supercharged_cell",
             "rules": {}
-        },
-        {
-            "ability_id": "electro_net",
-            "rules": {}
         }
     ],
     "sequence": [
@@ -58,16 +54,16 @@
             "ability_id": "boltstorm"
         },
         {
-            "type": "fixed",
-            "ability_id": "grav_round"
-        },
-        {
             "type": "loop_anchor"
         },
         {
             "type": "priority_block",
             "name": "Priority Window 11",
             "pool": [
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
                 {
                     "ability_id": "vortex_bolt",
                     "rules": {}
@@ -101,16 +97,16 @@
                     }
                 },
                 {
-                    "ability_id": "hammer_shot",
+                    "ability_id": "grav_round",
                     "rules": {
                         "caster_energy": {
                             "value": 25,
-                            "comparison": "gte"
+                            "comparison": "lt"
                         }
                     }
                 },
                 {
-                    "ability_id": "grav_round",
+                    "ability_id": "hammer_shot",
                     "rules": {}
                 }
             ]

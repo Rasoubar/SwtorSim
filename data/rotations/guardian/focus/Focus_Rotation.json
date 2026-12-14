@@ -164,24 +164,22 @@
                 "rules": {}
             },
             {
-                "ability_id": "dispatch",
-                "rules": {
-                    "caster_energy_above": 10
-                }
-            },
-            {
-                "ability_id": "sundering_strike",
-                "rules": {
-                    "caster_energy_below": 5
-                }
-            },
-            {
                 "ability_id": "force_leap",
                 "rules": {
                     "caster_buff_stacks": [
                         "Felling Blow",
                         2,
                         "lt"
+                    ]
+                }
+            },
+            {
+                "ability_id": "dispatch",
+                "rules": {
+                    "caster_buff_stacks": [
+                        "Felling Blow",
+                        2,
+                        "eq"
                     ]
                 }
             },

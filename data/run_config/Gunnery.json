@@ -26,7 +26,7 @@
     "68": 2,
     "73": 3
   },
-  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+  "tactical_fqn": "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_burst_01",
   "legendary_fqns": [
     "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
     "abl.itm.legendary.bh_tr.mer_com.random_charge"
