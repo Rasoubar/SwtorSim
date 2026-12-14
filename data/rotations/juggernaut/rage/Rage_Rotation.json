@@ -164,24 +164,22 @@
                 "rules": {}
             },
             {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_energy_above": 10
-                }
-            },
-            {
-                "ability_id": "sundering_assault",
-                "rules": {
-                    "caster_energy_below": 5
-                }
-            },
-            {
                 "ability_id": "force_charge",
                 "rules": {
                     "caster_buff_stacks": [
                         "Dominate",
                         2,
                         "lt"
+                    ]
+                }
+            },
+            {
+                "ability_id": "vicious_throw",
+                "rules": {
+                    "caster_buff_stacks": [
+                        "Dominate",
+                        2,
+                        "eq"
                     ]
                 }
             },

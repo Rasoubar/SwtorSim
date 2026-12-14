@@ -3,9 +3,10 @@
         {
             "ability_id": "recklessness",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Thundering Blast",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         },
@@ -16,9 +17,10 @@
         {
             "ability_id": "force_speed",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Thundering Blast",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         }
@@ -45,6 +47,11 @@
         {
             "type": "fixed",
             "ability_id": "crushing_darkness"
+        },
+        {
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {}
         },
         {
             "type": "optional",

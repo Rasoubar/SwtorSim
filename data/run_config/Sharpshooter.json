@@ -1,17 +1,20 @@
 {
   "class": "Gunslinger",
   "spec": "Sharpshooter",
-  "spec_path": "data/extractor/live/disciplines/gunslinger/sharpshooter.json",
+  "spec_path": "data/extractor/pts/disciplines/gunslinger/sharpshooter.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
   "stats_override": {
     "Critical Rating": 6045,
     "Alacrity Rating": 2948
   },
   "main_hand": {
-    "min": 3556,
-    "max": 4346
+    "min": 2305,
+    "max": 4280
   },
-  "off_hand": null,
+  "off_hand": {
+    "min": 2305,
+    "max": 4280
+  },
   "rotation_path": "data/rotations/gunslinger/sharpshooter/Sharpshooter_Rotation.json",
   "choices": {
     "23": 1,

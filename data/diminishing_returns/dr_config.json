@@ -10,7 +10,7 @@
   "seed": 42,
   "sweep": {"stat": "Crit Rating", "min": 0, "max": 9000},
   "jitter": {"Mastery": 2000, "Power": 2000},
-  "samples_per_variant": 100,
+  "samples_per_variant": 1000,
   "relics": {
     "Mastery": "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
     "Power": "abl.itm.relic.onhit.dps_power.scales_with_item_rating",
@@ -83,7 +83,7 @@
     },
     {
       "name": "Marksmanship/Sharpshooter",
-      "run_config": "data/run_config/Marksmanship.json"
+      "run_config": "data/run_config/Sharpshooter.json"
     },
     {
       "name": "Virulence/Dirty Fighting",
