@@ -1,7 +1,7 @@
 {
   "class": "Mercenary",
   "spec": "Arsenal",
-  "spec_path": "data/extractor/pts/disciplines/mercenary/arsenal.json",
+  "spec_path": "data/extractor/live/disciplines/mercenary/arsenal.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "stats_override": {
     "Critical Rating": 5159,

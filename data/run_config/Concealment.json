@@ -1,9 +1,9 @@
 {
   "class": "Operative",
   "spec": "Concealment",
-  "spec_path": "data/extractor/pts/disciplines/operative/concealment.json",
+  "spec_path": "data/extractor/live/disciplines/operative/concealment.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
-  "environment": "pts",
+  "environment": "live",
   "main_hand": {
     "min": 2634,
     "max": 3951

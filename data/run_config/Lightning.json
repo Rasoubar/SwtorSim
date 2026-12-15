@@ -1,7 +1,7 @@
 {
   "class": "Sorcerer",
   "spec": "Lightning",
-  "spec_path": "data/extractor/pts/disciplines/sorcerer/lightning.json",
+  "spec_path": "data/extractor/live/disciplines/sorcerer/lightning.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "stats_override": {
     "Critical Rating": 4997,

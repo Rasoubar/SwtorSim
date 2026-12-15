@@ -1,7 +1,7 @@
 {
   "class": "Juggernaut",
   "spec": "Vengeance",
-  "spec_path": "data/extractor/pts/disciplines/juggernaut/vengeance.json",
+  "spec_path": "data/extractor/live/disciplines/juggernaut/vengeance.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
   "main_hand": {
     "min": 2634,

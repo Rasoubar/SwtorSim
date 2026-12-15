@@ -258,6 +258,15 @@
     "rep_fqn": "abl.smuggler.pugnacity",
     "imp_name": "Stim Boost",
     "imp_fqn": "abl.agent.stim_boost",
+    "reason": "child_files_disk_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler",
+    "imp_folder": "abl/agent",
+    "rep_name": "Truculence",
+    "rep_fqn": "abl.smuggler.pugnacity_plus",
+    "imp_name": "Experimental Stim",
+    "imp_fqn": "abl.agent.stim_boost_plus",
     "reason": "tooltip_similarity"
   },
   {
@@ -1919,6 +1928,15 @@
   {
     "rep_folder": "abl/trooper/skill/assault_specialist",
     "imp_folder": "abl/bounty_hunter/skill/innovative_ordnance",
+    "rep_name": "Energizer",
+    "rep_fqn": "abl.trooper.skill.assault_specialist.energizer",
+    "imp_name": "Energizer",
+    "imp_fqn": "abl.bounty_hunter.skill.innovative_ordnance.energizer",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/assault_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/innovative_ordnance",
     "rep_name": "Hyper Assault Rounds",
     "rep_fqn": "abl.trooper.skill.assault_specialist.hyper_assault_rounds",
     "imp_name": "Volatile Warhead",
@@ -1955,6 +1973,15 @@
   {
     "rep_folder": "abl/trooper/skill/assault_specialist",
     "imp_folder": "abl/bounty_hunter/skill/innovative_ordnance",
+    "rep_name": "Unthrottled Recharge",
+    "rep_fqn": "abl.trooper.skill.assault_specialist.recharge_cells_plus",
+    "imp_name": "Explosive Ventilation",
+    "imp_fqn": "abl.bounty_hunter.skill.innovative_ordnance.vent_heat_plus",
+    "reason": "ability_core_combat_stats"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/assault_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/innovative_ordnance",
     "rep_name": "Relentless Assault",
     "rep_fqn": "abl.trooper.skill.assault_specialist.relentless_assault",
     "imp_name": "Relentless Ordnance",
@@ -1978,6 +2005,15 @@
     "imp_name": "Serrated Shot",
     "imp_fqn": "abl.bounty_hunter.skill.innovative_ordnance.serrated_shot",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/assault_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/innovative_ordnance",
+    "rep_name": "Supercharged Cell",
+    "rep_fqn": "abl.trooper.skill.assault_specialist.supercharged_cell_recharge",
+    "imp_name": "Supercharged Gas",
+    "imp_fqn": "abl.bounty_hunter.skill.innovative_ordnance.supercharged_gas_vent",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/trooper/skill/assault_specialist/mods",
@@ -2081,6 +2117,24 @@
   {
     "rep_folder": "abl/trooper/skill/combat_medic",
     "imp_folder": "abl/bounty_hunter/skill/bodyguard",
+    "rep_name": "Unthrottled Recharge",
+    "rep_fqn": "abl.trooper.skill.combat_medic.recharge_cells_plus",
+    "imp_name": "Explosive Ventilation",
+    "imp_fqn": "abl.bounty_hunter.skill.bodyguard.vent_heat_plus",
+    "reason": "ability_core_combat_stats"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/combat_medic",
+    "imp_folder": "abl/bounty_hunter/skill/bodyguard",
+    "rep_name": "Moving Medicine",
+    "rep_fqn": "abl.trooper.skill.combat_medic.running_restoration",
+    "imp_name": "Running Restoration",
+    "imp_fqn": "abl.bounty_hunter.skill.bodyguard.running_restoration",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/combat_medic",
+    "imp_folder": "abl/bounty_hunter/skill/bodyguard",
     "rep_name": "Successive Treatment",
     "rep_fqn": "abl.trooper.skill.combat_medic.successive_treatment",
     "imp_name": "Progressive Scan",
@@ -2095,6 +2149,15 @@
     "imp_name": "Supercharged Kolto Gas",
     "imp_fqn": "abl.bounty_hunter.skill.bodyguard.supercharged_gas_support",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/combat_medic",
+    "imp_folder": "abl/bounty_hunter/skill/bodyguard",
+    "rep_name": "Supercharged Kolto Cell",
+    "rep_fqn": "abl.trooper.skill.combat_medic.supercharged_cell_support_recharge",
+    "imp_name": "Supercharged Kolto Gas",
+    "imp_fqn": "abl.bounty_hunter.skill.bodyguard.supercharged_gas_support_vent",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/trooper/skill/combat_medic",
@@ -2189,6 +2252,15 @@
   {
     "rep_folder": "abl/trooper/skill/gunnery",
     "imp_folder": "abl/bounty_hunter/skill/arsenal",
+    "rep_name": "Burning Shot",
+    "rep_fqn": "abl.trooper.skill.gunnery.burning_bolt",
+    "imp_name": "Burning Shot",
+    "imp_fqn": "abl.bounty_hunter.skill.arsenal.burning_shot",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/gunnery",
+    "imp_folder": "abl/bounty_hunter/skill/arsenal",
     "rep_name": "Cell Charger",
     "rep_fqn": "abl.trooper.skill.gunnery.cell_charger",
     "imp_name": "Terminal Velocity",
@@ -2234,11 +2306,29 @@
   {
     "rep_folder": "abl/trooper/skill/gunnery",
     "imp_folder": "abl/bounty_hunter/skill/arsenal",
+    "rep_name": "Unthrottled Recharge",
+    "rep_fqn": "abl.trooper.skill.gunnery.recharge_cells_plus",
+    "imp_name": "Explosive Ventilation",
+    "imp_fqn": "abl.bounty_hunter.skill.arsenal.vent_heat_plus",
+    "reason": "ability_core_combat_stats"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/gunnery",
+    "imp_folder": "abl/bounty_hunter/skill/arsenal",
     "rep_name": "High Velocity Supercharged Cell",
     "rep_fqn": "abl.trooper.skill.gunnery.supercharged_cell_high_velocity",
     "imp_name": "High Velocity Supercharged Gas",
     "imp_fqn": "abl.bounty_hunter.skill.arsenal.supercharged_gas_high_velocity",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/gunnery",
+    "imp_folder": "abl/bounty_hunter/skill/arsenal",
+    "rep_name": "High Velocity Supercharged Cell",
+    "rep_fqn": "abl.trooper.skill.gunnery.supercharged_cell_high_velocity_recharge",
+    "imp_name": "High Velocity Supercharged Gas",
+    "imp_fqn": "abl.bounty_hunter.skill.arsenal.supercharged_gas_high_velocity_vent_heat",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/trooper/skill/gunnery",
@@ -2338,6 +2428,33 @@
     "imp_name": "Flaming Fist",
     "imp_fqn": "abl.bounty_hunter.skill.firebug.flaming_fist",
     "reason": "shared_cooldown_timers"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/plasmatech",
+    "imp_folder": "abl/bounty_hunter/skill/firebug",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.plasmatech.shoulder_cannon_plasma",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.firebug.shoulder_cannon_pyro",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/plasmatech",
+    "imp_folder": "abl/bounty_hunter/skill/firebug",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.plasmatech.shoulder_cannon_plasma_damage",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.firebug.shoulder_cannon_pyro_damage",
+    "reason": "range_and_arc"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/plasmatech",
+    "imp_folder": "abl/bounty_hunter/skill/firebug",
+    "rep_name": "Superheated Fuel",
+    "rep_fqn": "abl.trooper.skill.plasmatech.superheated_fuel",
+    "imp_name": "Superheated Fuel",
+    "imp_fqn": "abl.bounty_hunter.skill.firebug.superheated_fuel",
+    "reason": "exact_base_slug"
   },
   {
     "rep_folder": "abl/trooper/skill/plasmatech/mods/passive",
@@ -2522,6 +2639,24 @@
   {
     "rep_folder": "abl/trooper/skill/shield_specialist",
     "imp_folder": "abl/bounty_hunter/skill/shield_tech",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.shield_specialist.shoulder_cannon_shield_spec",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.shield_tech.shoulder_cannon_shield_tech",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/shield_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/shield_tech",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.shield_specialist.shoulder_cannon_shield_spec_custom",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.shield_tech.shoulder_cannon_shield_tech_custom",
+    "reason": "range_and_arc"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/shield_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/shield_tech",
     "rep_name": "Static Field",
     "rep_fqn": "abl.trooper.skill.shield_specialist.static_field",
     "imp_name": "Combust",
@@ -2545,6 +2680,15 @@
     "imp_name": "Flame Surge",
     "imp_fqn": "abl.bounty_hunter.skill.shield_tech.flame_surge",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/shield_specialist",
+    "imp_folder": "abl/bounty_hunter/skill/shield_tech",
+    "rep_name": "Thermal Screen",
+    "rep_fqn": "abl.trooper.skill.shield_specialist.thermal_screen",
+    "imp_name": "Thermal Screen",
+    "imp_fqn": "abl.bounty_hunter.skill.shield_tech.thermal_screen",
+    "reason": "exact_base_slug"
   },
   {
     "rep_folder": "abl/trooper/skill/shield_specialist",
@@ -2675,6 +2819,15 @@
   {
     "rep_folder": "abl/trooper/skill/tactics",
     "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
+    "rep_name": "Flame Detonation",
+    "rep_fqn": "abl.trooper.skill.tactics.flame_detonation",
+    "imp_name": "Flame Detonation",
+    "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.flame_detonation",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/tactics",
+    "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
     "rep_name": "Gut",
     "rep_fqn": "abl.trooper.skill.tactics.gut",
     "imp_name": "Retractable Blade",
@@ -2716,6 +2869,42 @@
     "imp_name": "Energy Rebounder",
     "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.energy_rebounder",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/tactics",
+    "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.tactics.shoulder_cannon_base",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.shoulder_cannon_base",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/tactics",
+    "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.tactics.shoulder_cannon_custom_tactics",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.shoulder_cannon_custom_ap",
+    "reason": "child_files_disk_profile"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/tactics",
+    "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
+    "rep_name": "Personal Heavy Ordnance",
+    "rep_fqn": "abl.trooper.skill.tactics.shoulder_cannon_custom_tactics_volley",
+    "imp_name": "Personal Heavy Ordnance",
+    "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.shoulder_cannon_custom_ap_volley",
+    "reason": "range_and_arc"
+  },
+  {
+    "rep_folder": "abl/trooper/skill/tactics",
+    "imp_folder": "abl/bounty_hunter/skill/advanced_prototype",
+    "rep_name": "Personal Heavy Ordnance Volley",
+    "rep_fqn": "abl.trooper.skill.tactics.shoulder_cannon_tactics",
+    "imp_name": "Personal Heavy Ordnance Salvo",
+    "imp_fqn": "abl.bounty_hunter.skill.advanced_prototype.shoulder_cannon_ap",
+    "reason": "ability_complete_profile"
   },
   {
     "rep_folder": "abl/trooper/skill/tactics",
@@ -2963,6 +3152,15 @@
   {
     "rep_folder": "abl/smuggler/skill/dirty_fighting",
     "imp_folder": "abl/agent/skill/virulence",
+    "rep_name": "Snake Eyes",
+    "rep_fqn": "abl.smuggler.skill.dirty_fighting.blood_sights_plus",
+    "imp_name": "Targeted Outbreak",
+    "imp_fqn": "abl.agent.skill.virulence.viral_targeting_plus",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/dirty_fighting",
+    "imp_folder": "abl/agent/skill/virulence",
     "rep_name": "Dirty Blast",
     "rep_fqn": "abl.smuggler.skill.dirty_fighting.dirty_blast",
     "imp_name": "Lethal Shot",
@@ -2994,6 +3192,15 @@
     "rep_fqn": "abl.smuggler.skill.dirty_fighting.incendiary_mine",
     "imp_name": "Corrosive Mine",
     "imp_fqn": "abl.agent.skill.virulence.corrosive_mine",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/dirty_fighting",
+    "imp_folder": "abl/agent/skill/virulence",
+    "rep_name": "Exploited Weakness",
+    "rep_fqn": "abl.smuggler.skill.dirty_fighting.major_hemorrhaging",
+    "imp_name": "Exploited Weakness",
+    "imp_fqn": "abl.agent.skill.virulence.exploited_weakness",
     "reason": "tooltip_similarity"
   },
   {
@@ -3125,11 +3332,29 @@
   {
     "rep_folder": "abl/smuggler/skill/ruffian",
     "imp_folder": "abl/agent/skill/lethality",
+    "rep_name": "Truculence",
+    "rep_fqn": "abl.smuggler.skill.ruffian.pugnacious_plus",
+    "imp_name": "Combat Stims",
+    "imp_fqn": "abl.agent.skill.lethality.combat_stims_plus",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/ruffian",
+    "imp_folder": "abl/agent/skill/lethality",
     "rep_name": "Sanguinary Shot",
     "rep_fqn": "abl.smuggler.skill.ruffian.sanguinary_shot",
     "imp_name": "Toxic Blast",
     "imp_fqn": "abl.agent.skill.lethality.toxic_blast",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/ruffian",
+    "imp_folder": "abl/agent/skill/lethality",
+    "rep_name": "Sanguine Shots",
+    "rep_fqn": "abl.smuggler.skill.ruffian.sanguine_shots",
+    "imp_name": "Corrosive Shots",
+    "imp_fqn": "abl.agent.skill.lethality.corrosive_shots",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/smuggler/skill/ruffian",
@@ -3278,6 +3503,15 @@
   {
     "rep_folder": "abl/smuggler/skill/saboteur",
     "imp_folder": "abl/agent/skill/engineering",
+    "rep_name": "Ruthless Interrogation",
+    "rep_fqn": "abl.smuggler.skill.saboteur.repeated_shocks",
+    "imp_name": "Ruthless Interrogation",
+    "imp_fqn": "abl.agent.skill.engineering.ruthless_interrogation",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/saboteur",
+    "imp_folder": "abl/agent/skill/engineering",
     "rep_name": "Sabotage",
     "rep_fqn": "abl.smuggler.skill.saboteur.sabotage",
     "imp_name": "EMP Discharge",
@@ -3346,6 +3580,15 @@
     "imp_name": "Electrified Conduit",
     "imp_fqn": "abl.agent.skill.engineering.electrified_conduit",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/saboteur",
+    "imp_folder": "abl/agent/skill/engineering",
+    "rep_name": "Snake Eyes",
+    "rep_fqn": "abl.smuggler.skill.saboteur.target_hack_plus",
+    "imp_name": "Advanced Targeting System",
+    "imp_fqn": "abl.agent.skill.engineering.targeting_plus",
+    "reason": "ability_complete_profile"
   },
   {
     "rep_folder": "abl/smuggler/skill/saboteur/mods/passive",
@@ -3494,6 +3737,15 @@
   {
     "rep_folder": "abl/smuggler/skill/sawbones",
     "imp_folder": "abl/agent/skill/medic",
+    "rep_name": "Take Two",
+    "rep_fqn": "abl.smuggler.skill.sawbones.medical_stims",
+    "imp_name": "Double Dose",
+    "imp_fqn": "abl.agent.skill.medic.medical_stims",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/sawbones",
+    "imp_folder": "abl/agent/skill/medic",
     "rep_name": "Medpac Mastery",
     "rep_fqn": "abl.smuggler.skill.sawbones.medpac_mastery",
     "imp_name": "Medical Engineering",
@@ -3526,6 +3778,15 @@
     "imp_name": "Kolto Injection",
     "imp_fqn": "abl.agent.skill.medic.kolto_injection",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/sawbones",
+    "imp_folder": "abl/agent/skill/medic",
+    "rep_name": "Underworld Medpac",
+    "rep_fqn": "abl.smuggler.skill.sawbones.underworld_medpac",
+    "imp_name": "Tactical Probe",
+    "imp_fqn": "abl.agent.skill.medic.tactical_probe",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/smuggler/skill/sawbones/mods/passive",
@@ -3625,6 +3886,24 @@
     "imp_name": "Veiled Strike",
     "imp_fqn": "abl.agent.skill.concealment.veiled_strike",
     "reason": "shared_cooldown_timers"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/scrapper",
+    "imp_folder": "abl/agent/skill/concealment",
+    "rep_name": "Critical Feeling",
+    "rep_fqn": "abl.smuggler.skill.scrapper.critical_feeling",
+    "imp_name": "Critical Stims",
+    "imp_fqn": "abl.agent.skill.concealment.critical_stims",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/scrapper",
+    "imp_folder": "abl/agent/skill/concealment",
+    "rep_name": "Flechette Burst",
+    "rep_fqn": "abl.smuggler.skill.scrapper.flechette_burst",
+    "imp_name": "Acid Lash",
+    "imp_fqn": "abl.agent.skill.concealment.acid_lash",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/smuggler/skill/scrapper",
@@ -3863,6 +4142,15 @@
   {
     "rep_folder": "abl/smuggler/skill/sharpshooter",
     "imp_folder": "abl/agent/skill/marksmanship",
+    "rep_name": "Snake Eyes",
+    "rep_fqn": "abl.smuggler.skill.sharpshooter.smugglers_luck_plus",
+    "imp_name": "Double Tap Target",
+    "imp_fqn": "abl.agent.skill.marksmanship.laze_plus",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/sharpshooter",
+    "imp_folder": "abl/agent/skill/marksmanship",
     "rep_name": "Stay Down",
     "rep_fqn": "abl.smuggler.skill.sharpshooter.stay_down",
     "imp_name": "Finish the Job",
@@ -3877,6 +4165,15 @@
     "imp_name": "Followthrough",
     "imp_fqn": "abl.agent.skill.marksmanship.followthrough",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/smuggler/skill/sharpshooter",
+    "imp_folder": "abl/agent/skill/marksmanship",
+    "rep_name": "Corrosive Followthrough",
+    "rep_fqn": "abl.smuggler.skill.sharpshooter.viral_trickshot",
+    "imp_name": "Corrosive Followthrough",
+    "imp_fqn": "abl.agent.skill.marksmanship.corrosive_followthrough",
+    "reason": "tooltip_similarity"
   },
   {
     "rep_folder": "abl/smuggler/skill/sharpshooter/mods/passive",
@@ -4050,6 +4347,15 @@
     "reason": "tooltip_similarity"
   },
   {
+    "rep_folder": "abl/smuggler/skill/utility",
+    "imp_folder": "abl/agent/skill/utility",
+    "rep_name": "Surprise Comeback",
+    "rep_fqn": "abl.smuggler.skill.utility.surprise_comeback_pug",
+    "imp_name": "Revitalizers",
+    "imp_fqn": "abl.agent.skill.utility.revitalizers_stim",
+    "reason": "tooltip_similarity"
+  },
+  {
     "rep_folder": "abl/jedi_knight/skill/watchman",
     "imp_folder": "abl/sith_warrior/skill/annihilation",
     "rep_name": "Blazing Ward",
@@ -4151,10 +4457,37 @@
   {
     "rep_folder": "abl/jedi_knight/skill/watchman",
     "imp_folder": "abl/sith_warrior/skill/annihilation",
+    "rep_name": "Enlightenment",
+    "rep_fqn": "abl.jedi_knight.skill.watchman.valorous_juyo",
+    "imp_name": "Frenzy",
+    "imp_fqn": "abl.sith_warrior.skill.annihilation.frenzy_juyo",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/watchman",
+    "imp_folder": "abl/sith_warrior/skill/annihilation",
+    "rep_name": "Vicious Saber",
+    "rep_fqn": "abl.jedi_knight.skill.watchman.vicious_saber",
+    "imp_name": "Vicious Saber",
+    "imp_fqn": "abl.sith_warrior.skill.annihilation.vicious_saber",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/watchman",
+    "imp_folder": "abl/sith_warrior/skill/annihilation",
     "rep_name": "Zen",
     "rep_fqn": "abl.jedi_knight.skill.watchman.zen_juyo",
     "imp_name": "Berserk",
     "imp_fqn": "abl.sith_warrior.skill.annihilation.berserk_juyo",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/watchman",
+    "imp_folder": "abl/sith_warrior/skill/annihilation",
+    "rep_name": "Enlightened Healing",
+    "rep_fqn": "abl.jedi_knight.skill.watchman.zen_juyo_valorous_buff",
+    "imp_name": "Rabid Healing",
+    "imp_fqn": "abl.sith_warrior.skill.annihilation.berserk_juyo_frenzy_buff",
     "reason": "ability_complete_profile"
   },
   {
@@ -4286,6 +4619,15 @@
   {
     "rep_folder": "abl/jedi_knight/skill/combat",
     "imp_folder": "abl/sith_warrior/skill/carnage",
+    "rep_name": "Hyper",
+    "rep_fqn": "abl.jedi_knight.skill.combat.hyper",
+    "imp_name": "Fang of Mortis",
+    "imp_fqn": "abl.sith_warrior.skill.carnage.hyper",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/combat",
+    "imp_folder": "abl/sith_warrior/skill/carnage",
     "rep_name": "Lance",
     "rep_fqn": "abl.jedi_knight.skill.combat.lance",
     "imp_name": "Gore",
@@ -4322,10 +4664,28 @@
   {
     "rep_folder": "abl/jedi_knight/skill/combat",
     "imp_folder": "abl/sith_warrior/skill/carnage",
+    "rep_name": "Frenzy",
+    "rep_fqn": "abl.jedi_knight.skill.combat.valorous_ataru",
+    "imp_name": "Frenzy",
+    "imp_fqn": "abl.sith_warrior.skill.carnage.frenzy_ataru",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/combat",
+    "imp_folder": "abl/sith_warrior/skill/carnage",
     "rep_name": "Zen",
     "rep_fqn": "abl.jedi_knight.skill.combat.zen_ataru",
     "imp_name": "Berserk",
     "imp_fqn": "abl.sith_warrior.skill.carnage.berserk_ataru",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/combat",
+    "imp_folder": "abl/sith_warrior/skill/carnage",
+    "rep_name": "Enlightenment",
+    "rep_fqn": "abl.jedi_knight.skill.combat.zen_ataru_valorous_buff",
+    "imp_name": "Rabid",
+    "imp_fqn": "abl.sith_warrior.skill.carnage.berserk_ataru_frenzy_buff",
     "reason": "ability_complete_profile"
   },
   {
@@ -4482,6 +4842,33 @@
     "reason": "tooltip_similarity"
   },
   {
+    "rep_folder": "abl/jedi_knight/skill/concentration",
+    "imp_folder": "abl/sith_warrior/skill/fury",
+    "rep_name": "Shii Cho Zealot",
+    "rep_fqn": "abl.jedi_knight.skill.concentration.shiicho_zealous",
+    "imp_name": "Shii Cho Obliteration",
+    "imp_fqn": "abl.sith_warrior.skill.fury.shiicho_obliteration",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/concentration",
+    "imp_folder": "abl/sith_warrior/skill/fury",
+    "rep_name": "Enlightenment",
+    "rep_fqn": "abl.jedi_knight.skill.concentration.valorous_shiicho",
+    "imp_name": "Frenzy",
+    "imp_fqn": "abl.sith_warrior.skill.fury.frenzy_shiicho",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/concentration",
+    "imp_folder": "abl/sith_warrior/skill/fury",
+    "rep_name": "Enlightened Projection",
+    "rep_fqn": "abl.jedi_knight.skill.concentration.zen_shiicho_valorous_buff",
+    "imp_name": "Rabid Projection",
+    "imp_fqn": "abl.sith_warrior.skill.fury.berserk_shiicho_frenzy_buff",
+    "reason": "ability_complete_profile"
+  },
+  {
     "rep_folder": "abl/jedi_knight/skill/concentration/mods/passive",
     "imp_folder": "abl/sith_warrior/skill/fury/mods/passive",
     "rep_name": "Criticality",
@@ -4601,6 +4988,15 @@
   {
     "rep_folder": "abl/jedi_knight/skill/defense",
     "imp_folder": "abl/sith_warrior/skill/immortal",
+    "rep_name": "Tranquil Endurance",
+    "rep_fqn": "abl.jedi_knight.skill.defense.focused_defense_guardian",
+    "imp_name": "Blind to Pain",
+    "imp_fqn": "abl.sith_warrior.skill.immortal.enraged_defense_immortal",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/defense",
+    "imp_folder": "abl/sith_warrior/skill/immortal",
     "rep_name": "Guardian Slash",
     "rep_fqn": "abl.jedi_knight.skill.defense.guardian_slash",
     "imp_name": "Crushing Blow",
@@ -4615,6 +5011,15 @@
     "imp_name": "Backhand",
     "imp_fqn": "abl.sith_warrior.skill.immortal.backhand",
     "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/defense",
+    "imp_folder": "abl/sith_warrior/skill/immortal",
+    "rep_name": "Leviathan's Hide",
+    "rep_fqn": "abl.jedi_knight.skill.defense.leviathans_hide",
+    "imp_name": "Leviathan's Hide",
+    "imp_fqn": "abl.sith_warrior.skill.immortal.leviathans_hide",
+    "reason": "exact_base_slug"
   },
   {
     "rep_folder": "abl/jedi_knight/skill/defense",
@@ -4754,6 +5159,15 @@
   {
     "rep_folder": "abl/jedi_knight/skill/focus",
     "imp_folder": "abl/sith_warrior/skill/rage",
+    "rep_name": "Tranquil Endurance",
+    "rep_fqn": "abl.jedi_knight.skill.focus.focused_defense_focus",
+    "imp_name": "Blind to Pain",
+    "imp_fqn": "abl.sith_warrior.skill.rage.enraged_defense_rage",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/focus",
+    "imp_folder": "abl/sith_warrior/skill/rage",
     "rep_name": "Force Exhaustion",
     "rep_fqn": "abl.jedi_knight.skill.focus.force_exhaustion",
     "imp_name": "Force Crush",
@@ -4803,6 +5217,15 @@
     "rep_fqn": "abl.jedi_knight.skill.focus.singularity",
     "imp_name": "Shockwave",
     "imp_fqn": "abl.sith_warrior.skill.rage.shockwave",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/focus",
+    "imp_folder": "abl/sith_warrior/skill/rage",
+    "rep_name": "Unknowing Rage",
+    "rep_fqn": "abl.jedi_knight.skill.focus.unwavering_focus",
+    "imp_name": "Unknowing Rage",
+    "imp_fqn": "abl.sith_warrior.skill.rage.unknowing_rage",
     "reason": "tooltip_similarity"
   },
   {
@@ -5069,6 +5492,24 @@
   {
     "rep_folder": "abl/jedi_knight/skill/vigilance",
     "imp_folder": "abl/sith_warrior/skill/vengeance",
+    "rep_name": "Bloody Vengeance",
+    "rep_fqn": "abl.jedi_knight.skill.vigilance.burning_vigilance",
+    "imp_name": "Bloody Vengeance",
+    "imp_fqn": "abl.sith_warrior.skill.vengeance.bloody_vengeance",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/vigilance",
+    "imp_folder": "abl/sith_warrior/skill/vengeance",
+    "rep_name": "Tranquil Endurance",
+    "rep_fqn": "abl.jedi_knight.skill.vigilance.focused_defense_vigilance",
+    "imp_name": "Blind to Pain",
+    "imp_fqn": "abl.sith_warrior.skill.vengeance.enraged_defenese_veng",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_knight/skill/vigilance",
+    "imp_folder": "abl/sith_warrior/skill/vengeance",
     "rep_name": "Force Rush",
     "rep_fqn": "abl.jedi_knight.skill.vigilance.force_rush",
     "imp_name": "Savagery",
@@ -5285,6 +5726,15 @@
   {
     "rep_folder": "abl/jedi_consular/skill/seer",
     "imp_folder": "abl/sith_inquisitor/skill/corruption",
+    "rep_name": "One for All",
+    "rep_fqn": "abl.jedi_consular.skill.seer.one_for_all",
+    "imp_name": "One for All",
+    "imp_fqn": "abl.sith_inquisitor.skill.corruption.one_for_all",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/seer",
+    "imp_folder": "abl/sith_inquisitor/skill/corruption",
     "rep_name": "Renewal",
     "rep_fqn": "abl.jedi_consular.skill.seer.renewal",
     "imp_name": "Renewal",
@@ -5317,6 +5767,15 @@
     "imp_name": "Sustaining Darkness",
     "imp_fqn": "abl.sith_inquisitor.skill.corruption.sustaining_darkness",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/seer",
+    "imp_folder": "abl/sith_inquisitor/skill/corruption",
+    "rep_name": "Force Channel",
+    "rep_fqn": "abl.jedi_consular.skill.seer.telekinetic_throw_seer",
+    "imp_name": "Force Torrent",
+    "imp_fqn": "abl.sith_inquisitor.skill.corruption.force_lightning_corruption",
+    "reason": "shared_cooldown_timers"
   },
   {
     "rep_folder": "abl/jedi_consular/skill/seer",
@@ -5501,6 +5960,15 @@
   {
     "rep_folder": "abl/jedi_consular/skill/combat",
     "imp_folder": "abl/sith_inquisitor/skill/darkness",
+    "rep_name": "Redirected Wrath",
+    "rep_fqn": "abl.jedi_consular.skill.combat.redirected_retribution",
+    "imp_name": "Redirected Wrath",
+    "imp_fqn": "abl.sith_inquisitor.skill.darkness.redirected_wrath",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/combat",
+    "imp_folder": "abl/sith_inquisitor/skill/darkness",
     "rep_name": "Shadowsight",
     "rep_fqn": "abl.jedi_consular.skill.combat.shadowsight",
     "imp_name": "Premonition",
@@ -5523,6 +5991,15 @@
     "rep_fqn": "abl.jedi_consular.skill.combat.slow_time",
     "imp_name": "Wither",
     "imp_fqn": "abl.sith_inquisitor.skill.darkness.wither",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/combat",
+    "imp_folder": "abl/sith_inquisitor/skill/darkness",
+    "rep_name": "Strike Down",
+    "rep_fqn": "abl.jedi_consular.skill.combat.spinning_strike_plus",
+    "imp_name": "Execution",
+    "imp_fqn": "abl.sith_inquisitor.skill.darkness.assassinate_plus",
     "reason": "ability_complete_profile"
   },
   {
@@ -5681,6 +6158,15 @@
   {
     "rep_folder": "abl/jedi_consular/skill/infiltration",
     "imp_folder": "abl/sith_inquisitor/skill/deception",
+    "rep_name": "Perfect Clairvoyance",
+    "rep_fqn": "abl.jedi_consular.skill.infiltration.perfect_clairvoyance",
+    "imp_name": "High Voltage",
+    "imp_fqn": "abl.sith_inquisitor.skill.deception.high_voltage",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/infiltration",
+    "imp_folder": "abl/sith_inquisitor/skill/deception",
     "rep_name": "Potent Shadows",
     "rep_fqn": "abl.jedi_consular.skill.infiltration.potent_shadows",
     "imp_name": "Electric Ambush",
@@ -5713,6 +6199,24 @@
     "imp_name": "Surging Charge",
     "imp_fqn": "abl.sith_inquisitor.skill.deception.surging_charge",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/infiltration",
+    "imp_folder": "abl/sith_inquisitor/skill/deception",
+    "rep_name": "Strike Down",
+    "rep_fqn": "abl.jedi_consular.skill.infiltration.spinning_strike_plus",
+    "imp_name": "Execution",
+    "imp_fqn": "abl.sith_inquisitor.skill.deception.assassinate_plus",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/infiltration",
+    "imp_folder": "abl/sith_inquisitor/skill/deception",
+    "rep_name": "Spinning Strike Plus Proc",
+    "rep_fqn": "abl.jedi_consular.skill.infiltration.spinning_strike_plus_proc",
+    "imp_name": "Assassinate Plus Proc",
+    "imp_fqn": "abl.sith_inquisitor.skill.deception.assassinate_plus_proc",
+    "reason": "description_tokens"
   },
   {
     "rep_folder": "abl/jedi_consular/skill/infiltration",
@@ -5861,6 +6365,24 @@
   {
     "rep_folder": "abl/jedi_consular/skill/serenity",
     "imp_folder": "abl/sith_inquisitor/skill/hatred",
+    "rep_name": "Thrashing Terror",
+    "rep_fqn": "abl.jedi_consular.skill.serenity.severing_strikes",
+    "imp_name": "Thrashing Terror",
+    "imp_fqn": "abl.sith_inquisitor.skill.hatred.thrashing_terror",
+    "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/serenity",
+    "imp_folder": "abl/sith_inquisitor/skill/hatred",
+    "rep_name": "Strike Down",
+    "rep_fqn": "abl.jedi_consular.skill.serenity.spinning_strike_plus",
+    "imp_name": "Execution",
+    "imp_fqn": "abl.sith_inquisitor.skill.hatred.assassinate_plus",
+    "reason": "ability_complete_profile"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/serenity",
+    "imp_folder": "abl/sith_inquisitor/skill/hatred",
     "rep_name": "Squelch",
     "rep_fqn": "abl.jedi_consular.skill.serenity.squelch",
     "imp_name": "Eradicate",
@@ -5987,6 +6509,15 @@
   {
     "rep_folder": "abl/jedi_consular/skill/telekinetics",
     "imp_folder": "abl/sith_inquisitor/skill/lightning",
+    "rep_name": "Stormwatch",
+    "rep_fqn": "abl.jedi_consular.skill.telekinetics.stormwatch",
+    "imp_name": "Stormwatch",
+    "imp_fqn": "abl.sith_inquisitor.skill.lightning.stormwatch",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/telekinetics",
+    "imp_folder": "abl/sith_inquisitor/skill/lightning",
     "rep_name": "Telekinetic Burst",
     "rep_fqn": "abl.jedi_consular.skill.telekinetics.telekinetic_burst",
     "imp_name": "Lightning Bolt",
@@ -6037,6 +6568,15 @@
     "imp_name": "Fulgurous Fortification",
     "imp_fqn": "abl.sith_inquisitor.skill.lightning.fulgurous_fortification",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/telekinetics",
+    "imp_folder": "abl/sith_inquisitor/skill/lightning",
+    "rep_name": "Kinetic Channel",
+    "rep_fqn": "abl.jedi_consular.skill.telekinetics.telekinetic_throw",
+    "imp_name": "Lightning Torrent",
+    "imp_fqn": "abl.sith_inquisitor.skill.lightning.force_lightning",
+    "reason": "shared_cooldown_timers"
   },
   {
     "rep_folder": "abl/jedi_consular/skill/telekinetics",
@@ -6203,6 +6743,15 @@
   {
     "rep_folder": "abl/jedi_consular/skill/balance",
     "imp_folder": "abl/sith_inquisitor/skill/madness",
+    "rep_name": "Killing Field",
+    "rep_fqn": "abl.jedi_consular.skill.balance.killing_field",
+    "imp_name": "Killing Field",
+    "imp_fqn": "abl.sith_inquisitor.skill.madness.killing_field",
+    "reason": "exact_base_slug"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/balance",
+    "imp_folder": "abl/sith_inquisitor/skill/madness",
     "rep_name": "Presence of Mind",
     "rep_fqn": "abl.jedi_consular.skill.balance.presence_of_mind",
     "imp_name": "Wrath",
@@ -6253,6 +6802,24 @@
     "imp_name": "Creeping Terror",
     "imp_fqn": "abl.sith_inquisitor.skill.madness.creeping_terror",
     "reason": "tooltip_similarity"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/balance",
+    "imp_folder": "abl/sith_inquisitor/skill/madness",
+    "rep_name": "Psychokinetic Channel",
+    "rep_fqn": "abl.jedi_consular.skill.balance.telekinetic_throw",
+    "imp_name": "Maddening Torrent",
+    "imp_fqn": "abl.sith_inquisitor.skill.madness.force_lightning",
+    "reason": "shared_cooldown_timers"
+  },
+  {
+    "rep_folder": "abl/jedi_consular/skill/balance",
+    "imp_folder": "abl/sith_inquisitor/skill/madness",
+    "rep_name": "Tempest of Rho",
+    "rep_fqn": "abl.jedi_consular.skill.balance.tempest_of_rho",
+    "imp_name": "Tempest of Rho",
+    "imp_fqn": "abl.sith_inquisitor.skill.madness.tempest_of_rho",
+    "reason": "exact_base_slug"
   },
   {
     "rep_folder": "abl/jedi_consular/skill/balance",
@@ -8277,7 +8844,7 @@
     "rep_fqn": "tal.jedi_knight.skill.utility.second_wind",
     "imp_name": "Payback",
     "imp_fqn": "tal.sith_warrior.skill.utility.payback",
-    "reason": "tooltip_similarity"
+    "reason": "talent_rank_stats"
   },
   {
     "rep_folder": "tal/jedi_knight/skill/utility",

@@ -2180,8 +2180,8 @@
 
   <div class="header-controls">
     <div class="env-switch" title="Game data version">
-      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('live')">Live (7.9)</button>
-      <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--amber-bg);color:var(--amber);" onclick="setEnvironment('pts')">8.0</button>
+      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--accent-bg);color:var(--accent);" onclick="setEnvironment('live')">Live (7.9)</button>
+      <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('pts')">8.0</button>
     </div>
     <button class="btn btn-sm" id="openDebuggerBtn" type="button" title="Open this setup in the Debugger: a traced fight with a timeline, proc and damage details">Debug</button>
     <button class="btn btn-purple btn-sm" id="openRotationBuilderBtn" title="Launch or switch to the Web Rotation Builder">Rotation Builder</button>
@@ -2265,7 +2265,7 @@
   if (forceShow || !dismissed) openWelcome80();
   function enter80() {
     if (typeof setEnvironment === 'function') {
-      try { setEnvironment(window.SWTORSIM_HAS_PTS === false ? 'live' : 'pts'); } catch (e) {}
+      try { setEnvironment('live'); } catch (e) {}
     }
   }
   if (window.SWTORSIM_HAS_PTS === false) {
@@ -3503,7 +3503,7 @@
     openModal("saveBuildModal");
   }
 
-  let currentEnvironment = (window.SWTORSIM_HAS_PTS === false) ? "live" : "pts";
+  let currentEnvironment = "live";
 
   async function setEnvironment(env) {
     if (window.SWTORSIM_HAS_PTS === false) env = "live";
@@ -3525,7 +3525,7 @@
     }
     const lvlInp = document.getElementById("levelInput");
     if (lvlInp) {
-      lvlInp.value = currentEnvironment === "pts" ? "85" : "80";
+      lvlInp.value = "85";
     }
     await loadCatalog(true);
   }
@@ -4254,7 +4254,7 @@
       dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
       target_start_hp_pct: readTargetStartHpPct(),
       duration: parseFloat(document.getElementById("durationInput").value) || 1000,
-      level: parseInt(document.getElementById("levelInput").value, 10) || (currentEnvironment === "pts" ? 85 : 80),
+      level: parseInt(document.getElementById("levelInput").value, 10) || 85,
       seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
       training_dummy_armor_debuff: document.getElementById("toggleArmorDebuff").checked,
       target_states: readTargetStates(),

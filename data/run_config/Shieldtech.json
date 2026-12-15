@@ -1,7 +1,7 @@
 {
   "class": "Powertech",
   "spec": "Shield Tech",
-  "spec_path": "data/extractor/pts/disciplines/powertech/shield_tech.json",
+  "spec_path": "data/extractor/live/disciplines/powertech/shield_tech.json",
   "stats_path": "data/builds/L85_Tank_14gcd.json",
   "main_hand": {
     "min": 2305,

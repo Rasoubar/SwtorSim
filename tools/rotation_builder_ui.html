@@ -1456,8 +1456,8 @@
     </div>
     <span class="spec-pill" id="activeSpecBadge" title="Class and discipline being edited">Loading...</span>
     <div class="env-switch" style="margin-left:6px;" title="Game data version">
-      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('live')">Live (7.9)</button>
-      <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--amber-bg);color:var(--amber);" onclick="setEnvironment('pts')">8.0</button>
+      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--accent-bg);color:var(--accent);" onclick="setEnvironment('live')">Live (7.9)</button>
+      <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('pts')">8.0</button>
     </div>
   </div>
   <div class="header-actions">
@@ -1828,9 +1828,10 @@ function showToast(msg, isError = false) {
   }, 3200);
 }
 
-let currentEnvironment = "pts";
+let currentEnvironment = "live";
 
 async function setEnvironment(env) {
+  if (window.SWTORSIM_HAS_PTS === false) env = "live";
   currentEnvironment = env === "pts" ? "pts" : "live";
   const liveBtn = document.getElementById("envLiveBtn");
   const ptsBtn = document.getElementById("envPtsBtn");

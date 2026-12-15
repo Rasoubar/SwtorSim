@@ -1,7 +1,7 @@
 {
   "class": "Mercenary",
   "spec": "Innovative Ordnance",
-  "spec_path": "data/extractor/pts/disciplines/mercenary/innovative_ordnance.json",
+  "spec_path": "data/extractor/live/disciplines/mercenary/innovative_ordnance.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
   "main_hand": {
     "min": 2305,

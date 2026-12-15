@@ -1,7 +1,7 @@
 {
   "class": "Marauder",
   "spec": "Carnage",
-  "spec_path": "data/extractor/pts/disciplines/marauder/carnage.json",
+  "spec_path": "data/extractor/live/disciplines/marauder/carnage.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "stats_override": {
     "Critical Rating": 4511,

@@ -1,7 +1,7 @@
 {
   "class": "Assassin",
   "spec": "Hatred",
-  "spec_path": "data/extractor/pts/disciplines/assassin/hatred.json",
+  "spec_path": "data/extractor/live/disciplines/assassin/hatred.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
   "main_hand": {
     "min": 3161,

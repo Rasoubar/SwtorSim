@@ -1,7 +1,7 @@
 {
   "class": "Powertech",
   "spec": "Advanced Prototype",
-  "spec_path": "data/extractor/pts/disciplines/powertech/advanced_prototype.json",
+  "spec_path": "data/extractor/live/disciplines/powertech/advanced_prototype.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "main_hand": {
     "min": 2305,

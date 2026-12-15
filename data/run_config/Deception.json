@@ -1,7 +1,7 @@
 {
   "class": "Assassin",
   "spec": "Deception",
-  "spec_path": "data/extractor/pts/disciplines/assassin/deception.json",
+  "spec_path": "data/extractor/live/disciplines/assassin/deception.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
   "main_hand": {
     "min": 3161,

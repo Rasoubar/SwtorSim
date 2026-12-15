@@ -1,7 +1,7 @@
 {
   "class": "Mercenary",
   "spec": "Bodyguard",
-  "spec_path": "data/extractor/pts/disciplines/mercenary/bodyguard.json",
+  "spec_path": "data/extractor/live/disciplines/mercenary/bodyguard.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "main_hand": {
     "min": 2305,
