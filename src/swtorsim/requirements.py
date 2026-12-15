@@ -1012,7 +1012,15 @@ def validate_all(requirements: dict[str, Any], caster: "Player", target: "Dummy"
         return evaluate_extracted_conditions(requirements, caster, target, sim=sim, context=context)
 
     # 2. Legacy flat dictionary format (used by rotation.py priority rules)
+    #    Supports ``"all": [rule_dict, ...]`` to combine multiple conditions (including repeats of the same key).
     for key, value in requirements.items():
+        if key == "all":
+            if not isinstance(value, list):
+                raise ValueError(f"'all' requirement must be a list of rule objects, got {type(value).__name__}")
+            for sub_rules in value:
+                if not validate_all(sub_rules, caster, target, sim=sim, context=context):
+                    return False
+            continue
         validator_func = CONDITION_REGISTRY.get(key)
         if validator_func:
             if not validator_func(value, caster, target, sim=sim):

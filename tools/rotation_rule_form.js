@@ -375,5 +375,65 @@
     return { value: value, key: key };
   }
 
-  global.RuleForm = { listsFromLoadout, fieldsHtml, readValue, prepare };
+  // Flatten a rules object (including any nested "all": [{...}, ...]) into an ordered list of { key, value }.
+  function entries(rulesObj) {
+    const out = [];
+    if (!rulesObj || typeof rulesObj !== "object" || Array.isArray(rulesObj)) return out;
+    for (const [k, v] of Object.entries(rulesObj)) {
+      if (k === "all" && Array.isArray(v)) {
+        for (const sub of v) {
+          if (sub && typeof sub === "object" && !Array.isArray(sub)) {
+            out.push(...entries(sub));
+          }
+        }
+      } else {
+        out.push({ key: k, value: v });
+      }
+    }
+    return out;
+  }
+
+  // Write an ordered list of { key, value } back into rulesObj in place.
+  // Unique keys stay flat on rulesObj; keys appearing more than once are grouped under rulesObj.all.
+  function writeEntries(rulesObj, list) {
+    if (!rulesObj || typeof rulesObj !== "object") return;
+    const counts = Object.create(null);
+    for (const item of list) {
+      counts[item.key] = (counts[item.key] || 0) + 1;
+    }
+    for (const k of Object.keys(rulesObj)) {
+      delete rulesObj[k];
+    }
+    const repeated = [];
+    for (const item of list) {
+      if (counts[item.key] > 1) {
+        repeated.push({ [item.key]: item.value });
+      } else {
+        rulesObj[item.key] = item.value;
+      }
+    }
+    if (repeated.length) {
+      rulesObj.all = repeated;
+    }
+  }
+
+  function setAt(rulesObj, editIndex, key, value) {
+    const list = entries(rulesObj);
+    if (Number.isInteger(editIndex) && editIndex >= 0 && editIndex < list.length) {
+      list[editIndex] = { key, value };
+    } else {
+      list.push({ key, value });
+    }
+    writeEntries(rulesObj, list);
+  }
+
+  function deleteAt(rulesObj, index) {
+    const list = entries(rulesObj);
+    if (!Number.isInteger(index) || index < 0 || index >= list.length) return false;
+    list.splice(index, 1);
+    writeEntries(rulesObj, list);
+    return true;
+  }
+
+  global.RuleForm = { listsFromLoadout, fieldsHtml, readValue, prepare, entries, writeEntries, setAt, deleteAt };
 })(window);

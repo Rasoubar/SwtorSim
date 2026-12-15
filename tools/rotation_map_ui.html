@@ -326,7 +326,10 @@ function send(cmd) {
 }
 
 function badgesHtml(rules) {
-  return (rules || []).map((r) => `<span class="badge ${esc(r.cls)}" data-rule="${esc(r.key)}" title="${esc(r.full)} (click to edit)">${esc(r.txt)}<span class="bx" data-delrule="${esc(r.key)}" title="Remove this rule">&times;</span></span>`).join("");
+  return (rules || []).map((r, i) => {
+    const idx = Number.isInteger(r.idx) ? r.idx : i;
+    return `<span class="badge ${esc(r.cls)}" data-rule="${esc(r.key)}" data-rule-idx="${idx}" title="${esc(r.full)} (click to edit)">${esc(r.txt)}<span class="bx" data-delrule="${esc(r.key)}" data-delrule-idx="${idx}" title="Remove this rule">&times;</span></span>`;
+  }).join("");
 }
 
 // The map shows the rotation's structure only; dry-run results live in the Cast Timeline window.
@@ -595,14 +598,18 @@ function renderRuleFields(existingVal = null) {
   if (html === null) document.getElementById("rpErr").textContent = "This condition has no guided form here. Edit it in the builder's Raw JSON tab.";
 }
 
-function openRulePop(target, editKey, anchorEl) {
+function openRulePop(target, editIdx, anchorEl) {
   closePops();
   const conditions = (STATE.catalog && STATE.catalog.conditions) || [];
   const pickable = conditions.filter((c) => c.picker !== false);
   const pop = document.getElementById("rulePop");
+  const list = RuleForm.entries(target.raw);
+  const hasEdit = Number.isInteger(editIdx) && editIdx >= 0 && editIdx < list.length;
+  const existing = hasEdit ? list[editIdx] : null;
+  const editKey = existing ? existing.key : null;
   const options = pickable.map((c) => `<option value="${esc(c.key)}">${esc(c.category)}: ${esc(c.label)} (${esc(c.key)})</option>`).join("");
   pop.innerHTML = `
-    <div class="pop-title">${editKey ? "Edit rule" : "Add rule"}: ${esc(target.name)}</div>
+    <div class="pop-title">${existing ? "Edit rule" : "Add rule"}: ${esc(target.name)}</div>
     <div class="form-group">
       <label for="rpKey">Condition Type</label>
       <select id="rpKey">${options}</select>
@@ -614,11 +621,11 @@ function openRulePop(target, editKey, anchorEl) {
       <button type="button" class="pbtn" id="rpCancel">Cancel</button>
       <button type="button" class="pbtn primary" id="rpSave">Save rule</button>
     </div>`;
-  ruleCtx = { scope: target.scope, step: target.step, row: target.row, editKey: editKey || null };
+  ruleCtx = { scope: target.scope, step: target.step, row: target.row, editIdx: hasEdit ? editIdx : null, editKey: editKey };
   const sel = document.getElementById("rpKey");
   let initial = null;
-  if (editKey && editKey in target.raw) {
-    const prepared = RuleForm.prepare(editKey, target.raw[editKey]);
+  if (existing) {
+    const prepared = RuleForm.prepare(editKey, existing.value);
     if (pickable.some((c) => c.key === prepared.key)) {
       sel.value = prepared.key;
       initial = prepared.value;
@@ -642,7 +649,7 @@ function openRulePop(target, editKey, anchorEl) {
     const key = sel.value;
     const read = RuleForm.readValue(key);
     if (read.error) { document.getElementById("rpErr").textContent = read.error; return; }
-    send({ op: "setRule", scope: ruleCtx.scope, step: ruleCtx.step, row: ruleCtx.row, key: read.key || key, value: read.value, editKey: ruleCtx.editKey });
+    send({ op: "setRule", scope: ruleCtx.scope, step: ruleCtx.step, row: ruleCtx.row, key: read.key || key, value: read.value, editIdx: ruleCtx.editIdx });
     closePops();
   });
   placePop(pop, anchorEl);
@@ -668,8 +675,8 @@ document.getElementById("main").addEventListener("click", (e) => {
   if (delRule || badge || addRule) {
     const target = ruleTargetOf(t);
     if (!target) return;
-    if (delRule) send({ op: "delRule", scope: target.scope, step: target.step, row: target.row, key: delRule.dataset.delrule });
-    else if (badge) openRulePop(target, badge.dataset.rule, badge);
+    if (delRule) send({ op: "delRule", scope: target.scope, step: target.step, row: target.row, idx: +delRule.dataset.delruleIdx, key: delRule.dataset.delrule });
+    else if (badge) openRulePop(target, +badge.dataset.ruleIdx, badge);
     else openRulePop(target, null, addRule.closest(".entry, .wchip") || addRule); // the "+" itself is hidden unless hovered
     return;
   }

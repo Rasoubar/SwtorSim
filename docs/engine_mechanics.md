@@ -683,6 +683,7 @@ A condition set is a list of atomic conditions plus a logic tree (`and` / `or`).
 | `ability_charges` | charges the ability holds now, compared with `comparison` (default `gte`); an ability without charges holds 0 **[choice]** (same reading as the extracted `has_ability_stack_charge`) |
 | `ability_cooldown_under` / `ability_cooldown_above` | remaining cooldown < / > value (a charge ability counts only at 0 charges) |
 | `proc_cooldown_above` | the proc is not active and its remaining lockout > value (section 11.4) |
+| `all` | list of rule objects that must all pass (AND); allows repeating the same condition type on one ability (e.g. two `ability_cooldown` checks for two abilities, or two `caster_has_buff` checks that must both be active) **[choice: JSON objects cannot repeat keys, and list values on buff/debuff keys already mean OR, so `"all"` keeps existing single-key rules untouched and avoids ambiguity]** |
 
 ---
 

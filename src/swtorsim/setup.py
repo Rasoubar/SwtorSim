@@ -191,7 +191,15 @@ def validate_pre_combat_rules(steps: list[dict], pull_conditions: dict | None) -
             raise ValueError(f"{label} must be a rules object, got {type(rules).__name__}.")
         if "list" in rules and "logic" in rules:
             return  # extracted AST condition format
-        unknown = [k for k in rules if k not in CONDITION_REGISTRY]
+        unknown = []
+        for k, v in rules.items():
+            if k == "all":
+                if not isinstance(v, list):
+                    raise ValueError(f"{label} 'all' must be a list of rule objects, got {type(v).__name__}.")
+                for idx, sub in enumerate(v):
+                    _check(sub, f"{label}.all[{idx}]")
+            elif k not in CONDITION_REGISTRY:
+                unknown.append(k)
         if unknown:
             raise ValueError(f"{label} uses unknown condition(s): {', '.join(unknown)}.")
 
