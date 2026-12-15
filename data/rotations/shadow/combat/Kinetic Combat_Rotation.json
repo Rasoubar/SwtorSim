@@ -26,6 +26,10 @@
                 ],
                 "target_doesnt_have_debuff": "Taunt"
             }
+        },
+        {
+            "ability_id": "shadow_stride",
+            "rules": {}
         }
     ],
     "sequence": [
@@ -87,7 +91,8 @@
                 {
                     "ability_id": "force_breach",
                     "rules": {
-                        "caster_has_buff": "Double-bladed Saber Tactics"
+                        "caster_has_buff": "Double-bladed Saber Tactics",
+                        "target_doesnt_have_debuff": "Unsteady (Force)"
                     }
                 },
                 {
@@ -100,7 +105,7 @@
                     "ability_id": "saber_strike",
                     "rules": {
                         "caster_energy": {
-                            "value": 40,
+                            "value": 20,
                             "comparison": "lt"
                         }
                     }

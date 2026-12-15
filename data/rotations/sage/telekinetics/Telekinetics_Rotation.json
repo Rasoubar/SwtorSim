@@ -3,9 +3,10 @@
         {
             "ability_id": "force_potency",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Turbulence",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         },
@@ -16,9 +17,10 @@
         {
             "ability_id": "force_speed",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Turbulence",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         }
@@ -27,6 +29,10 @@
         {
             "type": "fixed",
             "ability_id": "power_of_the_force"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "telekinetic_gust"
         },
         {
             "type": "optional",
@@ -40,11 +46,12 @@
         },
         {
             "type": "fixed",
-            "ability_id": "telekinetic_gust"
+            "ability_id": "mind_crush"
         },
         {
-            "type": "fixed",
-            "ability_id": "mind_crush"
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {}
         },
         {
             "type": "optional",
@@ -62,7 +69,7 @@
         },
         {
             "type": "fixed",
-            "ability_id": "kinetic_channel"
+            "ability_id": "lightning_torrent"
         },
         {
             "type": "fixed",
@@ -82,10 +89,8 @@
                     }
                 },
                 {
-                    "ability_id": "kinetic_channel",
-                    "rules": {
-                        "target_has_debuff": "Crushed (Force)"
-                    }
+                    "ability_id": "lightning_torrent",
+                    "rules": {}
                 },
                 {
                     "ability_id": "turbulence",
@@ -103,7 +108,9 @@
                 },
                 {
                     "ability_id": "power_of_the_force",
-                    "rules": {}
+                    "rules": {
+                        "caster_has_buff": "Tidal Force"
+                    }
                 },
                 {
                     "ability_id": "project",
@@ -117,5 +124,6 @@
                 }
             ]
         }
-    ]
+    ],
+    "_mirrored_from": "data/rotations/sorcerer/lightning/Lightning_Rotation.json"
 }

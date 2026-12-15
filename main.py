@@ -186,6 +186,7 @@ def run(config):
         dummy_hp=config.dummy_hp,
         debuff_module=inputs.debuff_module,
         enable_stem_matching=getattr(config, "enable_stem_matching", False),
+        seed=getattr(config, "seed", 42),
         gcd_stall=getattr(config, "gcd_stall", 0.0),
         incoming_attack_interval=getattr(config, "incoming_attack_interval", 0.0),
         incoming_avoid_chance=getattr(config, "incoming_avoid_chance", 0.0),

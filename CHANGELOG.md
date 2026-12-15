@@ -4,6 +4,31 @@
 
 ## Completed Fixes
 
+### 138. Compare 1.3 yellow (Mastery+Crit) vs 1.4 red (Mastery+Power) (`tools/compare_13_14_builds.py`)
+- New CLI over DR-listed run configs: skips any with a non-empty `stats_override`, then runs each remaining config twice with forced `stats_path` / `relic_fqns` (1.3 yellow + Mastery/Crit vs 1.4 red + Mastery/Power). Relic FQNs come from `dr_config.json` when present.
+- Prints a four-column table: Spec, DPS 14, DPS 13, Diff (absolute, 14 minus 13). No engine or combat-math change.
+
+### 137. Full live + PTS re-extract and web release (`data/extractor/`, `tools/web/icons`, `dist/`)
+- Deleted the previous live and PTS trees (plus cached `hashes.bin`, `gom.js`, `fnv1a64.js`), then parsed-only re-extracted with icons: Live from the default Linux Steam path (`~/.steam/steam/steamapps/common/Star Wars - The Old Republic/Assets`, item rating 344: 48 disciplines, 1717 abilities, 1214 icons) and PTS from `/home/sinrai/Downloads/liveqa/Assets/` (item rating 380: 48 disciplines, 1847 abilities, 1304 icons).
+- All six Sorcerer/Sage discipline files now list both Energizing Speed passives (`abl.itm.setbonus.sow.inq_con.sorc_sage.dmg_burst_02` and `_4piece`).
+- Rebuilt `dist/` from a clean folder. Unused mixed-case leftover icons (`backflips.png`, `creeping_terror.png`, `poisonmeat.png`, `takedown.png`, and CamelCase copies such as `forceCharge.png`) were dropped; `tools/web/icons` was replaced from the new extract (1304 PNGs, lowercase names).
+- Tests: `python3 -m unittest discover -s tests -p "*test*.py"` — 873 tests, 1 failure, 4 skipped. Pre-extract the same run had 2 failures and 1 error (`test_12b` / `test_12c` Corrosive Dart reset-timer); those two pass on the new data. Remaining failure: `test_sniper_has_casts_and_channels_with_ticks` (1.7 vs 1.8 busy), unchanged, not fixed. No combat-math change.
+- DPS (same seeds, all saved `data/run_config/` configs): 21/22 identical. Madness 55841.07 -> 55841.43 (+0.36, +0.00%). Medicine skipped (missing rotation file), same as before.
+
+### 136. `quick_run_all` prints rotation deadlocks (`tools/quick_run_all.py`)
+- After each spec, the script prints `[WARN] <spec>: deadlock detected (n/N runs)` when `permanent_stall` is set (TEST) or any Monte Carlo iteration deadlocks (BATCH), including up to 10 deadlocked seeds.
+
+### 135. CLI and UI used different data for the same run config (`src/swtorsim/run_config.py`, `src/swtorsim/config_load.py`, `src/swtorsim/web_gui.py`, `main.py`, `tools/simulator_ui.html`)
+- Shipped configs have no ``environment`` field and keep ``spec_path`` under ``data/extractor/pts/``. The CLI treated a missing field as Live (7.9) unless ``--pts`` was passed; the simulator page defaults to 8.0 and, when Live was selected, remapped the discipline to live data without switching the header. A Vengeance TEST fight with the same payload already matched (49,675.1 DPS); the mismatch was which data set the form loaded.
+- ``load_run_config`` now infers PTS from a ``/extractor/pts/`` discipline path (same rule the diminishing-returns loader already used). The simulator reports that file environment and switches to it before applying the preset. Saved configs write ``environment``. ``load_from_run_config`` applies ``stats_override``. The CLI ``Tester`` gets ``config.seed``.
+- Tests: `tests/test_run_config_class_spec.py :: RunConfigEnvironmentTests`. No combat-math change.
+
+
+
+### 134. drMPC subtitle shows Alacrity Rating before the relic pair (`src/diminishing_returns/config.py`, `src/diminishing_returns/runner.py`, `tests/test_dr_plots.py`)
+- The derivative plot (`drMPC_*.png`) second subtitle line is now `{Alacrity Rating} Alacrity | Mastery + Crit Relics` (example: `5994 Alacrity | Mastery + Crit Relics`). The rating is the spec's build after `stats_override`. The relics plot is unchanged.
+- Tests: `tests/test_dr_plots.py`. No combat-math change.
+
 ### 133. Linux test failures: Windows PYTHONPATH fixtures and a flaky Agitating Energies hit (`tests/test_pool_worker_environment.py`, `tests/test_simulation_integration.py`)
 - The pool-worker tests build a Windows `PYTHONPATH` (`C:\...`) and split it on `os.pathsep`. On Linux that separator is `:`, so the drive letter breaks the path and three assertions fail. Those tests now split and take basenames with `ntpath`, which is what Windows does.
 - `test_12_agitating_energies_refreshes_dot_and_triggers_damage` set accuracy to 1.10 and left the dummy's default 0.10 defense. `1.10 - 0.10` is just under 1.0 in floating point, so the Followthrough tick can miss and the hit count stays flat. The dummy's defense and resistance are 0 for that test. No combat-math change.

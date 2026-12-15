@@ -15,8 +15,9 @@ from src.diminishing_returns.config import (
     VARIANT_ORDER,
     DrConfig,
     SpecEntry,
+    alacrity_rating_of,
     build_stat_name,
-    relic_line,
+    mpc_relic_subtitle,
     with_relics,
 )
 from src.diminishing_returns.fit import CritCurves, fit_surface
@@ -220,6 +221,12 @@ def _fit_result(
 
     xlabel = "Crit Rating" if sweep_stat in ("Crit Rating", "Critical Rating") else sweep_stat
     sweep_label = "Crit" if sweep_stat in ("Crit Rating", "Critical Rating") else sweep_stat
+    spec = next((item for item in dr.specs if item.name == spec_name), None)
+    if spec is None:
+        names = ", ".join(item.name for item in dr.specs) or "none"
+        raise ValueError(
+            f"No DR spec named '{spec_name}' to take Alacrity Rating from ({names})."
+        )
     return SpecResult(
         name=spec_name,
         crit=chosen.crit,
@@ -233,7 +240,7 @@ def _fit_result(
         xlabel=xlabel,
         relic_gains=relic_gains,
         gear_label=dr.gear_label,
-        relic_label=relic_line(pair_key),
+        relic_label=mpc_relic_subtitle(alacrity_rating_of(spec.run_config), pair_key),
         game_version=dr.game_version,
         author=dr.author,
         build_dps=build_dps,
@@ -374,10 +381,8 @@ def _apply_stats_override(stats: dict, override: dict[str, float]) -> None:
 
 
 def _load_for_dr(run_config):
-    """Loads a run config, then applies its stat overrides. That result is the sweep's base."""
-    inputs = load_from_run_config(run_config)
-    _apply_stats_override(inputs.stats_config["stats"], run_config.stats_override)
-    return inputs
+    """Loads a run config, including its stat overrides. That result is the sweep's base."""
+    return load_from_run_config(run_config)
 
 
 def _fight_stats(base_stats: dict, sweep_stat: str, sweep_value: float, mastery: float, power: float) -> dict:

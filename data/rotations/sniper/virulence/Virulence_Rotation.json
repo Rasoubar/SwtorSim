@@ -59,13 +59,33 @@
             "ability_id": "abl.agent.skill.virulence.cull"
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "type": "priority_block",
+            "name": "Priority Window 12",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 10",
+            "name": "Priority Window 12 (Copy)",
             "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "takedown",
                     "rules": {
@@ -73,18 +93,50 @@
                     }
                 },
                 {
-                    "ability_id": "abl.agent.skill.virulence.lethal_shot",
+                    "ability_id": "lethal_shot",
                     "rules": {}
                 }
             ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "caster_does_not_have_buff": "Integrated Toxins"
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
@@ -94,16 +146,37 @@
         },
         {
             "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.cull"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "ability_id": "abl.agent.skill.virulence.cull",
+            "clip": {}
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 17",
+            "name": "Priority Window 12 (Copy)",
             "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "takedown",
                     "rules": {
@@ -111,18 +184,50 @@
                     }
                 },
                 {
-                    "ability_id": "abl.agent.skill.virulence.lethal_shot",
+                    "ability_id": "lethal_shot",
                     "rules": {}
                 }
             ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "caster_does_not_have_buff": "Integrated Toxins"
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.lethal_shot"
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy) (Copy)",
+            "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
+                {
+                    "ability_id": "lethal_shot",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
@@ -132,12 +237,20 @@
         },
         {
             "type": "fixed",
-            "ability_id": "abl.agent.skill.virulence.cull"
+            "ability_id": "abl.agent.skill.virulence.cull",
+            "clip": {}
         },
         {
             "type": "priority_block",
-            "name": "Priority Window 21",
+            "name": "Priority Window 12 (Copy) (Copy)",
             "pool": [
+                {
+                    "ability_id": "series_of_shots",
+                    "rules": {},
+                    "stop": {
+                        "after_ticks": 2
+                    }
+                },
                 {
                     "ability_id": "takedown",
                     "rules": {

@@ -45,6 +45,34 @@ def relic_line(pair_key: str) -> str:
     return " + ".join(VARIANT_STATS[pair_key]) + " Relics"
 
 
+def format_stat_points(value: float) -> str:
+    """Integer ratings without a thousands separator (5994, not 5,994)."""
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:g}"
+
+
+def mpc_relic_subtitle(alacrity_rating: float, pair_key: str) -> str:
+    """drMPC second subtitle line: '5994 Alacrity | Mastery + Crit Relics'."""
+    return f"{format_stat_points(alacrity_rating)} Alacrity | {relic_line(pair_key)}"
+
+
+def alacrity_rating_of(run_config: RunConfig) -> float:
+    """Alacrity Rating on the build after the run config's stats_override."""
+    stats = load_json_file(run_config.stats_path)
+    if not isinstance(stats, dict):
+        raise ValueError(f"Build '{run_config.stats_path}' must be a JSON object.")
+    override = run_config.stats_override or {}
+    if "Alacrity Rating" in override:
+        return float(override["Alacrity Rating"])
+    value = stats.get("Alacrity Rating")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(
+            f"Build '{run_config.stats_path}' must contain a numeric 'Alacrity Rating'."
+        )
+    return float(value)
+
+
 @dataclass
 class SpecEntry:
     """One discipline to sweep, plus the relic pair used for its derivative plot."""
@@ -214,7 +242,7 @@ def _load_spec(
     stats = load_json_file(stats_path)
     if not isinstance(stats, dict):
         raise ValueError(f"Invalid DR config '{path}':\n- {label} build '{stats_path}' must be a JSON object.")
-    for stat in (sweep_stat, *JITTER_STATS):
+    for stat in (sweep_stat, *JITTER_STATS, "Alacrity Rating"):
         build_stat = build_stat_name(stat)
         value = stats.get(build_stat)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -232,18 +260,10 @@ def _load_spec(
 
 
 def _run_config_environment(raw: dict) -> str:
-    """The data set for a run config.
+    """The data set for a run config. Same rules as ``infer_run_config_environment``."""
+    from src.swtorsim.run_config import infer_run_config_environment
 
-    An ``environment`` field wins. Otherwise a discipline path under
-    ``data/extractor/pts/`` loads PTS data, and every other path loads live.
-    """
-    explicit = raw.get("environment")
-    if isinstance(explicit, str) and explicit.strip():
-        return explicit.strip().lower()
-    spec_path = str(raw.get("spec_path") or "").replace("\\", "/").lower()
-    if "/extractor/pts/" in spec_path:
-        return "pts"
-    return "live"
+    return infer_run_config_environment(raw)
 
 
 def _variant_lists(relics: dict[str, str]) -> list[list[str]]:

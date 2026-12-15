@@ -1,11 +1,11 @@
 {
   "class": "Sage",
   "spec": "Telekinetics",
-  "spec_path": "data/extractor/pts/disciplines/sage/telekinetics.json",
+  "spec_path": "data/extractor/live/disciplines/sage/telekinetics.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
   "stats_override": {
-    "Critical Rating": 5000,
-    "Alacrity Rating": 4000
+    "Critical Rating": 4997,
+    "Alacrity Rating": 3996
   },
   "main_hand": {
     "min": 2634,
@@ -23,7 +23,7 @@
     "68": 3,
     "73": 3
   },
-  "tactical_fqn": "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
   "legendary_fqns": [
     "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
     "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
@@ -33,18 +33,20 @@
     "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
   ],
   "mode": "BATCH",
-  "iterations": 50,
+  "iterations": 100,
   "duration": 1000,
   "level": 85,
-  "dummy_hp": 20000000,
+  "dummy_hp": 10000000,
   "seed": 42,
   "training_dummy_armor_debuff": true,
+  "target_states": [],
   "enable_stem_matching": false,
-  "enable_projectile_flight_time": false,
+  "enable_frame_timing": true,
   "in_flashpoint_operation": true,
-  "combat_distance": 30,
-  "gcd_stall": 0.3,
+  "combat_distance": 4,
+  "gcd_stall": 0.15,
   "incoming_attack_interval": 0,
   "incoming_avoid_chance": 0,
-  "incoming_shield_chance": 0
+  "incoming_shield_chance": 0,
+  "_mirrored_from": "Lightning.json"
 }

@@ -3,9 +3,10 @@
         {
             "ability_id": "recklessness",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Thundering Blast",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         },
@@ -16,9 +17,10 @@
         {
             "ability_id": "force_speed",
             "rules": {
-                "ability_cooldown_under": {
+                "ability_cooldown": {
                     "name": "Thundering Blast",
-                    "value": 1.5
+                    "value": 0.5,
+                    "comparison": "lt"
                 }
             }
         }
@@ -27,6 +29,10 @@
         {
             "type": "fixed",
             "ability_id": "halted_offensive"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "lightning_flash"
         },
         {
             "type": "optional",
@@ -40,11 +46,12 @@
         },
         {
             "type": "fixed",
-            "ability_id": "lightning_flash"
+            "ability_id": "crushing_darkness"
         },
         {
-            "type": "fixed",
-            "ability_id": "crushing_darkness"
+            "type": "optional",
+            "ability_id": "force_speed",
+            "rules": {}
         },
         {
             "type": "optional",
@@ -62,7 +69,7 @@
         },
         {
             "type": "fixed",
-            "ability_id": "kinetic_channel"
+            "ability_id": "lightning_torrent"
         },
         {
             "type": "fixed",
@@ -82,10 +89,8 @@
                     }
                 },
                 {
-                    "ability_id": "kinetic_channel",
-                    "rules": {
-                        "target_has_debuff": "Crushed (Crushing Darkness)"
-                    }
+                    "ability_id": "lightning_torrent",
+                    "rules": {}
                 },
                 {
                     "ability_id": "thundering_blast",
@@ -103,7 +108,9 @@
                 },
                 {
                     "ability_id": "halted_offensive",
-                    "rules": {}
+                    "rules": {
+                        "caster_has_buff": "Lightning Storm"
+                    }
                 },
                 {
                     "ability_id": "shock",
@@ -117,6 +124,5 @@
                 }
             ]
         }
-    ],
-    "_mirrored_from": "data/rotations/sage/telekinetics/Telekinetics_Rotation.json"
+    ]
 }

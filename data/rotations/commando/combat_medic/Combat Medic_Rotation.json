@@ -1,0 +1,108 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "supercharged_kolto_cell",
+            "rules": {}
+        },
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 65,
+                    "comparison": "gt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "plasma_grenade"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 3",
+            "pool": [
+                {
+                    "ability_id": "high_impact_bolt",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mortar_volley",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "full_auto",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "plasma_grenade",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "plasma_grenade",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "plasma_grenade",
+                    "rules": {
+                        "caster_has_buff": "Explosive Ventilation"
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "charged_bolts",
+                    "rules": {
+                        "caster_has_buff": "Explosive Ventilation"
+                    }
+                },
+                {
+                    "ability_id": "hammer_shot",
+                    "rules": {}
+                }
+            ]
+        }
+    ],
+    "_mirrored_from": "data/rotations/mercenary/bodyguard/Bodyguard_Rotation.json"
+}

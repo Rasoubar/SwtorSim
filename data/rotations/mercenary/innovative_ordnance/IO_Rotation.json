@@ -1,0 +1,298 @@
+{
+    "pre_combat": [
+        {
+            "ability": "recharge_and_reload"
+        }
+    ],
+    "default_lead_time": 0,
+    "weave": [
+        {
+            "ability_id": "supercharged_gas",
+            "rules": {}
+        },
+        {
+            "ability_id": "explosive_ventilation",
+            "rules": {
+                "caster_energy": {
+                    "value": 85,
+                    "comparison": "gte"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "serrated_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "incendiary_missile"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "supercharged_gas"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "unload"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "electro_net"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "optional",
+            "ability_id": "missile_blast",
+            "rules": {
+                "caster_has_buff": "Volatile Warhead"
+            }
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "power_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sweeping_blasters",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 4 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mag_shot",
+                    "rules": {
+                        "caster_has_buff": "Innovative Particle Accelerator"
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 4",
+            "pool": [
+                {
+                    "ability_id": "mag_shot",
+                    "rules": {
+                        "caster_has_buff": "Innovative Particle Accelerator"
+                    }
+                },
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sweeping_blasters",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 5",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 6",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Explosive Ventilation",
+                            "value": 5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "power_shot",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
+                    "rules": {}
+                }
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "thermal_detonator"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "mag_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "power_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "sweeping_blasters",
+            "stop": {
+                "after_gcds": 1
+            }
+        },
+        {
+            "type": "priority_block",
+            "name": "Filler 4 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "missile_blast",
+                    "rules": {
+                        "caster_has_buff": "Volatile Warhead"
+                    }
+                },
+                {
+                    "ability_id": "electro_net",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "mag_shot",
+                    "rules": {
+                        "caster_has_buff": "Innovative Particle Accelerator"
+                    }
+                }
+            ]
+        }
+    ]
+}

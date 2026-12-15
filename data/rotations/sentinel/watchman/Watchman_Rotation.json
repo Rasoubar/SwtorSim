@@ -6,14 +6,8 @@
     ],
     "weave": [
         {
-            "ability_id": "rabid",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Centering",
-                    30,
-                    "lt"
-                ]
-            }
+            "ability_id": "rebuke",
+            "rules": {}
         }
     ],
     "sequence": [
@@ -185,29 +179,7 @@
         },
         {
             "type": "optional",
-            "ability_id": "slash",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Centering",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "cauterize",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Centering",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "strike",
+            "ability_id": "rabid",
             "rules": {
                 "caster_buff_stacks": [
                     "Centering",
@@ -219,17 +191,6 @@
         {
             "type": "optional",
             "ability_id": "slash",
-            "rules": {
-                "caster_buff_stacks": [
-                    "Centering",
-                    30,
-                    "lt"
-                ]
-            }
-        },
-        {
-            "type": "optional",
-            "ability_id": "cauterize",
             "rules": {
                 "caster_buff_stacks": [
                     "Centering",

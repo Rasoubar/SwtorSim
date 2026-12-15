@@ -6,11 +6,11 @@
   "duration": 1000,
   "dummy_hp": 10000000,
   "training_dummy_armor_debuff": true,
-  "enable_stem_matching": true,
+  "enable_stem_matching": false,
   "seed": 42,
   "sweep": {"stat": "Crit Rating", "min": 0, "max": 9000},
   "jitter": {"Mastery": 2000, "Power": 2000},
-  "samples_per_variant": 10000,
+  "samples_per_variant": 1000,
   "relics": {
     "Mastery": "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
     "Power": "abl.itm.relic.onhit.dps_power.scales_with_item_rating",
@@ -18,8 +18,76 @@
   },
   "specs": [
     {
+      "name": "Vengeance/Vigilance",
+      "run_config": "data/run_config/Vengeance.json"
+    },
+    {
+      "name": "Rage/Focus",
+      "run_config": "data/run_config/Rage.json"
+    },
+    {
+      "name": "Annihilation/Watchman",
+      "run_config": "data/run_config/Annihilation.json"
+    },
+    {
+      "name": "Carnage/Combat",
+      "run_config": "data/run_config/Carnage.json"
+    },
+    {
+      "name": "Fury/Concentration",
+      "run_config": "data/run_config/Fury.json"
+    },
+    {
+      "name": "Deception/Infiltration",
+      "run_config": "data/run_config/Deception.json"
+    },
+    {
       "name": "Hatred/Serenity",
-      "run_config": "data/run_config/hatred_14gcd_pts.json"
+      "run_config": "data/run_config/Hatred.json"
+    },
+    {
+      "name": "Lightning/Telekinetics",
+      "run_config": "data/run_config/Lightning.json"
+    },
+    {
+      "name": "Madness/Balance",
+      "run_config": "data/run_config/Madness.json"
+    },
+    {
+      "name": "Pyrotech/Plasmatech",
+      "run_config": "data/run_config/Pyrotech.json"
+    },
+    {
+      "name": "Advanced Prototype/Tactics",
+      "run_config": "data/run_config/Advanced_Prototype.json"
+    },
+    {
+      "name": "Arsenal/Gunnery",
+      "run_config": "data/run_config/Arsenal.json"
+    },
+    {
+      "name": "Innovative Ordnance/Assault Specialist",
+      "run_config": "data/run_config/Innovative_Ordnance.json"
+    },
+    {
+      "name": "Concealment/Scrapper",
+      "run_config": "data/run_config/Concealment.json"
+    },
+    {
+      "name": "Lethality/Ruffian",
+      "run_config": "data/run_config/Lethality.json"
+    },
+    {
+      "name": "Engineering/Saboteur",
+      "run_config": "data/run_config/Saboteur.json"
+    },
+    {
+      "name": "Marksmanship/Sharpshooter",
+      "run_config": "data/run_config/Sharpshooter.json"
+    },
+    {
+      "name": "Virulence/Dirty Fighting",
+      "run_config": "data/run_config/Dirty_Fighting.json"
     }
   ]
 }

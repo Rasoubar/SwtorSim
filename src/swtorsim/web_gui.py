@@ -67,6 +67,7 @@ from src.swtorsim.run_config import (
     get_disciplines_dir,
     get_gear_path,
     get_relics_path,
+    infer_run_config_environment,
     parse_hand_range,
     relic_menu_label,
     resolve_env_extractor_path,
@@ -77,6 +78,7 @@ from src.swtorsim.run_config import (
 )
 from src.swtorsim.settings import (
     get_extractor_data_dir,
+    set_data_environment,
     set_default_combat_distance,
     set_default_discipline,
     set_frame_timing,
@@ -552,14 +554,17 @@ def prune_unchanged_stats_override(rc_obj: dict[str, Any]) -> dict[str, Any]:
     return rc_obj
 
 
-def load_run_config_bundle(rel_path: str, env: str = "live") -> dict[str, Any]:
+def load_run_config_bundle(rel_path: str, env: str | None = None) -> dict[str, Any]:
     """Loads a run_config JSON along with its referenced stats and choices dictionaries."""
-    active_env = str(env).lower().strip()
     target = _resolve_workspace_path(rel_path)
     if not target.is_file():
         raise FileNotFoundError(f"Run config not found: {rel_path}")
 
     raw_rc = dict(load_json_file(str(target)))
+    file_env = infer_run_config_environment(raw_rc)
+    active_env = str(env or file_env).lower().strip()
+    if active_env not in ("pts", "live"):
+        active_env = file_env
     spec_path = str(raw_rc.get("spec_path", "")).replace("\\", "/")
     if spec_path:
         cand_spec = resolve_env_extractor_path(spec_path, active_env)
@@ -603,6 +608,7 @@ def load_run_config_bundle(rel_path: str, env: str = "live") -> dict[str, Any]:
         "name": target.name,
         "class_name": class_name,
         "spec": spec_name,
+        "environment": file_env,
         "run_config": raw_rc,
         "stats": stats_data,
         "stats_override": stats_override or {},
@@ -745,7 +751,6 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         seed=seed,
         environment=env,
     )
-    from src.swtorsim.settings import set_data_environment
     set_data_environment(env)
 
     # Apply global simulation toggles
@@ -1377,6 +1382,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
     set_default_combat_distance(settings_dict["combat_distance"])
     set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
+    set_data_environment(settings_dict.get("environment") or "live")
 
     worker_seed = (int(base_seed) + int(run_id)) if base_seed is not None else None
     if worker_seed is not None:
@@ -1508,6 +1514,7 @@ def _run_batch_monte_carlo_detailed(
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
+        "environment": getattr(config, "environment", "live"),
         "gcd_stall": getattr(config, "gcd_stall", 0.0),
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
@@ -1530,6 +1537,7 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["enable_frame_timing"],
         settings_dict["combat_distance"],
         settings_dict["in_flashpoint_operation"],
+        settings_dict["environment"],
         settings_dict["gcd_stall"],
         settings_dict["incoming_attack_interval"],
         settings_dict["incoming_avoid_chance"],
@@ -1805,6 +1813,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
+        "environment": getattr(config, "environment", "live"),
         "gcd_stall": getattr(config, "gcd_stall", 0.0),
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
@@ -2167,7 +2176,8 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 if not rel_path:
                     self._send_json({"error": "Missing path parameter."}, status=400)
                     return
-                self._send_json(load_run_config_bundle(rel_path, env=env))
+                env_q = (qs.get("env") or [None])[0]
+                self._send_json(load_run_config_bundle(rel_path, env=env_q))
                 return
 
             if route == "/api/build_stats":

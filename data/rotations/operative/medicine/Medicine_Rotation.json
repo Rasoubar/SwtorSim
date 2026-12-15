@@ -1,0 +1,83 @@
+{
+    "pre_combat": [
+        {
+            "ability": "stealth"
+        }
+    ],
+    "weave": [
+        {
+            "ability_id": "experimental_stim",
+            "rules": {}
+        },
+        {
+            "ability_id": "adrenaline_probe",
+            "rules": {
+                "caster_energy": {
+                    "value": 65,
+                    "comparison": "lt"
+                }
+            }
+        }
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "backstab"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "corrosive_dart"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 1",
+            "pool": [
+                {
+                    "ability_id": "toxic_haze",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "backstab",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "corrosive_dart",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Corrosive Dart"
+                    }
+                },
+                {
+                    "ability_id": "shiv",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "fragmentation_grenade",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Adrenaline Probe",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "overload_shot",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Adrenaline Probe",
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rifle_shot",
+                    "rules": {}
+                }
+            ]
+        }
+    ]
+}

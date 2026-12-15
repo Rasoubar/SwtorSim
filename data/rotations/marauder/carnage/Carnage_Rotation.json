@@ -1,146 +1,576 @@
 {
     "pre_combat": [
         {
-            "ability": "rabid"
+            "ability": "channel_hatred"
         }
     ],
     "weave": [
         {
-            "ability_id": "rabid",
+            "ability_id": "cloak_of_pain",
             "rules": {}
         }
     ],
     "sequence": [
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.dual_saber_throw"
+            "ability_id": "force_charge"
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.force_charge"
+            "ability_id": "massacre"
+        },
+        {
+            "type": "optional",
+            "ability_id": "bloodthirst",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rabid"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "berserk"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {},
+            "lead_time": 1.05
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "battering_assault"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "dual_saber_throw"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {},
+            "lead_time": 1.25
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vicious_throw"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "battering_assault"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ravage"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "loop_anchor"
         },
         {
             "type": "optional",
-            "ability_id": "abl.sith_warrior.skill.carnage.berserk_ataru",
+            "ability_id": "berserk",
             "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
         },
         {
             "type": "optional",
-            "ability_id": "abl.sith_warrior.skill.carnage.ferocity",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
             "rules": {}
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
+            "ability_id": "massacre"
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.vicious_throw"
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {},
+            "lead_time": 0.1
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.devastating_blast"
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
         },
         {
             "type": "priority_block",
-            "name": "massacre or gore",
+            "name": "Priority Window 43",
             "pool": [
                 {
-                    "ability_id": "abl.sith_warrior.skill.carnage.gore",
-                    "rules": {
-                        "caster_energy_above": 8
-                    }
+                    "ability_id": "devastating_blast",
+                    "rules": {}
                 },
                 {
-                    "ability_id": "abl.sith_warrior.skill.carnage.massacre",
+                    "ability_id": "vicious_throw",
                     "rules": {}
                 }
             ]
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.battering_assault"
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
         },
         {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
+            "type": "priority_block",
+            "name": "Priority Window 45",
+            "pool": [
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "devastating_blast",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
-            "ability_id": "abl.sith_warrior.skill.carnage.ferocity",
-            "rules": {},
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "battering_assault"
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            },
+            "lead_time": 0.8
+        },
+        {
+            "type": "optional",
+            "ability_id": "gore",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "devastating_blast",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "dual_saber_throw",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "battering_assault",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Fury",
+                    30,
+                    "lt"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Ravage",
+                    "value": 1.4,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "ravage",
+            "rules": {
+                "caster_does_not_have_buff": "Rabid"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Ravage",
+                    "value": 14.2,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "berserk",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Ravage",
+                    "value": 12.5,
+                    "comparison": "gt"
+                }
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            },
+            "lead_time": 0.1
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "devastating_blast",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "vicious_throw",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "battering_assault",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_does_not_have_buff": "Hyper"
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "optional",
+            "ability_id": "massacre",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Hyper",
+                    1,
+                    "lte"
+                ]
+            }
+        },
+        {
+            "type": "optional",
+            "ability_id": "rabid",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "berserk"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ferocity",
+            "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "battering_assault"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "dual_saber_throw"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "ferocity",
             "lead_time": 0.5
         },
         {
-            "type": "priority_block",
-            "name": "gore or (<30 throw) or no_rage_compensation1",
-            "pool": [
-                {
-                    "ability_id": "abl.sith_warrior.vicious_throw",
-                    "rules": {
-                        "target_hp_below_pct": 0.3
-                    }
-                },
-                {
-                    "ability_id": "abl.sith_warrior.skill.carnage.gore",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "dual_saber_throw",
-                    "rules": {
-                        "caster_energy_below": 4
-                    }
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "gore"
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.devastating_blast"
+            "ability_id": "devastating_blast"
         },
         {
             "type": "priority_block",
-            "name": "no_rage_compensation2",
+            "name": "Priority Window 92",
             "pool": [
                 {
-                    "ability_id": "dual_saber_throw",
-                    "rules": {}
+                    "ability_id": "massacre",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 3,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
-                    "ability_id": "abl.sith_warrior.skill.carnage.gore",
+                    "ability_id": "assault",
                     "rules": {}
                 }
             ]
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.battering_assault"
+            "ability_id": "battering_assault"
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
+            "ability_id": "massacre"
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.ravage"
+            "ability_id": "ravage"
         },
         {
             "type": "fixed",
-            "ability_id": "abl.sith_warrior.skill.carnage.massacre"
+            "ability_id": "massacre"
         }
     ]
 }

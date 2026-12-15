@@ -48,6 +48,7 @@ def load_from_run_config(config: RunConfig) -> SimulationInputs:
     stats_config = load_character_stats_from_json(
         config.class_name, config.stats_path, config.level
     )
+    apply_stats_override(stats_config["stats"], getattr(config, "stats_override", None) or {})
     apply_weapon_ranges(stats_config["stats"], config)
     return SimulationInputs(
         rotation_config=load_rotation_from_json(config.rotation_path),
@@ -410,6 +411,18 @@ def load_json_file(filepath: str) -> Any:
 
 
 FORCE_TECH_POWER_KEY = "Force-Tech Power"
+_WEAPON_STAT_KEYS = ("Main_hand_min", "Main_hand_max", "Off_hand_min", "Off_hand_max")
+
+
+def apply_stats_override(stats: dict, override: dict) -> dict:
+    """Writes the run config's ``stats_override`` onto the build. Weapon ranges stay put."""
+    if not isinstance(stats, dict) or not isinstance(override, dict) or not override:
+        return stats
+    for key, value in override.items():
+        if key in _WEAPON_STAT_KEYS:
+            continue
+        stats[key] = value
+    return expand_force_tech_power(stats)
 
 
 def expand_force_tech_power(stats: dict) -> dict:
