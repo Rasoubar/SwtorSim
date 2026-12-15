@@ -2128,7 +2128,9 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                         status=500,
                     )
                     return
-                html_bytes = SIM_UI_HTML_PATH.read_bytes()
+                html_text = SIM_UI_HTML_PATH.read_text(encoding="utf-8")
+                from src.swtorsim.settings import stamp_game_patch
+                html_bytes = stamp_game_patch(html_text).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(html_bytes)))

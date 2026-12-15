@@ -119,7 +119,12 @@ def select_asset_source(
                 print(f"[WARN] Invalid selection '{choice}'. Please enter 1, 2, or 3.")
 
 
-def extractor_command(assets_path: Path, is_pts: bool = False, parsed_only: bool = True) -> list[str]:
+def extractor_command(
+    assets_path: Path,
+    is_pts: bool = False,
+    parsed_only: bool = True,
+    patch: str | None = None,
+) -> list[str]:
     """Build the extractor argv, including web-GUI icon extraction."""
     item_rating = PTS_ITEM_RATING if is_pts else LIVE_ITEM_RATING
     cmd = get_runner() + [
@@ -135,10 +140,17 @@ def extractor_command(assets_path: Path, is_pts: bool = False, parsed_only: bool
         cmd.append("--pts")
     if parsed_only:
         cmd.append("--parsed-only")
+    if patch and patch.strip():
+        cmd.extend(["--patch", patch.strip()])
     return cmd
 
 
-def run_extractor(assets_path: Path, is_pts: bool = False, parsed_only: bool = True) -> bool:
+def run_extractor(
+    assets_path: Path,
+    is_pts: bool = False,
+    parsed_only: bool = True,
+    patch: str | None = None,
+) -> bool:
     """Executes the extractor subprocess for the given assets."""
     assets_path = normalize_assets_path(assets_path)
     label = "PTS" if is_pts else "LIVE"
@@ -150,6 +162,8 @@ def run_extractor(assets_path: Path, is_pts: bool = False, parsed_only: bool = T
     print(f" [INFO] Starting {label} Data Extraction{mode_str}")
     print(f" [INFO] Assets:      {assets_path}")
     print(f" [INFO] Item Rating: {item_rating}")
+    if patch and patch.strip():
+        print(f" [INFO] Patch:       {patch.strip()}")
     print(f" [INFO] Output Dir:  {target_dir}")
     print(f" [INFO] Icons:       {target_dir}/icons")
     print("=" * 64 + "\n")
@@ -159,7 +173,7 @@ def run_extractor(assets_path: Path, is_pts: bool = False, parsed_only: bool = T
         print("       Please check your game installation path or change the asset source.")
         return False
 
-    cmd = extractor_command(assets_path, is_pts=is_pts, parsed_only=parsed_only)
+    cmd = extractor_command(assets_path, is_pts=is_pts, parsed_only=parsed_only, patch=patch)
 
     try:
         res = subprocess.run(cmd, cwd=str(PROJECT_ROOT))
@@ -174,7 +188,7 @@ def run_extractor(assets_path: Path, is_pts: bool = False, parsed_only: bool = T
         return False
 
 
-def interactive_menu() -> bool | None:
+def interactive_menu(initial_patch: str | None = None) -> bool | None:
     """Shows the extraction menu once, then runs that choice or exits.
 
     Returns True/False after an extraction finishes, or None when the user
@@ -182,46 +196,54 @@ def interactive_menu() -> bool | None:
     this menu.
     """
     source_name, live_assets, pts_assets = select_asset_source()
+    patch_label = (initial_patch or "").strip() or None
 
-    print("\n" + "=" * 64)
-    print("            SwtorSim Game Data Extractor Menu")
-    print("=" * 64)
-    print(f"  Active Source: [{source_name}]")
-    print(f"  LIVE Assets:   {live_assets}  (IR {LIVE_ITEM_RATING})")
-    print(f"  PTS Assets:    {pts_assets}  (IR {PTS_ITEM_RATING})")
-    print("-" * 64)
-    print("  [1] Extract LIVE Data (Parsed Only - Fast & ~12MB)")
-    print("  [2] Extract PTS Data  (Parsed Only - Fast & ~12MB)")
-    print("  [3] Extract BOTH      (Live & PTS - Parsed Only)")
-    print()
-    print("  [4] Extract LIVE (Full Raw Dump - includes extracted/)")
-    print("  [5] Extract PTS  (Full Raw Dump - includes extracted/)")
-    print()
-    print("  [6] Exit")
-    print("=" * 64)
+    while True:
+        print("\n" + "=" * 64)
+        print("            SwtorSim Game Data Extractor Menu")
+        print("=" * 64)
+        print(f"  Active Source: [{source_name}]")
+        print(f"  LIVE Assets:   {live_assets}  (IR {LIVE_ITEM_RATING})")
+        print(f"  PTS Assets:    {pts_assets}  (IR {PTS_ITEM_RATING})")
+        print(f"  Patch Label:   {patch_label or '(default / unchanged)'}")
+        print("-" * 64)
+        print("  [1] Extract LIVE Data (Parsed Only - Fast & ~12MB)")
+        print("  [2] Extract PTS Data  (Parsed Only - Fast & ~12MB)")
+        print("  [3] Extract BOTH      (Live & PTS - Parsed Only)")
+        print()
+        print("  [4] Extract LIVE (Full Raw Dump - includes extracted/)")
+        print("  [5] Extract PTS  (Full Raw Dump - includes extracted/)")
+        print()
+        print("  [6] Set Patch Number  (e.g. 8.0, 8.0.1)")
+        print("  [7] Exit")
+        print("=" * 64)
 
-    choice = input("Select an option (1-6): ").strip()
+        choice = input("Select an option (1-7): ").strip()
 
-    match choice:
-        case "1":
-            return run_extractor(live_assets, is_pts=False, parsed_only=True)
-        case "2":
-            return run_extractor(pts_assets, is_pts=True, parsed_only=True)
-        case "3":
-            ok_live = run_extractor(live_assets, is_pts=False, parsed_only=True)
-            if not ok_live:
-                return False
-            return run_extractor(pts_assets, is_pts=True, parsed_only=True)
-        case "4":
-            return run_extractor(live_assets, is_pts=False, parsed_only=False)
-        case "5":
-            return run_extractor(pts_assets, is_pts=True, parsed_only=False)
-        case "6" | "q" | "exit" | "":
-            print("Exiting.")
-            return None
-        case _:
-            print(f"[WARN] Invalid option '{choice}'.")
-            return None
+        match choice:
+            case "1":
+                return run_extractor(live_assets, is_pts=False, parsed_only=True, patch=patch_label)
+            case "2":
+                return run_extractor(pts_assets, is_pts=True, parsed_only=True, patch=patch_label)
+            case "3":
+                ok_live = run_extractor(live_assets, is_pts=False, parsed_only=True, patch=patch_label)
+                if not ok_live:
+                    return False
+                return run_extractor(pts_assets, is_pts=True, parsed_only=True, patch=patch_label)
+            case "4":
+                return run_extractor(live_assets, is_pts=False, parsed_only=False, patch=patch_label)
+            case "5":
+                return run_extractor(pts_assets, is_pts=True, parsed_only=False, patch=patch_label)
+            case "6":
+                entered = input(f"Enter patch number (blank to clear) [{patch_label or '8.0'}]: ").strip()
+                patch_label = entered or None
+                continue
+            case "7" | "q" | "exit" | "":
+                print("Exiting.")
+                return None
+            case _:
+                print(f"[WARN] Invalid option '{choice}'.")
+                return None
 
 
 def main() -> int:
@@ -255,9 +277,16 @@ def main() -> int:
         default=None,
         help="Custom path to PTS Assets directory (overrides --source)",
     )
+    parser.add_argument(
+        "--patch",
+        type=str,
+        default=None,
+        help="Game patch label (e.g. '8.0', '8.0.1') saved to data/extractor/<live|pts>/patch.json",
+    )
 
     args = parser.parse_args()
     parsed_only = not args.full
+    patch_label = args.patch.strip() if args.patch else None
 
     match args.source:
         case "launcher":
@@ -273,22 +302,22 @@ def main() -> int:
     if args.live:
         if args.source == "custom" and args.live_assets is None:
             live_assets = prompt_custom_path("LIVE", default_live)
-        return 0 if run_extractor(live_assets, is_pts=False, parsed_only=parsed_only) else 1
+        return 0 if run_extractor(live_assets, is_pts=False, parsed_only=parsed_only, patch=patch_label) else 1
     elif args.pts:
         if args.source == "custom" and args.pts_assets is None:
             pts_assets = prompt_custom_path("PTS", default_pts)
-        return 0 if run_extractor(pts_assets, is_pts=True, parsed_only=parsed_only) else 1
+        return 0 if run_extractor(pts_assets, is_pts=True, parsed_only=parsed_only, patch=patch_label) else 1
     elif args.both:
         if args.source == "custom":
             if args.live_assets is None:
                 live_assets = prompt_custom_path("LIVE", default_live)
             if args.pts_assets is None:
                 pts_assets = prompt_custom_path("PTS", default_pts)
-        live_ok = run_extractor(live_assets, is_pts=False, parsed_only=parsed_only)
-        pts_ok = run_extractor(pts_assets, is_pts=True, parsed_only=parsed_only) if live_ok else False
+        live_ok = run_extractor(live_assets, is_pts=False, parsed_only=parsed_only, patch=patch_label)
+        pts_ok = run_extractor(pts_assets, is_pts=True, parsed_only=parsed_only, patch=patch_label) if live_ok else False
         return 0 if (live_ok and pts_ok) else 1
     else:
-        result = interactive_menu()
+        result = interactive_menu(initial_patch=patch_label)
         return 0 if result is not False else 1
 
 

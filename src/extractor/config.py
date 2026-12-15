@@ -127,6 +127,7 @@ class ExtractorConfig:
     extract_icons: bool = False
     parsed_only: bool = False
     output_dir_override: Path | None = None
+    patch: str | None = None
 
     @property
     def data_dir(self) -> Path:

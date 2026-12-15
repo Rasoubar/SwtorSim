@@ -1,6 +1,9 @@
 """Global simulation settings and engine feature toggles."""
 
+import json
 from pathlib import Path
+
+DEFAULT_GAME_PATCH: str = "8.0"
 
 ENABLE_STEM_MATCHING: bool = False
 # Always on [log]: distance-based projectiles land after distance / (speed x 10). There is no run-config or UI option for it;
@@ -35,6 +38,29 @@ def get_extractor_data_dir(env: str | None = None) -> Path:
     if selected == "pts":
         return Path("data/extractor/pts")
     return Path("data/extractor/live")
+
+
+def get_game_patch(env: str | None = None) -> str:
+    """Returns the game patch label (e.g. '8.0') from data/extractor/<env>/patch.json, else DEFAULT_GAME_PATCH."""
+    patch_file = get_extractor_data_dir(env) / "patch.json"
+    if patch_file.is_file():
+        try:
+            data = json.loads(patch_file.read_text(encoding="utf-8"))
+            val = str(data.get("patch") or "").strip()
+            if val:
+                return val
+        except (OSError, ValueError, TypeError):
+            pass
+    return DEFAULT_GAME_PATCH
+
+
+def stamp_game_patch(html: str, patch: str | None = None) -> str:
+    """Replaces the default 'Patch 8.0' header subtitle with the active patch label."""
+    label = (patch or get_game_patch()).strip() or DEFAULT_GAME_PATCH
+    return (
+        html.replace('title="Game Patch 8.0">Patch 8.0<', f'title="Game Patch {label}">Patch {label}<')
+        .replace('title="Game Patch 8.0"', f'title="Game Patch {label}"')
+    )
 
 
 def set_stem_matching(enabled: bool) -> None:

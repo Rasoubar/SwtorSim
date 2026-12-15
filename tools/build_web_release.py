@@ -40,16 +40,24 @@ MAINTENANCE_ENTRYPOINTS = (
 
 # Import bundle builder
 sys.path.insert(0, str(SWTORSIM_ROOT))
+from src.swtorsim.settings import get_game_patch, stamp_game_patch
 from tools.bundle_pyodide_assets import build_asset_bundle
 
 
-def inject_pyodide_client(html_content: str, version: int | None = None) -> str:
-    """Injects the pyodide_client.js script tag with cache-busting version before </head>."""
+def inject_pyodide_client(
+    html_content: str,
+    version: int | None = None,
+    include_pts: bool | None = None,
+) -> str:
+    """Injects the pyodide_client.js script tag (and optional SWTORSIM_HAS_PTS flag) before </head>."""
     v_str = f"?v={version}" if version else ""
-    tag = f'  <script src="pyodide_client.js{v_str}"></script>\n</head>'
+    flag_tag = ""
+    if include_pts is not None:
+        flag_tag = f'  <script>window.SWTORSIM_HAS_PTS = {"true" if include_pts else "false"};</script>\n'
+    tag = f'{flag_tag}  <script src="pyodide_client.js{v_str}"></script>\n</head>'
     if '</head>' in html_content:
         return html_content.replace('</head>', tag, 1)
-    return html_content + f'\n<script src="pyodide_client.js{v_str}"></script>'
+    return html_content + f'\n{flag_tag}<script src="pyodide_client.js{v_str}"></script>'
 
 
 def check_debug_engine_is_current() -> bool:
@@ -64,21 +72,35 @@ def check_debug_engine_is_current() -> bool:
         return False
 
 
-def write_debugger_page(dist_dir: Path, version: int | None = None) -> bool:
+def write_debugger_page(
+    dist_dir: Path,
+    version: int | None = None,
+    include_pts: bool | None = None,
+    patch: str | None = None,
+) -> bool:
     """Writes the debugger page as ``debugger.html`` with the Pyodide client injected; False if the source is missing."""
     if not DEBUGGER_UI_PATH.is_file():
         print(f"[FAIL] debugger_ui.html not found at {DEBUGGER_UI_PATH}")
         return False
-    html = DEBUGGER_UI_PATH.read_text(encoding="utf-8")
-    (dist_dir / "debugger.html").write_text(inject_pyodide_client(html, version=version), encoding="utf-8")
+    html = stamp_game_patch(DEBUGGER_UI_PATH.read_text(encoding="utf-8"), patch=patch)
+    (dist_dir / "debugger.html").write_text(
+        inject_pyodide_client(html, version=version, include_pts=include_pts),
+        encoding="utf-8",
+    )
     return True
 
 
-def build_web_release(dist_dir: Path | None = None) -> None:
-    """Builds the static web app into ``dist_dir`` (default: dist/)."""
+def build_web_release(
+    dist_dir: Path | None = None,
+    include_pts: bool = False,
+    patch: str | None = None,
+) -> None:
+    """Builds the static web app into ``dist_dir`` (default: dist/). Pass ``include_pts=True`` to also bundle PTS."""
     DIST_DIR = Path(dist_dir) if dist_dir else DEFAULT_DIST_DIR  # shadows the module default for this build
     build_version = int(time.time())
-    print(f"[INFO] Starting SwtorSim Web Release Build (v{build_version})...")
+    active_patch = (patch or get_game_patch("live")).strip()
+    mode_label = "Live + PTS" if include_pts else "Live only"
+    print(f"[INFO] Starting SwtorSim Web Release Build (v{build_version}, {mode_label}, Patch {active_patch})...")
     if not check_debug_engine_is_current():
         print("[FAIL] The generated debug engine is stale: run tools/gen_debug_engine.py (with pyclean), then build again.")
         raise SystemExit(1)
@@ -87,7 +109,7 @@ def build_web_release(dist_dir: Path | None = None) -> None:
     # 1. Build runtime assets archive
     print("\n--- Step 1: Packaging Runtime Assets Archive ---")
     assets_zip = DIST_DIR / "swtorsim_assets.zip"
-    build_asset_bundle(assets_zip)
+    build_asset_bundle(assets_zip, include_pts=include_pts)
 
     # 2. Copy Web Worker and Client Bridge scripts
     print("\n--- Step 2: Copying Web Worker & API Bridge ---")
@@ -110,8 +132,9 @@ def build_web_release(dist_dir: Path | None = None) -> None:
     icon_dirs = [
         WEB_TOOLS_DIR / "icons",
         SWTORSIM_ROOT / "data" / "extractor" / "live" / "icons",
-        SWTORSIM_ROOT / "data" / "extractor" / "pts" / "icons",
     ]
+    if include_pts:
+        icon_dirs.append(SWTORSIM_ROOT / "data" / "extractor" / "pts" / "icons")
     dist_icons = DIST_DIR / "icons"
     if dist_icons.exists():
         shutil.rmtree(dist_icons)
@@ -131,8 +154,8 @@ def build_web_release(dist_dir: Path | None = None) -> None:
     # 3. Process & copy simulator UI as index.html
     print("\n--- Step 3: Preparing HTML Entrypoints ---")
     if SIM_UI_PATH.is_file():
-        sim_html = SIM_UI_PATH.read_text(encoding="utf-8")
-        injected_sim = inject_pyodide_client(sim_html, version=build_version)
+        sim_html = stamp_game_patch(SIM_UI_PATH.read_text(encoding="utf-8"), patch=active_patch)
+        injected_sim = inject_pyodide_client(sim_html, version=build_version, include_pts=include_pts)
         (DIST_DIR / "index.html").write_text(injected_sim, encoding="utf-8")
         print("[OK] Generated dist/index.html (Combat Simulator Dashboard)")
     else:
@@ -140,8 +163,8 @@ def build_web_release(dist_dir: Path | None = None) -> None:
 
     # 4. Process & copy rotation builder UI
     if ROT_UI_PATH.is_file():
-        rot_html = ROT_UI_PATH.read_text(encoding="utf-8")
-        injected_rot = inject_pyodide_client(rot_html, version=build_version)
+        rot_html = stamp_game_patch(ROT_UI_PATH.read_text(encoding="utf-8"), patch=active_patch)
+        injected_rot = inject_pyodide_client(rot_html, version=build_version, include_pts=include_pts)
         (DIST_DIR / "rotation_builder.html").write_text(injected_rot, encoding="utf-8")
         print("[OK] Generated dist/rotation_builder.html (Rotation Builder)")
 
@@ -194,7 +217,7 @@ def build_web_release(dist_dir: Path | None = None) -> None:
         print(f"[FAIL] CREDITS.md not found at {CREDITS_MD_PATH}")
 
     # 10. The debugger page (traces, hit math, proc and damage checks); engine files ship in the asset bundle
-    if write_debugger_page(DIST_DIR, build_version):
+    if write_debugger_page(DIST_DIR, build_version, include_pts=include_pts, patch=active_patch):
         print("[OK] Generated dist/debugger.html (Debugger)")
 
     print("\n" + "=" * 65)
@@ -234,6 +257,17 @@ if __name__ == "__main__":
         help="Publish the hard maintenance page to all HTML entrypoints instead of the full simulator.",
     )
     parser.add_argument(
+        "--pts",
+        action="store_true",
+        help="Include PTS data, icons, and the Live/PTS switcher in the web build (default: live-only).",
+    )
+    parser.add_argument(
+        "--patch",
+        type=str,
+        default=None,
+        help="Optional game patch label override (defaults to data/extractor/live/patch.json or 8.0).",
+    )
+    parser.add_argument(
         "--dist-dir",
         type=Path,
         default=None,
@@ -243,4 +277,4 @@ if __name__ == "__main__":
     if args.maintenance:
         build_maintenance_release(dist_dir=args.dist_dir)
     else:
-        build_web_release(dist_dir=args.dist_dir)
+        build_web_release(dist_dir=args.dist_dir, include_pts=args.pts, patch=args.patch)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -105,6 +106,12 @@ def build_parser() -> argparse.ArgumentParser:
             "Only write final parsed data (disciplines, abilities, talents, gear, relics); "
             "skip the ~400MB raw GOM node dump in extracted/"
         ),
+    )
+    parser.add_argument(
+        "--patch",
+        type=str,
+        default=None,
+        help="Optional game patch label (e.g. '8.0', '8.0.1') saved to data/extractor/<live|pts>/patch.json",
     )
     return parser
 
@@ -254,6 +261,10 @@ def run_extraction(config: ExtractorConfig) -> Path | None:
     print(f"Wrote {relic_count} relics to {relics_path}")
     print(f"Wrote {adrenal_list_count} adrenals to {adrenals_path}")
     print(f"Wrote combat curves to {combat_curves_path}")
+    if config.patch:
+        patch_path = config.data_dir / "patch.json"
+        patch_path.write_text(json.dumps({"patch": config.patch.strip()}, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote patch metadata ({config.patch.strip()}) to {patch_path}")
     print(f"Known tag hashes loaded: {len(tag_resolver.tags_by_hash)}")
     for prefix, count in item_ability_counts.items():
         print(f"{prefix} nodes extracted: {count}")
@@ -281,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
         extract_icons=args.extract_icons,
         parsed_only=args.parsed_only,
+        patch=(args.patch.strip() if args.patch else None),
     )
 
     try:
