@@ -24,9 +24,9 @@ from src.swtorsim.rotation_builder import discover_loadout_catalog
 from src.swtorsim.run_config import resolve_env_extractor_path
 
 SWTORSIM_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MIRRORS_PATH = SWTORSIM_ROOT / "data" / "mirrors.json"
 DEFAULT_MIRRORS_LIVE_PATH = SWTORSIM_ROOT / "data" / "mirrors_live.json"
 DEFAULT_MIRRORS_PTS_PATH = SWTORSIM_ROOT / "data" / "mirrors_pts.json"
+DEFAULT_MIRRORS_PATH = DEFAULT_MIRRORS_LIVE_PATH
 DEFAULT_MIRROR_OVERRIDES_PATH = SWTORSIM_ROOT / "data" / "mirror_overrides.json"
 MIRRORED_FROM_KEY = "_mirrored_from"
 
@@ -37,12 +37,12 @@ def is_generated_mirror(data: Any) -> bool:
 
 
 def resolve_mirrors_path(env: str = "live", root: Path = SWTORSIM_ROOT) -> Path:
-    """Returns ``data/mirrors_<env>.json`` if present, else falls back to ``data/mirrors.json``."""
+    """Returns ``data/mirrors_<env>.json`` if present, else falls back to ``data/mirrors_live.json``."""
     norm_env = "pts" if str(env or "").strip().lower() == "pts" else "live"
     env_path = root / "data" / f"mirrors_{norm_env}.json"
     if env_path.is_file():
         return env_path
-    return root / "data" / "mirrors.json"
+    return root / "data" / "mirrors_live.json"
 
 
 def load_mirror_index(

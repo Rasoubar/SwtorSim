@@ -46,7 +46,6 @@ SKIP_GIT_IGNORED_DIRS = {"src/swtorsim"}
 
 INCLUDE_FILES = [
     ("data/modifier_id_mapping.csv", "data/modifier_id_mapping.csv"),
-    ("data/mirrors.json", "data/mirrors.json"),
     ("data/mirrors_live.json", "data/mirrors_live.json"),
     ("data/mirrors_pts.json", "data/mirrors_pts.json"),
     ("data/mirror_overrides.json", "data/mirror_overrides.json"),

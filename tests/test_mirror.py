@@ -202,8 +202,8 @@ class TestMirror(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             (tmp_root / "data").mkdir(parents=True)
-            (tmp_root / "data" / "mirrors.json").write_text("[]", encoding="utf-8")
-            self.assertEqual(resolve_mirrors_path("pts", root=tmp_root), tmp_root / "data" / "mirrors.json")
+            (tmp_root / "data" / "mirrors_live.json").write_text("[]", encoding="utf-8")
+            self.assertEqual(resolve_mirrors_path("pts", root=tmp_root), tmp_root / "data" / "mirrors_live.json")
             (tmp_root / "data" / "mirrors_pts.json").write_text("[]", encoding="utf-8")
             self.assertEqual(resolve_mirrors_path("pts", root=tmp_root), tmp_root / "data" / "mirrors_pts.json")
 
