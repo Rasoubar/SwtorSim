@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Galactic Axiom — Rotation Showcase</title>
+<link rel="icon" type="image/jpeg" href="galactic_axiom/logo.jpg">
+<style>
+  :root {
+    --ga-bg: #070b14;
+    --ga-panel: #0d1424;
+    --ga-card: #121c30;
+    --ga-card-hover: #182540;
+    --ga-input: #0a101d;
+    --ga-border: #233252;
+    --ga-border-subtle: #18233a;
+    --ga-text: #f1f5f9;
+    --ga-muted: #8fa3c0;
+    --ga-gold: #e8be56;
+    --ga-gold-strong: #f6d57a;
+    --ga-gold-soft: rgba(232, 190, 86, 0.14);
+    --ga-gold-border: rgba(232, 190, 86, 0.38);
+    --ga-imp: #f87171;
+    --ga-imp-bg: rgba(248, 113, 113, 0.14);
+    --ga-pub: #60a5fa;
+    --ga-pub-bg: rgba(96, 165, 250, 0.14);
+    --ga-stage-bg: #050811;
+    --ga-shadow: rgba(0, 0, 0, 0.36);
+  }
+
+  [data-theme="light"] {
+    --ga-bg: #eef4fa;
+    --ga-panel: #ffffff;
+    --ga-card: #ffffff;
+    --ga-card-hover: #f6f9fd;
+    --ga-input: #f1f5f9;
+    --ga-border: #cbd8e8;
+    --ga-border-subtle: #e2eaf4;
+    --ga-text: #0f1f38;
+    --ga-muted: #526885;
+    --ga-gold: #b88416;
+    --ga-gold-strong: #8f630a;
+    --ga-gold-soft: rgba(184, 132, 22, 0.11);
+    --ga-gold-border: rgba(184, 132, 22, 0.38);
+    --ga-imp: #dc2626;
+    --ga-imp-bg: rgba(220, 38, 38, 0.10);
+    --ga-pub: #2563eb;
+    --ga-pub-bg: rgba(37, 99, 235, 0.10);
+    --ga-stage-bg: #dce6f2;
+    --ga-shadow: rgba(15, 31, 56, 0.12);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--ga-bg);
+    color: var(--ga-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Header */
+  header {
+    background: linear-gradient(90deg, var(--ga-panel) 0%, color-mix(in srgb, var(--ga-panel) 88%, #162a52) 50%, var(--ga-panel) 100%);
+    border-bottom: 1px solid var(--ga-border);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .logo-ring {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: #050811;
+    border: 1.5px solid var(--ga-gold-border);
+    box-shadow: 0 0 18px rgba(232, 190, 86, 0.24);
+  }
+
+  .logo-ring img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .brand-text {
+    min-width: 0;
+  }
+
+  .brand-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand-name {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    color: var(--ga-gold-strong);
+    text-transform: uppercase;
+  }
+
+  .brand-pill {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--ga-gold-soft);
+    color: var(--ga-gold-strong);
+    border: 1px solid var(--ga-gold-border);
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--ga-muted);
+    margin-top: 2px;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--ga-border);
+    background: var(--ga-input);
+    color: var(--ga-text);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+
+  .btn:hover {
+    border-color: var(--ga-gold-border);
+    background: var(--ga-card-hover);
+  }
+
+  .btn-gold {
+    background: var(--ga-gold-soft);
+    border-color: var(--ga-gold-border);
+    color: var(--ga-gold-strong);
+  }
+
+  .btn-gold:hover {
+    background: rgba(232, 190, 86, 0.24);
+  }
+
+  /* Workspace */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  aside.sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--ga-panel);
+    border-right: 1px solid var(--ga-border);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+
+  .faction-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--ga-input);
+    border: 1px solid var(--ga-border);
+  }
+
+  .faction-btn {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--ga-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .faction-btn.active-imp {
+    background: var(--ga-imp-bg);
+    color: var(--ga-imp);
+  }
+
+  .faction-btn.active-pub {
+    background: var(--ga-pub-bg);
+    color: var(--ga-pub);
+  }
+
+  .search-input {
+    width: 100%;
+    font-family: inherit;
+    font-size: 12.5px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--ga-border);
+    background: var(--ga-input);
+    color: var(--ga-text);
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--ga-gold-border);
+  }
+
+  .spec-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-right: 2px;
+  }
+
+  .style-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--ga-muted);
+    padding: 0 8px 4px;
+  }
+
+  .style-specs {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .spec-item {
+    width: 100%;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ga-text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+
+  .spec-item:hover {
+    background: var(--ga-card-hover);
+  }
+
+  .spec-item.active {
+    background: var(--ga-gold-soft);
+    border-color: var(--ga-gold-border);
+    color: var(--ga-gold-strong);
+    font-weight: 600;
+  }
+
+  .spec-count {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--ga-input);
+    color: var(--ga-muted);
+    flex-shrink: 0;
+  }
+
+  /* Main Gallery */
+  main.gallery {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 28px 40px;
+    min-width: 0;
+  }
+
+  .gallery-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--ga-border-subtle);
+  }
+
+  .gallery-style {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--ga-gold);
+    margin-bottom: 3px;
+  }
+
+  .gallery-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .gallery-meta {
+    font-size: 12px;
+    color: var(--ga-muted);
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 18px;
+  }
+
+  .rot-card {
+    background: var(--ga-card);
+    border: 1px solid var(--ga-border);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .rot-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--ga-gold-border);
+    box-shadow: 0 10px 26px var(--ga-shadow);
+  }
+
+  .card-thumb {
+    position: relative;
+    background: var(--ga-stage-bg);
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .mirror-chip {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: rgba(8, 12, 24, 0.88);
+    color: #f6d57a;
+    border: 1px solid rgba(232, 190, 86, 0.45);
+  }
+
+  .card-body {
+    padding: 13px 15px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .fac-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    flex-shrink: 0;
+  }
+
+  .fac-badge.imp {
+    background: var(--ga-imp-bg);
+    color: var(--ga-imp);
+  }
+
+  .fac-badge.pub {
+    background: var(--ga-pub-bg);
+    color: var(--ga-pub);
+  }
+
+  .card-sub {
+    font-size: 12px;
+    color: var(--ga-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .card-sub strong {
+    color: var(--ga-text);
+    font-weight: 600;
+  }
+
+  /* Mirror section at the end */
+  .mirror-section {
+    margin-top: 34px;
+  }
+
+  .mirror-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ga-gold);
+    margin-bottom: 18px;
+  }
+
+  .mirror-divider::before,
+  .mirror-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--ga-gold-border), transparent);
+  }
+
+  .mirror-divider span {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .notice-box {
+    background: var(--ga-card);
+    border: 1px dashed var(--ga-border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    color: var(--ga-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .empty-state {
+    background: var(--ga-card);
+    border: 1px dashed var(--ga-border);
+    border-radius: 14px;
+    padding: 46px 24px;
+    text-align: center;
+    max-width: 560px;
+    margin: 28px auto;
+  }
+
+  .empty-state h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .empty-state p {
+    margin: 0;
+    color: var(--ga-muted);
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11.5px;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--ga-input);
+    border: 1px solid var(--ga-border-subtle);
+    color: var(--ga-text);
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* Lightbox & Detail Drawer */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(4, 7, 15, 0.90);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: stretch;
+  }
+
+  .lb-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .lb-toolbar {
+    background: var(--ga-panel);
+    border-bottom: 1px solid var(--ga-border);
+    padding: 9px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .lb-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .zoom-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--ga-muted);
+    min-width: 46px;
+    text-align: center;
+  }
+
+  .lb-stage {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    cursor: grab;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(232, 190, 86, 0.05) 0%, transparent 65%),
+      var(--ga-stage-bg);
+  }
+
+  .lb-stage.dragging {
+    cursor: grabbing;
+  }
+
+  .lb-stage img {
+    max-width: none;
+    border-radius: 8px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    transform-origin: center center;
+    pointer-events: none;
+  }
+
+  .lb-drawer {
+    width: 360px;
+    flex-shrink: 0;
+    background: var(--ga-panel);
+    border-left: 1px solid var(--ga-border);
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .drawer-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .gold-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--ga-gold-soft);
+    color: var(--ga-gold-strong);
+    border: 1px solid var(--ga-gold-border);
+  }
+
+  .drawer-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .drawer-meta {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--ga-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .drawer-meta strong {
+    color: var(--ga-text);
+  }
+
+  .drawer-card {
+    background: var(--ga-card);
+    border: 1px solid var(--ga-border);
+    border-radius: 10px;
+    padding: 13px 14px;
+  }
+
+  .drawer-card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--ga-gold);
+    margin-bottom: 10px;
+  }
+
+  .loadout-dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+
+  .loadout-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .loadout-row dt {
+    color: var(--ga-muted);
+    flex-shrink: 0;
+  }
+
+  .loadout-row dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 600;
+    color: var(--ga-text);
+  }
+
+  .drawer-notes {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ga-text);
+    white-space: pre-wrap;
+  }
+
+  .drawer-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--ga-border-subtle);
+    font-size: 11.5px;
+    color: var(--ga-muted);
+  }
+
+  .toast {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 200;
+    background: var(--ga-card);
+    border: 1px solid var(--ga-gold-border);
+    color: var(--ga-gold-strong);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px var(--ga-shadow);
+  }
+
+  @media (max-width: 900px) {
+    body {
+      height: auto;
+      overflow: auto;
+    }
+    .workspace {
+      flex-direction: column;
+      overflow: visible;
+    }
+    aside.sidebar {
+      width: 100%;
+      border-right: none;
+      border-bottom: 1px solid var(--ga-border);
+    }
+    .spec-list {
+      max-height: 260px;
+    }
+    .lightbox {
+      flex-direction: column;
+    }
+    .lb-drawer {
+      width: 100%;
+      max-height: 42vh;
+      border-left: none;
+      border-top: 1px solid var(--ga-border);
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo-ring">
+      <img src="galactic_axiom/logo.jpg" alt="Galactic Axiom">
+    </div>
+    <div class="brand-text">
+      <div class="brand-title-row">
+        <span class="brand-name">Galactic Axiom</span>
+        <span class="brand-pill">Rotation Showcase</span>
+      </div>
+      <div class="brand-sub">Curated SWTOR rotation charts &amp; visual guides</div>
+    </div>
+  </div>
+
+  <div class="header-controls">
+    <button id="themeToggleBtn" class="btn" type="button" title="Toggle Dark / Light Theme">Light Mode</button>
+    <a class="btn" href="index.html" title="Return to SwtorSim Combat Simulator">&larr; Combat Simulator</a>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="faction-switch">
+      <button id="facImpBtn" class="faction-btn" type="button">Imperial</button>
+      <button id="facPubBtn" class="faction-btn" type="button">Republic</button>
+    </div>
+    <input id="specSearch" class="search-input" type="text" placeholder="Filter discipline or class..." autocomplete="off">
+    <div id="specList" class="spec-list"></div>
+  </aside>
+
+  <main class="gallery">
+    <div id="galleryHeader" class="gallery-header"></div>
+    <div id="nativeGrid" class="card-grid"></div>
+
+    <section id="mirrorSection" class="mirror-section hidden">
+      <div class="mirror-divider">
+        <span id="mirrorHeading"></span>
+      </div>
+      <div id="mirrorGrid" class="card-grid"></div>
+    </section>
+
+    <div id="emptyState" class="empty-state hidden">
+      <h2 id="emptyTitle">No rotation images yet for this discipline</h2>
+      <p>
+        Add PNG, WebP, or JPG files to <code>data/galactic_axiom/images/</code> and register them in
+        <code>data/galactic_axiom/manifest.json</code>.
+      </p>
+    </div>
+  </main>
+</div>
+
+<!-- Lightbox + Detail Drawer -->
+<div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Rotation image viewer">
+  <div class="lb-left">
+    <div class="lb-toolbar">
+      <div class="lb-group">
+        <button id="zoomOutBtn" class="btn" type="button" title="Zoom out">&minus;</button>
+        <span id="zoomLabel" class="zoom-label">100%</span>
+        <button id="zoomInBtn" class="btn" type="button" title="Zoom in">+</button>
+        <button id="zoomFitBtn" class="btn" type="button" title="Fit to screen">Fit</button>
+        <button id="zoom100Btn" class="btn" type="button" title="Actual size (100%)">100%</button>
+      </div>
+      <div class="lb-group">
+        <button id="prevEntryBtn" class="btn hidden" type="button" title="Previous image (Left Arrow)">&larr;</button>
+        <button id="nextEntryBtn" class="btn hidden" type="button" title="Next image (Right Arrow)">&rarr;</button>
+        <button id="copyImgBtn" class="btn btn-gold" type="button">Copy Image</button>
+        <button id="downloadImgBtn" class="btn" type="button">Download</button>
+        <button id="closeLightboxBtn" class="btn" type="button" title="Close (Esc)">&times;</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lb-stage">
+      <img id="lightboxImg" src="" alt="" draggable="false">
+    </div>
+  </div>
+
+  <aside class="lb-drawer">
+    <div>
+      <div id="drawerBadges" class="drawer-badges"></div>
+      <h2 id="drawerTitle" class="drawer-title"></h2>
+      <div id="drawerMeta" class="drawer-meta"></div>
+    </div>
+
+    <div id="drawerLoadoutCard" class="drawer-card hidden">
+      <div class="drawer-card-title">Loadout Summary</div>
+      <dl id="drawerLoadout" class="loadout-dl"></dl>
+    </div>
+
+    <div id="drawerNotesCard" class="drawer-card hidden">
+      <div class="drawer-card-title">Theorycrafting Notes</div>
+      <p id="drawerNotes" class="drawer-notes"></p>
+    </div>
+
+    <div class="drawer-footer">
+      Scroll to zoom, drag to pan, or press <code>Esc</code> to close.
+    </div>
+  </aside>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const STYLES = [
+    {
+      imp: { style: "Assassin", specs: [
+        { id: "hatred", name: "Hatred", mirror: "serenity" },
+        { id: "deception", name: "Deception", mirror: "infiltration" },
+        { id: "darkness", name: "Darkness", mirror: "kinetic_combat" }
+      ]},
+      pub: { style: "Shadow", specs: [
+        { id: "serenity", name: "Serenity", mirror: "hatred" },
+        { id: "infiltration", name: "Infiltration", mirror: "deception" },
+        { id: "kinetic_combat", name: "Kinetic Combat", mirror: "darkness" }
+      ]}
+    },
+    {
+      imp: { style: "Sorcerer", specs: [
+        { id: "madness", name: "Madness", mirror: "balance" },
+        { id: "lightning", name: "Lightning", mirror: "telekinetics" },
+        { id: "corruption", name: "Corruption", mirror: "seer" }
+      ]},
+      pub: { style: "Sage", specs: [
+        { id: "balance", name: "Balance", mirror: "madness" },
+        { id: "telekinetics", name: "Telekinetics", mirror: "lightning" },
+        { id: "seer", name: "Seer", mirror: "corruption" }
+      ]}
+    },
+    {
+      imp: { style: "Juggernaut", specs: [
+        { id: "vengeance", name: "Vengeance", mirror: "vigilance" },
+        { id: "rage", name: "Rage", mirror: "focus" },
+        { id: "immortal", name: "Immortal", mirror: "defense" }
+      ]},
+      pub: { style: "Guardian", specs: [
+        { id: "vigilance", name: "Vigilance", mirror: "vengeance" },
+        { id: "focus", name: "Focus", mirror: "rage" },
+        { id: "defense", name: "Defense", mirror: "immortal" }
+      ]}
+    },
+    {
+      imp: { style: "Marauder", specs: [
+        { id: "annihilation", name: "Annihilation", mirror: "watchman" },
+        { id: "carnage", name: "Carnage", mirror: "combat" },
+        { id: "fury", name: "Fury", mirror: "concentration" }
+      ]},
+      pub: { style: "Sentinel", specs: [
+        { id: "watchman", name: "Watchman", mirror: "annihilation" },
+        { id: "combat", name: "Combat", mirror: "carnage" },
+        { id: "concentration", name: "Concentration", mirror: "fury" }
+      ]}
+    },
+    {
+      imp: { style: "Operative", specs: [
+        { id: "lethality", name: "Lethality", mirror: "ruffian" },
+        { id: "concealment", name: "Concealment", mirror: "scrapper" },
+        { id: "medicine", name: "Medicine", mirror: "sawbones" }
+      ]},
+      pub: { style: "Scoundrel", specs: [
+        { id: "ruffian", name: "Ruffian", mirror: "lethality" },
+        { id: "scrapper", name: "Scrapper", mirror: "concealment" },
+        { id: "sawbones", name: "Sawbones", mirror: "medicine" }
+      ]}
+    },
+    {
+      imp: { style: "Sniper", specs: [
+        { id: "virulence", name: "Virulence", mirror: "dirty_fighting" },
+        { id: "engineering", name: "Engineering", mirror: "saboteur" },
+        { id: "marksmanship", name: "Marksmanship", mirror: "sharpshooter" }
+      ]},
+      pub: { style: "Gunslinger", specs: [
+        { id: "dirty_fighting", name: "Dirty Fighting", mirror: "virulence" },
+        { id: "saboteur", name: "Saboteur", mirror: "engineering" },
+        { id: "sharpshooter", name: "Sharpshooter", mirror: "marksmanship" }
+      ]}
+    },
+    {
+      imp: { style: "Mercenary", specs: [
+        { id: "innovative_ordnance", name: "Innovative Ordnance", mirror: "assault_specialist" },
+        { id: "arsenal", name: "Arsenal", mirror: "gunnery" },
+        { id: "bodyguard", name: "Bodyguard", mirror: "combat_medic" }
+      ]},
+      pub: { style: "Commando", specs: [
+        { id: "assault_specialist", name: "Assault Specialist", mirror: "innovative_ordnance" },
+        { id: "gunnery", name: "Gunnery", mirror: "arsenal" },
+        { id: "combat_medic", name: "Combat Medic", mirror: "bodyguard" }
+      ]}
+    },
+    {
+      imp: { style: "Powertech", specs: [
+        { id: "pyrotech", name: "Pyrotech", mirror: "plasmatech" },
+        { id: "advanced_prototype", name: "Advanced Prototype", mirror: "tactics" },
+        { id: "shield_tech", name: "Shield Tech", mirror: "shield_specialist" }
+      ]},
+      pub: { style: "Vanguard", specs: [
+        { id: "plasmatech", name: "Plasmatech", mirror: "pyrotech" },
+        { id: "tactics", name: "Tactics", mirror: "advanced_prototype" },
+        { id: "shield_specialist", name: "Shield Specialist", mirror: "shield_tech" }
+      ]}
+    }
+  ];
+
+  const SPEC_BY_ID = Object.create(null);
+  for (const pair of STYLES) {
+    for (const fac of ["imp", "pub"]) {
+      for (const s of pair[fac].specs) {
+        SPEC_BY_ID[s.id] = { id: s.id, name: s.name, mirror: s.mirror, style: pair[fac].style, faction: fac };
+      }
+    }
+  }
+
+  function normKey(value) {
+    return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  }
+
+  function resolveImageUrl(rawPath) {
+    const p = String(rawPath || "").trim().replace(/^\/+/, "");
+    if (!p) return "";
+    if (/^(https?:|data:|blob:)/i.test(p)) return p;
+    if (p.startsWith("galactic_axiom/")) return p;
+    return "galactic_axiom/" + p;
+  }
+
+  function escapeHtml(text) {
+    return String(text ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  let entries = [];
+  let faction = "imp";
+  let selectedSpecId = "hatred";
+  let searchQuery = "";
+
+  // Lightbox state
+  let currentList = []; // [{ entry, isMirror }]
+  let activeIndex = -1;
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+
+  // --- Theme sync with SwtorSim (swtorsim_theme) ---
+  function applyTheme(theme) {
+    const isLight = theme === "light";
+    document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
+    document.getElementById("themeToggleBtn").textContent = isLight ? "Dark Mode" : "Light Mode";
+  }
+
+  function initTheme() {
+    let saved = "dark";
+    try {
+      saved = localStorage.getItem("swtorsim_theme") || "dark";
+    } catch (_) {}
+    applyTheme(saved);
+  }
+
+  function toggleTheme() {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    try {
+      localStorage.setItem("swtorsim_theme", next);
+    } catch (_) {}
+    applyTheme(next);
+  }
+
+  function showToast(message) {
+    const el = document.getElementById("toast");
+    el.textContent = message;
+    el.classList.remove("hidden");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.add("hidden"), 2500);
+  }
+
+  function countForSpec(specId) {
+    const native = entries.filter((e) => e.discipline === specId).length;
+    const mirrorId = SPEC_BY_ID[specId]?.mirror;
+    const mirror = mirrorId ? entries.filter((e) => e.discipline === mirrorId).length : 0;
+    return { native, mirror, total: native + mirror };
+  }
+
+  function updateUrlParams(specId, entryId) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("spec", specId);
+      if (entryId) url.searchParams.set("id", entryId);
+      else url.searchParams.delete("id");
+      window.history.replaceState(null, "", url.toString());
+    } catch (_) {}
+  }
+
+  function renderSidebar() {
+    const impBtn = document.getElementById("facImpBtn");
+    const pubBtn = document.getElementById("facPubBtn");
+    impBtn.className = "faction-btn" + (faction === "imp" ? " active-imp" : "");
+    pubBtn.className = "faction-btn" + (faction === "pub" ? " active-pub" : "");
+
+    const listEl = document.getElementById("specList");
+    listEl.innerHTML = "";
+    const q = searchQuery.trim().toLowerCase();
+
+    for (const pair of STYLES) {
+      const group = pair[faction];
+      const matches = group.specs.filter((s) => {
+        if (!q) return true;
+        const m = SPEC_BY_ID[s.mirror];
+        return s.name.toLowerCase().includes(q)
+          || group.style.toLowerCase().includes(q)
+          || (m && (m.name.toLowerCase().includes(q) || m.style.toLowerCase().includes(q)));
+      });
+      if (!matches.length) continue;
+
+      const wrap = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "style-group-title";
+      title.textContent = group.style;
+      wrap.appendChild(title);
+
+      const ul = document.createElement("div");
+      ul.className = "style-specs";
+
+      for (const s of matches) {
+        const counts = countForSpec(s.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "spec-item" + (selectedSpecId === s.id ? " active" : "");
+
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = s.name;
+        btn.appendChild(nameSpan);
+
+        if (counts.total > 0) {
+          const badge = document.createElement("span");
+          badge.className = "spec-count";
+          badge.textContent = counts.native === 0 && counts.mirror > 0 ? `${counts.mirror}m` : String(counts.total);
+          badge.title = `${counts.native} native, ${counts.mirror} mirror`;
+          btn.appendChild(badge);
+        }
+
+        btn.addEventListener("click", () => {
+          selectedSpecId = s.id;
+          updateUrlParams(selectedSpecId, null);
+          renderSidebar();
+          renderGallery();
+        });
+        ul.appendChild(btn);
+      }
+
+      wrap.appendChild(ul);
+      listEl.appendChild(wrap);
+    }
+  }
+
+  function buildCard(entry, isMirror, listIndex) {
+    const spec = SPEC_BY_ID[entry.discipline];
+    const fac = entry.faction || spec?.faction || "imp";
+    const facLabel = fac === "pub" ? "Republic" : "Imperial";
+    const card = document.createElement("article");
+    card.className = "rot-card";
+    card.addEventListener("click", () => openLightboxAt(listIndex));
+
+    const metaParts = [];
+    if (entry.author) metaParts.push(`<span>By <strong>${escapeHtml(entry.author)}</strong></span>`);
+    if (entry.updated) metaParts.push(`<span>&bull; Updated ${escapeHtml(entry.updated)}</span>`);
+    if (entry.loadout?.tactical) metaParts.push(`<span>&bull; ${escapeHtml(entry.loadout.tactical)}</span>`);
+
+    card.innerHTML = `
+      <div class="card-thumb">
+        <img src="${escapeHtml(entry.imageUrl)}" alt="${escapeHtml(entry.title)}" loading="lazy">
+        ${isMirror && spec ? `<span class="mirror-chip">Mirror: ${escapeHtml(spec.name)} ${escapeHtml(spec.style)}</span>` : ""}
+      </div>
+      <div class="card-body">
+        <div class="card-top">
+          <h3 class="card-title">${escapeHtml(entry.title)}</h3>
+          <span class="fac-badge ${fac}">${facLabel}</span>
+        </div>
+        ${metaParts.length ? `<div class="card-sub">${metaParts.join("")}</div>` : ""}
+      </div>
+    `;
+    return card;
+  }
+
+  function renderGallery() {
+    const spec = SPEC_BY_ID[selectedSpecId];
+    const mirrorSpec = SPEC_BY_ID[spec.mirror];
+    const nativeEntries = entries.filter((e) => e.discipline === selectedSpecId);
+    const mirrorEntries = entries.filter((e) => e.discipline === spec.mirror);
+
+    // Unified ordered list: native first, mirrors ALWAYS at the end.
+    currentList = [
+      ...nativeEntries.map((entry) => ({ entry, isMirror: false })),
+      ...mirrorEntries.map((entry) => ({ entry, isMirror: true }))
+    ];
+
+    const headerEl = document.getElementById("galleryHeader");
+    const countText = `${nativeEntries.length} rotation${nativeEntries.length === 1 ? "" : "s"}` +
+      (mirrorEntries.length ? ` · ${mirrorEntries.length} mirror (${mirrorSpec.name}) shown at end` : "");
+    headerEl.innerHTML = `
+      <div>
+        <div class="gallery-style">${escapeHtml(spec.style)}</div>
+        <h1 class="gallery-title">${escapeHtml(spec.name)} ${escapeHtml(spec.style)}</h1>
+      </div>
+      <div class="gallery-meta">${escapeHtml(countText)}</div>
+    `;
+
+    const nativeGrid = document.getElementById("nativeGrid");
+    const mirrorSection = document.getElementById("mirrorSection");
+    const mirrorGrid = document.getElementById("mirrorGrid");
+    const emptyState = document.getElementById("emptyState");
+
+    nativeGrid.innerHTML = "";
+    mirrorGrid.innerHTML = "";
+
+    if (nativeEntries.length === 0 && mirrorEntries.length === 0) {
+      document.getElementById("emptyTitle").textContent = `No rotation images yet for ${spec.name} ${spec.style}`;
+      emptyState.classList.remove("hidden");
+      mirrorSection.classList.add("hidden");
+      return;
+    }
+
+    emptyState.classList.add("hidden");
+
+    if (nativeEntries.length > 0) {
+      nativeEntries.forEach((entry, idx) => {
+        nativeGrid.appendChild(buildCard(entry, false, idx));
+      });
+    } else {
+      const notice = document.createElement("div");
+      notice.className = "notice-box";
+      notice.style.gridColumn = "1 / -1";
+      notice.innerHTML = `No native <strong>${escapeHtml(spec.name)} ${escapeHtml(spec.style)}</strong> images yet — showing mirrored <strong>${escapeHtml(mirrorSpec.name)} ${escapeHtml(mirrorSpec.style)}</strong> rotations below.`;
+      nativeGrid.appendChild(notice);
+    }
+
+    if (mirrorEntries.length > 0) {
+      document.getElementById("mirrorHeading").textContent = `Mirror Discipline — ${mirrorSpec.name} ${mirrorSpec.style}`;
+      mirrorEntries.forEach((entry, idx) => {
+        mirrorGrid.appendChild(buildCard(entry, true, nativeEntries.length + idx));
+      });
+      mirrorSection.classList.remove("hidden");
+    } else {
+      mirrorSection.classList.add("hidden");
+    }
+  }
+
+  // --- Lightbox ---
+  function applyTransform() {
+    const img = document.getElementById("lightboxImg");
+    img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    document.getElementById("zoomLabel").textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  function fitLightboxImage() {
+    const stage = document.getElementById("lightboxStage");
+    const img = document.getElementById("lightboxImg");
+    const sw = Math.max(120, stage.clientWidth - 48);
+    const sh = Math.max(120, stage.clientHeight - 48);
+    const iw = img.naturalWidth || 1200;
+    const ih = img.naturalHeight || 675;
+    zoom = Math.min(1, sw / iw, sh / ih);
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  }
+
+  function openLightboxAt(index) {
+    if (index < 0 || index >= currentList.length) return;
+    activeIndex = index;
+    const { entry, isMirror } = currentList[index];
+    const spec = SPEC_BY_ID[entry.discipline];
+    const fac = entry.faction || spec?.faction || "imp";
+
+    const lb = document.getElementById("lightbox");
+    const img = document.getElementById("lightboxImg");
+    img.onload = fitLightboxImage;
+    img.src = entry.imageUrl;
+    img.alt = entry.title;
+
+    // Prev / Next buttons when multiple charts exist
+    const showNav = currentList.length > 1;
+    document.getElementById("prevEntryBtn").classList.toggle("hidden", !showNav);
+    document.getElementById("nextEntryBtn").classList.toggle("hidden", !showNav);
+
+    // Badges
+    const badges = document.getElementById("drawerBadges");
+    badges.innerHTML =
+      `<span class="fac-badge ${fac}">${escapeHtml(spec ? `${spec.name} ${spec.style}` : entry.discipline)}</span>` +
+      (isMirror ? `<span class="gold-badge">Mirror Discipline</span>` : "");
+
+    document.getElementById("drawerTitle").textContent = entry.title;
+
+    const metaParts = [];
+    if (entry.author) metaParts.push(`<span>Author: <strong>${escapeHtml(entry.author)}</strong></span>`);
+    if (entry.updated) metaParts.push(`<span>Updated: <strong>${escapeHtml(entry.updated)}</strong></span>`);
+    document.getElementById("drawerMeta").innerHTML = metaParts.join("");
+
+    // Loadout summary (optional)
+    const loadoutCard = document.getElementById("drawerLoadoutCard");
+    const loadoutDl = document.getElementById("drawerLoadout");
+    const l = entry.loadout || {};
+    const implantsText = Array.isArray(l.implants) ? l.implants.filter(Boolean).join(" + ") : (l.implants || "");
+    const rows = [
+      l.tactical ? ["Tactical", l.tactical] : null,
+      implantsText ? ["Implants", implantsText] : null,
+      l.skill_tree ? ["Skill Tree", l.skill_tree] : null,
+      l.stats ? ["Stats / Alacrity", l.stats] : null
+    ].filter(Boolean);
+
+    if (rows.length) {
+      loadoutCard.classList.remove("hidden");
+      loadoutDl.innerHTML = rows.map(([k, v]) => `
+        <div class="loadout-row">
+          <dt>${escapeHtml(k)}</dt>
+          <dd>${escapeHtml(v)}</dd>
+        </div>
+      `).join("");
+    } else {
+      loadoutCard.classList.add("hidden");
+    }
+
+    // Notes (optional)
+    const notesCard = document.getElementById("drawerNotesCard");
+    if (entry.notes && String(entry.notes).trim()) {
+      notesCard.classList.remove("hidden");
+      document.getElementById("drawerNotes").textContent = entry.notes;
+    } else {
+      notesCard.classList.add("hidden");
+    }
+
+    lb.classList.remove("hidden");
+    updateUrlParams(selectedSpecId, entry.id);
+    if (img.complete && img.naturalWidth) {
+      requestAnimationFrame(fitLightboxImage);
+    }
+  }
+
+  function closeLightbox() {
+    document.getElementById("lightbox").classList.add("hidden");
+    activeIndex = -1;
+    updateUrlParams(selectedSpecId, null);
+  }
+
+  async function copyActiveImage() {
+    if (activeIndex < 0) return;
+    const img = document.getElementById("lightboxImg");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob || !navigator.clipboard || !window.ClipboardItem) {
+        throw new Error("Clipboard PNG write unavailable");
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      showToast("Image copied to clipboard");
+    } catch (_) {
+      showToast("Could not copy image automatically — use Download instead");
+    }
+  }
+
+  function downloadActiveImage() {
+    if (activeIndex < 0) return;
+    const { entry } = currentList[activeIndex];
+    const a = document.createElement("a");
+    a.href = entry.imageUrl;
+    const extMatch = entry.imageUrl.match(/\.(png|webp|jpe?g)(\?|$)/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : "png";
+    a.download = `${entry.id || "rotation"}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // --- Load Manifest ---
+  function normalizeEntry(raw, idx) {
+    const disc = normKey(raw.discipline);
+    const spec = SPEC_BY_ID[disc];
+    return {
+      id: String(raw.id || `rotation-${idx + 1}`),
+      title: String(raw.title || (spec ? `${spec.name} ${spec.style}` : "Untitled Rotation")),
+      discipline: disc,
+      combat_style: normKey(raw.combat_style || spec?.style || ""),
+      faction: raw.faction === "pub" || raw.faction === "imp" ? raw.faction : (spec?.faction || "imp"),
+      imageUrl: resolveImageUrl(raw.image),
+      author: raw.author ? String(raw.author) : "",
+      updated: raw.updated ? String(raw.updated) : "",
+      loadout: raw.loadout && typeof raw.loadout === "object" ? raw.loadout : null,
+      notes: raw.notes ? String(raw.notes) : ""
+    };
+  }
+
+  async function loadManifest() {
+    try {
+      const resp = await fetch("galactic_axiom/manifest.json", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const rawList = Array.isArray(data) ? data : (Array.isArray(data?.entries) ? data.entries : []);
+      entries = rawList.map(normalizeEntry).filter((e) => e.discipline && e.imageUrl);
+    } catch (_) {
+      entries = [];
+    }
+
+    // Apply URL deep link (?spec=...&id=...) or default to first populated discipline if any
+    const params = new URLSearchParams(window.location.search);
+    const paramSpec = normKey(params.get("spec"));
+    const paramId = params.get("id");
+
+    if (paramSpec && SPEC_BY_ID[paramSpec]) {
+      selectedSpecId = paramSpec;
+      faction = SPEC_BY_ID[paramSpec].faction;
+    } else if (entries.length > 0 && SPEC_BY_ID[entries[0].discipline]) {
+      selectedSpecId = entries[0].discipline;
+      faction = SPEC_BY_ID[selectedSpecId].faction;
+    }
+
+    renderSidebar();
+    renderGallery();
+
+    if (paramId) {
+      const foundIdx = currentList.findIndex((item) => item.entry.id === paramId);
+      if (foundIdx >= 0) openLightboxAt(foundIdx);
+    }
+  }
+
+  // --- Wire Events ---
+  document.getElementById("themeToggleBtn").addEventListener("click", toggleTheme);
+
+  document.getElementById("facImpBtn").addEventListener("click", () => {
+    if (faction === "imp") return;
+    faction = "imp";
+    selectedSpecId = SPEC_BY_ID[selectedSpecId]?.mirror || "hatred";
+    updateUrlParams(selectedSpecId, null);
+    renderSidebar();
+    renderGallery();
+  });
+
+  document.getElementById("facPubBtn").addEventListener("click", () => {
+    if (faction === "pub") return;
+    faction = "pub";
+    selectedSpecId = SPEC_BY_ID[selectedSpecId]?.mirror || "serenity";
+    updateUrlParams(selectedSpecId, null);
+    renderSidebar();
+    renderGallery();
+  });
+
+  document.getElementById("specSearch").addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    renderSidebar();
+  });
+
+  document.getElementById("closeLightboxBtn").addEventListener("click", closeLightbox);
+  document.getElementById("zoomInBtn").addEventListener("click", () => { zoom = Math.min(4, zoom * 1.2); applyTransform(); });
+  document.getElementById("zoomOutBtn").addEventListener("click", () => { zoom = Math.max(0.2, zoom / 1.2); applyTransform(); });
+  document.getElementById("zoomFitBtn").addEventListener("click", fitLightboxImage);
+  document.getElementById("zoom100Btn").addEventListener("click", () => { zoom = 1; panX = 0; panY = 0; applyTransform(); });
+  document.getElementById("copyImgBtn").addEventListener("click", copyActiveImage);
+  document.getElementById("downloadImgBtn").addEventListener("click", downloadActiveImage);
+
+  document.getElementById("prevEntryBtn").addEventListener("click", () => {
+    if (currentList.length < 2) return;
+    openLightboxAt((activeIndex - 1 + currentList.length) % currentList.length);
+  });
+  document.getElementById("nextEntryBtn").addEventListener("click", () => {
+    if (currentList.length < 2) return;
+    openLightboxAt((activeIndex + 1) % currentList.length);
+  });
+
+  const stage = document.getElementById("lightboxStage");
+  stage.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    zoom = Math.min(4, Math.max(0.2, zoom * factor));
+    applyTransform();
+  }, { passive: false });
+
+  stage.addEventListener("mousedown", (e) => {
+    dragging = true;
+    dragStartX = e.clientX - panX;
+    dragStartY = e.clientY - panY;
+    stage.classList.add("dragging");
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    panX = e.clientX - dragStartX;
+    panY = e.clientY - dragStartY;
+    applyTransform();
+  });
+
+  window.addEventListener("mouseup", () => {
+    dragging = false;
+    stage.classList.remove("dragging");
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (activeIndex < 0) return;
+    if (e.key === "Escape") closeLightbox();
+    else if (e.key === "ArrowLeft" && currentList.length > 1) {
+      openLightboxAt((activeIndex - 1 + currentList.length) % currentList.length);
+    } else if (e.key === "ArrowRight" && currentList.length > 1) {
+      openLightboxAt((activeIndex + 1) % currentList.length);
+    }
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "swtorsim_theme" && e.newValue) applyTheme(e.newValue);
+  });
+
+  initTheme();
+  loadManifest();
+})();
+</script>
+</body>
+</html>

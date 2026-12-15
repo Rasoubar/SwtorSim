@@ -94,6 +94,8 @@ SIM_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "simulator_ui.html"
 TIMELINE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_timeline_ui.html"
 CHART_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
 CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
+GALACTIC_AXIOM_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "galactic_axiom_ui.html"
+GALACTIC_AXIOM_DIR = SWTORSIM_ROOT / "data" / "galactic_axiom"
 MAINTENANCE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
@@ -2104,6 +2106,52 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 raw = preset_path.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
+            if route in ("/galactic_axiom", "/galactic_axiom.html"):
+                if not GALACTIC_AXIOM_UI_HTML_PATH.is_file():
+                    self._send_json({"error": f"UI file not found at {GALACTIC_AXIOM_UI_HTML_PATH}"}, status=500)
+                    return
+                html_bytes = GALACTIC_AXIOM_UI_HTML_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html_bytes)
+                return
+
+            if route.startswith("/galactic_axiom/"):
+                rel_path = unquote(route[len("/galactic_axiom/"):]).lstrip("/")
+                if not rel_path or "\\" in rel_path or ".." in rel_path.split("/"):
+                    self._send_json({"error": "Invalid Galactic Axiom asset path"}, status=400)
+                    return
+                base_dir = GALACTIC_AXIOM_DIR.resolve()
+                asset_path = (GALACTIC_AXIOM_DIR / rel_path).resolve()
+                try:
+                    asset_path.relative_to(base_dir)
+                except ValueError:
+                    self._send_json({"error": "Invalid Galactic Axiom asset path"}, status=400)
+                    return
+                if not asset_path.is_file():
+                    self._send_json({"error": f"Asset not found: {rel_path}"}, status=404)
+                    return
+                ctype = {
+                    ".json": "application/json; charset=utf-8",
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp",
+                    ".gif": "image/gif",
+                    ".svg": "image/svg+xml",
+                }.get(asset_path.suffix.lower(), "application/octet-stream")
+                raw = asset_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
                 self.send_header("Content-Length", str(len(raw)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()

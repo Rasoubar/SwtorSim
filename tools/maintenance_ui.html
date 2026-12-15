@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SwtorSim — Maintenance for 8.0</title>
+  <script>
+    (function () {
+      var saved = "dark";
+      try { saved = localStorage.getItem("swtorsim_theme") || "dark"; } catch (e) {}
+      if (saved === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #ffffff;
+      overflow: hidden;
+    }
+
+    @keyframes maintWaveA {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    @keyframes maintWaveB {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes maintWaveC {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    @keyframes maintCloudFast {
+      0%, 100% { transform: translateY(0px) translateX(0px); }
+      50% { transform: translateY(-8px) translateX(18px); }
+    }
+    @keyframes maintCloudSlow {
+      0%, 100% { transform: translateY(0px) translateX(0px); }
+      50% { transform: translateY(6px) translateX(-16px); }
+    }
+    @keyframes maintPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.86); }
+    }
+
+    .maint-page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 24px 96px;
+      text-align: center;
+      background: linear-gradient(180deg, #1b6eb8 0%, #4da3e0 42%, #8ed0f6 78%, #c2e4f6 100%);
+      --m-cloud-a: rgba(255, 255, 255, 0.34);
+      --m-cloud-b: rgba(255, 255, 255, 0.22);
+      --m-wave-a: rgba(255, 255, 255, 0.28);
+      --m-wave-b: rgba(194, 228, 246, 0.48);
+      --m-wave-c: rgba(88, 171, 223, 0.42);
+      --m-card-bg: rgba(255, 255, 255, 0.16);
+      --m-card-border: rgba(255, 255, 255, 0.34);
+      --m-pill-bg: rgba(255, 255, 255, 0.18);
+    }
+
+    [data-theme="dark"] .maint-page {
+      background: linear-gradient(180deg, #091629 0%, #12335e 44%, #1e558c 78%, #2d74b3 100%);
+      color: #f1f5f9;
+      --m-cloud-a: rgba(165, 218, 255, 0.16);
+      --m-cloud-b: rgba(120, 192, 248, 0.11);
+      --m-wave-a: rgba(145, 210, 255, 0.16);
+      --m-wave-b: rgba(88, 171, 223, 0.22);
+      --m-wave-c: rgba(14, 18, 26, 0.55);
+      --m-card-bg: rgba(200, 232, 255, 0.09);
+      --m-card-border: rgba(210, 236, 255, 0.22);
+      --m-pill-bg: rgba(255, 255, 255, 0.12);
+    }
+
+    .maint-clouds {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .maint-clouds .m-cloud-fast { animation: maintCloudFast 11s ease-in-out infinite; }
+    .maint-clouds .m-cloud-slow { animation: maintCloudSlow 15s ease-in-out infinite; }
+
+    .maint-wave {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      pointer-events: none;
+    }
+    .maint-wave-a { height: 150px; animation: maintWaveA 18s linear infinite; }
+    .maint-wave-b { height: 112px; animation: maintWaveB 24s linear infinite; }
+    .maint-wave-c { height: 76px; animation: maintWaveC 14s linear infinite; }
+
+    .maint-stage {
+      position: relative;
+      z-index: 1;
+      max-width: 540px;
+      width: 100%;
+      padding: 42px 36px;
+      border-radius: 28px;
+      background: var(--m-card-bg);
+      border: 1px solid var(--m-card-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 24px 64px rgba(6, 26, 58, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .maint-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: var(--m-pill-bg);
+      color: #ffffff;
+    }
+
+    .maint-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff7818;
+      box-shadow: 0 0 10px rgba(255, 120, 24, 0.75);
+      animation: maintPulse 2.2s ease-in-out infinite;
+    }
+
+    .maint-title {
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: #ffffff;
+      text-shadow: 0 6px 24px rgba(10, 42, 88, 0.25);
+    }
+
+    .maint-sub {
+      font-size: 15px;
+      line-height: 1.6;
+      color: rgba(242, 249, 255, 0.92);
+      max-width: 420px;
+      font-weight: 400;
+    }
+
+    .maint-actions {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .maint-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 24px;
+      border-radius: 999px;
+      text-decoration: none;
+      background: linear-gradient(135deg, #ff7818, #e65c00);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 22px rgba(230, 92, 0, 0.30);
+      transition: transform 180ms ease, filter 180ms ease;
+    }
+    .maint-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .maint-foot {
+      margin-top: 4px;
+      font-size: 12px;
+      color: rgba(235, 246, 255, 0.72);
+    }
+  </style>
+</head>
+<body>
+  <main class="maint-page" role="main">
+    <svg class="maint-clouds" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 700" aria-hidden="true">
+      <g class="m-cloud-fast" fill="var(--m-cloud-a)">
+        <ellipse cx="190" cy="145" rx="185" ry="56"></ellipse>
+        <ellipse cx="320" cy="160" rx="125" ry="42"></ellipse>
+        <ellipse cx="910" cy="120" rx="220" ry="62"></ellipse>
+        <ellipse cx="1060" cy="145" rx="135" ry="44"></ellipse>
+      </g>
+      <g class="m-cloud-slow" fill="var(--m-cloud-b)">
+        <ellipse cx="580" cy="210" rx="240" ry="64"></ellipse>
+        <ellipse cx="150" cy="360" rx="190" ry="54"></ellipse>
+        <ellipse cx="1010" cy="330" rx="210" ry="58"></ellipse>
+      </g>
+    </svg>
+    <svg class="maint-wave maint-wave-a" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,56 C150,110 300,10 450,56 C600,110 750,10 900,56 C1050,110 1150,30 1200,56 L1200,120 L0,120 Z" fill="var(--m-wave-a)"></path>
+    </svg>
+    <svg class="maint-wave maint-wave-b" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,66 C180,20 360,110 540,60 C720,10 900,104 1080,56 C1140,40 1180,60 1200,66 L1200,120 L0,120 Z" fill="var(--m-wave-b)"></path>
+    </svg>
+    <svg class="maint-wave maint-wave-c" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,74 C200,36 400,108 600,68 C800,28 1000,104 1200,74 L1200,120 L0,120 Z" fill="var(--m-wave-c)"></path>
+    </svg>
+
+    <section class="maint-stage">
+      <div class="maint-status">
+        <span class="maint-dot" aria-hidden="true"></span>
+        <span>SwtorSim &middot; Maintenance</span>
+      </div>
+      <h1 class="maint-title">Offline until 8.0</h1>
+      <p class="maint-sub">
+        SwtorSim is currently offline until the 8.0 patch goes live on Steam because I fucked up the web build.
+      </p>
+      <div class="maint-actions">
+        <a class="maint-btn" href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener">Updates on Discord</a>
+      </div>
+      <div class="maint-foot">We will be back online as soon as 8.0 patch is on Steam.</div>
+    </section>
+  </main>
+</body>
+</html>

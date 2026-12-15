@@ -419,6 +419,9 @@ class ActiveEffect:
     total_ticks: int = 0
     ticks_remaining: int = 0
     tick_generation: int = 0  # bumped by reset_timer so a pending DotTick on the old tick phase is discarded
+    # Unscaled ticks inside an Alacrity-scaled duration (entities.py :: apply_effect, Supercharged Burn): the effect
+    # ends on its own timer after the last whole tick, not on that tick (events.py :: DotTick).
+    ends_on_timer: bool = False
     owner_id: Optional[str] = None
     effect_blueprint: Any = field(default=None, repr=False, compare=False)
     ability_ref: Any = field(default=None, repr=False, compare=False)

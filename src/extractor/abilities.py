@@ -359,17 +359,27 @@ def _resolve_run_if_none_ran(
 ) -> dict[int, list[int]]:
     """Resolve each marked branch's gate to a list of earlier raw indices.
 
-    Literal reading: Else gates on the immediately previous raw index;
-    IfElseBlock gates on every earlier member of the same block. Both markers
-    on one sub-effect (currently unused) produce the union.
+    Consecutive Else markers chain back to the branch that started the chain
+    (if / else if / else): each Else gates on its immediately previous raw
+    index and continues backwards while that index also carries Else.
+    IfElseBlock gates on every earlier member of the same block and does not
+    join an Else chain (matching live Creeping Terror / Sever Force, where
+    IfElseBlock(1) -> IfElseBlock(1) -> Else gates only on the immediately
+    previous index). Both markers on one sub-effect produce the union.
     """
     gates: dict[int, list[int]] = {}
     for index, markers in sorted(markers_by_index.items()):
         gate: set[int] = set()
         for kind, block_id in markers:
             if kind == "else":
-                if index > 1:
-                    gate.add(index - 1)
+                cur = index - 1
+                while cur >= 1:
+                    gate.add(cur)
+                    prev_markers = markers_by_index.get(cur, ())
+                    if any(m[0] == "else" for m in prev_markers):
+                        cur -= 1
+                    else:
+                        break
             elif kind == "block":
                 for earlier, earlier_markers in markers_by_index.items():
                     if earlier >= index:

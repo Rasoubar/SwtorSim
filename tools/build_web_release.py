@@ -31,11 +31,14 @@ CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
 CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
 CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
+GALACTIC_AXIOM_UI_PATH = SWTORSIM_ROOT / "tools" / "galactic_axiom_ui.html"
+GALACTIC_AXIOM_DIR = SWTORSIM_ROOT / "data" / "galactic_axiom"
 MAINTENANCE_UI_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 MAINTENANCE_ENTRYPOINTS = (
     "index.html",
     "rotation_builder.html",
     "rotation_chart.html",
+    "galactic_axiom.html",
     "timeline.html",
     "map.html",
     "debugger.html",
@@ -249,6 +252,21 @@ def build_web_release(
         f"{len(chart_cat['all_tacticals'])} tacticals, {len(chart_cat['all_implants'])} implants) "
         f"& dist/chart_ability_map.json ({len(chart_map['ability_map'])} mirrors)"
     )
+
+    # 12. Galactic Axiom Rotation Showcase (100% static page; no Pyodide needed)
+    if GALACTIC_AXIOM_UI_PATH.is_file():
+        shutil.copy2(GALACTIC_AXIOM_UI_PATH, DIST_DIR / "galactic_axiom.html")
+        print("[OK] Copied dist/galactic_axiom.html (Galactic Axiom Rotation Showcase)")
+    else:
+        print(f"[FAIL] galactic_axiom_ui.html not found at {GALACTIC_AXIOM_UI_PATH}")
+
+    if GALACTIC_AXIOM_DIR.is_dir():
+        dist_ga = DIST_DIR / "galactic_axiom"
+        if dist_ga.exists():
+            shutil.rmtree(dist_ga)
+        shutil.copytree(GALACTIC_AXIOM_DIR, dist_ga)
+        ga_files = sum(1 for p in dist_ga.rglob("*") if p.is_file())
+        print(f"[OK] Copied dist/galactic_axiom/ ({ga_files} files)")
 
     print("\n" + "=" * 65)
     print("  [OK] WEB RELEASE BUILD COMPLETE!")

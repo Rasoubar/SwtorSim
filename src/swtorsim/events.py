@@ -807,6 +807,23 @@ class DotTick(Event):
                 next_tick_time = sim.current_time + self.instance_ref.tick_interval
                 sim.schedule_absolute(next_tick_time, self)
             elif (
+                getattr(self.instance_ref, "ends_on_timer", False)
+                and getattr(self.instance_ref, "expires_at", None) is not None
+                and sim.current_time < self.instance_ref.expires_at - 1e-6
+            ):
+                # Unscaled ticks inside a scaled duration (entities.py :: apply_effect): only whole ticks that fit
+                # before the end run; then the effect ends on its timer with no extra tick [log] (Supercharged Burn).
+                rem_time = self.instance_ref.expires_at - sim.current_time
+                more = int(math.floor(rem_time / self.instance_ref.tick_interval + 1e-6))
+                if more >= 1:
+                    self.instance_ref.ticks_remaining = more
+                    sim.schedule_absolute(sim.current_time + self.instance_ref.tick_interval, self)
+                else:
+                    sim.schedule_absolute(
+                        self.instance_ref.expires_at,
+                        EffectExpire(self.target, dot_name, self.instance_ref),
+                    )
+            elif (
                 getattr(self.instance_ref, "expires_at", None) is not None
                 and sim.current_time < self.instance_ref.expires_at - 1e-6
                 and self.instance_ref.tick_interval

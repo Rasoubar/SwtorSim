@@ -127,7 +127,14 @@ class Entity:
             base_duration = caster.calculate_effect_duration(raw_duration, ability=ability, effect=effect)
         else:
             base_duration = raw_duration
+        # The duration follows the effect's own flag (effIgnoreAlacrity); the tick interval also ignores Alacrity when
+        # the owning ability does (ablIgnoreAlacrity) [log]: Supercharged Burn (effect flag false, Supercharged Gas /
+        # Cell flagged) ticks a flat 1.0 s while its duration shrinks with Alacrity (one tick fewer under Improved Vents).
         ignore_alacrity = bool(getattr(effect, "eff_ignore_alacrity", True))
+        tick_ignore_alacrity = ignore_alacrity or bool(
+            getattr(ability, "abl_ignore_alacrity", False)
+            or getattr(getattr(ability, "blueprint", None), "abl_ignore_alacrity", False)
+        )
         # Effects applied while the character loads (sim.loading) scale with the Alacrity stat only; anything applied
         # later (including passive ticks applied by a trigger) uses total Alacrity.
         scale_time = None
@@ -174,7 +181,14 @@ class Entity:
             base_tick = caster.calculate_effect_tick(raw_tick, ability=ability, effect=effect)
         else:
             base_tick = raw_tick
-        if base_tick > 0.0 and base_duration > 0.0:
+        fixed_tick = base_tick > 0.0 and base_duration > 0.0 and tick_ignore_alacrity and not ignore_alacrity
+        if fixed_tick:
+            # Ticks keep their unscaled interval inside the scaled duration: only the ticks that fit count (a tick
+            # exactly at the end still counts), and the effect ends on its own timer, not on its last tick.
+            scaled_tick = base_tick
+            total_ticks = int(math.floor(duration / base_tick + 1e-6))
+            effect_instance.ends_on_timer = True
+        elif base_tick > 0.0 and base_duration > 0.0:
             total_ticks = max(1, int(round(base_duration / base_tick)))
             scaled_tick = duration / total_ticks
         elif is_passive and getattr(ability, "type", None) == "passive" and base_tick > 0.0:
@@ -183,7 +197,7 @@ class Entity:
             # (events.py :: ChannelEffectTick) and the channel's end removes them (abilities.py :: finish_channel).
             # DotTick reads passive_tick_base to reschedule itself at this fixed interval and never expires the effect.
             total_ticks = 0
-            scaled_tick = scale_time(base_tick) if (not ignore_alacrity and caster is not None) else base_tick
+            scaled_tick = scale_time(base_tick) if (not tick_ignore_alacrity and caster is not None) else base_tick
             effect_instance.passive_tick_base = base_tick
         else:
             total_ticks = 0
@@ -205,7 +219,13 @@ class Entity:
             # from this application. Parsed logs: Affliction applied under Polarity Shift kept ~2.34 s ticks
             # (and 6 x 2.34 s durations) through five refreshes made after Polarity Shift ended.
             scaled_tick = existing.tick_interval
-            duration = scaled_tick * total_ticks
+            if fixed_tick:
+                # Unscaled ticks: the end is the new scaled duration, the tick count is what fits in it.
+                total_ticks = int(math.floor(duration / scaled_tick + 1e-6))
+                effect_instance.total_ticks = total_ticks
+                effect_instance.ticks_remaining = total_ticks
+            else:
+                duration = scaled_tick * total_ticks
             expires_at = current_time + duration
             effect_instance.tick_interval = scaled_tick
             effect_instance.duration = duration
