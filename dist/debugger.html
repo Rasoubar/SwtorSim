@@ -117,13 +117,13 @@ body[data-backend="native"] .web-only { display: none; }
 @media (max-width: 960px) { main { grid-template-columns: 1fr; } #detail { position: static; max-height: none; } }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797350335"></script>
+  <script src="pyodide_client.js?v=1797351005"></script>
 </head>
 <body>
 <header>
   <h1 style="display:flex;align-items:center;gap:8px;"><span class="brand-badge">SwtorSim</span><span class="brand-title-stack"><span>Debugger</span><span class="brand-patch-sub" title="Game Patch 8.0">Patch 8.0</span></span></h1>
   <label>Run config <select id="config"></select></label>
-  <label>Data <select id="env"><option value="live">Live (7.9)</option><option value="pts">PTS (8.0)</option></select></label>
+  <label>Data <select id="env"><option value="live">Live (8.0)</option><option value="pts" disabled>PTS</option></select></label>
   <label>Seed <input id="seed" type="number" placeholder="config"></label>
   <label>Duration (s) <input id="duration" type="number" placeholder="config"></label>
   <button id="run" class="primary">Run trace</button>

@@ -275,6 +275,11 @@
     overflow: hidden;
   }
 
+  .env-switch button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
   /* Main 3-Column Workspace */
   .workspace {
     display: grid;
@@ -1485,7 +1490,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797350335"></script>
+  <script src="pyodide_client.js?v=1797351005"></script>
 </head>
 <body>
 
@@ -1498,8 +1503,8 @@
     </div>
     <span class="spec-pill" id="activeSpecBadge" title="Class and discipline being edited">Loading...</span>
     <div class="env-switch" style="margin-left:6px;" title="Game data version">
-      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--accent-bg);color:var(--accent);" onclick="setEnvironment('live')">Live (7.9)</button>
-      <button id="envPtsBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);" onclick="setEnvironment('pts')">8.0</button>
+      <button id="envLiveBtn" type="button" class="btn" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:var(--accent-bg);color:var(--accent);" onclick="setEnvironment('live')">Live (8.0)</button>
+      <button id="envPtsBtn" type="button" class="btn" disabled aria-disabled="true" title="PTS is unavailable" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);">PTS</button>
     </div>
   </div>
   <div class="header-actions">
