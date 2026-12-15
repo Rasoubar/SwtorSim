@@ -9,6 +9,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import sys
 import time
@@ -28,6 +29,14 @@ TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
+MAINTENANCE_UI_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
+MAINTENANCE_ENTRYPOINTS = (
+    "index.html",
+    "rotation_builder.html",
+    "timeline.html",
+    "map.html",
+    "debugger.html",
+)
 
 # Import bundle builder
 sys.path.insert(0, str(SWTORSIM_ROOT))
@@ -201,5 +210,37 @@ def build_web_release(dist_dir: Path | None = None) -> None:
     print("=" * 65 + "\n")
 
 
+def build_maintenance_release(dist_dir: Path | None = None) -> None:
+    """Publishes the standalone hard-maintenance page to every HTML entrypoint in ``dist_dir``."""
+    target_dir = Path(dist_dir) if dist_dir else DEFAULT_DIST_DIR
+    if not MAINTENANCE_UI_PATH.is_file():
+        print(f"[FAIL] maintenance_ui.html not found at {MAINTENANCE_UI_PATH}")
+        raise SystemExit(1)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    html = MAINTENANCE_UI_PATH.read_text(encoding="utf-8")
+    for name in MAINTENANCE_ENTRYPOINTS:
+        (target_dir / name).write_text(html, encoding="utf-8")
+    headers_src = WEB_TOOLS_DIR / "_headers"
+    if headers_src.is_file():
+        shutil.copy2(headers_src, target_dir / "_headers")
+    print(f"[OK] Published 8.0 maintenance page to {target_dir} ({', '.join(MAINTENANCE_ENTRYPOINTS)})")
+
+
 if __name__ == "__main__":
-    build_web_release()
+    parser = argparse.ArgumentParser(description="Build SwtorSim static web release into dist/.")
+    parser.add_argument(
+        "--maintenance",
+        action="store_true",
+        help="Publish the hard maintenance page to all HTML entrypoints instead of the full simulator.",
+    )
+    parser.add_argument(
+        "--dist-dir",
+        type=Path,
+        default=None,
+        help="Optional output directory (defaults to dist/).",
+    )
+    args = parser.parse_args()
+    if args.maintenance:
+        build_maintenance_release(dist_dir=args.dist_dir)
+    else:
+        build_web_release(dist_dir=args.dist_dir)

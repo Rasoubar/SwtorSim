@@ -1942,6 +1942,201 @@
     cursor: pointer;
     font-size: 14px;
   }
+  @keyframes welcome80WaveA {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  @keyframes welcome80WaveB {
+    0% { transform: translateX(-50%); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes welcome80WaveC {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+  @keyframes welcome80Cloud {
+    0%, 100% { transform: translateY(0px) translateX(0px); }
+    50% { transform: translateY(-8px) translateX(18px); }
+  }
+  @keyframes welcome80CloudSlow {
+    0%, 100% { transform: translateY(0px) translateX(0px); }
+    50% { transform: translateY(6px) translateX(-16px); }
+  }
+  @keyframes welcome80Pop {
+    0% { opacity: 0; transform: translateY(10px) scale(0.98); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .welcome-80-banner {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px 96px;
+    text-align: center;
+    background: linear-gradient(180deg, #1b6eb8 0%, #4da3e0 42%, #8ed0f6 78%, #c2e4f6 100%);
+    color: #ffffff;
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), visibility 420ms ease;
+    --w80-cloud-a: rgba(255, 255, 255, 0.34);
+    --w80-cloud-b: rgba(255, 255, 255, 0.22);
+    --w80-wave-a: rgba(255, 255, 255, 0.28);
+    --w80-wave-b: rgba(194, 228, 246, 0.48);
+    --w80-wave-c: rgba(88, 171, 223, 0.42);
+    --w80-card-bg: rgba(255, 255, 255, 0.16);
+    --w80-card-border: rgba(255, 255, 255, 0.34);
+    --w80-ghost-bg: rgba(12, 33, 56, 0.16);
+    --w80-ghost-hover: rgba(12, 33, 56, 0.28);
+  }
+  [data-theme="dark"] .welcome-80-banner {
+    background: linear-gradient(180deg, #091629 0%, #12335e 44%, #1e558c 78%, #2d74b3 100%);
+    color: #f1f5f9;
+    --w80-cloud-a: rgba(165, 218, 255, 0.16);
+    --w80-cloud-b: rgba(120, 192, 248, 0.11);
+    --w80-wave-a: rgba(145, 210, 255, 0.16);
+    --w80-wave-b: rgba(88, 171, 223, 0.22);
+    --w80-wave-c: rgba(14, 18, 26, 0.55);
+    --w80-card-bg: rgba(200, 232, 255, 0.09);
+    --w80-card-border: rgba(210, 236, 255, 0.22);
+    --w80-ghost-bg: rgba(255, 255, 255, 0.11);
+    --w80-ghost-hover: rgba(255, 255, 255, 0.20);
+  }
+  .welcome-80-banner.welcome-80-closing {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .welcome-80-clouds {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .welcome-80-clouds .w80-cloud-fast {
+    animation: welcome80Cloud 11s ease-in-out infinite;
+  }
+  .welcome-80-clouds .w80-cloud-slow {
+    animation: welcome80CloudSlow 15s ease-in-out infinite;
+  }
+  .welcome-80-wave {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+    pointer-events: none;
+  }
+  .welcome-80-wave-a {
+    height: 150px;
+    animation: welcome80WaveA 18s linear infinite;
+  }
+  .welcome-80-wave-b {
+    height: 112px;
+    animation: welcome80WaveB 24s linear infinite;
+  }
+  .welcome-80-wave-c {
+    height: 76px;
+    animation: welcome80WaveC 14s linear infinite;
+  }
+  .welcome-80-stage {
+    position: relative;
+    z-index: 1;
+    max-width: 560px;
+    width: 100%;
+    padding: 40px 36px;
+    border-radius: 28px;
+    background: var(--w80-card-bg);
+    border: 1px solid var(--w80-card-border);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 24px 64px rgba(6, 26, 58, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  }
+  .welcome-80-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    margin-bottom: 18px;
+  }
+  .welcome-80-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .welcome-80-row.welcome-80-pop {
+    animation: welcome80Pop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .welcome-80-title {
+    font-size: clamp(32px, 5vw, 48px);
+    font-weight: 300;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+    color: #ffffff;
+    text-shadow: 0 6px 24px rgba(10, 42, 88, 0.25);
+  }
+  .welcome-80-title-sm {
+    font-size: clamp(22px, 3.4vw, 30px);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    color: #ffffff;
+  }
+  .welcome-80-sub {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: rgba(242, 249, 255, 0.92);
+    max-width: 420px;
+  }
+  .welcome-80-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .welcome-80-btn-primary {
+    padding: 11px 26px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #ff7818, #e65c00);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 22px rgba(230, 92, 0, 0.32);
+    transition: transform 180ms ease, filter 180ms ease;
+  }
+  .welcome-80-btn-primary:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+  .welcome-80-btn-ghost {
+    padding: 11px 22px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    background: var(--w80-ghost-bg);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 180ms ease, transform 180ms ease;
+  }
+  .welcome-80-btn-ghost:hover {
+    background: var(--w80-ghost-hover);
+    transform: translateY(-1px);
+  }
 </style>
 </head>
 <body>
@@ -1979,10 +2174,104 @@
           <button class="btn btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Toggle Dark / Light Theme">🌙 Dark</button>
         </div>
         <button class="btn btn-sm" id="tutorialBtn" type="button" title="Replay the Interactive Guided Tour">? Replay guided tour</button>
+        <button class="btn btn-sm" id="replayWelcome80Btn" type="button" title="Show the Welcome to 8.0 splash screen">Replay 8.0 welcome</button>
       </div>
     </details>
   </div>
 </header>
+<div class="welcome-80-banner" id="welcome80Banner" style="display:none;" role="dialog" aria-modal="true" aria-label="Welcome to 8.0">
+  <svg class="welcome-80-clouds" preserveAspectRatio="xMidYMid slice" viewBox="0 0 1200 700" aria-hidden="true">
+    <g class="w80-cloud-fast" fill="var(--w80-cloud-a)">
+      <ellipse cx="190" cy="145" rx="185" ry="56"></ellipse>
+      <ellipse cx="320" cy="160" rx="125" ry="42"></ellipse>
+      <ellipse cx="910" cy="120" rx="220" ry="62"></ellipse>
+      <ellipse cx="1060" cy="145" rx="135" ry="44"></ellipse>
+    </g>
+    <g class="w80-cloud-slow" fill="var(--w80-cloud-b)">
+      <ellipse cx="580" cy="210" rx="240" ry="64"></ellipse>
+      <ellipse cx="150" cy="360" rx="190" ry="54"></ellipse>
+      <ellipse cx="1010" cy="330" rx="210" ry="58"></ellipse>
+    </g>
+  </svg>
+  <svg class="welcome-80-wave welcome-80-wave-a" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,56 C150,110 300,10 450,56 C600,110 750,10 900,56 C1050,110 1150,30 1200,56 L1200,120 L0,120 Z" fill="var(--w80-wave-a)"></path>
+  </svg>
+  <svg class="welcome-80-wave welcome-80-wave-b" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,66 C180,20 360,110 540,60 C720,10 900,104 1080,56 C1140,40 1180,60 1200,66 L1200,120 L0,120 Z" fill="var(--w80-wave-b)"></path>
+  </svg>
+  <svg class="welcome-80-wave welcome-80-wave-c" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0,74 C200,36 400,108 600,68 C800,28 1000,104 1200,74 L1200,120 L0,120 Z" fill="var(--w80-wave-c)"></path>
+  </svg>
+
+  <div class="welcome-80-stage">
+    <div class="welcome-80-kicker">SwtorSim &middot; Level 85</div>
+
+    <div class="welcome-80-row" id="welcome80StateAsk">
+      <div class="welcome-80-title">Welcome to 8.0</div>
+      <p class="welcome-80-sub">8.0 is live on SwtorSim &mdash; Level 85 curves, disciplines, and gear are ready to simulate.</p>
+      <div class="welcome-80-actions">
+        <button type="button" class="welcome-80-btn-primary" id="welcome80SwitchBtn">Switch to 8.0</button>
+        <button type="button" class="welcome-80-btn-ghost" id="welcome80Stay79Btn">Stay in 7.9</button>
+      </div>
+    </div>
+
+    <div class="welcome-80-row welcome-80-pop" id="welcome80StateTroll" style="display:none;">
+      <div class="welcome-80-title-sm">Nice try bitch, your Bind on Legacy isn't coming back.</div>
+      <p class="welcome-80-sub">You're in 8.0 now anyway. Welcome to Level 85.</p>
+      <div class="welcome-80-actions">
+        <button type="button" class="welcome-80-btn-primary" id="welcome80DismissTrollBtn">Fair enough</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('welcome80Banner');
+  var key = 'swtorsim_welcome_80_v2_dismissed';
+  var askRow = document.getElementById('welcome80StateAsk');
+  var trollRow = document.getElementById('welcome80StateTroll');
+  function openWelcome80() {
+    el.classList.remove('welcome-80-closing');
+    askRow.style.display = 'flex';
+    trollRow.style.display = 'none';
+    el.style.display = 'flex';
+  }
+  window.openWelcome80 = openWelcome80;
+  var forceShow = false;
+  try { forceShow = new URLSearchParams(window.location.search).get('welcome80') === '1'; } catch (e) {}
+  var dismissed = false;
+  try { dismissed = localStorage.getItem(key) === '1'; } catch (e) {}
+  if (forceShow || !dismissed) openWelcome80();
+  function enter80() {
+    if (typeof setEnvironment === 'function') {
+      try { setEnvironment('pts'); } catch (e) {}
+    }
+  }
+  function dismissBanner() {
+    try { localStorage.setItem(key, '1'); } catch (e) {}
+    el.classList.add('welcome-80-closing');
+    setTimeout(function () { el.style.display = 'none'; }, 440);
+  }
+  document.getElementById('welcome80SwitchBtn').onclick = function () {
+    enter80();
+    dismissBanner();
+  };
+  document.getElementById('welcome80Stay79Btn').onclick = function () {
+    enter80();
+    askRow.style.display = 'none';
+    trollRow.style.display = 'flex';
+  };
+  document.getElementById('welcome80DismissTrollBtn').onclick = dismissBanner;
+  var replayBtn = document.getElementById('replayWelcome80Btn');
+  if (replayBtn) {
+    replayBtn.onclick = function () {
+      var menu = document.getElementById('settingsMenu');
+      if (menu) menu.open = false;
+      openWelcome80();
+    };
+  }
+})();
+</script>
 <div class="beta-banner" id="betaBanner" style="display:none;">
   <span><strong>Beta:</strong> SwtorSim is still in beta, so you may run into bugs or poor implementations in the engine. If something looks wrong, please <a href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener">report it on Discord</a> and include your run config or rotation file if you can. Good feedback is crucial to make sure nothing is missed before 8.0 arrives.</span>
   <button type="button" id="betaBannerClose" title="Dismiss" aria-label="Dismiss">&#10005;</button>

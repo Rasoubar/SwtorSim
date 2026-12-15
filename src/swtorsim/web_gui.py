@@ -92,6 +92,7 @@ from src.swtorsim.setup import prepare_simulation
 PARSED_DIR = SWTORSIM_ROOT / "data" / "extractor" / "live" / "parsed"
 SIM_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "simulator_ui.html"
 TIMELINE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_timeline_ui.html"
+MAINTENANCE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
 SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
@@ -2039,6 +2040,19 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         try:
+            if route in ("/maintenance", "/maintenance.html"):
+                if not MAINTENANCE_UI_HTML_PATH.is_file():
+                    self._send_json({"error": f"UI file not found at {MAINTENANCE_UI_HTML_PATH}"}, status=500)
+                    return
+                html_bytes = MAINTENANCE_UI_HTML_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html_bytes)
+                return
+
             if route in ("/timeline", "/timeline.html"):
                 # Cast Timeline window (shared with the Rotation Builder)
                 if not TIMELINE_UI_HTML_PATH.is_file():
