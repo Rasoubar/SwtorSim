@@ -88,7 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Item rating used to resolve relic standard-rating scaled amounts "
-            f"(default: {DEFAULT_ITEM_RATING}, or {PTS_ITEM_RATING} with --pts)"
+            f"(default: {DEFAULT_ITEM_RATING} for live, {PTS_ITEM_RATING} for PTS)"
         ),
     )
     parser.add_argument(

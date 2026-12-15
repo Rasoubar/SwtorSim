@@ -4,6 +4,10 @@
 
 ## Completed Fixes
 
+### 139. Live extractor item rating defaults to 380 (`run_extractor.py`, `src/extractor/config.py`)
+- A live extract with no `--item-rating` now uses 380, the same default PTS already used. `run_extractor.py` prints that rating, and `src/extractor/main.py` resolves the same default. An explicit `--item-rating` still wins.
+- Tests: `tests/test_extractor_item_rating.py`. No combat-math change. Existing `data/extractor/live/` was not re-extracted.
+
 ### 138. Compare 1.3 yellow (Mastery+Crit) vs 1.4 red (Mastery+Power) (`tools/compare_13_14_builds.py`)
 - New CLI over DR-listed run configs: skips any with a non-empty `stats_override`, then runs each remaining config twice with forced `stats_path` / `relic_fqns` (1.3 yellow + Mastery/Crit vs 1.4 red + Mastery/Power). Relic FQNs come from `dr_config.json` when present.
 - Prints a four-column table: Spec, DPS 14, DPS 13, Diff (absolute, 14 minus 13). No engine or combat-math change.

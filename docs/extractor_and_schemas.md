@@ -60,7 +60,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `assets_path` | *(Positional)* | Path to SWTOR's `Assets` folder containing `.tor` files (optional if `--skip-extract` is used). |
 | `--pts` | `False` | Reads `swtor_test_*.tor` archives, outputs to `data/extractor/pts/`, and defaults `--item-rating` to `380`. |
-| `--item-rating` | `344` (`380` on PTS) | Item rating used to resolve `cbtStandardRatingInfo` stat budgets for relics and adrenals. |
+| `--item-rating` | `380` | Item rating used to resolve `cbtStandardRatingInfo` stat budgets for relics and adrenals. Live and PTS both default to `380`. |
 | `--skip-extract` | `False` | Reuses previously unpacked files in `extract_work/` without reading `.tor` archives. |
 | `--skip-icons` | `False` | Skips `.dds` -> `.png` icon extraction. |
 | `--keep-work` | `False` | Retains `extract_work/` after the pipeline finishes. |

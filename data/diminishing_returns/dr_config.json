@@ -83,7 +83,7 @@
     },
     {
       "name": "Marksmanship/Sharpshooter",
-      "run_config": "data/run_config/Sharpshooter.json"
+      "run_config": "data/run_config/Marksmanship.json"
     },
     {
       "name": "Virulence/Dirty Fighting",

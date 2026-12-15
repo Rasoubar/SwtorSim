@@ -34,7 +34,7 @@ COMBAT_SYSTEMS_PER_LEVEL_FQN = "dcvCombatSystemsPerLevelPrototype"
 STANDARD_DAMAGE_FQN = "cbtStandardDamageInfo"
 STANDARD_HEALING_FQN = "cbtStandardHealingInfo"
 
-DEFAULT_ITEM_RATING = 344
+DEFAULT_ITEM_RATING = 380
 PTS_ITEM_RATING = 380
 
 

@@ -1,4 +1,4 @@
-"""Unit tests for the extractor's item-rating default (relic/adrenal amounts: PTS 380, otherwise 344)."""
+"""Unit tests for the extractor's item-rating default (relic/adrenal amounts: Live and PTS 380)."""
 
 import sys
 import unittest
@@ -25,10 +25,10 @@ class ExtractorItemRatingTests(unittest.TestCase):
     def test_default_rating_helper(self):
         self.assertEqual(default_item_rating(False), DEFAULT_ITEM_RATING)
         self.assertEqual(default_item_rating(True), PTS_ITEM_RATING)
-        self.assertEqual((DEFAULT_ITEM_RATING, PTS_ITEM_RATING), (344, 380))
+        self.assertEqual((DEFAULT_ITEM_RATING, PTS_ITEM_RATING), (380, 380))
 
-    def test_live_run_defaults_to_344(self):
-        self.assertEqual(_config_for([]).item_rating, 344)
+    def test_live_run_defaults_to_380(self):
+        self.assertEqual(_config_for([]).item_rating, 380)
 
     def test_pts_run_defaults_to_380(self):
         self.assertEqual(_config_for(["--pts"]).item_rating, 380)

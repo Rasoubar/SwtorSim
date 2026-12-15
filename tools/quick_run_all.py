@@ -47,7 +47,7 @@ def _deadlock_message(count: int, iterations: int, seeds: list[Any] | None = Non
     return msg
 
 
-def _run_spec(config_path: str, environment: str = "pts") -> tuple[float, str | None]:
+def _run_spec(config_path: str, environment: str = "live") -> tuple[float, str | None]:
     cfg = load_run_config(config_path, environment=environment)
     random.seed(getattr(cfg, "seed", None))
     mode = (getattr(cfg, "mode", "TEST") or "TEST").upper()
@@ -116,15 +116,15 @@ def main() -> int:
     env_group.add_argument(
         "--pts",
         action="store_true",
-        help="Force PTS data (default).",
+        help="Force PTS data.",
     )
     env_group.add_argument(
         "--live",
         action="store_true",
-        help="Force Live data.",
+        help="Force Live data (default).",
     )
     args = parser.parse_args()
-    environment = "live" if args.live else "pts"
+    environment = "pts" if args.pts else "live"
 
     os.chdir(ROOT)
     dr_path = Path(args.dr_config)
