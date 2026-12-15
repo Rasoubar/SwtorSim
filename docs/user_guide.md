@@ -18,7 +18,7 @@ Launch the interactive browser interface:
 
 - Starts a local multi-threaded HTTP server on `http://127.0.0.1:8787` (automatically increments the port if `8787` is busy) and opens your default web browser.
 - **Features**:
-  - **Environment Switcher**: Toggle between **Live (Level 80)** and **PTS (Level 85)** datasets on the fly.
+  - **Environment Switcher**: **Live (8.0)** is selected. **PTS** is shown and cannot be selected.
   - **Loadout Configuration**: Pick Origin Story / Class, Discipline, Skill Tree Choices (with tier-by-tier visual icon cards), Tactical item, two Legendary Implants, and two Relics.
   - **Character Stats Editor**: Load or customize character stat profiles (`Mastery`, `Power`, `Critical Rating`, `Alacrity Rating`, `Accuracy Rating`, `Mainhand` / `Offhand` weapon damage).
   - **Simulation Settings**: Choose `TEST` (single verbose run with combat log and buff/debuff uptime table) or `MONTE_CARLO` (multi-core statistical run with DPS histogram and execute-phase breakdown), fight duration, dummy HP, combat distance, and engine toggles.

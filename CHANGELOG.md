@@ -4,6 +4,11 @@
 
 ## Completed Fixes
 
+### 140. Live/PTS switch labels and PTS locked (`tools/simulator_ui.html`, `tools/rotation_builder_ui.html`, `tools/debugger_ui.html`)
+- The simulator and rotation builder header buttons now read **Live (8.0)** and **PTS**. The PTS button is disabled, so it cannot change the data set. The debugger data menu uses the same labels, and its PTS option is disabled.
+- Loading a saved config whose environment is PTS can still call `setEnvironment` and select that data. The header control itself cannot.
+- Tests: `tests/test_env_switch_ui.py`. No combat-math change. `dist/` was not rebuilt.
+
 ### 139. Live extractor item rating defaults to 380 (`run_extractor.py`, `src/extractor/config.py`)
 - A live extract with no `--item-rating` now uses 380, the same default PTS already used. `run_extractor.py` prints that rating, and `src/extractor/main.py` resolves the same default. An explicit `--item-rating` still wins.
 - Tests: `tests/test_extractor_item_rating.py`. No combat-math change. Existing `data/extractor/live/` was not re-extracted.
