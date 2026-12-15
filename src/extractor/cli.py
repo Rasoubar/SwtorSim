@@ -31,6 +31,7 @@ from extractor.extract import extract_relevant_files
 from extractor.gear import build_gear_abilities_talents
 from extractor.icons import extract_ability_icons
 from extractor.relics import build_relics
+from extractor.weapon_damage import build_weapon_damage
 from extractor.standard_rating import (
     load_standard_rating_table,
     standard_rating_for_item_rating,
@@ -237,6 +238,9 @@ def run_extraction(config: ExtractorConfig) -> Path | None:
     combat_curves_path = config.data_dir / "combat_curves.json"
     build_combat_curves(store, gom, combat_curves_path)
 
+    weapon_damage_path = config.data_dir / "weapon_damage.json"
+    weapon_rating_count = build_weapon_damage(store, gom, strings, weapon_damage_path)
+
     if not config.keep_work_files and config.work_dir.exists():
         shutil.rmtree(config.work_dir, ignore_errors=True)
 
@@ -261,6 +265,7 @@ def run_extraction(config: ExtractorConfig) -> Path | None:
     print(f"Wrote {relic_count} relics to {relics_path}")
     print(f"Wrote {adrenal_list_count} adrenals to {adrenals_path}")
     print(f"Wrote combat curves to {combat_curves_path}")
+    print(f"Wrote weapon damage ({weapon_rating_count} item ratings) to {weapon_damage_path}")
     if config.patch:
         patch_path = config.data_dir / "patch.json"
         patch_path.write_text(json.dumps({"patch": config.patch.strip()}, indent=2) + "\n", encoding="utf-8")

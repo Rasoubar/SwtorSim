@@ -24,7 +24,7 @@ from multiprocessing import Pool, cpu_count
 from pathlib import Path
 from typing import Any
 import urllib.request
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 SWTORSIM_ROOT = Path(__file__).resolve().parents[2]
 if str(SWTORSIM_ROOT) not in sys.path:
@@ -92,6 +92,8 @@ from src.swtorsim.setup import prepare_simulation
 PARSED_DIR = SWTORSIM_ROOT / "data" / "extractor" / "live" / "parsed"
 SIM_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "simulator_ui.html"
 TIMELINE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_timeline_ui.html"
+CHART_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
+CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
 MAINTENANCE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
@@ -2065,6 +2067,47 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(html_bytes)
+                return
+
+            if route in ("/rotation_chart", "/rotation_chart.html"):
+                if not CHART_UI_HTML_PATH.is_file():
+                    self._send_json({"error": f"UI file not found at {CHART_UI_HTML_PATH}"}, status=500)
+                    return
+                html_bytes = CHART_UI_HTML_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html_bytes)
+                return
+
+            if route == "/chart_catalog.json":
+                from tools.build_chart_catalog import build_chart_catalog_data
+                self._send_json(build_chart_catalog_data(env="live", swtorsim_root=SWTORSIM_ROOT))
+                return
+
+            if route == "/chart_ability_map.json":
+                from tools.build_chart_catalog import build_chart_ability_map_data
+                self._send_json(build_chart_ability_map_data(env="live", swtorsim_root=SWTORSIM_ROOT))
+                return
+
+            if route.startswith("/chart_presets/"):
+                rel_name = unquote(route[len("/chart_presets/"):]).strip("/")
+                if not rel_name or "/" in rel_name or "\\" in rel_name or ".." in rel_name:
+                    self._send_json({"error": "Invalid preset path"}, status=400)
+                    return
+                preset_path = CHART_PRESETS_DIR / rel_name
+                if not preset_path.is_file():
+                    self._send_json({"error": f"Preset not found: {rel_name}"}, status=404)
+                    return
+                raw = preset_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
                 return
 
             # Share Image painter, shared with the Rotation Builder page.

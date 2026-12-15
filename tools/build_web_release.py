@@ -29,10 +29,13 @@ TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
+CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
+CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
 MAINTENANCE_UI_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 MAINTENANCE_ENTRYPOINTS = (
     "index.html",
     "rotation_builder.html",
+    "rotation_chart.html",
     "timeline.html",
     "map.html",
     "debugger.html",
@@ -41,6 +44,7 @@ MAINTENANCE_ENTRYPOINTS = (
 # Import bundle builder
 sys.path.insert(0, str(SWTORSIM_ROOT))
 from src.swtorsim.settings import get_game_patch, stamp_game_patch
+from tools.build_chart_catalog import write_chart_data
 from tools.bundle_pyodide_assets import build_asset_bundle
 
 
@@ -219,6 +223,32 @@ def build_web_release(
     # 10. The debugger page (traces, hit math, proc and damage checks); engine files ship in the asset bundle
     if write_debugger_page(DIST_DIR, build_version, include_pts=include_pts, patch=active_patch):
         print("[OK] Generated dist/debugger.html (Debugger)")
+
+    # 11. Rotation Chart Builder (100% static page; no Pyodide needed)
+    if CHART_UI_PATH.is_file():
+        shutil.copy2(CHART_UI_PATH, DIST_DIR / "rotation_chart.html")
+        print("[OK] Copied dist/rotation_chart.html (Rotation Chart Builder)")
+    else:
+        print(f"[FAIL] rotation_chart_ui.html not found at {CHART_UI_PATH}")
+
+    if CHART_PRESETS_DIR.is_dir():
+        dist_presets = DIST_DIR / "chart_presets"
+        if dist_presets.exists():
+            shutil.rmtree(dist_presets)
+        shutil.copytree(CHART_PRESETS_DIR, dist_presets)
+        print(f"[OK] Copied dist/chart_presets/ ({len(list(dist_presets.glob('*.json')))} files)")
+
+    chart_cat, chart_map = write_chart_data(
+        DIST_DIR,
+        env="live",
+        swtorsim_root=SWTORSIM_ROOT,
+        available_icons=copied_icons,
+    )
+    print(
+        f"[OK] Generated dist/chart_catalog.json ({len(chart_cat['disciplines'])} disciplines, "
+        f"{len(chart_cat['all_tacticals'])} tacticals, {len(chart_cat['all_implants'])} implants) "
+        f"& dist/chart_ability_map.json ({len(chart_map['ability_map'])} mirrors)"
+    )
 
     print("\n" + "=" * 65)
     print("  [OK] WEB RELEASE BUILD COMPLETE!")

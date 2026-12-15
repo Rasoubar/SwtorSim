@@ -55,6 +55,7 @@ INCLUDE_FILES = [
     ("data/extractor/live/adrenals.json", "data/extractor/live/adrenals.json"),
     ("data/extractor/live/gear_abilities_talents.json", "data/extractor/live/gear_abilities_talents.json"),
     ("data/extractor/live/relics.json", "data/extractor/live/relics.json"),
+    ("data/extractor/live/weapon_damage.json", "data/extractor/live/weapon_damage.json"),
     ("data/extractor/live/patch.json", "data/extractor/live/patch.json"),
 ]
 
@@ -64,6 +65,7 @@ PTS_INCLUDE_FILES = [
     ("data/extractor/pts/adrenals.json", "data/extractor/pts/adrenals.json"),
     ("data/extractor/pts/gear_abilities_talents.json", "data/extractor/pts/gear_abilities_talents.json"),
     ("data/extractor/pts/relics.json", "data/extractor/pts/relics.json"),
+    ("data/extractor/pts/weapon_damage.json", "data/extractor/pts/weapon_damage.json"),
     ("data/extractor/pts/patch.json", "data/extractor/pts/patch.json"),
 ]
 

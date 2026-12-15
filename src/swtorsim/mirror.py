@@ -746,6 +746,98 @@ def mirror_rotation_path(
     return f"data/rotations/{target_class_folder}/{target_spec_folder}/{filename}"
 
 
+# Combat Style -> (main_hand_weapon, off_hand_weapon). None means non-weapon offhand (Focus/Generator/Shield/etc.).
+CLASS_WEAPONS: dict[str, tuple[str, str | None]] = {
+    "juggernaut": ("lightsaber", None),
+    "guardian": ("lightsaber", None),
+    "marauder": ("lightsaber", "lightsaber"),
+    "sentinel": ("lightsaber", "lightsaber"),
+    "assassin": ("polesaber", None),
+    "shadow": ("polesaber", None),
+    "sorcerer": ("lightsaber", None),
+    "sage": ("lightsaber", None),
+    "mercenary": ("blaster", "blaster"),
+    "commando": ("cannon", None),
+    "sniper": ("rifle_sniper", None),
+    "gunslinger": ("blaster", "blaster"),
+    "operative": ("rifle", None),
+    "scoundrel": ("blaster", None),
+    "powertech": ("blaster", None),
+    "vanguard": ("rifle", None),
+    "specialist": ("rifle", None),
+}
+
+
+def load_weapon_damage_table(env: str = "live", root: Path = SWTORSIM_ROOT) -> dict[str, dict[str, dict[str, int]]]:
+    """Loads ``by_rating`` from ``data/extractor/<env>/weapon_damage.json`` if present, else {}."""
+    path = root / "data" / "extractor" / env / "weapon_damage.json"
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        by_rating = raw.get("by_rating")
+        return by_rating if isinstance(by_rating, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def mirror_weapon_damage(
+    out: dict[str, Any],
+    src_class: str,
+    tgt_class: str,
+    by_rating: dict[str, dict[str, dict[str, int]]],
+) -> list[str]:
+    """Translates ``main_hand`` and ``off_hand`` damage when mirroring between classes with different weapons."""
+    src_pair = CLASS_WEAPONS.get(src_class.strip().lower())
+    tgt_pair = CLASS_WEAPONS.get(tgt_class.strip().lower())
+    if not src_pair or not tgt_pair or src_pair == tgt_pair:
+        return []
+
+    src_mh, _src_oh = src_pair
+    tgt_mh, tgt_oh = tgt_pair
+    mh = out.get("main_hand")
+    if not isinstance(mh, dict) or mh.get("min") is None or mh.get("max") is None:
+        return []
+
+    try:
+        mh_min = int(round(float(mh["min"])))
+        mh_max = int(round(float(mh["max"])))
+    except (TypeError, ValueError):
+        return []
+
+    matched_rating: str | None = None
+    for rating, weapons in by_rating.items():
+        w = weapons.get(src_mh)
+        if w and int(w.get("min", -1)) == mh_min and int(w.get("max", -1)) == mh_max:
+            matched_rating = rating
+            break
+
+    if not matched_rating:
+        return [
+            f"Weapon damage ({mh_min}-{mh_max} for {src_mh}) did not match an extracted item rating; "
+            f"main_hand/off_hand were not adjusted for {tgt_class}."
+        ]
+
+    tgt_weapons = by_rating.get(matched_rating, {})
+    tgt_mh_dmg = tgt_weapons.get(tgt_mh)
+    if not tgt_mh_dmg:
+        return [
+            f"No extracted {tgt_mh} weapon damage found at item rating {matched_rating} for {tgt_class}."
+        ]
+
+    out["main_hand"] = {"min": int(tgt_mh_dmg["min"]), "max": int(tgt_mh_dmg["max"])}
+    if tgt_oh is not None:
+        tgt_oh_dmg = tgt_weapons.get(tgt_oh)
+        if tgt_oh_dmg:
+            out["off_hand"] = {"min": int(tgt_oh_dmg["min"]), "max": int(tgt_oh_dmg["max"])}
+        else:
+            out["off_hand"] = {"min": 0, "max": 0}
+            return [f"No extracted {tgt_oh} off-hand damage found at item rating {matched_rating} for {tgt_class}."]
+    else:
+        out["off_hand"] = {"min": 0, "max": 0}
+    return []
+
+
 def mirror_run_config_data(
     config_data: dict[str, Any],
     mirror_index: MirrorIndex,
@@ -810,6 +902,9 @@ def mirror_run_config_data(
     out["spec"] = tgt_spec_name
     out["spec_path"] = tgt_spec_path
     out["choices"] = tgt_choices
+    src_cls_folder, _ = parse_discipline_rel(src_spec_path)
+    weapon_table = load_weapon_damage_table(env=env, root=root)
+    warnings.extend(mirror_weapon_damage(out, src_cls_folder, tgt_cls_folder, weapon_table))
     if "tactical_fqn" in out:
         out["tactical_fqn"] = tgt_tactical
     if "legendary_fqns" in out:

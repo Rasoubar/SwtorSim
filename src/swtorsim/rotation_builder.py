@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 SWTORSIM_ROOT = Path(__file__).resolve().parents[2]
 if str(SWTORSIM_ROOT) not in sys.path:
@@ -46,6 +46,8 @@ PARSED_DIR = SWTORSIM_ROOT / "data" / "extractor" / "live" / "parsed"
 UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "rotation_builder_ui.html"
 TIMELINE_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_timeline_ui.html"
 MAP_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_map_ui.html"
+CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
+CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
 RULE_FORM_JS_PATH = SWTORSIM_ROOT / "tools" / "rotation_rule_form.js"
 SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
@@ -1421,6 +1423,8 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                 "/timeline.html": TIMELINE_UI_PATH,
                 "/map": MAP_UI_PATH,
                 "/map.html": MAP_UI_PATH,
+                "/rotation_chart": CHART_UI_PATH,
+                "/rotation_chart.html": CHART_UI_PATH,
             }.get(route)
             if page_path is not None:
                 if not page_path.is_file():
@@ -1461,6 +1465,34 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(js_bytes)
+                return
+
+            if route == "/chart_catalog.json":
+                from tools.build_chart_catalog import build_chart_catalog_data
+                self._send_json(build_chart_catalog_data(env="live", swtorsim_root=SWTORSIM_ROOT))
+                return
+
+            if route == "/chart_ability_map.json":
+                from tools.build_chart_catalog import build_chart_ability_map_data
+                self._send_json(build_chart_ability_map_data(env="live", swtorsim_root=SWTORSIM_ROOT))
+                return
+
+            if route.startswith("/chart_presets/"):
+                rel_name = unquote(route[len("/chart_presets/"):]).strip("/")
+                if not rel_name or "/" in rel_name or "\\" in rel_name or ".." in rel_name:
+                    self._send_json({"error": "Invalid preset path"}, status=400)
+                    return
+                preset_path = CHART_PRESETS_DIR / rel_name
+                if not preset_path.is_file():
+                    self._send_json({"error": f"Preset not found: {rel_name}"}, status=404)
+                    return
+                raw = preset_path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
                 return
 
             if route == "/tutorial_showcase.js":

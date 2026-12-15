@@ -1,0 +1,139 @@
+{
+    "spec_name": "Hatred Assassin - PTS Basic",
+    "faction": "imp",
+    "show_build": true,
+    "show_notes": true,
+    "build_info": {
+        "tactical": "",
+        "implants": [
+            "",
+            ""
+        ],
+        "tree_choices": [
+            {
+                "level": 23,
+                "name": "Death Focus"
+            },
+            {
+                "level": 27,
+                "name": "Overload"
+            },
+            {
+                "level": 39,
+                "name": "Ruin"
+            },
+            {
+                "level": 43,
+                "name": "Maliciousness"
+            },
+            {
+                "level": 51,
+                "name": "Formless Phantom"
+            },
+            {
+                "level": 64,
+                "name": "Obfuscating Speed"
+            },
+            {
+                "level": 68,
+                "name": "Severing Slash"
+            },
+            {
+                "level": 73,
+                "name": "Reaper's Rush"
+            }
+        ]
+    },
+    "notes": [
+        "1: Use {Execution} only when you do NOT have the Escalating Terror buff.",
+        "2: Weave {Phantom Stride} when Target HP < 98%."
+    ],
+    "phases": [
+        {
+            "phase_name": "Rotation",
+            "grid_title": "",
+            "grid_data": [
+                [
+                    "Eradicate",
+                    "Creeping_Terror",
+                    "Discharge",
+                    "M1"
+                ],
+                [
+                    "Eradicate",
+                    "Death_Field+Recklessness",
+                    "M2",
+                    "M2"
+                ],
+                [
+                    "Eradicate",
+                    "M2",
+                    "M2",
+                    "M2"
+                ]
+            ],
+            "priority_sections": [
+                [
+                    "M1 Priority",
+                    [
+                        [
+                            "1.",
+                            "Leeching_Strike",
+                            ""
+                        ],
+                        [
+                            "2.",
+                            "Execution",
+                            "(No Escalating Terror buff)"
+                        ],
+                        [
+                            "3.",
+                            "Assassinate",
+                            ""
+                        ],
+                        [
+                            "4.",
+                            "Thrash",
+                            ""
+                        ],
+                        [
+                            "5.",
+                            "Saber_Strike",
+                            ""
+                        ]
+                    ]
+                ],
+                [
+                    "M2 Priority",
+                    [
+                        [
+                            "1.",
+                            "Execution",
+                            "(No Escalating Terror buff)"
+                        ],
+                        [
+                            "2.",
+                            "Leeching_Strike",
+                            ""
+                        ],
+                        [
+                            "3.",
+                            "Assassinate",
+                            ""
+                        ],
+                        [
+                            "4.",
+                            "Thrash",
+                            ""
+                        ],
+                        [
+                            "5.",
+                            "Saber_Strike",
+                            ""
+                        ]
+                    ]
+                ]
+            ]
+        }
+    ]
+}

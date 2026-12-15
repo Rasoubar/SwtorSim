@@ -1,0 +1,4825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwtorSim — Rotation Renderer</title>
+<style>
+  :root {
+    --bg-base: #0e121a;
+    --bg-panel: #141a24;
+    --bg-card: #1b2332;
+    --bg-card-hover: #242f42;
+    --bg-input: #101520;
+    --border: #2a364d;
+    --border-subtle: #1f293b;
+    --text-main: #f1f5f9;
+    --text-muted: #8ea1b8;
+    --accent: #ff7818;
+    --accent-hover: #fb923c;
+    --accent-bg: rgba(255, 120, 24, 0.16);
+    --blue: #3b82f6;
+    --blue-bg: rgba(59, 130, 246, 0.16);
+    --green: #22c55e;
+    --green-bg: rgba(34, 197, 94, 0.16);
+    --red: #ef4444;
+    --red-bg: rgba(239, 68, 68, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+
+  .header-controls {
+    justify-self: end;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .brand-badge {
+    background: linear-gradient(135deg, #ff7818, #e65c00);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  button, select, input[type="text"] {
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--text-main);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 9px;
+    outline: none;
+  }
+
+  select:focus, input[type="text"]:focus {
+    border-color: var(--accent);
+  }
+
+  button {
+    cursor: pointer;
+    background: var(--bg-card);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 500;
+    transition: background 0.12s, border-color 0.12s;
+  }
+
+  button:hover {
+    background: var(--bg-card-hover);
+    border-color: #425475;
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  button.primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  button.success {
+    background: var(--green-bg);
+    border-color: var(--green);
+    color: #86efac;
+  }
+
+  button.danger {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-muted);
+    padding: 3px 6px;
+  }
+
+  button.danger:hover {
+    background: var(--red-bg);
+    color: #fca5a5;
+  }
+
+  button.small {
+    font-size: 11.5px;
+    padding: 3px 7px;
+  }
+
+  button.active-toggle {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: #fdba74;
+  }
+
+  /* Main 3-column workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 310px minmax(420px, 1fr) 440px;
+    flex: 1;
+    overflow: hidden;
+    transition: grid-template-columns 0.15s ease;
+  }
+
+  .workspace.preview-collapsed {
+    grid-template-columns: 310px 1fr 44px;
+  }
+
+  .panel-preview.collapsed .panel-header,
+  .panel-preview.collapsed .preview-toolbar,
+  .panel-preview.collapsed .preview-stage {
+    display: none;
+  }
+
+  .preview-collapsed-strip {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 4px;
+    gap: 10px;
+    height: 100%;
+    cursor: pointer;
+    color: #fdba74;
+    background: rgba(255, 120, 24, 0.06);
+    border-left: 2px solid rgba(255, 120, 24, 0.45);
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .preview-collapsed-strip:hover {
+    background: rgba(255, 120, 24, 0.14);
+    border-left-color: var(--accent);
+    color: #fff;
+  }
+
+  .preview-collapsed-chevron {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: rgba(255, 120, 24, 0.18);
+    border: 1px solid rgba(255, 120, 24, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .panel-preview.collapsed .preview-collapsed-strip {
+    display: flex;
+  }
+
+  .preview-collapsed-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 1100px) {
+    body { height: auto; overflow: auto; }
+    .workspace { grid-template-columns: 1fr; overflow: visible; }
+    .panel { border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+    .panel-body { max-height: 460px; }
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-right: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  .panel:last-child { border-right: none; }
+
+  .panel-header {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+  }
+
+  /* Left Palette */
+  .palette-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .target-banner {
+    background: var(--accent-bg);
+    border: 1px solid var(--accent);
+    color: #fed7aa;
+    padding: 6px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .placeholder-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .filler-mini-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 3px, #e2e8f0 3px, #e2e8f0 6px);
+    border: 1px solid #64748b;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  .filler-mini-icon.custom {
+    background: var(--bg-input);
+    border: 1px dashed var(--accent);
+    color: #fdba74;
+    font-size: 15px;
+  }
+
+  .ability-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ability-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.1s, background 0.1s;
+    overflow: hidden;
+  }
+
+  .ability-item:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--accent);
+  }
+
+  .ability-item img {
+    width: 30px;
+    height: 30px;
+    border-radius: 5px;
+    flex-shrink: 0;
+    background: #0b0f17;
+  }
+
+  .ability-meta { min-width: 0; flex: 1; }
+
+  .ability-name {
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ability-tag {
+    display: inline-block;
+    font-size: 9.5px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--blue-bg);
+    color: #93c5fd;
+    margin-top: 1px;
+  }
+
+  /* Center Editor */
+  .section-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .section-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .section-title { font-weight: 700; font-size: 13px; color: var(--text-main); }
+
+  .field-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .field-row label {
+    font-size: 12px;
+    color: var(--text-muted);
+    min-width: 78px;
+  }
+
+  .field-row input[type="text"],
+  .field-row select {
+    flex: 1;
+    min-width: 140px;
+  }
+
+  /* Rotation Rows & Cells */
+  .rot-row {
+    background: var(--bg-input);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 7px;
+    padding: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.12s;
+  }
+
+  .rot-row.active-target {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent-bg);
+  }
+
+  .rot-row.drag-over-row {
+    border-color: var(--green);
+    background: rgba(34, 197, 94, 0.08);
+    box-shadow: 0 0 0 2px var(--green-bg);
+  }
+
+  .skill-cell.drag-over-cell {
+    border-color: var(--blue);
+    background: rgba(59, 130, 246, 0.22);
+    box-shadow: 0 0 0 2px var(--blue);
+    transform: scale(1.04);
+  }
+
+  .prio-box.drag-over-prio {
+    border-color: var(--green);
+    background: rgba(34, 197, 94, 0.08);
+  }
+
+  .ability-item[draggable="true"],
+  .placeholder-chip[draggable="true"],
+  .skill-cell[draggable="true"] {
+    cursor: grab;
+  }
+
+  .ability-item[draggable="true"]:active,
+  .placeholder-chip[draggable="true"]:active,
+  .skill-cell[draggable="true"]:active {
+    cursor: grabbing;
+  }
+
+  .rot-row-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .rot-cells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-height: 54px;
+  }
+
+  .skill-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 5px 5px;
+    width: 78px;
+  }
+
+  .cell-rm-corner {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1;
+    justify-content: center;
+    opacity: 0.75;
+    z-index: 3;
+  }
+
+  .skill-cell:hover .cell-rm-corner {
+    opacity: 1;
+  }
+
+  .cell-rm-corner:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+  }
+
+  .skill-cell.active-offgcd {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px var(--blue-bg);
+  }
+
+  .cell-icon-wrap { position: relative; width: 44px; height: 44px; }
+
+  .cell-icon-wrap img.main-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    display: block;
+  }
+
+  .cell-badge-fallback {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 4px, #e2e8f0 4px, #e2e8f0 8px);
+    border: 1.5px solid #475569;
+    color: #0f172a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .cell-badge-fallback span.sub { font-size: 7px; color: #475569; margin-bottom: 2px; }
+
+  .offgcd-stack {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .offgcd-mini {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid #fff;
+    cursor: pointer;
+    background: #0f172a;
+    object-fit: cover;
+  }
+
+  .offgcd-mini:hover { border-color: var(--red); transform: scale(1.1); }
+
+  .or-stack {
+    position: absolute;
+    bottom: -5px;
+    right: -6px;
+    display: flex;
+    gap: 2px;
+  }
+
+  .or-mini {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1.5px solid var(--accent);
+    cursor: pointer;
+    background: #0f172a;
+    object-fit: cover;
+  }
+
+  .or-mini:hover { border-color: var(--red); transform: scale(1.1); }
+
+  .cell-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    max-width: 68px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 4px;
+  }
+
+  .cell-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    margin-top: 4px;
+    width: 100%;
+  }
+
+  .cell-actions button {
+    padding: 2px 3px;
+    font-size: 10px;
+    border-radius: 4px;
+    justify-content: center;
+    white-space: nowrap;
+    width: 100%;
+  }
+
+  .footnote-popover {
+    position: fixed;
+    z-index: 950;
+    background: var(--bg-card);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 8px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    min-width: 196px;
+  }
+  .footnote-popover.open { display: flex; }
+  .fn-pop-presets {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .fn-pop-presets button {
+    padding: 3px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .fn-pop-custom {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .fn-pop-custom input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    font-size: 11.5px;
+  }
+  .fn-pop-custom button {
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* Priority Lists */
+  .prio-box {
+    background: var(--bg-input);
+    border: 1.5px solid var(--border-subtle);
+    border-radius: 7px;
+    padding: 8px;
+    margin-top: 8px;
+  }
+
+  .prio-box.active-target { border-color: var(--accent); }
+
+  .prio-item-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 4px 5px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: grab;
+  }
+  .prio-item-row:active { cursor: grabbing; }
+  .prio-item-row.drag-over-prio-item {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+  }
+  .prio-drag-handle {
+    color: var(--text-muted);
+    font-size: 13px;
+    user-select: none;
+    padding: 0 2px;
+  }
+  .prio-item-row input.lbl-in { width: 38px; text-align: center; padding: 4px; }
+  .prio-item-row img { width: 28px; height: 28px; border-radius: 5px; flex-shrink: 0; }
+
+  /* Skill Tree & Chips */
+  .tree-tier { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .tree-lvl { font-size: 11px; font-weight: 700; color: var(--text-muted); width: 44px; flex-shrink: 0; }
+
+  .tree-choice-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    border-radius: 6px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+
+  .tree-choice-btn img { width: 18px; height: 18px; border-radius: 3px; }
+
+  .tree-choice-btn.selected {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: #fed7aa;
+  }
+
+  .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 14px;
+    background: var(--blue-bg);
+    border: 1px solid var(--blue);
+    color: #bfdbfe;
+    font-size: 11.5px;
+  }
+
+  .chip button { background: none; border: none; color: inherit; padding: 0 2px; font-size: 12px; }
+
+  /* Right Preview Panel */
+  .preview-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    background: var(--bg-panel);
+  }
+
+  .opt-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .opt-group.full-span {
+    grid-column: 1 / -1;
+  }
+
+  .opt-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+  }
+
+  .seg-control {
+    display: flex;
+    gap: 0;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .seg-control button {
+    flex: 1;
+    border: none;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    justify-content: center;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .seg-control button:last-child {
+    border-right: none;
+  }
+
+  .seg-control button:hover {
+    background: var(--bg-card-hover);
+  }
+
+  .seg-control button.active-toggle {
+    background: var(--accent-bg);
+    color: #fdba74;
+    font-weight: 600;
+  }
+
+  .preview-stage {
+    flex: 1;
+    overflow: auto;
+    padding: 14px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    background: radial-gradient(circle at 1px 1px, #232d40 1px, transparent 0);
+    background-size: 16px 16px;
+  }
+
+  .preview-stage canvas {
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    max-width: 100%;
+    height: auto;
+    cursor: zoom-in;
+    transform-origin: top center;
+  }
+
+  .preview-stage.zoomed {
+    justify-content: flex-start;
+  }
+
+  .preview-stage.zoomed canvas {
+    max-width: none;
+    margin: 0 auto;
+  }
+
+  /* Lightbox Full-Screen Zoom Modal */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 11, 17, 0.9);
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+  }
+
+  .lightbox.open {
+    display: flex;
+  }
+
+  .lightbox-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    gap: 10px;
+  }
+
+  .lightbox-body {
+    flex: 1;
+    overflow: auto;
+    padding: 20px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+
+  .lightbox-body img {
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+    transform-origin: top left;
+  }
+
+  .status-toast {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    background: #1e293b;
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    z-index: 999;
+  }
+
+  .status-toast.show { opacity: 1; }
+  .muted-hint { font-size: 11.5px; color: var(--text-muted); }
+
+  /* Header File dropdown */
+  .file-menu { position: relative; }
+  .file-menu > summary {
+    list-style: none;
+    cursor: pointer;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .file-menu > summary::-webkit-details-marker { display: none; }
+  .file-menu > summary:hover { background: var(--bg-card-hover); border-color: #425475; }
+  .btn-tutorial-hero {
+    min-width: 240px;
+    padding: 7px 56px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #ff8a2b 0%, #e55b00 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    justify-content: center;
+    justify-self: center;
+    box-shadow: 0 2px 12px rgba(255, 120, 24, 0.34);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+  }
+  .btn-tutorial-hero:hover {
+    background: linear-gradient(135deg, #ff963d 0%, #f06505 100%);
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: 0 4px 18px rgba(255, 120, 24, 0.5);
+    transform: translateY(-1px);
+  }
+  .btn-tutorial-hero:active {
+    transform: translateY(0);
+  }
+
+  .btn-new-prominent {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    font-weight: 700;
+    padding: 5px 12px;
+    font-size: 12.5px;
+  }
+  .btn-new-prominent:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+  }
+  .builder-action-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(59, 130, 246, 0.06);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .vis-toggle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    border-radius: 7px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+  }
+  .vis-toggle-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 12.5px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .vis-toggle-label input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .btn-add-phase-big {
+    width: 100%;
+    justify-content: center;
+    padding: 12px;
+    border: 1.5px dashed rgba(255, 120, 24, 0.55);
+    border-radius: 8px;
+    background: rgba(255, 120, 24, 0.10);
+    color: #fb923c;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .btn-add-phase-big:hover {
+    border-color: var(--accent);
+    background: rgba(255, 120, 24, 0.22);
+    color: #fed7aa;
+  }
+  .file-menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 200;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px;
+    min-width: 155px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  }
+  .file-menu-list button {
+    justify-content: flex-start;
+    border: none;
+    background: transparent;
+    padding: 6px 9px;
+    width: 100%;
+  }
+  .file-menu-list button:hover { background: var(--bg-card-hover); }
+
+  /* Center Panel Tabs */
+  .editor-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+    flex-shrink: 0;
+  }
+  .editor-tab {
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 7px 7px 0 0;
+    background: rgba(255, 255, 255, 0.045);
+    color: #cbd5e1;
+    padding: 7px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    position: relative;
+    top: 1px;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .editor-tab:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.09);
+    border-color: #425475;
+  }
+  .editor-tab.active {
+    background: var(--bg-card);
+    border-color: var(--accent);
+    border-top: 2px solid var(--accent);
+    color: #fdba74;
+  }
+  .tab-badge {
+    font-size: 10.5px;
+    padding: 1px 5px;
+    border-radius: 10px;
+    background: var(--bg-input);
+    color: var(--text-muted);
+    margin-left: 4px;
+  }
+  .editor-tab.active .tab-badge {
+    background: var(--accent-bg);
+    color: #fdba74;
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  .palette-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 2px 0 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <a href="index.html" title="Back to SwtorSim Simulator" style="text-decoration:none; color:var(--text-muted); font-size:12px; font-weight:600; padding:3px 8px; border:1px solid var(--border); border-radius:5px; margin-right:4px;">&larr; Simulator</a>
+    <span class="brand-badge">SWTORSIM</span>
+    <span>Rotation Renderer</span>
+  </div>
+
+  <button id="btnTutorialTour" class="btn-tutorial-hero" title="Take a quick guided tour of RotationRenderer">Tutorial</button>
+
+  <div class="header-controls">
+    <select id="savedSpecsSelect" title="Load a preset or browser-saved profile">
+      <option value="">-- Load Profile --</option>
+    </select>
+    <button id="btnSaveLocal" class="success" title="Save profile in browser storage">Save</button>
+    <details id="fileMenu" class="file-menu">
+      <summary>JSON &#9662;</summary>
+      <div class="file-menu-list">
+        <button id="btnImportJson" title="Import a .json profile from disk">Import JSON...</button>
+        <button id="btnExportJson" title="Download current profile as .json">Export JSON</button>
+      </div>
+    </details>
+    <button id="btnMirror" title="Convert abilities, loadout, notes, and icons between Imp and Pub">Mirror (Imp &harr; Pub)</button>
+    <button id="btnCopyPng" title="Copy rendered PNG directly to clipboard (great for Discord)">Copy PNG</button>
+    <button id="btnDownloadPng" class="primary">Download PNG</button>
+    <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;" />
+  </div>
+</header>
+
+<div class="workspace">
+  <!-- LEFT PANEL: DISCIPLINE & ABILITY PALETTE -->
+  <section class="panel">
+    <div class="panel-header">
+      <span>1. Ability Palette</span>
+      <span id="paletteCount" class="muted-hint"></span>
+    </div>
+    <div class="palette-controls">
+      <div id="specPickerGroup" style="display:flex; flex-direction:column; gap:6px;">
+        <div class="seg-control">
+          <button id="btnPalImp" class="active-toggle" title="Imperial classes">Imperial</button>
+          <button id="btnPalPub" title="Republic classes">Republic</button>
+        </div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+          <select id="classSelect" title="Pick Combat Style / Class"></select>
+          <select id="disciplineSelect" title="Pick Discipline / Spec"></select>
+        </div>
+      </div>
+      <input type="text" id="abilitySearch" placeholder="Filter abilities..." />
+      <div class="target-banner" id="targetBanner">
+        <span id="targetText">Select a row to add abilities</span>
+        <button id="btnClearOffGcd" class="small" style="display:none;">Done</button>
+      </div>
+      <div class="palette-hint">Click to add &bull; Drag onto cell for Off-GCD &bull; Drag cells to reorder</div>
+    </div>
+    <div class="panel-body">
+      <div id="abilityGrid" class="ability-grid"></div>
+    </div>
+  </section>
+
+  <!-- CENTER PANEL: ROTATION, PRIORITIES, BUILD & NOTES -->
+  <section class="panel">
+    <div class="panel-header">
+      <span>2. Chart Builder</span>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <button id="btnUndo" class="small" title="Undo (Ctrl+Z)" disabled>&crarr; Undo</button>
+        <button id="btnRedo" class="small" title="Redo (Ctrl+Y)" disabled>Redo</button>
+      </div>
+    </div>
+
+    <div class="builder-action-strip">
+      <div style="display:flex; gap:7px; align-items:center;">
+        <button id="btnNewSpec" class="btn-new-prominent" title="Start a fresh blank chart">+ New Chart</button>
+        <details id="newMenu" class="file-menu">
+          <summary style="padding:5px 10px; font-size:12.5px;">Starter Templates &#9662;</summary>
+          <div class="file-menu-list" style="left:0; right:auto;">
+            <button id="btnTplGrid" title="Starter 2-phase grid (Opener & Rotation)">2-Phase Grid</button>
+            <button id="btnTplZhorrua" title="Starter Zhorrua layout (Opener, Rotation, Filler)">Zhorrua</button>
+          </div>
+        </details>
+      </div>
+      <button id="btnClearAll" class="small" style="border-color:rgba(239,68,68,0.45); color:#fca5a5; background:rgba(239,68,68,0.08);" title="Clear everything (Ctrl+Z to undo)">Clear All</button>
+    </div>
+
+    <div style="padding:10px 12px 0; flex-shrink:0;">
+      <div class="field-row" style="margin-bottom:6px;">
+        <label style="min-width:68px;">Chart Title</label>
+        <input type="text" id="specNameInput" placeholder="e.g. Hatred Assassin - Maliciousness" />
+        <select id="factionSelect" style="flex:0 0 115px;">
+          <option value="imp">Imperial (Imp)</option>
+          <option value="pub">Republic (Pub)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="editor-tabs">
+      <button id="tabBtnRotation" class="editor-tab active">Rotation <span id="tabCountPhases" class="tab-badge">0</span></button>
+      <button id="tabBtnBuild" class="editor-tab">Build &amp; Loadout</button>
+      <button id="tabBtnNotes" class="editor-tab">Notes <span id="tabCountNotes" class="tab-badge">0</span></button>
+    </div>
+
+    <div class="panel-body" id="editorBody">
+      <!-- Tab 1: Rotation & Phases -->
+      <div id="tabPaneRotation" class="tab-pane active">
+        <div id="phasesContainer"></div>
+        <div style="display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap:6px; margin-top:6px;">
+          <button id="btnAddPhaseOpener" class="btn-add-phase-big" style="margin-top:0; padding:9px 6px; font-size:12px;">+ Opener</button>
+          <button id="btnAddPhaseRotation" class="btn-add-phase-big" style="margin-top:0; padding:9px 6px; font-size:12px;">+ Rotation</button>
+          <button id="btnAddPhaseSub30" class="btn-add-phase-big" style="margin-top:0; padding:9px 6px; font-size:12px;">+ Sub 30</button>
+          <button id="btnAddPhase" class="btn-add-phase-big" style="margin-top:0; padding:9px 6px; font-size:12px;">+ Custom</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Build & Loadout -->
+      <div id="tabPaneBuild" class="tab-pane">
+        <div class="vis-toggle-bar">
+          <label class="vis-toggle-label">
+            <input type="checkbox" id="chkShowBuild" checked />
+            <span>Show Build &amp; Loadout on Chart</span>
+          </label>
+          <button id="btnClearBuild" class="small danger">Reset to None</button>
+        </div>
+        <div class="section-card" id="buildCardEditor">
+          <div class="field-row">
+            <label>Tactical</label>
+            <select id="tacticalSelect"></select>
+            <input type="text" id="tacticalInput" placeholder="Or type custom tactical..." />
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <div class="muted-hint" style="margin-bottom:6px;">
+              <strong>Implants</strong> (2 slots — click <code>+ OR</code> to add an alternative):
+            </div>
+            <div id="implantSlotsContainer"></div>
+          </div>
+
+          <div style="margin-top:8px;">
+            <div class="muted-hint" style="margin-bottom:6px;">
+              <strong>Skill Tree Choices</strong> (click to toggle for the chart):
+            </div>
+            <div id="skillTreeContainer"></div>
+            <div class="field-row" style="margin-top:8px;">
+              <input type="text" id="customTreeLvl" placeholder="Lvl" style="flex:0 0 55px;" />
+              <input type="text" id="customTreeName" placeholder="Add custom tree choice..." />
+              <button id="btnAddCustomTree" class="small">+ Add</button>
+            </div>
+            <div id="selectedTreeChips" class="chip-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Notes & Tips -->
+      <div id="tabPaneNotes" class="tab-pane">
+        <div class="vis-toggle-bar">
+          <label class="vis-toggle-label">
+            <input type="checkbox" id="chkShowNotes" checked />
+            <span>Show Notes &amp; Tips on Chart</span>
+          </label>
+          <button id="btnAddNote" class="small primary">+ Add Note</button>
+        </div>
+        <div class="section-card" id="notesCardEditor">
+          <div id="notesContainer"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT PANEL: LIVE CANVAS PREVIEW -->
+  <section class="panel panel-preview" id="previewPanel">
+    <div id="previewCollapsedStrip" class="preview-collapsed-strip" title="Click to expand Live Preview">
+      <span class="preview-collapsed-chevron">&laquo;</span>
+      <span class="preview-collapsed-label">Show Preview</span>
+    </div>
+    <div class="panel-header">
+      <span>3. Live Preview</span>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="previewMeta" class="muted-hint"></span>
+        <button id="btnCollapsePreview" class="small" style="border-color:rgba(255,120,24,0.4); color:#fdba74; background:rgba(255,120,24,0.08);" title="Hide Live Preview to widen the editor">Hide &raquo;</button>
+      </div>
+    </div>
+    <div class="preview-toolbar">
+      <div class="opt-group full-span">
+        <span class="opt-label">Layout</span>
+        <div class="seg-control">
+          <button id="btnLayoutSide" class="active-toggle">Side-by-Side</button>
+          <button id="btnLayoutStacked">Stacked</button>
+          <button id="btnLayoutZhorrua" title="Compact numbered vertical columns with dividers, inline off-GCDs & right-side notes">Zhorrua</button>
+        </div>
+      </div>
+
+      <div class="opt-group non-zhorrua-opt">
+        <span class="opt-label">Off-GCD</span>
+        <div class="seg-control">
+          <button id="btnOgCorner" class="active-toggle" title="Top-left corner overlay">Corner</button>
+          <button id="btnOgInline" title="Inline to the left of main icon">Inline</button>
+        </div>
+      </div>
+
+      <div class="opt-group non-zhorrua-opt">
+        <span class="opt-label">Badges</span>
+        <div class="seg-control">
+          <button id="btnBadgeBox" class="active-toggle" title="Striped PRIORITY badge">Box</button>
+          <button id="btnBadgeText" title="Plain text (e.g. Filler)">Text</button>
+        </div>
+      </div>
+
+      <div class="opt-group side-only-opt">
+        <span class="opt-label">Notes</span>
+        <div class="seg-control">
+          <button id="btnNotesFooter" class="active-toggle">Footer</button>
+          <button id="btnNotesFill" title="Shortest column in Side-by-Side">Column</button>
+        </div>
+      </div>
+
+      <div class="opt-group full-span zhorrua-only-opt" style="display:none;">
+        <span class="opt-label">Notes Position</span>
+        <div class="seg-control">
+          <button id="btnZhorruaNotesRight" class="active-toggle" title="Dedicated Notes column on the far right">Right Col</button>
+          <button id="btnZhorruaNotesUnderFirst" title="Place notes underneath the leftmost phase column">Under Left</button>
+          <button id="btnZhorruaNotesUnder" title="Place notes underneath the rightmost phase column">Under Right</button>
+          <button id="btnZhorruaNotesBottom" title="Full-width notes underneath all phases">Bottom</button>
+        </div>
+      </div>
+
+      <div class="opt-group" id="zoomOptGroup">
+        <span class="opt-label">Zoom (<span id="zoomPctLabel">Fit</span>)</span>
+        <div class="seg-control">
+          <button id="btnZoomOut" title="Zoom out">&minus;</button>
+          <button id="btnZoomFit" title="Fit to panel">Fit</button>
+          <button id="btnZoomIn" title="Zoom in">+</button>
+          <button id="btnZoomFull" title="Open full-screen zoomable view">&#x2922;</button>
+        </div>
+      </div>
+    </div>
+    <div class="preview-stage" id="previewStage">
+      <canvas id="previewCanvas" title="Click to open full-screen zoomable preview (or Ctrl+Scroll to zoom)"></canvas>
+    </div>
+  </section>
+</div>
+
+<!-- Full-Screen Zoom Lightbox -->
+<div id="lightbox" class="lightbox">
+  <div class="lightbox-bar">
+    <span style="font-weight:700;">Full Preview <span id="lightboxZoomLabel" class="muted-hint">(100%)</span></span>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button id="btnLbOut" class="small">&minus;</button>
+      <button id="btnLb100" class="small">100%</button>
+      <button id="btnLbIn" class="small">+</button>
+      <button id="btnLbClose" class="small primary">Close (Esc)</button>
+    </div>
+  </div>
+  <div id="lightboxBody" class="lightbox-body">
+    <img id="lightboxImg" alt="Full-size rotation chart" />
+  </div>
+</div>
+
+<div id="toast" class="status-toast"></div>
+<div id="footnotePopover" class="footnote-popover"></div>
+
+<script src="./tutorial_showcase.js"></script>
+<script>
+// ==========================================
+// CONSTANTS & STATE
+// ==========================================
+const LOCAL_STORAGE_KEY = "rotation_renderer_saved_specs_v1";
+const DRAFT_STORAGE_KEY = "rotation_renderer_draft_v1";
+
+const CFG = {
+  ICON_SIZE: 64,
+  MIN_PADDING: 16,
+  LINE_HEIGHT: 70,
+  PRIORITY_COL_GAP: 40,
+  PHASE_GAP: 30,
+  BG_COLOR: "#ffffff",
+  TEXT_COLOR: "#000000",
+  CORNER_RADIUS_RATIO: 0.14,
+  FONT_FAMILY: 'Arial, "Helvetica Neue", Helvetica, sans-serif',
+};
+
+const state = {
+  catalog: { disciplines: [], all_tacticals: [], all_implants: [], icon_index: { imp: {}, pub: {}, shared: {} } },
+  abilityMap: {},
+  builtinSpecs: [],
+  selectedDisciplineId: "",
+  paletteFilter: "all", // "all" | "gcd" | "offgcd"
+  activeTab: "rotation", // "rotation" | "build" | "notes"
+  layoutMode: "side_by_side",
+  gridDirection: "horizontal",
+  offGcdStyle: "corner",
+  badgeStyle: "box",
+  showDividers: true,
+  notesStyle: "footer",
+  zhorruaNotesPos: "right_col", // "right_col" | "under_first" | "under_last" | "bottom"
+  zoomLevel: null, // null = Fit to panel, otherwise scale factor (0.25..2.5)
+  lightboxZoom: 1,
+  target: { type: "row", phaseIdx: 0, rowIdx: 0 },
+  spec: createBlankSpec(),
+  undoStack: [],
+  redoStack: [],
+};
+
+function pushHistory() {
+  state.undoStack.push(JSON.stringify(state.spec));
+  if (state.undoStack.length > 50) state.undoStack.shift();
+  state.redoStack = [];
+  updateUndoRedoButtons();
+}
+
+function updateUndoRedoButtons() {
+  const u = document.getElementById("btnUndo");
+  const r = document.getElementById("btnRedo");
+  if (u) u.disabled = state.undoStack.length === 0;
+  if (r) r.disabled = state.redoStack.length === 0;
+}
+
+function performUndo() {
+  if (!state.undoStack.length) return;
+  state.redoStack.push(JSON.stringify(state.spec));
+  state.spec = JSON.parse(state.undoStack.pop());
+  renderAll();
+  updateUndoRedoButtons();
+  showToast("Undid last change");
+}
+
+function performRedo() {
+  if (!state.redoStack.length) return;
+  state.undoStack.push(JSON.stringify(state.spec));
+  state.spec = JSON.parse(state.redoStack.pop());
+  renderAll();
+  updateUndoRedoButtons();
+  showToast("Redid change");
+}
+
+function setActiveTab(tabName) {
+  state.activeTab = tabName;
+  const map = {
+    rotation: ["tabBtnRotation", "tabPaneRotation"],
+    build: ["tabBtnBuild", "tabPaneBuild"],
+    notes: ["tabBtnNotes", "tabPaneNotes"],
+  };
+  for (const [k, [btnId, paneId]] of Object.entries(map)) {
+    document.getElementById(btnId).classList.toggle("active", k === tabName);
+    document.getElementById(paneId).classList.toggle("active", k === tabName);
+  }
+}
+
+const imageCache = new Map();
+let renderSeq = 0;
+
+function createBlankSpec() {
+  return {
+    spec_name: "",
+    faction: "imp",
+    show_build: true,
+    show_notes: true,
+    build_info: { tactical: "", implants: ["", ""], tree_choices: [] },
+    notes: ["Add your tips & notes here."],
+    phases: [],
+  };
+}
+
+function normKey(s) {
+  return String(s || "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+}
+
+function splitCellFootnote(cellKey) {
+  const s = String(cellKey || "");
+  const idx = s.lastIndexOf("^");
+  if (idx === -1) return { base: s, footnote: "" };
+  return { base: s.slice(0, idx), footnote: s.slice(idx + 1).trim() };
+}
+
+function joinCellFootnote(base, footnote) {
+  const fn = String(footnote || "").trim();
+  return fn ? `${base}^${fn}` : base;
+}
+
+function prettyName(key) {
+  return splitCellFootnote(key).base.replace(/_/g, " ");
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+function getCurrentDiscipline() {
+  return state.catalog.disciplines.find(d => d.id === state.selectedDisciplineId) || null;
+}
+
+function resolveIconUrl(skillKey, faction) {
+  const fac = (faction || state.spec.faction || "imp").toLowerCase();
+  const nk = normKey(skillKey);
+  if (!nk) return "";
+
+  // 1. Exact per-discipline icon lookup first (100% collision-free for Stealth, Guard, etc.)
+  const currDisc = getCurrentDiscipline();
+  if (currDisc && currDisc.faction === fac) {
+    const ablHit = (currDisc.abilities || []).find(
+      a => normKey(a.key) === nk || normKey(a.name) === nk
+    );
+    if (ablHit && ablHit.icon_url) return ablHit.icon_url;
+    for (const tier of currDisc.skill_tree || []) {
+      const chHit = (tier.choices || []).find(c => normKey(c.name) === nk);
+      if (chHit && chHit.icon_url) return chHit.icon_url;
+    }
+  }
+
+  // 2. Fallback to faction/shared index
+  const idx = state.catalog.icon_index || {};
+  const facMap = idx[fac] || {};
+  const sharedMap = idx.shared || {};
+  return facMap[nk] || sharedMap[nk] || "";
+}
+
+function loadImageCached(url) {
+  if (!url) return Promise.resolve(null);
+  if (imageCache.has(url)) return imageCache.get(url);
+  const p = new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+  imageCache.set(url, p);
+  return p;
+}
+
+// ==========================================
+// LOCAL STORAGE PROFILES
+// ==========================================
+function getLocalSpecsMap() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveLocalSpec(spec) {
+  const map = getLocalSpecsMap();
+  const key = (spec.spec_name || "Unnamed Spec").trim();
+  map[key] = JSON.parse(JSON.stringify(spec));
+  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(map));
+  return key;
+}
+
+// ==========================================
+// CLIENT-SIDE FACTION MIRROR ENGINE
+// ==========================================
+function generateMirrorSpec(specData, rawAbilityMap) {
+  const mirror = JSON.parse(JSON.stringify(specData));
+  const currFac = (mirror.faction || "imp").toLowerCase();
+  const targetFac = currFac === "imp" ? "pub" : "imp";
+  mirror.faction = targetFac;
+
+  if (!rawAbilityMap || !Object.keys(rawAbilityMap).length) return mirror;
+
+  const activeMap = {};
+  if (currFac === "imp") {
+    for (const [k, v] of Object.entries(rawAbilityMap)) activeMap[k] = v;
+  } else {
+    for (const [k, v] of Object.entries(rawAbilityMap)) activeMap[v] = k;
+  }
+
+  const titleCaseSnake = s =>
+    s.split("_").map(w => (w ? w[0].toUpperCase() + w.slice(1) : "")).join("_");
+  const titleCaseWords = arr => arr.map(w => (w ? w[0].toUpperCase() + w.slice(1) : ""));
+
+  const normalizedMap = {};
+  for (const [k, v] of Object.entries(activeMap)) {
+    normalizedMap[normKey(k)] = titleCaseSnake(v);
+  }
+
+  // Build single longest-first word-boundary regex for safe prose translation
+  const replacementLookup = {};
+  for (const [oldTerm, newTerm] of Object.entries(activeMap)) {
+    if (normKey(oldTerm) === normKey(newTerm)) continue;
+    const oldWords = oldTerm.replace(/_/g, " ").trim().split(/\s+/).filter(Boolean);
+    const newWords = titleCaseWords(newTerm.replace(/_/g, " ").trim().split(/\s+/).filter(Boolean));
+    if (!oldWords.length) continue;
+
+    const variations = [
+      [oldWords.join(" "), newWords.join(" ")],
+      [oldWords.join(""), newWords.join("")],
+      [oldWords.join("_"), newWords.join("_")],
+      [oldWords.join("-"), newWords.join("-")],
+    ];
+    for (const [ov, nv] of variations) {
+      if (ov && !(ov.toLowerCase() in replacementLookup)) {
+        replacementLookup[ov.toLowerCase()] = nv;
+      }
+    }
+  }
+
+  const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const sortedKeys = Object.keys(replacementLookup).sort((a, b) => b.length - a.length);
+  const combinedRegex = sortedKeys.length
+    ? new RegExp(`(?<![a-zA-Z0-9])(${sortedKeys.map(escapeRegex).join("|")})(?![a-zA-Z0-9])`, "gi")
+    : null;
+
+  const translateText = text => {
+    if (!text || !combinedRegex) return text;
+    return text.replace(combinedRegex, m => replacementLookup[m.toLowerCase()] ?? m);
+  };
+
+  const translateCellKey = cellKey => {
+    const { base, footnote } = splitCellFootnote(cellKey);
+    const translatedBase = base
+      .split("+")
+      .map(part =>
+        part
+          .split("/")
+          .map(alt => {
+            const clean = alt.trim();
+            return normalizedMap[normKey(clean)] || clean;
+          })
+          .join("/")
+      )
+      .join("+");
+    return joinCellFootnote(translatedBase, footnote);
+  };
+
+  // Translate Build Info
+  if (mirror.build_info) {
+    if (mirror.build_info.tactical) {
+      mirror.build_info.tactical = translateText(mirror.build_info.tactical);
+    }
+    if (Array.isArray(mirror.build_info.implants)) {
+      mirror.build_info.implants = mirror.build_info.implants.map(translateText);
+    }
+    if (Array.isArray(mirror.build_info.tree_choices)) {
+      mirror.build_info.tree_choices = mirror.build_info.tree_choices.map(item =>
+        typeof item === "object" && item !== null
+          ? { ...item, name: translateText(item.name || "") }
+          : translateText(String(item))
+      );
+    }
+  }
+
+  // Translate Phases
+  for (const phase of mirror.phases || []) {
+    phase.grid_data = (phase.grid_data || []).map(row => row.map(translateCellKey));
+    phase.priority_sections = (phase.priority_sections || []).map(([title, items]) => [
+      title,
+      (items || []).map(([lbl, sk, note]) => [lbl, translateCellKey(sk), note ? translateText(note) : note]),
+    ]);
+  }
+
+  // Translate Notes
+  mirror.notes = (mirror.notes || []).map(translateText);
+  return mirror;
+}
+
+// ==========================================
+// CLIENT-SIDE HTML5 CANVAS RENDERER
+// ==========================================
+const measureCanvas = document.createElement("canvas");
+const mCtx = measureCanvas.getContext("2d");
+
+function measureTextW(text, font) {
+  mCtx.font = font;
+  return mCtx.measureText(text).width;
+}
+
+function makeFont(size, bold = false) {
+  return `${bold ? "bold " : ""}${size}px ${CFG.FONT_FAMILY}`;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawIconOrBadge(ctx, key, x, y, size, img) {
+  const r = size * CFG.CORNER_RADIUS_RATIO;
+  if (img) {
+    ctx.save();
+    drawRoundedRectPath(ctx, x, y, size, size, r);
+    ctx.clip();
+    ctx.drawImage(img, x, y, size, size);
+    ctx.restore();
+    return;
+  }
+
+  // Fallback PRIORITY badge
+  const cleanKey = String(key || "").trim();
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, size, size, r);
+  ctx.clip();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x, y, size, size);
+
+  ctx.strokeStyle = "#d2d4dc";
+  ctx.lineWidth = 1;
+  const step = 12 * (size / 64);
+  for (let off = -size; off < size * 2; off += Math.max(4, step)) {
+    ctx.beginPath();
+    ctx.moveTo(x + off, y);
+    ctx.lineTo(x + off + size, y + size);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.save();
+  drawRoundedRectPath(ctx, x + 0.75, y + 0.75, size - 1.5, size - 1.5, r);
+  ctx.strokeStyle = "rgba(40, 42, 48, 0.78)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#464b55";
+  ctx.font = makeFont(Math.max(6, Math.round(size * 0.125)), true);
+  ctx.fillText("PRIORITY", x + size / 2, y + size * 0.12);
+
+  const scale = cleanKey.length <= 1 ? 0.48 : cleanKey.length === 2 ? 0.40 : 0.30;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#000000";
+  ctx.font = makeFont(Math.max(9, Math.round(size * scale)), true);
+  ctx.fillText(cleanKey, x + size / 2, y + size * 0.56);
+  ctx.restore();
+}
+
+// Parse text containing {Ability Name} inline icon tags into tokens
+function parseInlineTokens(text) {
+  const tokens = [];
+  const regex = /\{([^}]+)\}/g;
+  let lastIdx = 0;
+  let m;
+  while ((m = regex.exec(String(text || ""))) !== null) {
+    if (m.index > lastIdx) {
+      tokens.push({ type: "text", text: text.slice(lastIdx, m.index) });
+    }
+    tokens.push({ type: "icon", key: m[1].trim() });
+    lastIdx = regex.lastIndex;
+  }
+  if (lastIdx < String(text || "").length) {
+    tokens.push({ type: "text", text: String(text).slice(lastIdx) });
+  }
+  return tokens;
+}
+
+function collectInlineIconKeys(text, outSet, faction) {
+  for (const tok of parseInlineTokens(text)) {
+    if (tok.type === "icon") {
+      const u = resolveIconUrl(tok.key, faction);
+      if (u) outSet.add(u);
+    }
+  }
+}
+
+function measureRichTextLine(text, font, iconSize = 22) {
+  let w = 0;
+  for (const tok of parseInlineTokens(text)) {
+    if (tok.type === "icon") {
+      w += iconSize + 4;
+    } else {
+      w += measureTextW(tok.text, font);
+    }
+  }
+  return w;
+}
+
+function drawRichTextLine(ctx, text, x, y, font, fillStyle, loadedImgs, faction, iconSize = 22, lineHeight = 22) {
+  ctx.save();
+  ctx.font = font;
+  ctx.fillStyle = fillStyle;
+  ctx.textBaseline = "middle";
+  const midY = y + lineHeight / 2;
+  let cx = x;
+  for (const tok of parseInlineTokens(text)) {
+    if (tok.type === "icon") {
+      const img = loadedImgs.get(resolveIconUrl(tok.key, faction));
+      drawIconOrBadge(ctx, tok.key, cx + 2, midY - iconSize / 2, iconSize, img);
+      cx += iconSize + 4;
+    } else {
+      ctx.fillText(tok.text, cx, midY);
+      cx += ctx.measureText(tok.text).width;
+    }
+  }
+  ctx.restore();
+  return cx - x;
+}
+
+function wrapRichText(text, font, maxW, iconSize = 22) {
+  // Split into atomic pieces (words & icons) while preserving spaces
+  const atoms = [];
+  for (const tok of parseInlineTokens(text)) {
+    if (tok.type === "icon") {
+      atoms.push({ type: "icon", key: tok.key, w: iconSize + 4 });
+    } else {
+      const parts = tok.text.split(/(\s+)/);
+      for (const p of parts) {
+        if (!p) continue;
+        atoms.push({ type: "text", text: p, w: measureTextW(p, font), isSpace: /^\s+$/.test(p) });
+      }
+    }
+  }
+  const lines = [];
+  let curr = [];
+  let currW = 0;
+  for (const a of atoms) {
+    if (curr.length === 0 && a.isSpace) continue;
+    if (currW + a.w <= maxW || curr.length === 0) {
+      curr.push(a);
+      currW += a.w;
+    } else {
+      lines.push(curr);
+      if (a.isSpace) {
+        curr = [];
+        currW = 0;
+      } else {
+        curr = [a];
+        currW = a.w;
+      }
+    }
+  }
+  if (curr.length) lines.push(curr);
+  return lines;
+}
+
+function drawWrappedRichAtoms(ctx, lineAtoms, x, y, font, fillStyle, loadedImgs, faction, iconSize = 22, lineHeight = 26) {
+  ctx.save();
+  ctx.font = font;
+  ctx.fillStyle = fillStyle;
+  ctx.textBaseline = "middle";
+  const midY = y + lineHeight / 2;
+  let cx = x;
+  for (const a of lineAtoms) {
+    if (a.type === "icon") {
+      const img = loadedImgs.get(resolveIconUrl(a.key, faction));
+      drawIconOrBadge(ctx, a.key, cx + 2, midY - iconSize / 2, iconSize, img);
+      cx += iconSize + 4;
+    } else {
+      ctx.fillText(a.text, cx, midY);
+      cx += a.w;
+    }
+  }
+  ctx.restore();
+}
+
+function measureSkillCell(cellKey, loadedImgs, faction, opts = {}) {
+  const iconSize = opts.iconSize || CFG.ICON_SIZE;
+  const offGcdStyle = opts.offGcdStyle || state.offGcdStyle;
+  const badgeStyle = opts.badgeStyle || state.badgeStyle;
+
+  const { base, footnote } = splitCellFootnote(cellKey);
+  const parts = base.split("+");
+  const mainAlts = parts[0].split("/").map(s => s.trim()).filter(Boolean);
+  const offKeys = parts.slice(1, 6).map(s => s.trim()).filter(Boolean);
+
+  let w = 0;
+  if (offGcdStyle === "inline" && offKeys.length > 0) {
+    const ogDim = Math.round(iconSize * 0.56);
+    w += offKeys.length * (ogDim + 4) + 2;
+  }
+
+  const isMultiAlt = mainAlts.length > 1;
+  const altSize = isMultiAlt ? Math.round(iconSize * 0.68) : iconSize;
+  const slashFont = makeFont(Math.round(iconSize * 0.34), true);
+  const slashW = measureTextW(" / ", slashFont);
+  const textFont = makeFont(Math.round(iconSize * 0.34), false);
+
+  mainAlts.forEach((alt, idx) => {
+    if (idx > 0) w += slashW;
+    const img = loadedImgs.get(resolveIconUrl(alt, faction));
+    if (!img && badgeStyle === "text") {
+      w += Math.max(measureTextW(prettyName(alt), textFont) + 6, 36);
+    } else {
+      w += altSize;
+    }
+  });
+
+  if (footnote) {
+    const fnFont = `italic bold ${Math.max(12, Math.round(iconSize * 0.23))}px ${CFG.FONT_FAMILY}`;
+    w += Math.ceil(measureTextW(footnote, fnFont)) + 6;
+  }
+
+  return Math.max(w, iconSize * 0.6);
+}
+
+function drawSkillCellCanvas(ctx, cellKey, x, y, loadedImgs, faction, opts = {}) {
+  const iconSize = opts.iconSize || CFG.ICON_SIZE;
+  const offGcdStyle = opts.offGcdStyle || state.offGcdStyle;
+  const badgeStyle = opts.badgeStyle || state.badgeStyle;
+
+  const { base, footnote } = splitCellFootnote(cellKey);
+  const parts = base.split("+");
+  const mainAlts = parts[0].split("/").map(s => s.trim()).filter(Boolean);
+  const offKeys = parts.slice(1, 6).map(s => s.trim()).filter(Boolean);
+
+  let cx = x;
+
+  // Inline off-GCDs to the left of main icon(s)
+  if (offGcdStyle === "inline" && offKeys.length > 0) {
+    const ogDim = Math.round(iconSize * 0.56);
+    const ogY = y + Math.round((iconSize - ogDim) / 2);
+    for (const ok of offKeys) {
+      drawIconOrBadge(ctx, ok, cx, ogY, ogDim, loadedImgs.get(resolveIconUrl(ok, faction)));
+      cx += ogDim + 4;
+    }
+    cx += 2;
+  }
+
+  const mainStartX = cx;
+  const isMultiAlt = mainAlts.length > 1;
+  const altSize = isMultiAlt ? Math.round(iconSize * 0.68) : iconSize;
+  const altY = y + Math.round((iconSize - altSize) / 2);
+  const slashFont = makeFont(Math.round(iconSize * 0.34), true);
+  const textFont = makeFont(Math.round(iconSize * 0.34), false);
+
+  mainAlts.forEach((alt, idx) => {
+    if (idx > 0) {
+      ctx.save();
+      ctx.font = slashFont;
+      ctx.fillStyle = "#1e232d";
+      ctx.textBaseline = "middle";
+      ctx.fillText(" / ", cx, y + iconSize / 2);
+      cx += ctx.measureText(" / ").width;
+      ctx.restore();
+    }
+    const img = loadedImgs.get(resolveIconUrl(alt, faction));
+    if (!img && badgeStyle === "text") {
+      const label = prettyName(alt);
+      ctx.save();
+      ctx.font = textFont;
+      ctx.fillStyle = CFG.TEXT_COLOR;
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, cx + 2, y + iconSize / 2);
+      cx += Math.max(ctx.measureText(label).width + 6, 36);
+      ctx.restore();
+    } else {
+      drawIconOrBadge(ctx, alt, cx, altY, altSize, img);
+      cx += altSize;
+    }
+  });
+
+  // Corner overlay off-GCDs (classic mode)
+  if (offGcdStyle !== "inline" && offKeys.length > 0) {
+    const numOff = offKeys.length;
+    let badgeDim, step, offsetXY;
+    if (numOff <= 1) {
+      badgeDim = Math.round(iconSize * 0.41); step = badgeDim; offsetXY = -8;
+    } else if (numOff === 3) {
+      badgeDim = Math.round(iconSize * 0.34); offsetXY = -7;
+      step = Math.floor((iconSize - 2 * offsetXY - badgeDim) / 2);
+    } else if (numOff === 2) {
+      badgeDim = Math.round(iconSize * 0.34); step = Math.round(iconSize * 0.38); offsetXY = -7;
+    } else {
+      badgeDim = Math.round(iconSize * 0.28); step = Math.round(iconSize * 0.34); offsetXY = -6;
+    }
+
+    offKeys.forEach((ok, idx) => {
+      let ox, oy;
+      if (idx === 0) {
+        ox = mainStartX + offsetXY; oy = y + offsetXY;
+      } else if (idx === 1 || idx === 2) {
+        ox = mainStartX + offsetXY; oy = y + offsetXY + idx * step;
+      } else {
+        ox = mainStartX + offsetXY + (idx - 2) * step; oy = y + offsetXY;
+      }
+      drawIconOrBadge(ctx, ok, ox, oy, badgeDim, loadedImgs.get(resolveIconUrl(ok, faction)));
+    });
+  }
+
+  // Option A: Clean superscript footnote text at top-right of the ability
+  if (footnote) {
+    ctx.save();
+    ctx.font = `italic bold ${Math.max(12, Math.round(iconSize * 0.23))}px ${CFG.FONT_FAMILY}`;
+    ctx.fillStyle = "#111827";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(footnote, cx + 3, y - 2);
+    cx += Math.ceil(ctx.measureText(footnote).width) + 6;
+    ctx.restore();
+  }
+
+  return cx - x;
+}
+
+function wrapLabeledRuns(labelText, contentText, fontBold, fontReg, maxW) {
+  const wrapped = [];
+  let currW = measureTextW(labelText, fontBold);
+  let currLine = [[labelText, fontBold]];
+  if (!String(contentText || "").trim()) {
+    wrapped.push([...currLine, ["None", fontReg]]);
+    return wrapped;
+  }
+  for (const word of String(contentText).trim().split(" ")) {
+    const prefix = currLine.length > 1 ? " " : "";
+    const w = measureTextW(prefix + word, fontReg);
+    if (currW + w <= maxW) {
+      currLine.push([prefix + word, fontReg]);
+      currW += w;
+    } else {
+      wrapped.push(currLine);
+      const indent = "   " + word;
+      currLine = [[indent, fontReg]];
+      currW = measureTextW(indent, fontReg);
+    }
+  }
+  if (currLine.length) wrapped.push(currLine);
+  return wrapped;
+}
+
+function layoutBannerCanvas(wrappedLines, totalWidth, lineSpacing = 24) {
+  const h = wrappedLines.length * lineSpacing + 16;
+  const c = document.createElement("canvas");
+  c.width = totalWidth;
+  c.height = h;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#f5f7fa";
+  ctx.fillRect(0, 0, totalWidth, h);
+  ctx.strokeStyle = "#d2d7e1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 1); ctx.lineTo(totalWidth, 1);
+  ctx.moveTo(0, h - 1); ctx.lineTo(totalWidth, h - 1);
+  ctx.stroke();
+
+  ctx.fillStyle = "#1e232d";
+  ctx.textBaseline = "top";
+  let y = lineSpacing === 24 ? 10 : 8;
+  for (const line of wrappedLines) {
+    let x = CFG.MIN_PADDING;
+    for (const [txt, fnt] of line) {
+      ctx.font = fnt;
+      ctx.fillText(txt, x, y);
+      x += ctx.measureText(txt).width;
+    }
+    y += lineSpacing;
+  }
+  return c;
+}
+
+function renderBuildBannerCanvas(buildInfo, totalWidth) {
+  const fontBold = makeFont(15, true);
+  const fontReg = makeFont(15, false);
+  const maxW = totalWidth - CFG.MIN_PADDING * 2;
+  const tactical = (buildInfo.tactical || "").trim() || "None";
+  const implantsClean = (buildInfo.implants || []).map(s => String(s || "").trim()).filter(Boolean);
+  const implantsStr = implantsClean.length ? implantsClean.join(", ") : "None";
+  const sortedTree = [...(buildInfo.tree_choices || [])].sort(
+    (a, b) => (Number(a.level) || 0) - (Number(b.level) || 0)
+  );
+
+  const lines = [
+    ...wrapLabeledRuns("Tactical: ", tactical, fontBold, fontReg, maxW),
+    ...wrapLabeledRuns("Implants: ", implantsStr, fontBold, fontReg, maxW),
+  ];
+
+  const treeLabel = "Tree Choices: ";
+  if (!sortedTree.length) {
+    lines.push([[treeLabel, fontBold], ["None", fontReg]]);
+  } else {
+    let currLine = [[treeLabel, fontBold]];
+    let currW = measureTextW(treeLabel, fontBold);
+    sortedTree.forEach((item, idx) => {
+      const delim = idx < sortedTree.length - 1 ? " | " : "";
+      const prefix = item.level ? `[Lvl ${item.level}] ` : "";
+      const name = item.name || String(item);
+      const uw = (prefix ? measureTextW(prefix, fontBold) : 0) + measureTextW(name + delim, fontReg);
+      if (currW + uw > maxW && currLine.length > 1) {
+        lines.push(currLine);
+        currLine = [["   ", fontReg]];
+        currW = measureTextW("   ", fontReg);
+      }
+      if (prefix) currLine.push([prefix, fontBold]);
+      currLine.push([name + delim, fontReg]);
+      currW += uw;
+    });
+    if (currLine.length) lines.push(currLine);
+  }
+  return layoutBannerCanvas(lines, totalWidth, 24);
+}
+
+function renderBuildCardCanvas(buildInfo) {
+  const fontTitle = makeFont(18, true);
+  const fontBold = makeFont(14, true);
+  const fontReg = makeFont(14, false);
+  const tactical = (buildInfo.tactical || "").trim() || "None";
+  const implants = (buildInfo.implants || []).map(s => String(s || "").trim()).filter(Boolean);
+  const sortedTree = [...(buildInfo.tree_choices || [])].sort(
+    (a, b) => (Number(a.level) || 0) - (Number(b.level) || 0)
+  );
+
+  const cardW = 300;
+  let calcY = 55 + 24 + 35;
+  calcY += 24 + (implants.length ? implants.length * 22 : 24) + 10;
+  calcY += 24 + (sortedTree.length ? sortedTree.length * 22 : 24) + CFG.MIN_PADDING;
+
+  const c = document.createElement("canvas");
+  c.width = cardW;
+  c.height = calcY;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = CFG.BG_COLOR;
+  ctx.fillRect(0, 0, cardW, calcY);
+  ctx.textBaseline = "top";
+
+  ctx.font = fontTitle;
+  ctx.fillStyle = CFG.TEXT_COLOR;
+  ctx.fillText("BUILD & LOADOUT", CFG.MIN_PADDING, CFG.MIN_PADDING);
+  ctx.strokeStyle = "#b4b9c3";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(CFG.MIN_PADDING, 42); ctx.lineTo(cardW - CFG.MIN_PADDING, 42);
+  ctx.stroke();
+
+  let y = 55;
+  ctx.font = fontBold; ctx.fillStyle = CFG.TEXT_COLOR;
+  ctx.fillText("Tactical:", CFG.MIN_PADDING, y); y += 24;
+  ctx.font = fontReg; ctx.fillStyle = "#323741";
+  ctx.fillText(`- ${tactical}`, CFG.MIN_PADDING + 12, y); y += 35;
+
+  ctx.font = fontBold; ctx.fillStyle = CFG.TEXT_COLOR;
+  ctx.fillText("Implants:", CFG.MIN_PADDING, y); y += 24;
+  ctx.font = fontReg; ctx.fillStyle = "#323741";
+  if (!implants.length) {
+    ctx.fillText("- None", CFG.MIN_PADDING + 12, y); y += 24;
+  } else {
+    for (const im of implants) {
+      ctx.fillText(`- ${im}`, CFG.MIN_PADDING + 12, y); y += 22;
+    }
+    y += 10;
+  }
+
+  ctx.font = fontBold; ctx.fillStyle = CFG.TEXT_COLOR;
+  ctx.fillText("Key Tree Choices:", CFG.MIN_PADDING, y); y += 24;
+  if (!sortedTree.length) {
+    ctx.font = fontReg; ctx.fillStyle = "#323741";
+    ctx.fillText("- None", CFG.MIN_PADDING + 12, y);
+  } else {
+    for (const item of sortedTree) {
+      let x = CFG.MIN_PADDING + 12;
+      ctx.font = fontReg; ctx.fillStyle = "#323741";
+      ctx.fillText("- ", x, y);
+      x += ctx.measureText("- ").width;
+      if (item.level) {
+        const ls = `Lvl ${item.level}: `;
+        ctx.font = fontBold; ctx.fillStyle = CFG.TEXT_COLOR;
+        ctx.fillText(ls, x, y);
+        x += ctx.measureText(ls).width;
+      }
+      ctx.font = fontReg; ctx.fillStyle = "#323741";
+      ctx.fillText(item.name || String(item), x, y);
+      y += 22;
+    }
+  }
+  return c;
+}
+
+function renderNotesBannerCanvas(notes, totalWidth, loadedImgs, faction) {
+  const fontReg = makeFont(15, false);
+  const iconSz = 22;
+  const lineH = 28;
+  const maxW = totalWidth - CFG.MIN_PADDING * 2;
+  const allWrapped = [];
+
+  for (const note of notes) {
+    const trimmed = note.trim();
+    if (!trimmed) continue;
+    const wrapped = wrapRichText(trimmed, fontReg, maxW, iconSz);
+    allWrapped.push(wrapped);
+  }
+
+  const totalLines = allWrapped.reduce((a, w) => a + w.length, 0);
+  const blockGaps = Math.max(0, allWrapped.length - 1) * 6;
+  const bannerH = totalLines * lineH + blockGaps + 24;
+
+  const c = document.createElement("canvas");
+  c.width = totalWidth;
+  c.height = bannerH;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = "#f5f7fa";
+  ctx.fillRect(0, 0, totalWidth, bannerH);
+  ctx.strokeStyle = "#d2d7e1";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 1); ctx.lineTo(totalWidth, 1);
+  ctx.moveTo(0, bannerH - 1); ctx.lineTo(totalWidth, bannerH - 1);
+  ctx.stroke();
+
+  let y = 12;
+  allWrapped.forEach((lines, idx) => {
+    for (const lineAtoms of lines) {
+      drawWrappedRichAtoms(ctx, lineAtoms, CFG.MIN_PADDING, y, fontReg, "#1e232d", loadedImgs, faction, iconSz, lineH);
+      y += lineH;
+    }
+    if (idx < allWrapped.length - 1) y += 6;
+  });
+  return c;
+}
+
+function renderNotesCardCanvas(notes, targetWidth = 320, loadedImgs, faction, headerMode = "line") {
+  const fontReg = makeFont(14, false);
+  const iconSz = 22;
+  const lineH = 26;
+  const maxTextW = Math.max(180, targetWidth - CFG.MIN_PADDING * 2);
+  const grouped = [];
+
+  for (const note of notes) {
+    const trimmed = note.trim();
+    if (!trimmed) continue;
+    grouped.push(wrapRichText(trimmed, fontReg, maxTextW, iconSz));
+  }
+
+  const startY = headerMode === "line" ? 18 : CFG.MIN_PADDING;
+  const totalLines = grouped.reduce((acc, g) => acc + g.length, 0);
+  const noteGaps = Math.max(0, grouped.length - 1) * 10;
+  const cardH = Math.max(startY + totalLines * lineH + noteGaps + CFG.MIN_PADDING, 80);
+  const c = document.createElement("canvas");
+  c.width = targetWidth;
+  c.height = cardH;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = CFG.BG_COLOR;
+  ctx.fillRect(0, 0, targetWidth, cardH);
+
+  if (headerMode === "line") {
+    ctx.strokeStyle = "#1e232d";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(CFG.MIN_PADDING, 6);
+    ctx.lineTo(Math.min(targetWidth - CFG.MIN_PADDING, CFG.MIN_PADDING + 180), 6);
+    ctx.stroke();
+  }
+
+  let y = startY;
+  grouped.forEach((lines, gIdx) => {
+    lines.forEach(lineAtoms => {
+      drawWrappedRichAtoms(ctx, lineAtoms, CFG.MIN_PADDING, y, fontReg, "#1e232d", loadedImgs, faction, iconSz, lineH);
+      y += lineH;
+    });
+    if (gIdx < grouped.length - 1) y += 10;
+  });
+  return c;
+}
+
+function renderPhaseCardCanvas(phase, faction, globalGridDirection, loadedImgs, compact = false, defaultVerticalList = false, styleOverrides = {}) {
+  const cellOptsBase = {
+    offGcdStyle: styleOverrides.offGcdStyle || state.offGcdStyle,
+    badgeStyle: styleOverrides.badgeStyle || state.badgeStyle,
+  };
+  const gridData = phase.grid_data || [];
+  const prioSections = phase.priority_sections || [];
+  const gridTitle = (phase.grid_title || "").trim();
+  const phaseName = (phase.phase_name || "").trim();
+  const mode =
+    phase.display_mode ||
+    (defaultVerticalList
+      ? "vertical_list"
+      : globalGridDirection === "vertical"
+        ? "grid_v"
+        : "grid_h");
+
+  const font = makeFont(16, false);
+  const fontLarge = makeFont(18, true);
+  const fontBanner = makeFont(20, true);
+  const fontStepNum = makeFont(20, false);
+
+  const bannerH = phaseName ? 40 : 0;
+  let gridStartY = bannerH + CFG.MIN_PADDING;
+  let maxGridW = phaseName ? measureTextW(mode === "vertical_list" ? phaseName : phaseName.toUpperCase(), fontBanner) : 0;
+
+  if (gridTitle) {
+    maxGridW = Math.max(maxGridW, measureTextW(gridTitle, fontLarge));
+    gridStartY += 30;
+  }
+
+  const gridDrawOps = [];
+  const innerDividers = [];
+  let gridHeight = gridStartY;
+
+  if (mode === "vertical_list") {
+    const stepIconSize = 54;
+    const stepGap = 10;
+    const numColW = 34;
+    const nonEmptyRows = gridData.filter(r => r && r.length > 0);
+    const colSpacing = 26;
+    let currColX = CFG.MIN_PADDING;
+    let maxColBottom = gridStartY;
+    let runningStep = 1;
+
+    nonEmptyRows.forEach((row, colIdx) => {
+      let colMaxCellW = 0;
+      row.forEach((cellKey, sIdx) => {
+        const cw = measureSkillCell(cellKey, loadedImgs, faction, { ...cellOptsBase, iconSize: stepIconSize });
+        if (cw > colMaxCellW) colMaxCellW = cw;
+        const y = gridStartY + sIdx * (stepIconSize + stepGap);
+        gridDrawOps.push({
+          type: "numbered_step",
+          numText: `${runningStep}.`,
+          cellKey,
+          numRightX: currColX + numColW - 6,
+          cellX: currColX + numColW,
+          y,
+          iconSize: stepIconSize,
+        });
+        runningStep += 1;
+      });
+      const colBottom = gridStartY + row.length * (stepIconSize + stepGap);
+      if (colBottom > maxColBottom) maxColBottom = colBottom;
+
+      if (colIdx < nonEmptyRows.length - 1) {
+        const divX = currColX + numColW + colMaxCellW + colSpacing / 2;
+        innerDividers.push({ x: divX, y1: gridStartY, y2: colBottom - stepGap });
+      }
+      currColX += numColW + colMaxCellW + colSpacing;
+    });
+
+    if (nonEmptyRows.length > 0) {
+      const totalColsW = currColX - colSpacing - CFG.MIN_PADDING;
+      if (totalColsW > maxGridW) maxGridW = totalColsW;
+      gridHeight = maxColBottom;
+      // Extend inner thin dividers to full column height
+      for (const d of innerDividers) d.y2 = maxColBottom - stepGap;
+    }
+  } else if (mode === "grid_v") {
+    const colGapV = 22;
+    let currColX = CFG.MIN_PADDING;
+    let maxColLen = 0;
+    gridData.forEach((col, colIdx) => {
+      let colMaxW = CFG.ICON_SIZE;
+      col.forEach(cellKey => {
+        const cw = measureSkillCell(cellKey, loadedImgs, faction, cellOptsBase);
+        if (cw > colMaxW) colMaxW = cw;
+      });
+      col.forEach((cellKey, rIdx) => {
+        const y = gridStartY + rIdx * (CFG.ICON_SIZE + CFG.MIN_PADDING);
+        gridDrawOps.push({ type: "cell", cellKey, x: currColX, y, iconSize: CFG.ICON_SIZE });
+      });
+      if (col.length > maxColLen) maxColLen = col.length;
+      if (colIdx < gridData.length - 1) {
+        innerDividers.push({ x: currColX + colMaxW + colGapV / 2, y1: gridStartY, y2: gridStartY });
+      }
+      currColX += colMaxW + colGapV;
+    });
+    if (gridData.length) {
+      const colsW = currColX - colGapV - CFG.MIN_PADDING;
+      if (colsW > maxGridW) maxGridW = colsW;
+    }
+    if (maxColLen > 0) {
+      gridHeight = gridStartY + maxColLen * (CFG.ICON_SIZE + CFG.MIN_PADDING);
+      for (const d of innerDividers) d.y2 = gridHeight - CFG.MIN_PADDING;
+    }
+  } else {
+    const horizGap = 20;
+    gridData.forEach((row, rIdx) => {
+      let cx = CFG.MIN_PADDING;
+      const y = gridStartY + rIdx * (CFG.ICON_SIZE + CFG.MIN_PADDING);
+      row.forEach((cellKey, cIdx) => {
+        const cw = measureSkillCell(cellKey, loadedImgs, faction, cellOptsBase);
+        gridDrawOps.push({ type: "cell", cellKey, x: cx, y, iconSize: CFG.ICON_SIZE });
+        if (cIdx < row.length - 1) {
+          innerDividers.push({
+            chevron: true,
+            x: cx + cw + horizGap / 2,
+            y: y + CFG.ICON_SIZE / 2,
+          });
+        }
+        cx += cw + horizGap;
+      });
+      const rowW = cx - horizGap - CFG.MIN_PADDING;
+      if (rowW > maxGridW) maxGridW = rowW;
+      if (rIdx < gridData.length - 1) {
+        innerDividers.push({ horiz: true, y: y + CFG.ICON_SIZE + CFG.MIN_PADDING / 2 });
+      }
+    });
+    if (gridData.length > 0) gridHeight = gridStartY + gridData.length * (CFG.ICON_SIZE + CFG.MIN_PADDING);
+  }
+
+  // Priority sections (supports both icon items and text-only items with {Ability} inline icons)
+  const prioIconSize = mode === "vertical_list" ? 54 : CFG.ICON_SIZE;
+  const prioLineH = mode === "vertical_list" ? 64 : CFG.LINE_HEIGHT;
+  const prioColWidths = [];
+  let maxPrioH = 0;
+
+  for (const [title, items] of prioSections) {
+    const titleW = measureTextW(title || "", fontLarge);
+    let maxItemW = 0;
+    for (const [numLabel, skillKey, note] of items || []) {
+      const lblW = Math.max(28, measureTextW((numLabel || "") + " ", fontLarge) + 4);
+      let iw = lblW;
+      if (skillKey && skillKey.trim()) {
+        iw += measureSkillCell(skillKey, loadedImgs, faction, { ...cellOptsBase, iconSize: prioIconSize });
+        if (note) iw += 12 + measureRichTextLine(note, font, 24);
+      } else if (note) {
+        iw += measureRichTextLine(note, font, 26);
+      }
+      if (iw > maxItemW) maxItemW = iw;
+    }
+    prioColWidths.push(Math.max(titleW, maxItemW));
+    const hasTitle = Boolean((title || "").trim());
+    const colH = (hasTitle ? 32 : 0) + (items || []).length * prioLineH;
+    if (colH > maxPrioH) maxPrioH = colH;
+  }
+
+  const totalPrioW = prioSections.length
+    ? prioColWidths.reduce((a, b) => a + b, 0) + (prioSections.length - 1) * CFG.PRIORITY_COL_GAP
+    : 0;
+
+  const minCardW = compact || mode === "vertical_list" ? 140 : 450;
+  const cardW = Math.ceil(
+    Math.max(
+      CFG.MIN_PADDING + maxGridW + CFG.MIN_PADDING,
+      CFG.MIN_PADDING + totalPrioW + CFG.MIN_PADDING,
+      minCardW
+    )
+  );
+  const hasGridContent = gridDrawOps.length > 0;
+  const prioStartY = hasGridContent ? gridHeight + 12 : gridStartY;
+  const cardH = Math.ceil(
+    (prioSections.length > 0 ? prioStartY + maxPrioH : gridHeight) + CFG.MIN_PADDING
+  );
+
+  const c = document.createElement("canvas");
+  c.width = cardW;
+  c.height = cardH;
+  const ctx = c.getContext("2d");
+
+  ctx.fillStyle = CFG.BG_COLOR;
+  ctx.fillRect(0, 0, cardW, cardH);
+  ctx.textBaseline = "top";
+
+  if (phaseName) {
+    const headerText = mode === "vertical_list" ? phaseName : phaseName.toUpperCase();
+    ctx.font = fontBanner;
+    ctx.fillStyle = CFG.TEXT_COLOR;
+    ctx.fillText(headerText, CFG.MIN_PADDING, CFG.MIN_PADDING);
+    const lineY = CFG.MIN_PADDING + 26;
+    ctx.strokeStyle = mode === "vertical_list" ? "#1e232d" : "#b4b9c3";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(CFG.MIN_PADDING, lineY);
+    const lineEnd = mode === "vertical_list"
+      ? Math.min(cardW - CFG.MIN_PADDING, CFG.MIN_PADDING + measureTextW(headerText, fontBanner) + 4)
+      : cardW - CFG.MIN_PADDING;
+    ctx.lineTo(lineEnd, lineY);
+    ctx.stroke();
+  }
+
+  if (gridTitle) {
+    ctx.font = fontLarge;
+    ctx.fillStyle = CFG.TEXT_COLOR;
+    ctx.fillText(gridTitle, CFG.MIN_PADDING, bannerH + CFG.MIN_PADDING);
+  }
+
+  // Draw thin dividers between rows/columns within this phase
+  if (innerDividers.length > 0) {
+    ctx.save();
+    if (mode === "vertical_list" || mode === "grid_v") {
+      ctx.fillStyle = "#7a8290";
+      for (const d of innerDividers) {
+        if (d.horiz) continue;
+        ctx.fillRect(Math.round(d.x), Math.round(d.y1), 2, Math.round(d.y2 - d.y1));
+      }
+    } else {
+      ctx.fillStyle = "#e0e5ee";
+      for (const d of innerDividers) {
+        if (d.horiz) {
+          ctx.fillRect(CFG.MIN_PADDING, Math.round(d.y), Math.round(cardW - CFG.MIN_PADDING * 2), 1);
+        }
+      }
+      ctx.strokeStyle = "rgba(100, 112, 130, 0.58)";
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const d of innerDividers) {
+        if (!d.chevron) continue;
+        ctx.beginPath();
+        ctx.moveTo(d.x - 2.5, d.y - 4.5);
+        ctx.lineTo(d.x + 2.5, d.y);
+        ctx.lineTo(d.x - 2.5, d.y + 4.5);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  for (const op of gridDrawOps) {
+    if (op.type === "numbered_step") {
+      ctx.save();
+      ctx.font = fontStepNum;
+      ctx.fillStyle = CFG.TEXT_COLOR;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(op.numText, op.numRightX, op.y + op.iconSize / 2);
+      ctx.restore();
+      drawSkillCellCanvas(ctx, op.cellKey, op.cellX, op.y, loadedImgs, faction, { ...cellOptsBase, iconSize: op.iconSize });
+    } else {
+      drawSkillCellCanvas(ctx, op.cellKey, op.x, op.y, loadedImgs, faction, { ...cellOptsBase, iconSize: op.iconSize });
+    }
+  }
+
+  let colX = CFG.MIN_PADDING;
+  prioSections.forEach(([title, items], idx) => {
+    let y = prioStartY;
+    if ((title || "").trim()) {
+      ctx.font = fontLarge;
+      ctx.fillStyle = CFG.TEXT_COLOR;
+      ctx.fillText(title, colX, y);
+      y += 32;
+    }
+
+    for (const [numLabel, skillKey, note] of items || []) {
+      const lblText = numLabel || "";
+      const lblW = Math.max(28, measureTextW(lblText + " ", fontLarge) + 4);
+      ctx.save();
+      ctx.font = fontLarge;
+      ctx.fillStyle = CFG.TEXT_COLOR;
+      ctx.textBaseline = "middle";
+      ctx.fillText(lblText, colX, y + prioIconSize / 2);
+      ctx.restore();
+
+      const itemX = colX + lblW;
+      if (skillKey && skillKey.trim()) {
+        const cellW = drawSkillCellCanvas(ctx, skillKey, itemX, y, loadedImgs, faction, { ...cellOptsBase, iconSize: prioIconSize });
+        if (note) {
+          drawRichTextLine(ctx, note, itemX + cellW + 12, y, font, CFG.TEXT_COLOR, loadedImgs, faction, 24, prioIconSize);
+        }
+      } else if (note) {
+        drawRichTextLine(ctx, note, itemX, y, font, CFG.TEXT_COLOR, loadedImgs, faction, 26, prioIconSize);
+      }
+      y += prioLineH;
+    }
+    colX += prioColWidths[idx] + CFG.PRIORITY_COL_GAP;
+  });
+
+  return c;
+}
+
+async function renderMasterChartToCanvas(canvas) {
+  const seq = ++renderSeq;
+  const spec = state.spec;
+  const faction = (spec.faction || "imp").toLowerCase();
+  const phases = spec.phases || [];
+  const buildInfo = spec.build_info || {};
+  const rawNotes = (spec.notes || []).filter(n => n.trim());
+  const notes = spec.show_notes === false ? [] : (rawNotes.length ? rawNotes : ["Add your tips & notes here."]);
+  const specTitle = (spec.spec_name || "").trim();
+
+  // Preload all icon URLs used in cells, slash alternatives, and inline {Ability} tags
+  const urls = new Set();
+  const addCellIcons = cell => {
+    const { base } = splitCellFootnote(cell);
+    for (const part of base.split("+")) {
+      for (const alt of part.split("/")) {
+        const u = resolveIconUrl(alt.trim(), faction);
+        if (u) urls.add(u);
+      }
+    }
+  };
+  for (const p of phases) {
+    for (const row of p.grid_data || []) {
+      for (const cell of row) addCellIcons(cell);
+    }
+    for (const [, items] of p.priority_sections || []) {
+      for (const [, sk, note] of items || []) {
+        addCellIcons(sk);
+        if (note) collectInlineIconKeys(note, urls, faction);
+      }
+    }
+  }
+  for (const n of notes) collectInlineIconKeys(n, urls, faction);
+
+  const loadedImgs = new Map();
+  await Promise.all([...urls].map(async u => loadedImgs.set(u, await loadImageCached(u))));
+  if (seq !== renderSeq) return;
+
+  if (!phases.length) {
+    canvas.width = 450;
+    canvas.height = 200;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = CFG.BG_COLOR;
+    ctx.fillRect(0, 0, 450, 200);
+    document.getElementById("previewMeta").textContent = "450 × 200 px";
+    return;
+  }
+
+  const isZhorrua = state.layoutMode === "zhorrua";
+  const isMultiCol = state.layoutMode === "side_by_side" || isZhorrua;
+  const phaseStyleOverrides = isZhorrua ? { offGcdStyle: "inline", badgeStyle: "text" } : {};
+  const phaseCards = phases.map(p =>
+    renderPhaseCardCanvas(p, faction, state.gridDirection, loadedImgs, isZhorrua, isZhorrua, phaseStyleOverrides)
+  );
+  const headerH = specTitle ? 60 : 0;
+  const hasBuild = spec.show_build !== false;
+
+  const drawMainHeader = (ctx, w) => {
+    if (!specTitle) return;
+    ctx.fillStyle = "#0f1219";
+    ctx.fillRect(0, 0, w, headerH);
+    ctx.font = makeFont(24, true);
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(specTitle.toUpperCase(), w / 2, headerH / 2);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+  };
+
+  if (isZhorrua) {
+    // Zhorrua preset: compact numbered vertical phase columns, bold dividers,
+    // Notes in Right Col (default), Under Left, Under Right, or Bottom (full-width),
+    // and Build & Loadout as a full-width footer banner.
+    const colGap = 24;
+    const notesPos = state.zhorruaNotesPos || "right_col";
+    let allCols = [...phaseCards];
+    let notesCardUnder = null;
+    let notesCardBottom = null;
+    let underColIdx = -1;
+
+    if (notesPos === "right_col") {
+      const notesCol = notes.length ? renderNotesCardCanvas(notes, 320, loadedImgs, faction, "none") : null;
+      if (notesCol) allCols.push(notesCol);
+    } else if (notesPos === "under_first" || notesPos === "under_last") {
+      underColIdx = notesPos === "under_first" ? 0 : allCols.length - 1;
+      if (notes.length) {
+        const notesW = Math.max(allCols[underColIdx].width, 320);
+        notesCardUnder = renderNotesCardCanvas(notes, notesW, loadedImgs, faction, "line");
+      }
+    }
+
+    const colWidths = allCols.map((c, i) =>
+      i === underColIdx && notesCardUnder ? Math.max(c.width, notesCardUnder.width) : c.width
+    );
+    const colHeights = allCols.map((c, i) =>
+      c.height + (i === underColIdx && notesCardUnder ? notesCardUnder.height + 12 : 0)
+    );
+    const baseColsW =
+      colWidths.reduce((a, w) => a + w, 0) +
+      Math.max(0, allCols.length - 1) * colGap +
+      CFG.MIN_PADDING * 2;
+    const finalW = Math.max(520, baseColsW);
+    const maxColH = Math.max(...colHeights);
+
+    if (notesPos === "bottom" && notes.length) {
+      notesCardBottom = renderNotesCardCanvas(notes, finalW - CFG.MIN_PADDING * 2, loadedImgs, faction, "line");
+    }
+
+    const buildBanner = hasBuild ? renderBuildBannerCanvas(buildInfo, finalW) : null;
+    const totalH =
+      headerH +
+      maxColH +
+      CFG.MIN_PADDING * 2 +
+      (notesCardBottom ? notesCardBottom.height + 8 : 0) +
+      (buildBanner ? buildBanner.height : 0);
+
+    canvas.width = finalW;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = CFG.BG_COLOR;
+    ctx.fillRect(0, 0, finalW, totalH);
+    drawMainHeader(ctx, finalW);
+
+    let x = CFG.MIN_PADDING;
+    const y = headerH + CFG.MIN_PADDING;
+    allCols.forEach((card, i) => {
+      ctx.drawImage(card, x, y);
+      if (i === underColIdx && notesCardUnder) {
+        ctx.drawImage(notesCardUnder, x, y + card.height + 8);
+      }
+      x += colWidths[i] + colGap;
+    });
+
+    // Bold dividers between all columns
+    if (allCols.length >= 2) {
+      ctx.save();
+      ctx.fillStyle = "#111827";
+      let dx = CFG.MIN_PADDING;
+      for (let i = 0; i < allCols.length - 1; i++) {
+        dx += colWidths[i] + colGap / 2;
+        const divH = Math.max(colHeights[i], colHeights[i + 1]) - CFG.MIN_PADDING;
+        ctx.fillRect(Math.round(dx) - 1, Math.round(y + 8), 3, Math.round(divH - 8));
+        dx += colGap / 2;
+      }
+      ctx.restore();
+    }
+
+    if (notesCardBottom) {
+      ctx.drawImage(notesCardBottom, CFG.MIN_PADDING, y + maxColH + 8);
+    }
+
+    if (buildBanner) {
+      ctx.drawImage(buildBanner, 0, totalH - buildBanner.height);
+    }
+  } else if (!isMultiCol) {
+    const totalW = Math.max(520, ...phaseCards.map(c => c.width));
+    const buildBanner = hasBuild ? renderBuildBannerCanvas(buildInfo, totalW) : null;
+    const notesBanner = notes.length ? renderNotesBannerCanvas(notes, totalW, loadedImgs, faction) : null;
+    const totalH =
+      headerH +
+      (buildBanner ? buildBanner.height : 0) +
+      phaseCards.reduce((a, c) => a + c.height, 0) +
+      Math.max(0, phaseCards.length - 1) * CFG.PHASE_GAP +
+      (notesBanner ? notesBanner.height : 0) +
+      CFG.MIN_PADDING * 2;
+
+    canvas.width = totalW;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = CFG.BG_COLOR;
+    ctx.fillRect(0, 0, totalW, totalH);
+    drawMainHeader(ctx, totalW);
+
+    let y = headerH;
+    if (buildBanner) {
+      ctx.drawImage(buildBanner, 0, y);
+      y += buildBanner.height;
+    }
+    y += CFG.MIN_PADDING;
+    for (const card of phaseCards) {
+      ctx.drawImage(card, 0, y);
+      y += card.height + CFG.PHASE_GAP;
+    }
+    if (notesBanner) {
+      ctx.drawImage(notesBanner, 0, totalH - notesBanner.height);
+    }
+  } else {
+    const buildCard = hasBuild ? renderBuildCardCanvas(buildInfo) : null;
+    const allCols = buildCard ? [buildCard, ...phaseCards] : [...phaseCards];
+    const colGap = state.showDividers ? 24 : CFG.PHASE_GAP;
+    const totalW =
+      allCols.reduce((a, c) => a + c.width, 0) +
+      Math.max(0, allCols.length - 1) * colGap +
+      CFG.MIN_PADDING * 2;
+
+    const drawColumnDividers = (ctx, topY) => {
+      if (!state.showDividers || allCols.length < 2) return;
+      ctx.save();
+      ctx.fillStyle = "#111827";
+      let dx = CFG.MIN_PADDING;
+      for (let i = 0; i < allCols.length - 1; i++) {
+        dx += allCols[i].width + colGap / 2;
+        const divH = Math.max(allCols[i].height, allCols[i + 1].height) - CFG.MIN_PADDING;
+        ctx.fillRect(Math.round(dx) - 1, Math.round(topY + 8), 3, Math.round(divH - 8));
+        dx += colGap / 2;
+      }
+      ctx.restore();
+    };
+
+    if (notes.length && state.notesStyle === "fill_shortest") {
+      // Zhorrua places notes under the rightmost column; Side-by-Side places under the shortest column
+      let targetIdx = allCols.length - 1;
+      if (!isZhorrua) {
+        targetIdx = 0;
+        for (let i = 1; i < allCols.length; i++) {
+          if (allCols[i].height < allCols[targetIdx].height) targetIdx = i;
+        }
+      }
+      const notesW = Math.max(allCols[targetIdx].width, isZhorrua ? 320 : 240);
+      const notesCard = renderNotesCardCanvas(notes, notesW, loadedImgs, faction);
+      const rightExtraW = targetIdx === allCols.length - 1 ? Math.max(0, notesW - allCols[targetIdx].width) : 0;
+      const finalW = totalW + rightExtraW;
+      const maxColH = Math.max(
+        ...allCols.map((c, i) => c.height + (i === targetIdx ? notesCard.height + 12 : 0))
+      );
+      const totalH = headerH + maxColH + CFG.MIN_PADDING * 2;
+      canvas.width = finalW;
+      canvas.height = totalH;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = CFG.BG_COLOR;
+      ctx.fillRect(0, 0, finalW, totalH);
+      drawMainHeader(ctx, finalW);
+
+      let x = CFG.MIN_PADDING;
+      const y = headerH + CFG.MIN_PADDING;
+      allCols.forEach((card, i) => {
+        ctx.drawImage(card, x, y);
+        if (i === targetIdx) ctx.drawImage(notesCard, x, y + card.height + 8);
+        x += card.width + colGap;
+      });
+      drawColumnDividers(ctx, y);
+    } else {
+      const maxColH = Math.max(...allCols.map(c => c.height));
+      const notesBanner = notes.length ? renderNotesBannerCanvas(notes, totalW, loadedImgs, faction) : null;
+      const totalH = headerH + maxColH + (notesBanner ? notesBanner.height : 0) + CFG.MIN_PADDING * 2;
+      canvas.width = totalW;
+      canvas.height = totalH;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = CFG.BG_COLOR;
+      ctx.fillRect(0, 0, totalW, totalH);
+      drawMainHeader(ctx, totalW);
+
+      let x = CFG.MIN_PADDING;
+      const y = headerH + CFG.MIN_PADDING;
+      for (const card of allCols) {
+        ctx.drawImage(card, x, y);
+        x += card.width + colGap;
+      }
+      drawColumnDividers(ctx, y);
+      if (notesBanner) ctx.drawImage(notesBanner, 0, totalH - notesBanner.height);
+    }
+  }
+
+  drawMagpieWatermark(canvas.getContext("2d"), canvas.width, canvas.height);
+  document.getElementById("previewMeta").textContent = `${canvas.width} × ${canvas.height} px`;
+  applyPreviewZoom();
+}
+
+function drawMagpieWatermark(ctx, canvasW, canvasH) {
+  // Subtle 16x10 pixel-art magpie perched in the bottom-right corner
+  const art = [
+    "....BBB.........",
+    "...BWBBB........",
+    ".BBBBBBB........",
+    "...BBBBBB.......",
+    "....BBBWWB......",
+    "....BWWWWBB.....",
+    ".....BWWWBBB....",
+    "......BBBBBBB...",
+    ".......B.B..BBB.",
+    "......B...B...BB",
+  ];
+  const px = 1.5;
+  const w = art[0].length * px;
+  const h = art.length * px;
+  const ox = Math.round(canvasW - w - 8);
+  const oy = Math.round(canvasH - h - 6);
+
+  ctx.save();
+  const dark = "rgba(25, 32, 44, 0.60)";
+  const white = "rgba(255, 255, 255, 0.95)";
+  art.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === ".") continue;
+      ctx.fillStyle = ch === "B" ? dark : white;
+      ctx.fillRect(ox + c * px, oy + r * px, px + 0.05, px + 0.05);
+    }
+  });
+  ctx.restore();
+}
+
+function saveDraftToStorage() {
+  try {
+    localStorage.setItem(
+      DRAFT_STORAGE_KEY,
+      JSON.stringify({
+        spec: state.spec,
+        layoutMode: state.layoutMode,
+        offGcdStyle: state.offGcdStyle,
+        badgeStyle: state.badgeStyle,
+        notesStyle: state.notesStyle,
+        zhorruaNotesPos: state.zhorruaNotesPos,
+        selectedDisciplineId: state.selectedDisciplineId,
+      })
+    );
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function loadDraftFromStorage() {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+let renderTimer = null;
+function schedulePreviewRender() {
+  saveDraftToStorage();
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(() => {
+    renderMasterChartToCanvas(document.getElementById("previewCanvas"));
+  }, 40);
+}
+
+// ==========================================
+// DATA LOADING & INITIALIZATION
+// ==========================================
+async function init() {
+  const [catRes, mapRes, specsRes] = await Promise.all([
+    fetch("./chart_catalog.json", { cache: "no-cache" }),
+    fetch("./chart_ability_map.json", { cache: "no-cache" }).catch(() => null),
+    fetch("./chart_presets/index.json", { cache: "no-cache" }).catch(() => null),
+  ]);
+
+  if (catRes && catRes.ok) state.catalog = await catRes.json();
+  if (mapRes && mapRes.ok) {
+    const m = await mapRes.json();
+    state.abilityMap = m.ability_map || {};
+  }
+  if (specsRes && specsRes.ok) {
+    const s = await specsRes.json();
+    state.builtinSpecs = s.specs || [];
+  }
+
+  populateDisciplineDropdown();
+  populateSavedSpecsDropdown();
+  syncToolbarActiveStates();
+
+  const defaultDisc =
+    state.catalog.disciplines.find(d => d.id === "assassin/hatred") ||
+    state.catalog.disciplines[0];
+  if (defaultDisc) {
+    setDisciplineById(defaultDisc.id);
+  }
+
+  const savedDraft = loadDraftFromStorage();
+  if (savedDraft && savedDraft.spec) {
+    if (savedDraft.layoutMode) state.layoutMode = savedDraft.layoutMode;
+    if (savedDraft.offGcdStyle) state.offGcdStyle = savedDraft.offGcdStyle;
+    if (savedDraft.badgeStyle) state.badgeStyle = savedDraft.badgeStyle;
+    if (savedDraft.notesStyle) state.notesStyle = savedDraft.notesStyle;
+    if (savedDraft.zhorruaNotesPos) state.zhorruaNotesPos = savedDraft.zhorruaNotesPos;
+    syncToolbarActiveStates();
+    applyLoadedSpec(savedDraft.spec);
+    if (savedDraft.selectedDisciplineId) {
+      setDisciplineById(savedDraft.selectedDisciplineId);
+      renderAll();
+    }
+  } else if (state.builtinSpecs.length > 0) {
+    const preferred =
+      state.builtinSpecs.find(s => s.filename.includes("maliciousness")) ||
+      state.builtinSpecs[0];
+    await loadBuiltinSpec(preferred.filename);
+  } else {
+    renderAll();
+  }
+}
+
+let paletteFaction = "imp";
+
+function populateDisciplineDropdown() {
+  populateClassAndSpecDropdowns(paletteFaction);
+}
+
+function populateClassAndSpecDropdowns(faction, preferredClassKey = "", preferredDiscId = "") {
+  paletteFaction = faction === "pub" ? "pub" : "imp";
+  document.getElementById("btnPalImp").classList.toggle("active-toggle", paletteFaction === "imp");
+  document.getElementById("btnPalPub").classList.toggle("active-toggle", paletteFaction === "pub");
+
+  const classSel = document.getElementById("classSelect");
+  const specSel = document.getElementById("disciplineSelect");
+
+  const inFaction = state.catalog.disciplines.filter(d => d.faction === paletteFaction);
+  const classMap = new Map();
+  for (const d of inFaction) {
+    if (!classMap.has(d.class_key)) classMap.set(d.class_key, d.class_name);
+  }
+
+  classSel.innerHTML = "";
+  for (const [ck, cname] of classMap.entries()) {
+    const opt = document.createElement("option");
+    opt.value = ck;
+    opt.textContent = cname;
+    classSel.appendChild(opt);
+  }
+
+  const chosenClass = classMap.has(preferredClassKey)
+    ? preferredClassKey
+    : (classMap.keys().next().value || "");
+  classSel.value = chosenClass;
+
+  const specs = inFaction.filter(d => d.class_key === chosenClass);
+  specSel.innerHTML = "";
+  for (const d of specs) {
+    const opt = document.createElement("option");
+    opt.value = d.id;
+    opt.textContent = d.spec_name;
+    specSel.appendChild(opt);
+  }
+
+  const chosenDisc = specs.find(d => d.id === preferredDiscId) || specs[0];
+  if (chosenDisc) {
+    specSel.value = chosenDisc.id;
+    state.selectedDisciplineId = chosenDisc.id;
+  }
+}
+
+function setDisciplineById(discId) {
+  const disc = state.catalog.disciplines.find(d => d.id === discId);
+  if (!disc) return;
+  populateClassAndSpecDropdowns(disc.faction, disc.class_key, disc.id);
+}
+
+function populateSavedSpecsDropdown(selectVal = "") {
+  const sel = document.getElementById("savedSpecsSelect");
+  sel.innerHTML = '<option value="">-- Load Profile --</option>';
+
+  const localMap = getLocalSpecsMap();
+  const localKeys = Object.keys(localMap).sort();
+  if (localKeys.length) {
+    const ogLocal = document.createElement("optgroup");
+    ogLocal.label = "Your Saved Profiles (Browser)";
+    for (const k of localKeys) {
+      const opt = document.createElement("option");
+      opt.value = `local:${k}`;
+      opt.textContent = `[${(localMap[k].faction || "imp").toUpperCase()}] ${k}`;
+      ogLocal.appendChild(opt);
+    }
+    sel.appendChild(ogLocal);
+  }
+
+  if (state.builtinSpecs.length) {
+    const ogBuilt = document.createElement("optgroup");
+    ogBuilt.label = "Built-in Presets";
+    for (const s of state.builtinSpecs) {
+      const opt = document.createElement("option");
+      opt.value = `preset:${s.filename}`;
+      opt.textContent = `[${(s.faction || "imp").toUpperCase()}] ${s.spec_name}`;
+      ogBuilt.appendChild(opt);
+    }
+    sel.appendChild(ogBuilt);
+  }
+
+  if (selectVal) sel.value = selectVal;
+}
+
+function applyLoadedSpec(data) {
+  state.spec = {
+    spec_name: data.spec_name || "Unnamed Spec",
+    faction: (data.faction || "imp").toLowerCase(),
+    show_build: data.show_build !== false,
+    show_notes: data.show_notes !== false,
+    build_info: {
+      tactical: data.build_info?.tactical || "",
+      implants: Array.isArray(data.build_info?.implants) ? [...data.build_info.implants] : [],
+      tree_choices: Array.isArray(data.build_info?.tree_choices)
+        ? data.build_info.tree_choices.map(t => (typeof t === "object" ? { ...t } : { level: "", name: String(t) }))
+        : [],
+    },
+    notes: Array.isArray(data.notes) ? [...data.notes] : [],
+    phases:
+      Array.isArray(data.phases) && data.phases.length > 0
+        ? data.phases
+        : [{ phase_name: "Normal Rotation", grid_title: "", grid_data: [[]], priority_sections: [] }],
+  };
+  state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  tryMatchDisciplineFromSpec();
+  renderAll();
+}
+
+async function loadBuiltinSpec(filename) {
+  const res = await fetch(`./chart_presets/${encodeURIComponent(filename)}`);
+  if (!res.ok) {
+    showToast("Failed to load preset");
+    return;
+  }
+  const data = await res.json();
+  applyLoadedSpec(data);
+  document.getElementById("savedSpecsSelect").value = `preset:${filename}`;
+}
+
+function tryMatchDisciplineFromSpec() {
+  const titleLower = (state.spec.spec_name || "").toLowerCase();
+  const fac = state.spec.faction || "imp";
+  const sameFac = state.catalog.disciplines.filter(d => d.faction === fac);
+
+  // Match spec_name first (e.g. "Hatred" before falling back to "Assassin" -> Darkness)
+  const match =
+    sameFac.find(
+      d =>
+        titleLower.includes(d.spec_name.toLowerCase()) &&
+        titleLower.includes(d.class_name.toLowerCase())
+    ) ||
+    sameFac.find(d => titleLower.includes(d.spec_name.toLowerCase())) ||
+    sameFac.find(d => titleLower.includes(d.class_name.toLowerCase()));
+
+  if (match) {
+    setDisciplineById(match.id);
+  }
+}
+
+// ==========================================
+// RENDERING UI PANELS
+// ==========================================
+function renderAll() {
+  renderPalette();
+  renderTargetBanner();
+  renderEditor();
+  schedulePreviewRender();
+}
+
+function renderPalette() {
+  const grid = document.getElementById("abilityGrid");
+  const disc = getCurrentDiscipline();
+  const query = (document.getElementById("abilitySearch").value || "").trim().toLowerCase();
+  grid.innerHTML = "";
+
+  if (!disc) {
+    document.getElementById("paletteCount").textContent = "0 abilities";
+    grid.innerHTML = '<div class="muted-hint" style="grid-column:1/-1;">Pick a Class / Discipline above to see its abilities.</div>';
+    return;
+  }
+
+  const filtered = disc.abilities.filter(a => !query || a.name.toLowerCase().includes(query));
+  document.getElementById("paletteCount").textContent = `${filtered.length} abilities`;
+
+  // Placeholders / Fillers at the top of the ability grid
+  {
+    const fillers = [
+      { badge: "M", short: "M", label: "M" },
+      { badge: "F", short: "F", label: "F" },
+      { badge: "Filler", short: "Fill", label: "Filler", smallText: true },
+    ];
+    for (const f of fillers) {
+      if (query && !f.label.toLowerCase().includes(query)) continue;
+      const btn = document.createElement("button");
+      btn.className = "ability-item";
+      btn.draggable = true;
+      btn.title = `Click or drag to add "${f.label}"`;
+      btn.innerHTML = `
+        <span class="filler-mini-icon"${f.smallText ? ' style="font-size:9px;"' : ""}>${f.short}</span>
+        <div class="ability-meta"><div class="ability-name">${f.label}</div></div>
+      `;
+      btn.addEventListener("click", () => handlePaletteClick(f.badge));
+      btn.addEventListener("dragstart", e => {
+        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.setData("application/json", JSON.stringify({ source: "palette", skillKey: f.badge }));
+      });
+      grid.appendChild(btn);
+    }
+
+    if (!query || "custom".includes(query)) {
+      const btnC = document.createElement("button");
+      btnC.className = "ability-item";
+      btnC.title = "Create a custom placeholder badge";
+      btnC.innerHTML = `
+        <span class="filler-mini-icon custom">+</span>
+        <div class="ability-meta"><div class="ability-name">Custom...</div></div>
+      `;
+      btnC.addEventListener("click", () => {
+        const txt = prompt("Enter badge label (e.g. M, F, AoE, 1):");
+        if (txt && txt.trim()) handlePaletteClick(txt.trim());
+      });
+      grid.appendChild(btnC);
+    }
+  }
+
+  for (const abl of filtered) {
+    const btn = document.createElement("button");
+    btn.className = "ability-item";
+    btn.draggable = true;
+    btn.title = `Click to add "${abl.name}" — or drag onto a row (add) / cell (attach Off-GCD)`;
+    btn.innerHTML = `
+      <img src="${abl.icon_url}" alt="" draggable="false" onerror="this.style.visibility='hidden'" />
+      <div class="ability-meta">
+        <div class="ability-name">${escapeHtml(abl.name)}</div>
+        ${abl.off_gcd ? '<span class="ability-tag">OFF-GCD</span>' : ""}
+      </div>
+    `;
+    btn.addEventListener("click", () => handlePaletteClick(abl.key));
+    btn.addEventListener("dragstart", e => {
+      e.dataTransfer.effectAllowed = "copy";
+      e.dataTransfer.setData(
+        "application/json",
+        JSON.stringify({ source: "palette", skillKey: abl.key })
+      );
+    });
+    grid.appendChild(btn);
+  }
+}
+
+function renderTargetBanner() {
+  const textEl = document.getElementById("targetText");
+  const doneBtn = document.getElementById("btnClearOffGcd");
+  const t = state.target;
+
+  if (t.type === "note_icon") {
+    textEl.textContent = `Inserting {Icon} into Note #${t.noteIdx + 1}`;
+    doneBtn.style.display = "inline-flex";
+    return;
+  }
+
+  const phase = state.spec.phases[t.phaseIdx];
+  if (!phase) {
+    textEl.textContent = "Click a row or priority list to target it";
+    doneBtn.style.display = "none";
+    return;
+  }
+
+  if (t.type === "offgcd") {
+    const cell = phase.grid_data?.[t.rowIdx]?.[t.cellIdx] || "";
+    textEl.textContent = `Stacking Off-GCD onto: ${prettyName(cell.split("+")[0])}`;
+    doneBtn.style.display = "inline-flex";
+  } else if (t.type === "or_alt") {
+    const cell = phase.grid_data?.[t.rowIdx]?.[t.cellIdx] || "";
+    textEl.textContent = `Adding "/ OR" option to: ${prettyName(cell.split("+")[0])}`;
+    doneBtn.style.display = "inline-flex";
+  } else if (t.type === "prio_note_icon") {
+    textEl.textContent = `Inserting {Icon} into Priority item #${t.itemIdx + 1}`;
+    doneBtn.style.display = "inline-flex";
+  } else if (t.type === "prio") {
+    const prio = phase.priority_sections?.[t.prioIdx];
+    textEl.textContent = `Adding to Priority: ${prio ? prio[0] : "List"}`;
+    doneBtn.style.display = "none";
+  } else {
+    textEl.textContent = `Adding to: ${phase.phase_name || "Phase"} → Row ${t.rowIdx + 1}`;
+    doneBtn.style.display = "none";
+  }
+}
+
+function handlePaletteClick(skillKey) {
+  const t = state.target;
+
+  if (t.type === "note_icon") {
+    if (state.spec.notes[t.noteIdx] !== undefined) {
+      pushHistory();
+      const curr = state.spec.notes[t.noteIdx];
+      const sep = curr && !curr.endsWith(" ") ? " " : "";
+      state.spec.notes[t.noteIdx] = `${curr}${sep}{${prettyName(skillKey)}} `;
+      renderNotesSection();
+      schedulePreviewRender();
+    }
+    return;
+  }
+
+  const phase = state.spec.phases[t.phaseIdx];
+  if (!phase) {
+    showToast("Add a phase first");
+    return;
+  }
+
+  pushHistory();
+  if (t.type === "offgcd") {
+    const row = phase.grid_data[t.rowIdx];
+    if (row && row[t.cellIdx] !== undefined) {
+      const { base, footnote } = splitCellFootnote(row[t.cellIdx]);
+      const parts = base.split("+");
+      if (parts.length >= 6) {
+        showToast("Max 5 off-GCDs per cell");
+        return;
+      }
+      parts.push(skillKey);
+      row[t.cellIdx] = joinCellFootnote(parts.join("+"), footnote);
+    }
+  } else if (t.type === "or_alt") {
+    const row = phase.grid_data[t.rowIdx];
+    if (row && row[t.cellIdx] !== undefined) {
+      const { base, footnote } = splitCellFootnote(row[t.cellIdx]);
+      const parts = base.split("+");
+      const alts = parts[0].split("/").map(s => s.trim()).filter(Boolean);
+      if (alts.length >= 3) {
+        showToast("Max 3 OR alternatives per cell");
+        return;
+      }
+      alts.push(skillKey);
+      parts[0] = alts.join("/");
+      row[t.cellIdx] = joinCellFootnote(parts.join("+"), footnote);
+    }
+  } else if (t.type === "prio_note_icon") {
+    const item = phase.priority_sections?.[t.prioIdx]?.[1]?.[t.itemIdx];
+    if (item) {
+      const curr = item[2] || "";
+      const sep = curr && !curr.endsWith(" ") ? " " : "";
+      item[2] = `${curr}${sep}{${prettyName(skillKey)}} `;
+    }
+  } else if (t.type === "prio") {
+    const prio = phase.priority_sections[t.prioIdx];
+    if (prio) {
+      prio[1].push([`${prio[1].length + 1}.`, skillKey, ""]);
+    }
+  } else {
+    if (!phase.grid_data[t.rowIdx]) phase.grid_data[t.rowIdx] = [];
+    phase.grid_data[t.rowIdx].push(skillKey);
+  }
+
+  renderEditor();
+  renderTargetBanner();
+  schedulePreviewRender();
+}
+
+function renderEditor() {
+  document.getElementById("specNameInput").value = state.spec.spec_name || "";
+  document.getElementById("factionSelect").value = state.spec.faction || "imp";
+  document.getElementById("tabCountPhases").textContent = String((state.spec.phases || []).length);
+  document.getElementById("tabCountNotes").textContent = String((state.spec.notes || []).length);
+
+  const showBuild = state.spec.show_build !== false;
+  const showNotes = state.spec.show_notes !== false;
+  document.getElementById("chkShowBuild").checked = showBuild;
+  document.getElementById("chkShowNotes").checked = showNotes;
+  document.getElementById("buildCardEditor").style.opacity = showBuild ? "1" : "0.45";
+  document.getElementById("notesCardEditor").style.opacity = showNotes ? "1" : "0.45";
+
+  updateUndoRedoButtons();
+  renderPhases();
+  renderBuildSection();
+  renderNotesSection();
+}
+
+function createFallbackBadgeEl(text) {
+  const div = document.createElement("div");
+  div.className = "cell-badge-fallback";
+  div.innerHTML = `<span class="sub">PRIO</span><span>${escapeHtml(text)}</span>`;
+  return div;
+}
+
+function renderPhases() {
+  const container = document.getElementById("phasesContainer");
+  container.innerHTML = "";
+
+  state.spec.phases.forEach((phase, pIdx) => {
+    const card = document.createElement("div");
+    card.className = "section-card";
+
+    const header = document.createElement("div");
+    header.className = "field-row";
+    header.innerHTML = `
+      <input type="text" class="phase-name-in" value="${escapeAttr(phase.phase_name || "")}" placeholder="Phase Name (e.g. Leap Opener:)" style="font-weight:700;" />
+      <select class="phase-mode-sel" style="flex:0 0 135px;" title="Phase layout style">
+        <option value="">Auto (Global)</option>
+        <option value="grid_h">Grid (Horiz)</option>
+        <option value="grid_v">Grid (Vert)</option>
+        <option value="vertical_list">Vertical List (1. 2. 3.)</option>
+      </select>
+      <input type="text" class="grid-title-in" value="${escapeAttr(phase.grid_title || "")}" placeholder="Optional Subtitle" style="flex:0.7; min-width:100px;" />
+      <button class="small btn-move-up" title="Move phase up">&uarr;</button>
+      <button class="small btn-move-down" title="Move phase down">&darr;</button>
+      <button class="small primary btn-del-phase" title="Delete phase">&times;</button>
+    `;
+    const modeSel = header.querySelector(".phase-mode-sel");
+    modeSel.value = phase.display_mode || "";
+    modeSel.addEventListener("change", e => {
+      phase.display_mode = e.target.value;
+      schedulePreviewRender();
+    });
+    header.querySelector(".phase-name-in").addEventListener("input", e => {
+      phase.phase_name = e.target.value;
+      renderTargetBanner();
+      schedulePreviewRender();
+    });
+    header.querySelector(".grid-title-in").addEventListener("input", e => {
+      phase.grid_title = e.target.value;
+      schedulePreviewRender();
+    });
+    header.querySelector(".btn-move-up").addEventListener("click", () => {
+      if (pIdx > 0) {
+        [state.spec.phases[pIdx - 1], state.spec.phases[pIdx]] = [state.spec.phases[pIdx], state.spec.phases[pIdx - 1]];
+        renderAll();
+      }
+    });
+    header.querySelector(".btn-move-down").addEventListener("click", () => {
+      if (pIdx < state.spec.phases.length - 1) {
+        [state.spec.phases[pIdx + 1], state.spec.phases[pIdx]] = [state.spec.phases[pIdx], state.spec.phases[pIdx + 1]];
+        renderAll();
+      }
+    });
+    header.querySelector(".btn-del-phase").addEventListener("click", () => {
+      pushHistory();
+      state.spec.phases.splice(pIdx, 1);
+      state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+      renderAll();
+    });
+    card.appendChild(header);
+
+    (phase.grid_data || []).forEach((row, rIdx) => {
+      const rowDiv = document.createElement("div");
+      const isTargetRow = state.target.type === "row" && state.target.phaseIdx === pIdx && state.target.rowIdx === rIdx;
+      rowDiv.className = "rot-row" + (isTargetRow ? " active-target" : "");
+      rowDiv.addEventListener("click", () => {
+        state.target = { type: "row", phaseIdx: pIdx, rowIdx: rIdx };
+        renderPhases();
+        renderTargetBanner();
+      });
+      rowDiv.addEventListener("dragover", e => {
+        e.preventDefault();
+        rowDiv.classList.add("drag-over-row");
+      });
+      rowDiv.addEventListener("dragleave", () => {
+        rowDiv.classList.remove("drag-over-row");
+      });
+      rowDiv.addEventListener("drop", e => {
+        e.preventDefault();
+        rowDiv.classList.remove("drag-over-row");
+        let data;
+        try { data = JSON.parse(e.dataTransfer.getData("application/json")); } catch { return; }
+        if (!data) return;
+        if (data.source === "palette" && data.skillKey) {
+          phase.grid_data[rIdx].push(data.skillKey);
+          renderAll();
+        } else if (data.source === "cell") {
+          const srcRow = state.spec.phases[data.phaseIdx]?.grid_data?.[data.rowIdx];
+          if (!srcRow || srcRow[data.cellIdx] === undefined) return;
+          const [moved] = srcRow.splice(data.cellIdx, 1);
+          phase.grid_data[rIdx].push(moved);
+          renderAll();
+        }
+      });
+
+      const rHeader = document.createElement("div");
+      rHeader.className = "rot-row-header";
+      rHeader.innerHTML = `
+        <span>Row ${rIdx + 1} ${isTargetRow ? "<strong style='color:var(--accent);'>(Active — click abilities on left)</strong>" : "(click to select)"}</span>
+        <span><button class="small danger btn-del-row" title="Delete row">&times;</button></span>
+      `;
+      rHeader.querySelector(".btn-del-row").addEventListener("click", e => {
+        e.stopPropagation();
+        pushHistory();
+        phase.grid_data.splice(rIdx, 1);
+        state.target = { type: "row", phaseIdx: pIdx, rowIdx: Math.max(0, rIdx - 1) };
+        renderAll();
+      });
+      rowDiv.appendChild(rHeader);
+
+      const cellsDiv = document.createElement("div");
+      cellsDiv.className = "rot-cells";
+      if (!row.length) {
+        cellsDiv.innerHTML = '<span class="muted-hint">Empty row — click abilities on the left to add them here.</span>';
+      }
+
+      row.forEach((cellKey, cIdx) => {
+        const { base: cellBase, footnote: cellFootnote } = splitCellFootnote(cellKey);
+        const parts = cellBase.split("+");
+        const mainAlts = parts[0].split("/").map(s => s.trim()).filter(Boolean);
+        const mainKey = mainAlts[0] || "";
+        const offKeys = parts.slice(1);
+        const mainIcon = resolveIconUrl(mainKey, state.spec.faction);
+
+        const isOffTarget =
+          state.target.type === "offgcd" &&
+          state.target.phaseIdx === pIdx &&
+          state.target.rowIdx === rIdx &&
+          state.target.cellIdx === cIdx;
+        const isOrTarget =
+          state.target.type === "or_alt" &&
+          state.target.phaseIdx === pIdx &&
+          state.target.rowIdx === rIdx &&
+          state.target.cellIdx === cIdx;
+
+        const cellEl = document.createElement("div");
+        cellEl.className = "skill-cell" + (isOffTarget || isOrTarget ? " active-offgcd" : "");
+        cellEl.draggable = true;
+        cellEl.title = "Drag to move or drop another ability here to attach as Off-GCD";
+        cellEl.addEventListener("click", e => e.stopPropagation());
+        cellEl.addEventListener("dragstart", e => {
+          e.stopPropagation();
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData(
+            "application/json",
+            JSON.stringify({ source: "cell", phaseIdx: pIdx, rowIdx: rIdx, cellIdx: cIdx, cellKey })
+          );
+        });
+        cellEl.addEventListener("dragover", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          cellEl.classList.add("drag-over-cell");
+        });
+        cellEl.addEventListener("dragleave", () => {
+          cellEl.classList.remove("drag-over-cell");
+        });
+        cellEl.addEventListener("drop", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          cellEl.classList.remove("drag-over-cell");
+          let data;
+          try { data = JSON.parse(e.dataTransfer.getData("application/json")); } catch { return; }
+          if (!data) return;
+
+          if (data.source === "palette" && data.skillKey) {
+            const { base, footnote } = splitCellFootnote(row[cIdx]);
+            const pArr = base.split("+");
+            if (pArr.length >= 6) {
+              showToast("Max 5 off-GCDs per cell");
+              return;
+            }
+            pushHistory();
+            pArr.push(data.skillKey);
+            row[cIdx] = joinCellFootnote(pArr.join("+"), footnote);
+            renderAll();
+            showToast(`Attached ${prettyName(data.skillKey)} as Off-GCD`);
+          } else if (data.source === "cell") {
+            if (data.phaseIdx === pIdx && data.rowIdx === rIdx && data.cellIdx === cIdx) return;
+            const srcRow = state.spec.phases[data.phaseIdx]?.grid_data?.[data.rowIdx];
+            if (!srcRow || srcRow[data.cellIdx] === undefined) return;
+            pushHistory();
+            const [moved] = srcRow.splice(data.cellIdx, 1);
+            const insertIdx =
+              data.phaseIdx === pIdx && data.rowIdx === rIdx && data.cellIdx < cIdx
+                ? cIdx
+                : cIdx;
+            row.splice(insertIdx, 0, moved);
+            renderAll();
+          }
+        });
+
+        const iconWrap = document.createElement("div");
+        iconWrap.className = "cell-icon-wrap";
+
+        if (mainIcon) {
+          const img = document.createElement("img");
+          img.className = "main-ico";
+          img.src = mainIcon;
+          img.alt = mainKey;
+          img.onerror = () => img.replaceWith(createFallbackBadgeEl(mainKey));
+          iconWrap.appendChild(img);
+        } else {
+          iconWrap.appendChild(createFallbackBadgeEl(mainKey));
+        }
+
+        if (offKeys.length) {
+          const stack = document.createElement("div");
+          stack.className = "offgcd-stack";
+          offKeys.forEach((ok, oIdx) => {
+            const oImg = document.createElement("img");
+            oImg.className = "offgcd-mini";
+            oImg.src = resolveIconUrl(ok, state.spec.faction);
+            oImg.title = `${prettyName(ok)} (click to remove off-GCD)`;
+            oImg.addEventListener("click", e => {
+              e.stopPropagation();
+              pushHistory();
+              parts.splice(oIdx + 1, 1);
+              row[cIdx] = joinCellFootnote(parts.join("+"), cellFootnote);
+              renderAll();
+            });
+            stack.appendChild(oImg);
+          });
+          iconWrap.appendChild(stack);
+        }
+
+        if (mainAlts.length > 1) {
+          const orStack = document.createElement("div");
+          orStack.className = "or-stack";
+          mainAlts.slice(1).forEach((altKey, aIdx) => {
+            const aImg = document.createElement("img");
+            aImg.className = "or-mini";
+            aImg.src = resolveIconUrl(altKey, state.spec.faction);
+            aImg.title = `/ ${prettyName(altKey)} (click to remove OR option)`;
+            aImg.addEventListener("click", e => {
+              e.stopPropagation();
+              pushHistory();
+              mainAlts.splice(aIdx + 1, 1);
+              parts[0] = mainAlts.join("/");
+              row[cIdx] = joinCellFootnote(parts.join("+"), cellFootnote);
+              renderAll();
+            });
+            orStack.appendChild(aImg);
+          });
+          iconWrap.appendChild(orStack);
+        }
+
+        cellEl.appendChild(iconWrap);
+
+        const lbl = document.createElement("div");
+        lbl.className = "cell-label";
+        lbl.title = prettyName(cellKey);
+        lbl.textContent = prettyName(parts[0]);
+        cellEl.appendChild(lbl);
+
+        const rmCorner = document.createElement("button");
+        rmCorner.className = "cell-rm-corner";
+        rmCorner.title = "Remove ability";
+        rmCorner.innerHTML = "&times;";
+        rmCorner.addEventListener("click", () => {
+          pushHistory();
+          row.splice(cIdx, 1);
+          if (isOffTarget || isOrTarget) state.target = { type: "row", phaseIdx: pIdx, rowIdx: rIdx };
+          renderAll();
+        });
+        cellEl.appendChild(rmCorner);
+
+        const acts = document.createElement("div");
+        acts.className = "cell-actions";
+        acts.innerHTML = `
+          <button class="btn-or" title="Attach '/ OR' alternative ability">/OR</button>
+          <button class="btn-fn ${cellFootnote ? "active-toggle" : ""}" title="Add or edit superscript footnote (e.g. 1, 2, 1/2)">${cellFootnote ? "^" + escapeHtml(cellFootnote) : "Note"}</button>
+        `;
+        acts.querySelector(".btn-or").addEventListener("click", () => {
+          state.target = isOrTarget
+            ? { type: "row", phaseIdx: pIdx, rowIdx: rIdx }
+            : { type: "or_alt", phaseIdx: pIdx, rowIdx: rIdx, cellIdx: cIdx };
+          renderPhases();
+          renderTargetBanner();
+        });
+        acts.querySelector(".btn-fn").addEventListener("click", e => {
+          e.stopPropagation();
+          openFootnotePopover(e.currentTarget, cellFootnote, newFn => {
+            pushHistory();
+            row[cIdx] = joinCellFootnote(cellBase, newFn);
+            renderAll();
+          });
+        });
+        cellEl.appendChild(acts);
+        cellsDiv.appendChild(cellEl);
+      });
+
+      rowDiv.appendChild(cellsDiv);
+      card.appendChild(rowDiv);
+    });
+
+    const phaseActions = document.createElement("div");
+    phaseActions.className = "field-row";
+    phaseActions.style.marginTop = "6px";
+    phaseActions.innerHTML = `
+      <button class="small primary btn-add-row">+ Add Row</button>
+      <button class="small primary btn-add-prio">+ Add Priority List</button>
+    `;
+    phaseActions.querySelector(".btn-add-row").addEventListener("click", () => {
+      phase.grid_data.push([]);
+      state.target = { type: "row", phaseIdx: pIdx, rowIdx: phase.grid_data.length - 1 };
+      renderAll();
+    });
+    phaseActions.querySelector(".btn-add-prio").addEventListener("click", () => {
+      phase.priority_sections.push(["M Priority", []]);
+      state.target = { type: "prio", phaseIdx: pIdx, prioIdx: phase.priority_sections.length - 1 };
+      renderAll();
+    });
+    card.appendChild(phaseActions);
+
+    (phase.priority_sections || []).forEach((prio, prIdx) => {
+      const isPrioTarget = state.target.type === "prio" && state.target.phaseIdx === pIdx && state.target.prioIdx === prIdx;
+      const pBox = document.createElement("div");
+      pBox.className = "prio-box" + (isPrioTarget ? " active-target" : "");
+      pBox.addEventListener("click", () => {
+        state.target = { type: "prio", phaseIdx: pIdx, prioIdx: prIdx };
+        renderPhases();
+        renderTargetBanner();
+      });
+      pBox.addEventListener("dragover", e => {
+        e.preventDefault();
+        pBox.classList.add("drag-over-prio");
+      });
+      pBox.addEventListener("dragleave", () => {
+        pBox.classList.remove("drag-over-prio");
+      });
+      pBox.addEventListener("drop", e => {
+        e.preventDefault();
+        pBox.classList.remove("drag-over-prio");
+        let data;
+        try { data = JSON.parse(e.dataTransfer.getData("application/json")); } catch { return; }
+        if (!data) return;
+        if (data.source === "palette" && data.skillKey) {
+          pushHistory();
+          prio[1].push([`${prio[1].length + 1}.`, data.skillKey, ""]);
+          renderAll();
+        } else if (data.source === "prio_item") {
+          const srcItems = state.spec.phases[data.phaseIdx]?.priority_sections?.[data.prioIdx]?.[1];
+          if (!srcItems || srcItems[data.itemIdx] === undefined) return;
+          pushHistory();
+          const [moved] = srcItems.splice(data.itemIdx, 1);
+          prio[1].push(moved);
+          renderAll();
+        }
+      });
+
+      const pHead = document.createElement("div");
+      pHead.className = "field-row";
+      pHead.style.marginBottom = "4px";
+      pHead.innerHTML = `
+        <input type="text" class="prio-title-in" value="${escapeAttr(prio[0] || "")}" placeholder="Priority Title (optional if phase has title)" />
+        <button class="small ${isPrioTarget ? "active-toggle" : ""} btn-target-prio">${isPrioTarget ? "Adding Here" : "+ Add From Palette"}</button>
+        <button class="small btn-add-text-rule" title="Add text-only rule (supports {Ability} icons)">+ Text Rule</button>
+        <button class="small danger btn-del-prio">&times;</button>
+      `;
+      const prioTitleIn = pHead.querySelector(".prio-title-in");
+      prioTitleIn.addEventListener("click", e => e.stopPropagation());
+      prioTitleIn.addEventListener("input", e => {
+        prio[0] = e.target.value;
+        renderTargetBanner();
+        schedulePreviewRender();
+      });
+      pHead.querySelector(".btn-add-text-rule").addEventListener("click", e => {
+        e.stopPropagation();
+        prio[1].push([`${prio[1].length + 1}.`, "", ""]);
+        renderAll();
+      });
+      pHead.querySelector(".btn-del-prio").addEventListener("click", e => {
+        e.stopPropagation();
+        phase.priority_sections.splice(prIdx, 1);
+        state.target = { type: "row", phaseIdx: pIdx, rowIdx: 0 };
+        renderAll();
+      });
+      pBox.appendChild(pHead);
+
+      (prio[1] || []).forEach((item, iIdx) => {
+        const iRow = document.createElement("div");
+        iRow.className = "prio-item-row";
+        iRow.draggable = true;
+        iRow.addEventListener("click", e => e.stopPropagation());
+        iRow.addEventListener("dragstart", e => {
+          if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON")) {
+            e.preventDefault();
+            return;
+          }
+          e.stopPropagation();
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData(
+            "application/json",
+            JSON.stringify({ source: "prio_item", phaseIdx: pIdx, prioIdx: prIdx, itemIdx: iIdx })
+          );
+        });
+        iRow.addEventListener("dragover", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          iRow.classList.add("drag-over-prio-item");
+        });
+        iRow.addEventListener("dragleave", () => {
+          iRow.classList.remove("drag-over-prio-item");
+        });
+        iRow.addEventListener("drop", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          iRow.classList.remove("drag-over-prio-item");
+          let data;
+          try { data = JSON.parse(e.dataTransfer.getData("application/json")); } catch { return; }
+          if (!data) return;
+          if (data.source === "palette" && data.skillKey) {
+            pushHistory();
+            prio[1].splice(iIdx, 0, [`${iIdx + 1}.`, data.skillKey, ""]);
+            renderAll();
+            return;
+          }
+          if (data.source !== "prio_item") return;
+          if (data.phaseIdx === pIdx && data.prioIdx === prIdx && data.itemIdx === iIdx) return;
+          const srcItems = state.spec.phases[data.phaseIdx]?.priority_sections?.[data.prioIdx]?.[1];
+          if (!srcItems || srcItems[data.itemIdx] === undefined) return;
+          pushHistory();
+          const [moved] = srcItems.splice(data.itemIdx, 1);
+          prio[1].splice(iIdx, 0, moved);
+          renderAll();
+        });
+        const { base: prioSkillBase, footnote: prioFn } = splitCellFootnote(item[1] || "");
+        const hasSkill = Boolean(prioSkillBase.trim());
+        const icoUrl = hasSkill ? resolveIconUrl(prioSkillBase.split("+")[0].split("/")[0], state.spec.faction) : "";
+        const isIconTarget =
+          state.target.type === "prio_note_icon" &&
+          state.target.phaseIdx === pIdx &&
+          state.target.prioIdx === prIdx &&
+          state.target.itemIdx === iIdx;
+        iRow.innerHTML = `
+          <span class="prio-drag-handle" title="Drag to reorder">&#8942;&#8942;</span>
+          <input type="text" class="lbl-in" value="${escapeAttr(item[0] || "")}" title="Label (e.g. 1., 2., 3.)" />
+          ${hasSkill ? `<img src="${icoUrl}" alt="" draggable="false" onerror="this.style.visibility='hidden'" /><span style="min-width:95px; font-weight:600;">${escapeHtml(prettyName(prioSkillBase))}</span>` : ""}
+          <input type="text" class="note-in" value="${escapeAttr(item[2] || "")}" placeholder="${hasSkill ? "Note (supports {Ability} icons)" : "Text rule (supports {Ability} icons)"}" style="flex:1;" />
+          ${hasSkill ? `<button class="small ${prioFn ? "active-toggle" : ""} btn-prio-fn" title="Add or edit superscript footnote (e.g. 1, 2, 1/2)">${prioFn ? "^" + escapeHtml(prioFn) : "Note"}</button>` : ""}
+          <button class="small ${isIconTarget ? "active-toggle" : ""} btn-prio-icon" title="Click an ability on left to insert {Icon} here">+ Icon</button>
+          <button class="small btn-prio-up" title="Move up">&uarr;</button>
+          <button class="small btn-prio-down" title="Move down">&darr;</button>
+          <button class="small danger btn-del-item">&times;</button>
+        `;
+        if (hasSkill) {
+          iRow.querySelector(".btn-prio-fn").addEventListener("click", e => {
+            e.stopPropagation();
+            openFootnotePopover(e.currentTarget, prioFn, newFn => {
+              pushHistory();
+              item[1] = joinCellFootnote(prioSkillBase, newFn);
+              renderAll();
+            });
+          });
+        }
+        iRow.querySelector(".lbl-in").addEventListener("input", e => {
+          item[0] = e.target.value;
+          schedulePreviewRender();
+        });
+        iRow.querySelector(".note-in").addEventListener("input", e => {
+          item[2] = e.target.value;
+          schedulePreviewRender();
+        });
+        iRow.querySelector(".btn-prio-icon").addEventListener("click", () => {
+          state.target = isIconTarget
+            ? { type: "prio", phaseIdx: pIdx, prioIdx: prIdx }
+            : { type: "prio_note_icon", phaseIdx: pIdx, prioIdx: prIdx, itemIdx: iIdx };
+          renderPhases();
+          renderTargetBanner();
+        });
+        iRow.querySelector(".btn-prio-up").addEventListener("click", () => {
+          if (iIdx > 0) {
+            pushHistory();
+            [prio[1][iIdx - 1], prio[1][iIdx]] = [prio[1][iIdx], prio[1][iIdx - 1]];
+            renderAll();
+          }
+        });
+        iRow.querySelector(".btn-prio-down").addEventListener("click", () => {
+          if (iIdx < prio[1].length - 1) {
+            pushHistory();
+            [prio[1][iIdx + 1], prio[1][iIdx]] = [prio[1][iIdx], prio[1][iIdx + 1]];
+            renderAll();
+          }
+        });
+        iRow.querySelector(".btn-del-item").addEventListener("click", () => {
+          pushHistory();
+          prio[1].splice(iIdx, 1);
+          renderAll();
+        });
+        pBox.appendChild(iRow);
+      });
+
+      card.appendChild(pBox);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+function renderBuildSection() {
+  const disc = getCurrentDiscipline();
+  const build = state.spec.build_info;
+
+  const tacSel = document.getElementById("tacticalSelect");
+  tacSel.innerHTML = '<option value="">-- Pick Tactical --</option>';
+  const specTacs = disc ? disc.tacticals : [];
+  if (specTacs.length) {
+    const og = document.createElement("optgroup");
+    og.label = `${disc.class_name} / Generic`;
+    specTacs.forEach(t => {
+      const o = document.createElement("option");
+      o.value = t; o.textContent = t; og.appendChild(o);
+    });
+    tacSel.appendChild(og);
+  }
+  const ogAllT = document.createElement("optgroup");
+  ogAllT.label = "All Tacticals";
+  state.catalog.all_tacticals.forEach(t => {
+    const o = document.createElement("option");
+    o.value = t; o.textContent = t; ogAllT.appendChild(o);
+  });
+  tacSel.appendChild(ogAllT);
+  tacSel.value = build.tactical || "";
+  document.getElementById("tacticalInput").value = build.tactical || "";
+
+  // Always maintain at least 2 implant slots (each supports "A / B" OR alternatives)
+  if (!Array.isArray(build.implants)) build.implants = ["", ""];
+  while (build.implants.length < 2) build.implants.push("");
+
+  const buildImplantSelect = (currentVal, onChange) => {
+    const sel = document.createElement("select");
+    sel.innerHTML = '<option value="">-- Pick Implant --</option>';
+    const specImps = disc ? disc.implants : [];
+    if (specImps.length) {
+      const og = document.createElement("optgroup");
+      og.label = `${disc.class_name} / Generic`;
+      specImps.forEach(im => {
+        const o = document.createElement("option");
+        o.value = im; o.textContent = im; og.appendChild(o);
+      });
+      sel.appendChild(og);
+    }
+    const ogAllI = document.createElement("optgroup");
+    ogAllI.label = "All Implants";
+    state.catalog.all_implants.forEach(im => {
+      const o = document.createElement("option");
+      o.value = im; o.textContent = im; ogAllI.appendChild(o);
+    });
+    sel.appendChild(ogAllI);
+    sel.value = currentVal || "";
+    sel.addEventListener("change", e => onChange(e.target.value));
+    return sel;
+  };
+
+  const slotsContainer = document.getElementById("implantSlotsContainer");
+  slotsContainer.innerHTML = "";
+
+  build.implants.forEach((rawSlot, sIdx) => {
+    const alts = String(rawSlot || "")
+      .split("/")
+      .map(s => s.trim());
+    if (alts.length === 0) alts.push("");
+
+    const slotBox = document.createElement("div");
+    slotBox.style.marginBottom = "8px";
+
+    alts.forEach((altVal, aIdx) => {
+      const row = document.createElement("div");
+      row.className = "field-row";
+      row.style.marginBottom = "4px";
+
+      const lbl = document.createElement("label");
+      lbl.textContent = aIdx === 0 ? `Implant ${sIdx + 1}` : "   / OR";
+      if (aIdx > 0) lbl.style.color = "var(--accent)";
+      row.appendChild(lbl);
+
+      const updateAlt = newVal => {
+        alts[aIdx] = newVal;
+        const cleaned = alts.map(x => x.trim());
+        build.implants[sIdx] = cleaned.every(x => !x) ? "" : cleaned.join(" / ");
+        schedulePreviewRender();
+      };
+
+      const sel = buildImplantSelect(altVal, v => {
+        txt.value = v;
+        updateAlt(v);
+      });
+      row.appendChild(sel);
+
+      const txt = document.createElement("input");
+      txt.type = "text";
+      txt.value = altVal;
+      txt.placeholder = "Or custom implant...";
+      txt.addEventListener("input", e => {
+        sel.value = e.target.value;
+        updateAlt(e.target.value);
+      });
+      row.appendChild(txt);
+
+      if (aIdx === 0) {
+        const btnOr = document.createElement("button");
+        btnOr.className = "small";
+        btnOr.textContent = "+ OR";
+        btnOr.title = "Add an OR alternative for this implant slot";
+        btnOr.addEventListener("click", () => {
+          pushHistory();
+          alts.push("");
+          build.implants[sIdx] = alts.join(" / ");
+          renderBuildSection();
+        });
+        row.appendChild(btnOr);
+      } else {
+        const btnRmOr = document.createElement("button");
+        btnRmOr.className = "small danger";
+        btnRmOr.innerHTML = "&times;";
+        btnRmOr.title = "Remove OR alternative";
+        btnRmOr.addEventListener("click", () => {
+          pushHistory();
+          alts.splice(aIdx, 1);
+          build.implants[sIdx] = alts.map(x => x.trim()).filter(Boolean).join(" / ");
+          renderBuildSection();
+          schedulePreviewRender();
+        });
+        row.appendChild(btnRmOr);
+      }
+
+      slotBox.appendChild(row);
+    });
+
+    slotsContainer.appendChild(slotBox);
+  });
+
+  const treeDiv = document.getElementById("skillTreeContainer");
+  treeDiv.innerHTML = "";
+  if (disc && disc.skill_tree && disc.skill_tree.length) {
+    for (const tier of disc.skill_tree) {
+      const row = document.createElement("div");
+      row.className = "tree-tier";
+      const lvl = document.createElement("span");
+      lvl.className = "tree-lvl";
+      lvl.textContent = `Lvl ${tier.level}`;
+      row.appendChild(lvl);
+
+      for (const ch of tier.choices) {
+        const isSelected = (build.tree_choices || []).some(
+          tc => String(tc.level) === String(tier.level) && normKey(tc.name) === normKey(ch.name)
+        );
+        const btn = document.createElement("button");
+        btn.className = "tree-choice-btn" + (isSelected ? " selected" : "");
+        btn.innerHTML = `${ch.icon_url ? `<img src="${ch.icon_url}" alt="" onerror="this.style.display='none'" />` : ""}<span>${escapeHtml(ch.name)}</span>`;
+        btn.addEventListener("click", () => {
+          const existingIdx = build.tree_choices.findIndex(tc => String(tc.level) === String(tier.level));
+          if (isSelected) {
+            build.tree_choices.splice(existingIdx, 1);
+          } else {
+            if (existingIdx >= 0) build.tree_choices.splice(existingIdx, 1);
+            build.tree_choices.push({ level: tier.level, name: ch.name });
+            build.tree_choices.sort((a, b) => (Number(a.level) || 0) - (Number(b.level) || 0));
+          }
+          renderBuildSection();
+          schedulePreviewRender();
+        });
+        row.appendChild(btn);
+      }
+      treeDiv.appendChild(row);
+    }
+  } else {
+    treeDiv.innerHTML = '<div class="muted-hint">Select a discipline on the left to pick skill tree choices visually.</div>';
+  }
+
+  const treeChips = document.getElementById("selectedTreeChips");
+  treeChips.innerHTML = "";
+  (build.tree_choices || []).forEach((tc, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.innerHTML = `${tc.level ? `Lvl ${tc.level}: ` : ""}${escapeHtml(tc.name)} <button title="Remove">&times;</button>`;
+    chip.querySelector("button").addEventListener("click", () => {
+      build.tree_choices.splice(idx, 1);
+      renderBuildSection();
+      schedulePreviewRender();
+    });
+    treeChips.appendChild(chip);
+  });
+}
+
+function renderNotesSection() {
+  const container = document.getElementById("notesContainer");
+  container.innerHTML = "";
+  if (!state.spec.notes.length) {
+    container.innerHTML = '<div class="muted-hint">No notes yet. Click "+ Add Note" to add tips.</div>';
+    return;
+  }
+  state.spec.notes.forEach((note, idx) => {
+    const isNoteIconTarget = state.target.type === "note_icon" && state.target.noteIdx === idx;
+    const row = document.createElement("div");
+    row.className = "field-row prio-item-row";
+    row.style.marginTop = "0";
+    row.style.marginBottom = "6px";
+    row.draggable = true;
+    row.addEventListener("dragstart", e => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON")) {
+        e.preventDefault();
+        return;
+      }
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("application/json", JSON.stringify({ source: "note_item", idx }));
+    });
+    row.addEventListener("dragover", e => {
+      e.preventDefault();
+      row.classList.add("drag-over-prio-item");
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("drag-over-prio-item");
+    });
+    row.addEventListener("drop", e => {
+      e.preventDefault();
+      row.classList.remove("drag-over-prio-item");
+      let data;
+      try { data = JSON.parse(e.dataTransfer.getData("application/json")); } catch { return; }
+      if (!data || data.source !== "note_item" || data.idx === idx) return;
+      if (state.spec.notes[data.idx] === undefined) return;
+      pushHistory();
+      const [moved] = state.spec.notes.splice(data.idx, 1);
+      state.spec.notes.splice(idx, 0, moved);
+      renderNotesSection();
+      schedulePreviewRender();
+    });
+    row.innerHTML = `
+      <span class="prio-drag-handle" title="Drag to reorder note">&#8942;&#8942;</span>
+      <input type="text" value="${escapeAttr(note)}" placeholder="Enter note (use {Ability Name} or click + Icon)" />
+      <button class="small ${isNoteIconTarget ? "active-toggle" : ""} btn-note-icon" title="Click abilities on the left to insert {Icon} into this note">+ Icon</button>
+      <button class="small danger btn-del-note">&times;</button>
+    `;
+    row.querySelector("input").addEventListener("input", e => {
+      state.spec.notes[idx] = e.target.value;
+      schedulePreviewRender();
+    });
+    row.querySelector(".btn-note-icon").addEventListener("click", () => {
+      state.target = isNoteIconTarget
+        ? { type: "row", phaseIdx: 0, rowIdx: 0 }
+        : { type: "note_icon", noteIdx: idx };
+      renderNotesSection();
+      renderPhases();
+      renderTargetBanner();
+    });
+    row.querySelector(".btn-del-note").addEventListener("click", () => {
+      pushHistory();
+      state.spec.notes.splice(idx, 1);
+      if (isNoteIconTarget) state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+      renderNotesSection();
+      renderTargetBanner();
+      schedulePreviewRender();
+    });
+    container.appendChild(row);
+  });
+}
+
+// ==========================================
+// EVENT LISTENERS
+// ==========================================
+const CLASS_MIRROR_PAIRS = {
+  assassin: "shadow", shadow: "assassin",
+  sorcerer: "sage", sage: "sorcerer",
+  juggernaut: "guardian", guardian: "juggernaut",
+  marauder: "sentinel", sentinel: "marauder",
+  operative: "scoundrel", scoundrel: "operative",
+  sniper: "gunslinger", gunslinger: "sniper",
+  mercenary: "commando", commando: "mercenary",
+  powertech: "specialist", specialist: "powertech",
+};
+
+function applySelectedDisciplineChange() {
+  const disc = getCurrentDiscipline();
+  if (disc) {
+    state.spec.faction = disc.faction;
+    if (!state.spec.spec_name || state.spec.spec_name === "New Rotation") {
+      state.spec.spec_name = disc.display_name;
+    }
+  }
+  renderAll();
+}
+
+function switchPaletteFaction(targetFac) {
+  if (paletteFaction === targetFac) return;
+  const curr = getCurrentDiscipline();
+  let nextClass = "";
+  let nextDiscId = "";
+  if (curr) {
+    nextClass = CLASS_MIRROR_PAIRS[curr.class_key] || "";
+    const sameClass = state.catalog.disciplines.filter(d => d.class_key === curr.class_key);
+    const idx = sameClass.findIndex(d => d.id === curr.id);
+    const mirrorSpecs = state.catalog.disciplines.filter(d => d.faction === targetFac && d.class_key === nextClass);
+    if (mirrorSpecs[idx]) nextDiscId = mirrorSpecs[idx].id;
+  }
+  populateClassAndSpecDropdowns(targetFac, nextClass, nextDiscId);
+  applySelectedDisciplineChange();
+}
+
+document.getElementById("btnPalImp").addEventListener("click", () => switchPaletteFaction("imp"));
+document.getElementById("btnPalPub").addEventListener("click", () => switchPaletteFaction("pub"));
+
+document.getElementById("classSelect").addEventListener("change", e => {
+  populateClassAndSpecDropdowns(paletteFaction, e.target.value, "");
+  applySelectedDisciplineChange();
+});
+
+document.getElementById("disciplineSelect").addEventListener("change", e => {
+  state.selectedDisciplineId = e.target.value;
+  applySelectedDisciplineChange();
+});
+
+document.getElementById("abilitySearch").addEventListener("input", renderPalette);
+
+document.getElementById("btnClearOffGcd").addEventListener("click", () => {
+  const t = state.target;
+  if (t.type === "offgcd" || t.type === "or_alt") {
+    state.target = { type: "row", phaseIdx: t.phaseIdx, rowIdx: t.rowIdx };
+  } else if (t.type === "prio_note_icon") {
+    state.target = { type: "prio", phaseIdx: t.phaseIdx, prioIdx: t.prioIdx };
+  } else {
+    state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  }
+  renderPhases();
+  renderNotesSection();
+  renderTargetBanner();
+});
+
+document.getElementById("specNameInput").addEventListener("input", e => {
+  state.spec.spec_name = e.target.value;
+  schedulePreviewRender();
+});
+
+document.getElementById("factionSelect").addEventListener("change", e => {
+  state.spec.faction = e.target.value;
+  renderPhases();
+  schedulePreviewRender();
+});
+
+function addPresetPhase(phaseName) {
+  pushHistory();
+  state.spec.phases.push({
+    phase_name: phaseName || `Phase ${state.spec.phases.length + 1}`,
+    grid_title: "",
+    grid_data: [[]],
+    priority_sections: [],
+  });
+  state.target = { type: "row", phaseIdx: state.spec.phases.length - 1, rowIdx: 0 };
+  setActiveTab("rotation");
+  renderAll();
+}
+
+document.getElementById("btnAddPhase").addEventListener("click", () => addPresetPhase(""));
+document.getElementById("btnAddPhaseOpener").addEventListener("click", () => addPresetPhase("Opener"));
+document.getElementById("btnAddPhaseRotation").addEventListener("click", () => addPresetPhase("Rotation"));
+document.getElementById("btnAddPhaseSub30").addEventListener("click", () => addPresetPhase("Sub 30"));
+
+document.getElementById("btnClearAll").addEventListener("click", () => {
+  pushHistory();
+  const disc = getCurrentDiscipline();
+  state.spec = {
+    spec_name: "",
+    faction: disc ? disc.faction : state.spec.faction || "imp",
+    show_build: true,
+    show_notes: true,
+    build_info: { tactical: "", implants: ["", ""], tree_choices: [] },
+    notes: [],
+    phases: [],
+  };
+  state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  document.getElementById("savedSpecsSelect").value = "";
+  renderAll();
+  showToast("Cleared all — press Ctrl+Z to undo");
+});
+
+// Center Panel Tabs
+document.getElementById("tabBtnRotation").addEventListener("click", () => setActiveTab("rotation"));
+document.getElementById("tabBtnBuild").addEventListener("click", () => setActiveTab("build"));
+document.getElementById("tabBtnNotes").addEventListener("click", () => setActiveTab("notes"));
+
+// Undo / Redo Buttons
+document.getElementById("btnUndo").addEventListener("click", performUndo);
+document.getElementById("btnRedo").addEventListener("click", performRedo);
+
+function closeFootnotePopover() {
+  const pop = document.getElementById("footnotePopover");
+  if (pop) pop.classList.remove("open");
+}
+
+function openFootnotePopover(anchorEl, currentVal, onSelect) {
+  const pop = document.getElementById("footnotePopover");
+  pop.innerHTML = "";
+
+  const presetsRow = document.createElement("div");
+  presetsRow.className = "fn-pop-presets";
+  const presets = ["1", "2", "3", "4", "1/2"];
+  for (const val of presets) {
+    const b = document.createElement("button");
+    b.textContent = val;
+    if (currentVal === val) b.className = "active-toggle";
+    b.addEventListener("click", e => {
+      e.stopPropagation();
+      closeFootnotePopover();
+      onSelect(val);
+    });
+    presetsRow.appendChild(b);
+  }
+  if (currentVal) {
+    const bClear = document.createElement("button");
+    bClear.textContent = "Clear";
+    bClear.className = "danger";
+    bClear.addEventListener("click", e => {
+      e.stopPropagation();
+      closeFootnotePopover();
+      onSelect("");
+    });
+    presetsRow.appendChild(bClear);
+  }
+  pop.appendChild(presetsRow);
+
+  const customRow = document.createElement("div");
+  customRow.className = "fn-pop-custom";
+  const inp = document.createElement("input");
+  inp.type = "text";
+  inp.placeholder = "Custom (e.g. 1/2, *)";
+  inp.value = currentVal || "";
+  const bSet = document.createElement("button");
+  bSet.textContent = "Set";
+  bSet.className = "primary";
+  const applyCustom = () => {
+    closeFootnotePopover();
+    onSelect(inp.value.trim());
+  };
+  bSet.addEventListener("click", e => {
+    e.stopPropagation();
+    applyCustom();
+  });
+  inp.addEventListener("click", e => e.stopPropagation());
+  inp.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applyCustom();
+    } else if (e.key === "Escape") {
+      closeFootnotePopover();
+    }
+  });
+  customRow.appendChild(inp);
+  customRow.appendChild(bSet);
+  pop.appendChild(customRow);
+
+  pop.classList.add("open");
+  const rect = anchorEl.getBoundingClientRect();
+  const popW = pop.offsetWidth || 210;
+  const popH = pop.offsetHeight || 72;
+  const left = Math.min(window.innerWidth - popW - 10, Math.max(10, rect.left));
+  const top = rect.bottom + 6 + popH > window.innerHeight ? rect.top - popH - 6 : rect.bottom + 6;
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+  inp.focus();
+  inp.select();
+}
+
+// Close header dropdown menus & footnote popover when clicking outside
+document.addEventListener("click", e => {
+  for (const id of ["newMenu", "fileMenu"]) {
+    const m = document.getElementById(id);
+    if (m && m.open && !m.contains(e.target)) m.open = false;
+  }
+  const pop = document.getElementById("footnotePopover");
+  if (pop && pop.classList.contains("open") && !pop.contains(e.target)) {
+    closeFootnotePopover();
+  }
+});
+document.querySelectorAll(".file-menu .file-menu-list button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const parent = btn.closest("details");
+    if (parent) parent.open = false;
+  });
+});
+
+document.getElementById("tacticalSelect").addEventListener("change", e => {
+  state.spec.build_info.tactical = e.target.value;
+  document.getElementById("tacticalInput").value = e.target.value;
+  schedulePreviewRender();
+});
+
+document.getElementById("tacticalInput").addEventListener("input", e => {
+  state.spec.build_info.tactical = e.target.value;
+  schedulePreviewRender();
+});
+
+document.getElementById("btnAddCustomTree").addEventListener("click", () => {
+  const lvlRaw = document.getElementById("customTreeLvl").value.trim();
+  const name = document.getElementById("customTreeName").value.trim();
+  if (!name) return;
+  const lvl = lvlRaw && /^\d+$/.test(lvlRaw) ? Number(lvlRaw) : lvlRaw;
+  state.spec.build_info.tree_choices.push({ level: lvl, name });
+  state.spec.build_info.tree_choices.sort((a, b) => (Number(a.level) || 0) - (Number(b.level) || 0));
+  document.getElementById("customTreeLvl").value = "";
+  document.getElementById("customTreeName").value = "";
+  renderBuildSection();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnClearBuild").addEventListener("click", () => {
+  pushHistory();
+  state.spec.build_info = { tactical: "", implants: ["", ""], tree_choices: [] };
+  renderBuildSection();
+  schedulePreviewRender();
+});
+
+document.getElementById("chkShowBuild").addEventListener("change", e => {
+  pushHistory();
+  state.spec.show_build = e.target.checked;
+  document.getElementById("buildCardEditor").style.opacity = e.target.checked ? "1" : "0.45";
+  schedulePreviewRender();
+});
+
+document.getElementById("chkShowNotes").addEventListener("change", e => {
+  pushHistory();
+  state.spec.show_notes = e.target.checked;
+  document.getElementById("notesCardEditor").style.opacity = e.target.checked ? "1" : "0.45";
+  schedulePreviewRender();
+});
+
+document.getElementById("btnAddNote").addEventListener("click", () => {
+  state.spec.notes.push("");
+  renderNotesSection();
+});
+
+function syncToolbarActiveStates() {
+  const isZhorrua = state.layoutMode === "zhorrua";
+  const isSide = state.layoutMode === "side_by_side";
+  document.getElementById("btnLayoutStacked").classList.toggle("active-toggle", state.layoutMode === "stacked");
+  document.getElementById("btnLayoutSide").classList.toggle("active-toggle", isSide);
+  document.getElementById("btnLayoutZhorrua").classList.toggle("active-toggle", isZhorrua);
+  document.getElementById("btnOgCorner").classList.toggle("active-toggle", state.offGcdStyle === "corner");
+  document.getElementById("btnOgInline").classList.toggle("active-toggle", state.offGcdStyle === "inline");
+  document.getElementById("btnBadgeBox").classList.toggle("active-toggle", state.badgeStyle === "box");
+  document.getElementById("btnBadgeText").classList.toggle("active-toggle", state.badgeStyle === "text");
+  document.getElementById("btnNotesFooter").classList.toggle("active-toggle", state.notesStyle === "footer");
+  document.getElementById("btnNotesFill").classList.toggle("active-toggle", state.notesStyle === "fill_shortest");
+  document.getElementById("btnZhorruaNotesRight").classList.toggle("active-toggle", state.zhorruaNotesPos === "right_col");
+  document.getElementById("btnZhorruaNotesUnderFirst").classList.toggle("active-toggle", state.zhorruaNotesPos === "under_first");
+  document.getElementById("btnZhorruaNotesUnder").classList.toggle("active-toggle", state.zhorruaNotesPos === "under_last");
+  document.getElementById("btnZhorruaNotesBottom").classList.toggle("active-toggle", state.zhorruaNotesPos === "bottom");
+
+  document.querySelectorAll(".non-zhorrua-opt").forEach(el => {
+    el.style.display = isZhorrua ? "none" : "";
+  });
+  document.querySelectorAll(".side-only-opt").forEach(el => {
+    el.style.display = isSide ? "" : "none";
+  });
+  document.querySelectorAll(".zhorrua-only-opt").forEach(el => {
+    el.style.display = isZhorrua ? "" : "none";
+  });
+  document.getElementById("zoomOptGroup").classList.toggle("full-span", state.layoutMode === "stacked" || isZhorrua);
+}
+
+// Preview toolbar toggles
+document.getElementById("btnLayoutStacked").addEventListener("click", () => {
+  state.layoutMode = "stacked";
+  state.zoomLevel = null;
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnLayoutSide").addEventListener("click", () => {
+  state.layoutMode = "side_by_side";
+  state.zoomLevel = null;
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnLayoutZhorrua").addEventListener("click", () => {
+  state.layoutMode = "zhorrua";
+  state.zoomLevel = null;
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnOgCorner").addEventListener("click", () => {
+  state.offGcdStyle = "corner";
+  document.getElementById("btnOgCorner").classList.add("active-toggle");
+  document.getElementById("btnOgInline").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnOgInline").addEventListener("click", () => {
+  state.offGcdStyle = "inline";
+  document.getElementById("btnOgInline").classList.add("active-toggle");
+  document.getElementById("btnOgCorner").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnBadgeBox").addEventListener("click", () => {
+  state.badgeStyle = "box";
+  document.getElementById("btnBadgeBox").classList.add("active-toggle");
+  document.getElementById("btnBadgeText").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnBadgeText").addEventListener("click", () => {
+  state.badgeStyle = "text";
+  document.getElementById("btnBadgeText").classList.add("active-toggle");
+  document.getElementById("btnBadgeBox").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnNotesFooter").addEventListener("click", () => {
+  state.notesStyle = "footer";
+  document.getElementById("btnNotesFooter").classList.add("active-toggle");
+  document.getElementById("btnNotesFill").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnNotesFill").addEventListener("click", () => {
+  state.notesStyle = "fill_shortest";
+  document.getElementById("btnNotesFill").classList.add("active-toggle");
+  document.getElementById("btnNotesFooter").classList.remove("active-toggle");
+  schedulePreviewRender();
+});
+
+document.getElementById("btnZhorruaNotesRight").addEventListener("click", () => {
+  state.zhorruaNotesPos = "right_col";
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnZhorruaNotesUnderFirst").addEventListener("click", () => {
+  state.zhorruaNotesPos = "under_first";
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnZhorruaNotesUnder").addEventListener("click", () => {
+  state.zhorruaNotesPos = "under_last";
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+document.getElementById("btnZhorruaNotesBottom").addEventListener("click", () => {
+  state.zhorruaNotesPos = "bottom";
+  syncToolbarActiveStates();
+  schedulePreviewRender();
+});
+
+function applyPreviewZoom() {
+  const stage = document.getElementById("previewStage");
+  const canvas = document.getElementById("previewCanvas");
+  const label = document.getElementById("zoomPctLabel");
+  if (state.zoomLevel === null) {
+    stage.classList.remove("zoomed");
+    canvas.style.width = "";
+    canvas.style.height = "";
+    label.textContent = "Fit";
+  } else {
+    stage.classList.add("zoomed");
+    canvas.style.width = `${Math.round(canvas.width * state.zoomLevel)}px`;
+    canvas.style.height = `${Math.round(canvas.height * state.zoomLevel)}px`;
+    label.textContent = `${Math.round(state.zoomLevel * 100)}%`;
+  }
+}
+
+function getEffectivePreviewScale() {
+  if (state.zoomLevel !== null) return state.zoomLevel;
+  const canvas = document.getElementById("previewCanvas");
+  if (!canvas.width) return 1;
+  return canvas.getBoundingClientRect().width / canvas.width;
+}
+
+document.getElementById("btnZoomIn").addEventListener("click", () => {
+  const base = getEffectivePreviewScale();
+  state.zoomLevel = Math.min(2.5, Math.round((base + 0.25) * 20) / 20);
+  applyPreviewZoom();
+});
+
+document.getElementById("btnZoomOut").addEventListener("click", () => {
+  const base = getEffectivePreviewScale();
+  state.zoomLevel = Math.max(0.25, Math.round((base - 0.25) * 20) / 20);
+  applyPreviewZoom();
+});
+
+document.getElementById("btnZoomFit").addEventListener("click", () => {
+  state.zoomLevel = null;
+  applyPreviewZoom();
+});
+
+document.getElementById("previewStage").addEventListener("wheel", e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  const base = getEffectivePreviewScale();
+  const delta = e.deltaY < 0 ? 0.15 : -0.15;
+  state.zoomLevel = Math.min(2.5, Math.max(0.25, Math.round((base + delta) * 20) / 20));
+  applyPreviewZoom();
+}, { passive: false });
+
+function applyLightboxZoom() {
+  const img = document.getElementById("lightboxImg");
+  const canvas = document.getElementById("previewCanvas");
+  img.style.width = `${Math.round(canvas.width * state.lightboxZoom)}px`;
+  img.style.height = `${Math.round(canvas.height * state.lightboxZoom)}px`;
+  document.getElementById("lightboxZoomLabel").textContent = `(${Math.round(state.lightboxZoom * 100)}%)`;
+}
+
+function openLightbox() {
+  const canvas = document.getElementById("previewCanvas");
+  const img = document.getElementById("lightboxImg");
+  img.src = canvas.toDataURL("image/png");
+  state.lightboxZoom = 1;
+  document.getElementById("lightbox").classList.add("open");
+  applyLightboxZoom();
+}
+
+function closeLightbox() {
+  document.getElementById("lightbox").classList.remove("open");
+}
+
+document.getElementById("btnCollapsePreview").addEventListener("click", () => {
+  document.querySelector(".workspace").classList.add("preview-collapsed");
+  document.getElementById("previewPanel").classList.add("collapsed");
+});
+
+document.getElementById("previewCollapsedStrip").addEventListener("click", () => {
+  document.querySelector(".workspace").classList.remove("preview-collapsed");
+  document.getElementById("previewPanel").classList.remove("collapsed");
+  applyPreviewZoom();
+});
+
+document.getElementById("btnZoomFull").addEventListener("click", openLightbox);
+document.getElementById("previewCanvas").addEventListener("click", openLightbox);
+document.getElementById("btnLbClose").addEventListener("click", closeLightbox);
+document.getElementById("btnLb100").addEventListener("click", () => {
+  state.lightboxZoom = 1;
+  applyLightboxZoom();
+});
+document.getElementById("btnLbIn").addEventListener("click", () => {
+  state.lightboxZoom = Math.min(3, Math.round((state.lightboxZoom + 0.25) * 20) / 20);
+  applyLightboxZoom();
+});
+document.getElementById("btnLbOut").addEventListener("click", () => {
+  state.lightboxZoom = Math.max(0.25, Math.round((state.lightboxZoom - 0.25) * 20) / 20);
+  applyLightboxZoom();
+});
+document.getElementById("lightboxBody").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeLightbox();
+});
+document.getElementById("lightboxBody").addEventListener("wheel", e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.15 : -0.15;
+  state.lightboxZoom = Math.min(3, Math.max(0.25, Math.round((state.lightboxZoom + delta) * 20) / 20));
+  applyLightboxZoom();
+}, { passive: false });
+
+// Header Actions
+document.getElementById("savedSpecsSelect").addEventListener("change", async e => {
+  const val = e.target.value;
+  if (!val) return;
+  if (val.startsWith("local:")) {
+    const key = val.slice(6);
+    const localMap = getLocalSpecsMap();
+    if (localMap[key]) {
+      applyLoadedSpec(localMap[key]);
+      showToast(`Loaded "${key}"`);
+    }
+  } else if (val.startsWith("preset:")) {
+    await loadBuiltinSpec(val.slice(7));
+    showToast(`Loaded preset`);
+  }
+});
+
+document.getElementById("btnNewSpec").addEventListener("click", () => {
+  pushHistory();
+  state.spec = createBlankSpec();
+  const disc = getCurrentDiscipline();
+  if (disc) {
+    state.spec.faction = disc.faction;
+    state.spec.spec_name = disc.display_name;
+  }
+  state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  document.getElementById("savedSpecsSelect").value = "";
+  setActiveTab("rotation");
+  renderAll();
+  showToast("Started new blank chart");
+});
+
+document.getElementById("btnTplGrid").addEventListener("click", () => {
+  pushHistory();
+  const disc = getCurrentDiscipline();
+  state.layoutMode = "side_by_side";
+  state.offGcdStyle = "corner";
+  state.badgeStyle = "box";
+  state.spec = {
+    spec_name: disc ? disc.display_name : "New 2-Phase Rotation",
+    faction: disc ? disc.faction : "imp",
+    show_build: true,
+    show_notes: true,
+    build_info: { tactical: "", implants: ["", ""], tree_choices: [] },
+    notes: ["Add your tips & notes here."],
+    phases: [
+      {
+        phase_name: "Opener",
+        grid_title: "",
+        grid_data: [[], []],
+        priority_sections: [],
+      },
+      {
+        phase_name: "Rotation",
+        grid_title: "",
+        grid_data: [[], [], []],
+        priority_sections: [],
+      },
+    ],
+  };
+  state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  document.getElementById("savedSpecsSelect").value = "";
+  syncToolbarActiveStates();
+  setActiveTab("rotation");
+  renderAll();
+  showToast("Loaded 2-Phase Grid template");
+});
+
+document.getElementById("btnTplZhorrua").addEventListener("click", () => {
+  pushHistory();
+  const disc = getCurrentDiscipline();
+  state.layoutMode = "zhorrua";
+  state.offGcdStyle = "inline";
+  state.badgeStyle = "text";
+  state.zhorruaNotesPos = "right_col";
+  state.spec = {
+    spec_name: disc ? disc.display_name : "",
+    faction: disc ? disc.faction : "imp",
+    build_info: { tactical: "", implants: [], tree_choices: [] },
+    notes: ["1: Add your tips here (use + Icon to insert ability icons)."],
+    phases: [
+      {
+        phase_name: "Opener:",
+        grid_title: "",
+        grid_data: [[], []],
+        priority_sections: [],
+      },
+      {
+        phase_name: "Rotation:",
+        grid_title: "",
+        grid_data: [[], []],
+        priority_sections: [],
+      },
+      {
+        phase_name: "Filler:",
+        grid_title: "",
+        grid_data: [],
+        priority_sections: [["", []]],
+      },
+    ],
+  };
+  state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
+  document.getElementById("savedSpecsSelect").value = "";
+  syncToolbarActiveStates();
+  setActiveTab("rotation");
+  renderAll();
+  showToast("Loaded Zhorrua template");
+});
+
+document.getElementById("btnSaveLocal").addEventListener("click", () => {
+  const key = saveLocalSpec(state.spec);
+  populateSavedSpecsDropdown(`local:${key}`);
+  showToast(`Saved "${key}" in browser`);
+});
+
+document.getElementById("btnExportJson").addEventListener("click", () => {
+  const dlName = (state.spec.spec_name || "rotation_profile").replace(/[^a-zA-Z0-9._ -]+/g, "").trim().replace(/\s+/g, "_").toLowerCase() || "rotation_profile";
+  const blob = new Blob([JSON.stringify(state.spec, null, 4)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${dlName}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(`Exported ${dlName}.json`);
+});
+
+document.getElementById("btnImportJson").addEventListener("click", () => {
+  document.getElementById("importFileInput").click();
+});
+
+document.getElementById("importFileInput").addEventListener("change", async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    applyLoadedSpec(data);
+    showToast(`Imported ${file.name}`);
+  } catch {
+    showToast("Invalid JSON file");
+  }
+  e.target.value = "";
+});
+
+document.getElementById("btnMirror").addEventListener("click", () => {
+  pushHistory();
+  state.spec = generateMirrorSpec(state.spec, state.abilityMap);
+  const curr = getCurrentDiscipline();
+  if (curr) {
+    const targetFac = state.spec.faction;
+    const mirrorClass = CLASS_MIRROR_PAIRS[curr.class_key];
+    const candidates = state.catalog.disciplines.filter(d => d.faction === targetFac && d.class_key === mirrorClass);
+    if (candidates.length) {
+      const sameStyle = state.catalog.disciplines.filter(d => d.class_key === curr.class_key);
+      const idx = sameStyle.findIndex(d => d.id === curr.id);
+      const picked = candidates[idx] || candidates[0];
+      setDisciplineById(picked.id);
+    }
+  }
+  renderAll();
+  showToast(`Mirrored to ${state.spec.faction.toUpperCase()}!`);
+});
+
+document.getElementById("btnCopyPng").addEventListener("click", async () => {
+  const canvas = document.getElementById("previewCanvas");
+  try {
+    const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    showToast("Copied PNG to clipboard!");
+  } catch {
+    showToast("Clipboard copy blocked — use Download PNG");
+  }
+});
+
+document.getElementById("btnDownloadPng").addEventListener("click", () => {
+  const canvas = document.getElementById("previewCanvas");
+  const dlName = (state.spec.spec_name || "rotation_chart").replace(/[^a-zA-Z0-9._ -]+/g, "").trim() || "rotation_chart";
+  canvas.toBlob(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${dlName}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${dlName}.png`);
+  }, "image/png");
+});
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function escapeAttr(str) {
+  return escapeHtml(str).replace(/'/g, "&#39;");
+}
+
+document.addEventListener("keydown", e => {
+  const tag = (e.target && e.target.tagName || "").toLowerCase();
+  const isTyping = tag === "input" || tag === "textarea";
+
+  if (!isTyping && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    if (e.shiftKey) performRedo();
+    else performUndo();
+    return;
+  }
+  if (!isTyping && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+    e.preventDefault();
+    performRedo();
+    return;
+  }
+  if (e.key === "Escape") {
+    if (document.getElementById("lightbox").classList.contains("open")) {
+      closeLightbox();
+      return;
+    }
+    if (["offgcd", "or_alt", "note_icon", "prio_note_icon"].includes(state.target.type)) {
+      document.getElementById("btnClearOffGcd").click();
+    }
+  }
+});
+
+function initTutorial() {
+  if (!window.SwtorTutorial) return;
+  window.SwtorTutorial.init({
+    storageKey: "rotation_renderer_tutorial_seen_v1",
+    buttonId: "btnTutorialTour",
+    showWelcomeToast: true,
+    welcomeTitle: "New to RotationRenderer?",
+    welcomeBody: "Take a quick 60-second interactive tour to learn how to build & export SWTOR rotation charts.",
+    steps: [
+      {
+        title: "Guided Tutorial",
+        body: "<p>This quick walkthrough shows you how to use <strong>RotationRenderer</strong> to build, customize, and export SWTOR rotation charts.</p><p>Use <strong>Next</strong> / <strong>Back</strong> (or your arrow keys) to step through each section, or press <code>Esc</code> anytime to close.</p>",
+      },
+      {
+        target: "#specPickerGroup",
+        title: "1. Pick Your Class & Discipline",
+        body: "<p>Choose any of the <strong>48 SWTOR disciplines</strong> (PTS data).</p><p>This loads that spec's active abilities, icons, tacticals, implants, and skill tree choices automatically.</p>",
+        placement: "right",
+      },
+      {
+        target: "#abilityGrid",
+        title: "2. Click or Drag Abilities & Fillers",
+        body: "<p><strong>Click</strong> any ability or filler (<code>M</code>, <code>F</code>, <code>Filler</code>, <code>Custom...</code>) to append it to the highlighted row.</p><p><strong>Drag</strong> onto a row to add, or drag directly onto an existing ability cell to attach it as an <strong>Off-GCD</strong>.</p>",
+        placement: "right",
+      },
+      {
+        target: ".builder-action-strip",
+        title: "3. Start Fresh or Pick a Template",
+        body: "<p>Click <strong>+ New Chart</strong> to start completely blank, or pick a <strong>Starter Template</strong> (<em>2-Phase Grid</em> or <em>Zhorrua</em>).</p><p>Made a mistake? <strong>Clear All</strong> and every edit support full <code>Ctrl+Z</code> Undo.</p>",
+        placement: "bottom",
+      },
+      {
+        target: "#tabPaneRotation",
+        title: "4. Build Phases, Off-GCDs & Priorities",
+        body: "<p>Click a row to make it active, drag cells to reorder, drag abilities onto a cell to stack off-GCDs, and use <code>/OR</code> or <code>Note</code> for slash choices and superscript footnotes (click any mini-icon to remove it).</p><p>Use <strong>+ Opener</strong>, <strong>+ Rotation</strong>, <strong>+ Sub 30</strong>, or <strong>+ Custom</strong> at the bottom to add phases.</p>",
+        placement: "right",
+        onEnter: () => setActiveTab("rotation"),
+      },
+      {
+        target: "#tabPaneBuild",
+        title: "5. Build & Loadout",
+        body: "<p>Pick your <strong>Tactical</strong>, 2 <strong>Implant</strong> slots (with <code>+ OR</code> alternatives), and click <strong>Skill Tree</strong> choices visually.</p><p>Don't want build info on your chart? Just uncheck <strong>Show Build &amp; Loadout on Chart</strong>.</p>",
+        placement: "right",
+        onEnter: () => setActiveTab("build"),
+      },
+      {
+        target: "#tabPaneNotes",
+        title: "6. Notes with Inline Ability Icons",
+        body: "<p>Add tips and conditions here. Click <strong>+ Icon</strong> on any note, then click abilities on the left to insert inline <code>{Ability}</code> icons right inside your text.</p><p>Uncheck <strong>Show Notes &amp; Tips on Chart</strong> to hide them from the PNG.</p>",
+        placement: "right",
+        onEnter: () => setActiveTab("notes"),
+      },
+      {
+        target: ".preview-toolbar",
+        title: "7. Layouts, Zoom & Collapsible Preview",
+        body: "<p>Switch between <strong>Side-by-Side</strong>, <strong>Stacked</strong>, and <strong>Zhorrua</strong> (compact numbered vertical columns).</p><p>Use <strong>Zoom</strong> or click the image for full-screen preview, or click <strong>Hide &raquo;</strong> to widen the editor.</p>",
+        placement: "left",
+        onEnter: () => {
+          setActiveTab("rotation");
+          document.querySelector(".workspace").classList.remove("preview-collapsed");
+          document.getElementById("previewPanel").classList.remove("collapsed");
+        },
+      },
+      {
+        target: ".header-controls",
+        title: "8. Mirror Faction & Export",
+        body: "<p>Click <strong>Mirror (Imp &harr; Pub)</strong> to translate every ability, icon, tree choice, and note to the opposite faction in 1 click.</p><p>Hit <strong>Copy PNG</strong> to paste straight into Discord, or <strong>Download PNG</strong> / <strong>Save</strong> / <strong>JSON</strong>.</p>",
+        placement: "bottom",
+      },
+    ],
+  });
+}
+
+init().then(initTutorial);
+</script>
+</body>
+</html>
