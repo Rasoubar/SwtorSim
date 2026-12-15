@@ -1485,7 +1485,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797345365"></script>
+  <script src="pyodide_client.js?v=1797350335"></script>
 </head>
 <body>
 
@@ -3005,28 +3005,28 @@ function addPreCombatStep(kind) {
 }
 
 function renderScopedRulesHtml(rulesObj, scope, stepIdx) {
-  const entries = Object.entries(rulesObj || {});
+  const entries = RuleForm.entries(rulesObj || {});
   let html = '<div class="rules-container">';
   if (!entries.length) {
     html += `<span class="rule-unconditional">${scope === "pull" ? "No conditions (pull immediately)" : scope === "weave" ? "Whenever it is ready" : "Always (passes at once)"}</span>`;
   }
-  for (const [k, v] of entries) {
+  entries.forEach(({ key: k, value: v }, ruleIdx) => {
     html += `
-      <span class="rule-pill" onclick="openRuleModal(${stepIdx}, null, '${escapeAttr(k)}', '${scope}')" style="cursor:pointer;" title="Click to edit condition">
+      <span class="rule-pill" onclick="openRuleModal(${stepIdx}, null, ${ruleIdx}, '${scope}')" style="cursor:pointer;" title="Click to edit condition">
         ${formatRulePillText(k, v)}
-        <span class="rule-del" onclick="event.stopPropagation(); deleteScopedRule('${scope}', ${stepIdx}, '${escapeAttr(k)}')">&times;</span>
+        <span class="rule-del" onclick="event.stopPropagation(); deleteScopedRule('${scope}', ${stepIdx}, ${ruleIdx})">&times;</span>
       </span>`;
-  }
+  });
   html += `<button class="btn-sm" onclick="openRuleModal(${stepIdx}, null, null, '${scope}')">+ Condition</button>`;
   html += "</div>";
   return html;
 }
 
-function deleteScopedRule(scope, stepIdx, key) {
+function deleteScopedRule(scope, stepIdx, ruleIdx) {
   const host = scope === "pull" ? pullConditions
     : scope === "weave" ? (weaveSteps[stepIdx] || {}).rules
     : (preCombatSteps[stepIdx] || {}).wait_until;
-  if (host) delete host[key];
+  if (host) RuleForm.deleteAt(host, ruleIdx);
   renderTimeline();
   renderRightPanel();
 }
@@ -3496,16 +3496,18 @@ function onStepCardDragLeave(e, idx) {
 // Rules for abilities dropped from the palette: in Sub 30 helper mode they inherit the HP threshold.
 function sub30HpFraction(rules) {
   if (!rules) return null;
-  if (rules.target_hp_below_pct !== undefined) {
-    const v = rules.target_hp_below_pct;
-    return (v && typeof v === "object") ? Number(v.pct ?? 0.3) : Number(v);
-  }
-  const hp = rules.target_hp_pct;
-  if (hp && typeof hp === "object") {
-    const op = hp.comparison || hp.operator || "lte";
-    if (op === "lte" || op === "<=") return Number(hp.pct ?? 0.3);
-  } else if (typeof hp === "number") {
-    return hp;
+  for (const { key, value } of RuleForm.entries(rules)) {
+    if (key === "target_hp_below_pct") {
+      return (value && typeof value === "object") ? Number(value.pct ?? 0.3) : Number(value);
+    }
+    if (key === "target_hp_pct") {
+      if (value && typeof value === "object") {
+        const op = value.comparison || value.operator || "lte";
+        if (op === "lte" || op === "<=") return Number(value.pct ?? 0.3);
+      } else if (typeof value === "number") {
+        return value;
+      }
+    }
   }
   return null;
 }
@@ -3516,8 +3518,18 @@ function sub30RuleValue() {
 
 function clearSub30Rule(rules) {
   if (!rules) return;
-  delete rules.target_hp_below_pct;
-  delete rules.target_hp_pct;
+  const remaining = RuleForm.entries(rules).filter(({ key, value }) => {
+    if (key === "target_hp_below_pct") return false;
+    if (key === "target_hp_pct") {
+      if (value && typeof value === "object") {
+        const op = value.comparison || value.operator || "lte";
+        return !(op === "lte" || op === "<=");
+      }
+      return false;
+    }
+    return true;
+  });
+  RuleForm.writeEntries(rules, remaining);
 }
 
 function sub30DropRules() {
@@ -3959,33 +3971,31 @@ function formatRulePillText(key, val) {
 }
 
 function renderRulesHtml(rulesObj, stepIdx, poolIdx = null) {
-  const entries = Object.entries(rulesObj || {});
+  const entries = RuleForm.entries(rulesObj || {});
   let html = '<div class="rules-container">';
+  const poolArg = poolIdx === null ? "null" : poolIdx;
   if (!entries.length) {
     html += '<span class="rule-unconditional">Always (No conditions)</span>';
   } else {
-    for (const [k, v] of entries) {
-      const poolArg = poolIdx === null ? "null" : poolIdx;
+    entries.forEach(({ key: k, value: v }, ruleIdx) => {
       html += `
-        <span class="rule-pill" onclick="openRuleModal(${stepIdx}, ${poolArg}, '${escapeAttr(k)}')" style="cursor:pointer;" title="Click to edit condition">
+        <span class="rule-pill" onclick="openRuleModal(${stepIdx}, ${poolArg}, ${ruleIdx})" style="cursor:pointer;" title="Click to edit condition">
           ${formatRulePillText(k, v)}
-          <span class="rule-del" onclick="event.stopPropagation(); deleteRule(${stepIdx}, ${poolArg}, '${escapeAttr(k)}')">&times;</span>
+          <span class="rule-del" onclick="event.stopPropagation(); deleteRule(${stepIdx}, ${poolArg}, ${ruleIdx})">&times;</span>
         </span>
       `;
-    }
+    });
   }
-  const poolArg = poolIdx === null ? "null" : poolIdx;
   html += `<button class="btn-sm" onclick="openRuleModal(${stepIdx}, ${poolArg}, null)">+ Rule</button>`;
   html += "</div>";
   return html;
 }
 
-function deleteRule(stepIdx, poolIdx, ruleKey) {
-  if (poolIdx === null) {
-    delete rotationSteps[stepIdx].rules[ruleKey];
-  } else {
-    delete rotationSteps[stepIdx].pool[poolIdx].rules[ruleKey];
-  }
+function deleteRule(stepIdx, poolIdx, ruleIdx) {
+  const host = poolIdx === null
+    ? rotationSteps[stepIdx].rules
+    : rotationSteps[stepIdx].pool[poolIdx].rules;
+  if (host) RuleForm.deleteAt(host, ruleIdx);
   renderTimeline();
   renderRightPanel();
 }
@@ -4636,8 +4646,8 @@ function pickerConditions(conditions) {
   return (conditions || []).filter(c => c.picker !== false);
 }
 
-function openRuleModal(stepIdx, poolIdx = null, editKey = null, scope = "rotation") {
-  ruleModalContext = { stepIndex: stepIdx, poolIndex: poolIdx, editKey: editKey, scope: scope };
+function openRuleModal(stepIdx, poolIdx = null, editIdx = null, scope = "rotation") {
+  ruleModalContext = { stepIndex: stepIdx, poolIndex: poolIdx, editIndex: Number.isInteger(editIdx) ? editIdx : null, scope: scope };
   const allConditions = (workspaceCatalog && workspaceCatalog.conditions) || [];
   const conditions = pickerConditions(allConditions);
   const sel = document.getElementById("ruleKeySelect");
@@ -4651,10 +4661,15 @@ function openRuleModal(stepIdx, poolIdx = null, editKey = null, scope = "rotatio
   }
 
   const targetRules = ruleHostFor(ruleModalContext);
+  const list = RuleForm.entries(targetRules);
+  const existing = (ruleModalContext.editIndex !== null && ruleModalContext.editIndex >= 0 && ruleModalContext.editIndex < list.length)
+    ? list[ruleModalContext.editIndex]
+    : null;
 
   let initialVal = null;
-  if (editKey && editKey in targetRules) {
-    const prepared = RuleForm.prepare(editKey, targetRules[editKey]);
+  if (existing) {
+    const editKey = existing.key;
+    const prepared = RuleForm.prepare(editKey, existing.value);
     if (conditions.some(c => c.key === prepared.key)) {
       sel.value = prepared.key;
       initialVal = prepared.value;
@@ -4703,7 +4718,7 @@ function renderRuleValueForm(existingVal = null) {
 
 function commitRuleFromModal() {
   if (!ruleModalContext) return;
-  const { stepIndex, poolIndex, editKey } = ruleModalContext;
+  const { editIndex } = ruleModalContext;
   const key = document.getElementById("ruleKeySelect").value;
   if (!key) return showToast("Pick a rule type first.", true);
   const read = RuleForm.readValue(key);
@@ -4712,10 +4727,7 @@ function commitRuleFromModal() {
   const saveKey = read.key || key;
 
   const host = ruleHostFor(ruleModalContext, true);
-  if (editKey && editKey !== saveKey) {
-    delete host[editKey];
-  }
-  host[saveKey] = value;
+  RuleForm.setAt(host, editIndex, saveKey, value);
 
   closeRuleModal();
   renderTimeline();
@@ -4952,7 +4964,7 @@ function vizExecSteps(steps) {
 
 function vizRuleList(rules) {
   const out = [];
-  for (const [k, v] of Object.entries(rules || {})) {
+  RuleForm.entries(rules || {}).forEach(({ key: k, value: v }, idx) => {
     const obj = v && typeof v === "object" && !Array.isArray(v) ? v : null;
     const list = (x) => (Array.isArray(x) ? x.join(" / ") : String(x));
     let cls = "cd", txt = k;
@@ -4979,8 +4991,8 @@ function vizRuleList(rules) {
     else if (k === "ability_cooldown_under" && obj) { txt = `${obj.name} CD < ${obj.value}s`; }
     else if (k === "ability_cooldown_above" && obj) { txt = `${obj.name} CD > ${obj.value}s`; }
     else if (k.includes("stacks") || k.includes("charges")) { cls = "buff"; txt = k.replace(/_/g, " "); }
-    out.push({ key: k, cls, txt, full: formatRulePillText(k, v).replace(/<[^>]+>/g, "") });
-  }
+    out.push({ idx, key: k, cls, txt, full: formatRulePillText(k, v).replace(/<[^>]+>/g, "") });
+  });
   return out;
 }
 
@@ -5294,7 +5306,6 @@ function vizMapApplyCommand(msg) {
     case "setRule":
     case "delRule": {
       const ctx = { scope: msg.scope === "weave" ? "weave" : "rotation", stepIndex: msg.step, poolIndex: Number.isInteger(msg.row) ? msg.row : null };
-      if (typeof msg.key !== "string" || !msg.key) return false;
       if (ctx.scope === "weave") {
         if (!weaveSteps[ctx.stepIndex]) return false;
       } else {
@@ -5304,12 +5315,21 @@ function vizMapApplyCommand(msg) {
       }
       const host = ruleHostFor(ctx, true);
       if (msg.op === "delRule") {
-        if (!(msg.key in host)) return false;
+        if (Number.isInteger(msg.idx)) return RuleForm.deleteAt(host, msg.idx);
+        if (typeof msg.key !== "string" || !(msg.key in host)) return false;
         delete host[msg.key];
         return true;
       }
-      if (msg.editKey && msg.editKey !== msg.key) delete host[msg.editKey];
-      host[msg.key] = msg.value;
+      if (typeof msg.key !== "string" || !msg.key) return false;
+      if (Number.isInteger(msg.editIdx)) {
+        RuleForm.setAt(host, msg.editIdx, msg.key, msg.value);
+      } else if (msg.editKey) {
+        const list = RuleForm.entries(host);
+        const foundIdx = list.findIndex((item) => item.key === msg.editKey);
+        RuleForm.setAt(host, foundIdx >= 0 ? foundIdx : null, msg.key, msg.value);
+      } else {
+        RuleForm.setAt(host, null, msg.key, msg.value);
+      }
       return true;
     }
     case "weaveAdd": {

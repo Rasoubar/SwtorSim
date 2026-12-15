@@ -150,8 +150,23 @@
     }
   }
 
+  function shareFlattenRules(rulesObj) {
+    const out = [];
+    if (!rulesObj || typeof rulesObj !== "object" || Array.isArray(rulesObj)) return out;
+    for (const [k, v] of Object.entries(rulesObj)) {
+      if (k === "all" && Array.isArray(v)) {
+        for (const sub of v) {
+          if (sub && typeof sub === "object" && !Array.isArray(sub)) out.push(...shareFlattenRules(sub));
+        }
+      } else {
+        out.push([k, v]);
+      }
+    }
+    return out;
+  }
+
   function shareEntryRules(entry) {
-    const out = Object.entries((entry && entry.rules) || {}).map(([k, v]) => shareRuleText(k, v));
+    const out = shareFlattenRules(entry && entry.rules).map(([k, v]) => shareRuleText(k, v));
     if (entry && Number(entry.lead_time) > 0) out.push(`Lead time ${entry.lead_time}s`);
     return out;
   }
