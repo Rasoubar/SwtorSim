@@ -164,6 +164,15 @@
                 "rules": {}
             },
             {
+                "ability_id": "sundering_assault",
+                "rules": {
+                    "caster_energy": {
+                        "value": 4,
+                        "comparison": "lte"
+                    }
+                }
+            },
+            {
                 "ability_id": "force_charge",
                 "rules": {
                     "caster_buff_stacks": [

@@ -8,6 +8,16 @@
                     "comparison": "lt"
                 }
             }
+        },
+        {
+            "ability_id": "experimental_stim",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Backstab",
+                    "value": 0,
+                    "comparison": "eq"
+                }
+            }
         }
     ],
     "sequence": [
@@ -103,13 +113,13 @@
                     }
                 },
                 {
-                    "ability_id": "laceration",
+                    "ability_id": "holotraverse",
                     "rules": {
                         "caster_has_buff": "Experimental Stim"
                     }
                 },
                 {
-                    "ability_id": "holotraverse",
+                    "ability_id": "laceration",
                     "rules": {
                         "caster_has_buff": "Experimental Stim"
                     }
@@ -197,6 +207,16 @@
                     }
                 },
                 {
+                    "ability_id": "backstab",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Volatile Substance",
+                            "value": 1.5,
+                            "comparison": "gt"
+                        }
+                    }
+                },
+                {
                     "ability_id": "holotraverse",
                     "rules": {}
                 },
@@ -221,33 +241,8 @@
                     "rules": {}
                 },
                 {
-                    "ability_id": "backstab",
-                    "rules": {
-                        "ability_cooldown": {
-                            "name": "Experimental Stim",
-                            "value": 10,
-                            "comparison": "gt"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "backstab",
-                    "rules": {
-                        "ability_cooldown": {
-                            "name": "Volatile Substance",
-                            "value": 3,
-                            "comparison": "gt"
-                        }
-                    }
-                },
-                {
                     "ability_id": "overload_shot",
-                    "rules": {
-                        "caster_energy": {
-                            "value": 75,
-                            "comparison": "gte"
-                        }
-                    }
+                    "rules": {}
                 },
                 {
                     "ability_id": "rifle_shot",
