@@ -255,7 +255,7 @@ When `Entity.apply_effect(sim, ability, effect_blueprint, caster)` is called:
 
 ### Filtering & Rate-Limiting (`dispatch`)
 
-When `sim.triggers.dispatch(event_name, sim, context)` is called, each listener (a snapshot taken when the dispatch starts, in subscription order) passes these checks in order; full rules in [`engine_mechanics.md`](engine_mechanics.md) section 11.2:
+When `sim.triggers.dispatch(event_name, sim, context)` is called, each listener (a snapshot taken when the dispatch starts, in subscription order, then any subscribed during the dispatch: `TriggerManager._dispatch_order`) passes these checks in order; full rules in [`engine_mechanics.md`](engine_mechanics.md) section 11.2:
 1. **Actor match**: caster or target according to the trigger category, plus `from_actor` / `to_actor`.
 2. **Excluded tags** (any match rejects), then **flags** (`is_successful`, `include_effect_refreshes`), then **required tags** (any match passes).
 3. **Crit result**: a trigger requiring `effResultCrit` needs `context["is_crit"]`.

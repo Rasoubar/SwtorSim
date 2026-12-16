@@ -35,3 +35,4 @@
 - **Performance**: High-speed batch simulation with combat string formatting and `/dev/null` I/O bypass (`verbose=False`).
 - **Environments**: Full Live (Level 80, 7.9) and PTS (Level 85, 8.0) dual-environment scaling across extractor, curves, engine, CLI, and Web GUI.
 - **Verification**: 845/845 unittest tests passing (2026-12-03 snapshot).
+- [ ] **Check Dirty Fighting off-hand-miss ticks in a log** (CHANGELOG 2026-12-16, "Listeners subscribed during a dispatch"): the restored Vital Shot / Shrap Bomb now tick on Wounding Shots' main-hand hit, so they also tick when the off-hand hit misses (about 1.3 more each per fight, +0.46% DPS over 120 seeds). This follows the Virulence Cull evidence, but no Dirty Fighting log checks it: find a Wounding Shots tick right after Hemorrhaging Blast where the off-hand misses, and see whether the restored DoT ticks.

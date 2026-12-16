@@ -172,6 +172,19 @@ class TriggerManager:
                         max_rem = max(max_rem, next_time - current_time)
         return max_rem
 
+    def _dispatch_order(self, event_name: str, entries):
+        """The listeners of one dispatch: those subscribed when it starts, then any subscribed during it, in
+        subscription order, until no new ones appear. Every yielded entry is held until the dispatch ends, so
+        ``id`` stays unique among them."""
+        batch = list(entries)
+        held = []
+        seen = set()
+        while batch:
+            held.extend(batch)
+            seen.update(id(sub) for sub in batch)
+            yield from batch
+            batch = [sub for sub in self._listeners.get(event_name, ()) if id(sub) not in seen]
+
     def dispatch(self, event_name: str, sim, context: dict):
         """Filters incoming combat events and delegates execution to the ability."""
         entries = self._listeners.get(event_name)
@@ -186,8 +199,10 @@ class TriggerManager:
         # listeners are registered together in branch order, so the gate branches are always seen first.
         ran_by_owner = {}
 
-        # Snapshot the list to allow cascading actions/triggers during iteration
-        for sub in list(entries):
+        # Snapshot the list to allow cascading actions/triggers during iteration; listeners subscribed while
+        # this event is being dispatched hear it afterwards (Cull's hit converts a lingering poison back and
+        # the restored poison ticks on that same hit).
+        for sub in self._dispatch_order(event_name, entries):
             caster = sub["caster"]
 
             # Fast reject if actor context does not match subscriber role

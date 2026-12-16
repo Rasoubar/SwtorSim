@@ -1,6 +1,6 @@
 # How SwtorSim Assumes SWTOR Combat Works
 
-This document describes the game mechanics the engine assumes, in the order the engine applies them. It was written from the code as it stood on 2026-11-21 and is updated as the engine changes (last update 2026-12-13: `target_start_hp_pct`, section 1), from the CHANGELOG, `TODO.md` and earlier sessions. It describes behavior; it does not change it.
+This document describes the game mechanics the engine assumes, in the order the engine applies them. It was written from the code as it stood on 2026-11-21 and is updated as the engine changes (last update 2026-12-16: listeners subscribed during a dispatch hear it, section 11.2), from the CHANGELOG, `TODO.md` and earlier sessions. It describes behavior; it does not change it.
 
 Where to find the code for each part: `ARCHITECTURE.md`. The damage formulas are frozen (`AGENTS.md` rule 1); this document only describes them.
 
@@ -584,7 +584,14 @@ Events the engine dispatches on the bus: `on_ability_activate`, `on_ability_post
 
 ### 11.2 Dispatch: filters in order
 
-For each listener of the event, in subscription order (a snapshot taken when the dispatch starts):
+For each listener of the event, in subscription order (a snapshot taken when the dispatch starts), and then for each listener subscribed **during** the dispatch, also in subscription order, repeated until no new ones appear (`TriggerManager._dispatch_order`) **[log]**. An effect a proc applies while an event is being dispatched therefore hears that same event, after every listener that was already there; a refresh keeps its listeners where they were, and no listener runs twice for one event. Evidence, all live:
+
+- **Virulence + Ultraviolet Blast** (`8mdrqrq.txt`, the first Cull hit after Weakening Blast at 15:35:32, 15:36:50 and 15:37:41): the lingering Corrosive Dart and Grenade each deal damage and convert back to the full poison (`is_by_tag` replacement), then each restored poison ticks again on that same Cull hit, after both conversions. At 15:35:54 only the dart had been converted (the grenade burst missed): two dart hits, one grenade hit. Before, the restored poisons only ticked from the next Cull hit. Dirty Fighting mostly looked right by chance: Wounding Shots' off-hand hit is a separate dispatch, so the restored Vital Shot / Shrap Bomb ticked on it. They now tick on the main-hand hit instead (their 0.25 s rate limit keeps it one tick per Wounding Shots hit), so they also tick when the off-hand hit misses, which sends no event (about 1 in 7 restores in the sim).
+- **Tactician's Focus**: 103 of 103 grants in 7 of the user's logs are removed within 3 ms by the crit Lethal / Veiled Strike that granted them, so the buff never reaches a Laceration.
+- **Innovative Ordnance, Surging Shots** (two ParsesClaude parses): a fresh stack granted by a Burning tick that Power Shot's hit sets off is removed by that same Power Shot (31 of 37); in Faferr 02:11:37.302 two fresh stacks are removed during one Power Shot, which has only two hits. The kept ones come after the next ability's activation.
+- Consistent with the data: Duplicity and Infiltration Tactics carry a 0.01 s apply window (6c) on the trigger that consumes them, which only matters if a buff can hear the hit that granted it.
+
+Over the saved run configs only Dirty Fighting (about 1.3 more Vital Shot and Shrap Bomb ticks per fight, from off-hand misses) and Innovative Ordnance (Surging Shots, -3 to -9 DPS over 4 seeds) reach a late listener; a static scan of live and PTS data finds no other case where a fresh effect hears the hit that applied it, apart from the Absorb Shield relic (absorbs the hit that procced it; the dummy deals no damage) and nested cases like Surging Shots. Flame Engine / Pulse Engine are not affected: every hit that uses them carries a tag their grant excludes (`flamethrower_apply` / `pulse_cannon_damage`), live and PTS **[data]**.
 
 1. **Actor.** "Dealt" events (`on_damage_dealt`, `on_pre_damage_dealt`, `on_kill`, `on_effect_applied`, `on_ability_activate`, `on_channeling_ended`, ...) need the event's caster to be the listener's caster. "Taken" events (`on_damage_taken`, `on_pre_damage_taken`, `on_death`, `on_pre_death`, `on_effect_received`) need the event's target to be the listener's owner. So a debuff on the dummy listening for `on_damage_taken` hears every hit on the dummy; a player buff listening for `on_damage_dealt` hears every hit the player deals.
 2. **Excluded tags:** any match rejects.
