@@ -124,7 +124,7 @@ def _has_stats_override(run_config_path: Path) -> bool:
     return isinstance(override, dict) and bool(override)
 
 
-def main() -> int:
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Compare Mastery+Crit / L85_13gcd_yellow vs Mastery+Power / "
@@ -140,15 +140,24 @@ def main() -> int:
     env_group.add_argument(
         "--pts",
         action="store_true",
-        help="Force PTS data (default).",
+        help="Force PTS data.",
     )
     env_group.add_argument(
         "--live",
         action="store_true",
-        help="Force Live data.",
+        help="Force Live data (default).",
     )
-    args = parser.parse_args()
-    environment = "live" if args.live else "pts"
+    return parser
+
+
+def _environment(args: argparse.Namespace) -> str:
+    """Live unless ``--pts`` is passed."""
+    return "pts" if args.pts else "live"
+
+
+def main() -> int:
+    args = _parser().parse_args()
+    environment = _environment(args)
 
     os.chdir(ROOT)
     dr_path = Path(args.dr_config)
