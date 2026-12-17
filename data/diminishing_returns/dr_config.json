@@ -79,7 +79,7 @@
     },
     {
       "name": "Engineering/Saboteur",
-      "run_config": "data/run_config/Saboteur.json"
+      "run_config": "data/run_config/Engineering.json"
     },
     {
       "name": "Marksmanship/Sharpshooter",
@@ -87,7 +87,7 @@
     },
     {
       "name": "Virulence/Dirty Fighting",
-      "run_config": "data/run_config/Dirty_Fighting.json"
+      "run_config": "data/run_config/Virulence.json"
     }
   ]
 }

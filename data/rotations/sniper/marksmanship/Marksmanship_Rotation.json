@@ -64,6 +64,12 @@
             "ability_id": "followthrough"
         },
         {
+            "type": "optional",
+            "ability_id": "double_tap_target",
+            "rules": {},
+            "lead_time": 0.1
+        },
+        {
             "type": "loop_anchor"
         },
         {

@@ -3,10 +3,6 @@
   "spec": "Marksmanship",
   "spec_path": "data/extractor/live/disciplines/sniper/marksmanship.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
-  "stats_override": {
-    "Critical Rating": 6045,
-    "Alacrity Rating": 2948
-  },
   "main_hand": {
     "min": 3556,
     "max": 4346
@@ -16,8 +12,8 @@
   "choices": {
     "23": 3,
     "27": 3,
-    "39": 2,
-    "43": 1,
+    "39": 3,
+    "43": 3,
     "51": 2,
     "64": 2,
     "68": 3,
@@ -25,8 +21,8 @@
   },
   "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
   "legendary_fqns": [
-    "abl.itm.legendary.generic.dps.berserkers",
-    "abl.itm.legendary.age_smu.locked_and_loaded"
+    "abl.itm.legendary.age_smu.sni_gun.energy_regulators",
+    "abl.itm.legendary.age_smu.sni_gun.improved_targeting"
   ],
   "relic_fqns": [
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
@@ -43,7 +39,7 @@
   "enable_projectile_flight_time": false,
   "enable_frame_timing": true,
   "in_flashpoint_operation": true,
-  "combat_distance": 4,
+  "combat_distance": 30,
   "gcd_stall": 0.15,
   "incoming_attack_interval": 0,
   "incoming_avoid_chance": 0,
