@@ -216,6 +216,13 @@ class RunConfigEnvironmentTests(unittest.TestCase):
         text = (ROOT / "main.py").read_text(encoding="utf-8")
         self.assertIn("seed=getattr(config, \"seed\", 42)", text)
 
+    def test_simulator_run_config_picker_defaults_to_empire(self):
+        html = (ROOT / "tools/simulator_ui.html").read_text(encoding="utf-8")
+        self.assertIn('let START_TAB = "imp";', html)
+        self.assertIn('let PICKER_TAB = "imp";', html)
+        self.assertNotIn('let START_TAB = "rep";', html)
+        self.assertNotIn('let PICKER_TAB = "rep";', html)
+
     def test_simulator_ui_switches_environment_when_loading_a_preset(self):
         html = (ROOT / "tools/simulator_ui.html").read_text(encoding="utf-8")
         start = html.index("async function applyPresetRunConfig")

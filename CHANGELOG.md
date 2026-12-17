@@ -4,6 +4,10 @@
 
 ## Completed Fixes
 
+### 141. Run config picker opens on Empire (`tools/simulator_ui.html`)
+- The start-card config step and the sidebar run-config picker now open on the Empire tab when no config is loaded. A loaded config still opens on its own faction (or Custom, when it has none).
+- Tests: `tests/test_run_config_class_spec.py :: RunConfigEnvironmentTests.test_simulator_run_config_picker_defaults_to_empire`. No combat-math change. `dist/` was not rebuilt.
+
 ### 140. Live/PTS switch labels and PTS locked (`tools/simulator_ui.html`, `tools/rotation_builder_ui.html`, `tools/debugger_ui.html`)
 - The simulator and rotation builder header buttons now read **Live (8.0)** and **PTS**. The PTS button is disabled, so it cannot change the data set. The debugger data menu uses the same labels, and its PTS option is disabled.
 - Loading a saved config whose environment is PTS can still call `setEnvironment` and select that data. The header control itself cannot.
