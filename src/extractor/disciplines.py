@@ -191,6 +191,25 @@ def _apply_replacements(
                 bucket.append(old_ability)
 
 
+def _drop_skill_tree_abilities(
+    active_abilities: list[str],
+    skill_tree: dict[str, dict[str, list[str]]],
+) -> None:
+    """Remove from the baseline every ability the discipline's skill tree offers as a choice.
+
+    The class base package also lists some tree choices (e.g. `apc.sith_warrior.base` lists Furious Power,
+    `abl.sith_warrior.furious_focus`, which the Marauder and Juggernaut trees offer at level 43). In game the
+    ability is only on the list when its tree slot is picked (user check in live 2026-12-16), so the tree decides.
+    """
+    tree_abilities = {
+        ability
+        for choices in skill_tree.values()
+        for abilities in choices.values()
+        for ability in abilities
+    }
+    active_abilities[:] = [ability for ability in active_abilities if ability not in tree_abilities]
+
+
 def _apc_bases_from_discipline_apc(discipline_apc: str) -> tuple[str, str]:
     parts = discipline_apc.split(".")
     if len(parts) < 4 or parts[0] != "apc":
@@ -255,6 +274,7 @@ def _build_discipline_payload(
         (class_base, style_base, discipline_apc, mods_apc),
     )
     _apply_replacements(active_abilities, skill_tree, replacements)
+    _drop_skill_tree_abilities(active_abilities, skill_tree)
 
     return {
         "fqn": record.entry.fqn,

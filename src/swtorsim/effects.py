@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-from src.swtorsim.modifiers import Modifier
+from src.swtorsim.modifiers import Modifier, extract_targets
 
 _CHARGE_MAX_STATS = frozenset({"61", "STAT_eff_charges_max"})
 _CHARGE_INITIAL_STATS = frozenset({"60", "STAT_eff_charges_initial"})
@@ -95,6 +95,15 @@ def damage_stack_multiplier(eff) -> int:
 _STAT_CHANGE_ACTIONS = frozenset(
     ("modify_stat", "modify_meta_stat", "apply_conditional_meta_stat_mod", "apply_conditional_stat_mod")
 )
+
+
+def _is_unscoped_meta_stat(action: Dict[str, Any]) -> bool:
+    """True for a modify_meta_stat that names no ability or tag: it changes nothing.
+
+    A meta stat is per ability; every one in the game data names its abilities or tags except Critical Stims and
+    Critical Feeling (stat 166), whose armor pen does not show in a live log (Collateral Strike 4151 with and without).
+    """
+    return action.get("action_type") == "modify_meta_stat" and not extract_targets(action)
 
 
 def _branch_parts(branch: Any):
@@ -301,6 +310,8 @@ def _resolve_branches_at(raw_branches, caster, target, sim, stacks, initial_stac
 
         for a_pos, action in enumerate(actions):
             if not isinstance(action, dict) or action.get("action_type") not in _STAT_CHANGE_ACTIONS:
+                continue
+            if _is_unscoped_meta_stat(action):
                 continue
             if keys_only:
                 held_keys.append((idx, a_pos))

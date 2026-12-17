@@ -5002,3 +5002,20 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **DPS compare (seed 42):** Dirty_Fighting 50869.75 -> 50337.99 (-1.05% on this seed; over 120 seeds +232 DPS, +0.46%, standard error 63, from the off-hand-miss ticks), Innovative_Ordnance 52998.79 -> 52987.82 (-0.02%; seeds 1-4 -3 to -9), 21 other configs +0.00% (Medicine skipped: its rotation file is missing).
 - **Tests:** new `tests/test_dispatch_late_listeners.py` (Cull on a lingering dart gives lingering hit, conversion, restored hit, each echoed by Weakening Blast; a crit Lethal Strike grants and removes Tactician's Focus in one dispatch; a non-crit grants nothing). The two main tests fail with the old dispatch order.
 - **Docs:** `docs/engine_mechanics.md` section 11.2 (`[log]`), `docs/architecture.md` dispatch paragraph, `ARCHITECTURE.md` triggers row.
+
+## 2026-12-16 - Skill-tree choices leave the discipline baseline (Furious Power on every Marauder)
+
+- **Bug:** `extractor/disciplines.py :: _build_discipline_payload` builds `active_abilities` from the class base, style base and discipline packages. The class base packages also list abilities the skill tree offers as choices, so they were always loaded whatever was picked: Furious Power on every Marauder and on Juggernaut Rage / Vengeance, plus Force Clarity, Force Choke, Mad Dash, Intimidating Roar, Awe, Blade Blitz, Force Stasis, Whirlwind, Overload, Force Lift, Force Wave, Flash Bang, Flash Grenade, Advanced Terminator Droid / Suppression Droid, Electro Dart and Cryo Grenade in every class with a skill tree. In game Furious Power is not on the list when not picked (user check in live 2026-12-16).
+- **Fix:** new `_drop_skill_tree_abilities` removes every ability in the discipline's skill tree from `active_abilities` (after `_apply_replacements`). Immortal and Guardian Defense keep Furious Power / Force Clarity: their trees do not offer them. Needs a re-extract of live and PTS.
+- **Tests:** `tests/test_extractor_discipline_packages.py :: SkillTreeChoiceBaselineTests` (tree choices leave the baseline; abilities outside the tree stay). Full suite: same 21 pre-existing failures as before the change.
+- **Docs:** `docs/engine_mechanics.md` section 4 step 1 (`[log]`).
+
+
+## 2026-12-17 - Critical Stims / Critical Feeling give no armor penetration
+
+- **Bug:** a `modify_meta_stat` with no `tags` (and empty `strings.tag`) got an empty target list, which `Player.recalculate_stats` reads as a player-wide stat. Critical Stims (Concealment) and Critical Feeling (Scrapper) gave +15% armor penetration while up. A live log (Parsely, Yebana vs Nefra) shows none: Collateral Strike (fixed-damage kinetic) hit 4,151 with Acid Blade + Tactical Advantage both outside and inside the two stim windows; Acid Blade's own +30% does show (crit 6,359 -> 7,010). Stim-window crits rise only by Experimental Stim's +25% crit damage (7,010 -> 8,048).
+- **Data:** of 1,343 `modify_meta_stat` actions (live and PTS alike), 1,341 name abilities (980) or tag groups (361); only these two name nothing. Armor pen with no ability limit uses `modify_stat` (Acid Blade, Target Acquired, Obliterate, Penetrating Death), unchanged.
+- **Fix:** `effects.py :: _is_unscoped_meta_stat`; `_resolve_branches_at` skips such actions. The tagged Backstab / Back Blast -66% cooldown in the same effect still applies.
+- **Tests:** new `tests/test_unscoped_meta_stat.py` (both buffs, live and PTS: no armor pen, cooldown kept; a tagged meta-stat armor pen is kept). `tests/test_fake_stealth.py :: test_buff_gives_no_armor_penetration` (was `test_armor_penetration_applies_while_the_buff_is_up`, expected +0.15). Full suite: same 38 pre-existing failures/errors as before the change.
+- **DPS (seed 42):** Concealment 54,199.51 -> 53,614.47 (-1.08%); every other config unchanged. No Scrapper config, so Critical Feeling is covered by tests only.
+- **Docs:** `docs/engine_mechanics.md` section 7.3 and the fake-stealth rule (`[log]`).
