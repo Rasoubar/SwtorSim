@@ -2214,7 +2214,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797484370"></script>
+  <script src="pyodide_client.js?v=1797517385"></script>
 </head>
 <body>
 
@@ -3017,7 +3017,7 @@
 
   // Start card state: which box panel is open under the steps ("", "config" or "setup") and its config tab / class.
   let START_MODE = "";
-  let START_TAB = "rep";
+  let START_TAB = "imp";
   let START_CLASS = "";
   let START_LAST = "";
   let START_CHECKED = false;  // the setup boxes have been opened (step 2 was clicked)
@@ -3284,7 +3284,7 @@
   // ---- Run config picker ----------------------------------------------------------------------------------------------
   // The panel is built from the same options as the hidden <select id="presetConfigSelect"> plus the catalog's run config
   // data (class, faction, twin). Choosing a config sets the select and fires its "change" event, as the drop-down did.
-  let PICKER_TAB = "rep";
+  let PICKER_TAB = "imp";
   const PICKER_CLOSED_GROUPS = new Set();
   function pickerEntries() {
     const sel = document.getElementById("presetConfigSelect");
