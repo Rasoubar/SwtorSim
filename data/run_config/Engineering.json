@@ -3,6 +3,7 @@
   "spec": "Engineering",
   "spec_path": "data/extractor/live/disciplines/sniper/engineering.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "environment": "live",
   "main_hand": {
     "min": 3556,
     "max": 4346
@@ -33,6 +34,7 @@
   "duration": 1000,
   "level": 85,
   "dummy_hp": 10000000,
+  "target_start_hp_pct": 100,
   "seed": 42,
   "training_dummy_armor_debuff": true,
   "target_states": [],

@@ -3,6 +3,7 @@
   "spec": "Deception",
   "spec_path": "data/extractor/live/disciplines/assassin/deception.json",
   "stats_path": "data/builds/L85_14gcd_red.json",
+  "environment": "live",
   "main_hand": {
     "min": 3161,
     "max": 4741
@@ -33,10 +34,11 @@
   "duration": 1000,
   "level": 85,
   "dummy_hp": 10000000,
+  "target_start_hp_pct": 100,
   "seed": 42,
   "training_dummy_armor_debuff": true,
+  "target_states": [],
   "enable_stem_matching": false,
-  "enable_projectile_flight_time": false,
   "enable_frame_timing": true,
   "in_flashpoint_operation": true,
   "combat_distance": 4,

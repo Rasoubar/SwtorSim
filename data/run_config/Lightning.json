@@ -3,6 +3,7 @@
   "spec": "Lightning",
   "spec_path": "data/extractor/live/disciplines/sorcerer/lightning.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "environment": "live",
   "stats_override": {
     "Critical Rating": 4997,
     "Alacrity Rating": 3996
@@ -37,6 +38,7 @@
   "duration": 1000,
   "level": 85,
   "dummy_hp": 10000000,
+  "target_start_hp_pct": 100,
   "seed": 42,
   "training_dummy_armor_debuff": true,
   "target_states": [],

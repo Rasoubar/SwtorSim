@@ -3,6 +3,7 @@
   "spec": "Bodyguard",
   "spec_path": "data/extractor/live/disciplines/mercenary/bodyguard.json",
   "stats_path": "data/builds/L85_13gcd_yellow.json",
+  "environment": "live",
   "main_hand": {
     "min": 2305,
     "max": 4280
@@ -36,6 +37,7 @@
   "duration": 1000,
   "level": 85,
   "dummy_hp": 6000000,
+  "target_start_hp_pct": 100,
   "seed": 42,
   "training_dummy_armor_debuff": true,
   "target_states": [
