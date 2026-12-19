@@ -9,7 +9,7 @@
             "ability_id": "adrenaline_probe",
             "rules": {
                 "caster_energy": {
-                    "value": 60,
+                    "value": 70,
                     "comparison": "lt"
                 }
             }
@@ -54,20 +54,8 @@
             "ability_id": "lethal_shot"
         },
         {
-            "type": "priority_block",
-            "name": "Filler",
-            "pool": [
-                {
-                    "ability_id": "takedown",
-                    "rules": {
-                        "caster_does_not_have_buff": "Integrated Toxins"
-                    }
-                },
-                {
-                    "ability_id": "lethal_shot",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "lethal_shot"
         },
         {
             "type": "fixed",
@@ -76,6 +64,13 @@
         {
             "type": "fixed",
             "ability_id": "lethal_shot"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "series_of_shots",
+            "stop": {
+                "after_gcds": 1
+            }
         },
         {
             "type": "fixed",
@@ -95,31 +90,14 @@
         },
         {
             "type": "fixed",
-            "ability_id": "lethal_shot"
-        },
-        {
-            "type": "fixed",
             "ability_id": "corrosive_grenade"
         },
         {
-            "type": "priority_block",
-            "name": "Filler",
-            "pool": [
-                {
-                    "ability_id": "lethal_shot",
-                    "rules": {
-                        "ability_cooldown": {
-                            "name": "Adrenaline Probe",
-                            "value": 1.5,
-                            "comparison": "lt"
-                        }
-                    }
-                },
-                {
-                    "ability_id": "rifle_shot",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "lethal_shot",
+            "stop": {
+                "after_gcds": 1
+            }
         },
         {
             "type": "fixed",

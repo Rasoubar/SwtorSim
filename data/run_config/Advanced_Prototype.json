@@ -20,7 +20,7 @@
     "68": 2,
     "73": 2
   },
-  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+  "tactical_fqn": "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_sust_01",
   "legendary_fqns": [
     "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
     "abl.itm.legendary.bh_tr.powertech.combat_tech"

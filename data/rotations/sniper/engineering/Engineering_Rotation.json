@@ -99,10 +99,6 @@
             "name": "Priority Window 18",
             "pool": [
                 {
-                    "ability_id": "takedown",
-                    "rules": {}
-                },
-                {
                     "ability_id": "fragmentation_grenade",
                     "rules": {}
                 }

@@ -1,32 +1,67 @@
 {
     "pre_combat": [
         {
-            "ability": "channel_hatred"
-        }
-    ],
-    "weave": [
+            "swap_tactical": "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
+        },
         {
-            "ability_id": "cloak_of_pain",
-            "rules": {}
+            "ability": "force_camouflage"
+        },
+        {
+            "swap_tactical": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01"
+        },
+        {
+            "wait_until": {
+                "caster_does_not_have_buff": "Force Camouflage"
+            }
+        },
+        {
+            "ability": "channel_hatred"
         }
     ],
     "sequence": [
         {
             "type": "fixed",
-            "ability_id": "force_charge"
+            "ability_id": "berserk"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "rabid"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "dual_saber_throw"
         },
         {
             "type": "fixed",
             "ability_id": "massacre"
         },
         {
-            "type": "optional",
-            "ability_id": "bloodthirst",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "ferocity"
         },
         {
             "type": "fixed",
-            "ability_id": "rabid"
+            "ability_id": "devastating_blast"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vicious_throw"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "gore"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "battering_assault"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "fixed",
@@ -94,7 +129,7 @@
         },
         {
             "type": "fixed",
-            "ability_id": "vicious_throw"
+            "ability_id": "gore"
         },
         {
             "type": "fixed",
@@ -134,9 +169,8 @@
             "rules": {}
         },
         {
-            "type": "optional",
-            "ability_id": "massacre",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "optional",
@@ -144,14 +178,14 @@
             "rules": {}
         },
         {
-            "type": "fixed",
-            "ability_id": "massacre"
-        },
-        {
             "type": "optional",
             "ability_id": "ferocity",
             "rules": {},
             "lead_time": 0.1
+        },
+        {
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "optional",
@@ -164,7 +198,22 @@
             "pool": [
                 {
                     "ability_id": "devastating_blast",
-                    "rules": {}
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Fury",
+                            30
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "devastating_blast",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Rabid",
+                            "value": 19.1,
+                            "comparison": "lt"
+                        }
+                    }
                 },
                 {
                     "ability_id": "vicious_throw",
@@ -182,11 +231,11 @@
             "name": "Priority Window 45",
             "pool": [
                 {
-                    "ability_id": "vicious_throw",
+                    "ability_id": "devastating_blast",
                     "rules": {}
                 },
                 {
-                    "ability_id": "devastating_blast",
+                    "ability_id": "vicious_throw",
                     "rules": {}
                 }
             ]
@@ -197,9 +246,41 @@
             "rules": {}
         },
         {
-            "type": "optional",
-            "ability_id": "massacre",
-            "rules": {}
+            "type": "priority_block",
+            "name": "Priority Window 46",
+            "pool": [
+                {
+                    "ability_id": "gore",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Fury",
+                            30
+                        ],
+                        "caster_energy": {
+                            "value": 8,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "gore",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Rabid",
+                            "value": 1.1,
+                            "comparison": "lt"
+                        },
+                        "caster_energy": {
+                            "value": 8,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "massacre",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "optional",
@@ -216,9 +297,8 @@
             "rules": {}
         },
         {
-            "type": "optional",
-            "ability_id": "massacre",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "optional",
@@ -226,9 +306,8 @@
             "rules": {}
         },
         {
-            "type": "optional",
-            "ability_id": "massacre",
-            "rules": {}
+            "type": "fixed",
+            "ability_id": "massacre"
         },
         {
             "type": "optional",
@@ -358,18 +437,18 @@
         },
         {
             "type": "optional",
-            "ability_id": "ferocity",
-            "rules": {
-                "caster_has_buff": "Berserk"
-            },
-            "lead_time": 0.1
-        },
-        {
-            "type": "optional",
             "ability_id": "rabid",
             "rules": {
                 "caster_has_buff": "Berserk"
             }
+        },
+        {
+            "type": "optional",
+            "ability_id": "ferocity",
+            "rules": {
+                "caster_has_buff": "Berserk"
+            },
+            "lead_time": 1.05
         },
         {
             "type": "optional",
@@ -530,8 +609,23 @@
             "lead_time": 0.5
         },
         {
-            "type": "fixed",
-            "ability_id": "gore"
+            "type": "priority_block",
+            "name": "Priority Window 97",
+            "pool": [
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {
+                        "target_hp_pct": {
+                            "pct": 0.3,
+                            "comparison": "lte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "gore",
+                    "rules": {}
+                }
+            ]
         },
         {
             "type": "fixed",
