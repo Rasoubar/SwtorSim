@@ -365,7 +365,10 @@
           ...(Number(s.target_start_hp_pct) > 0 && Number(s.target_start_hp_pct) < 100
             ? [["Target starts at", `${Number(s.target_start_hp_pct)}% HP`]] : []),
           ["Time cap", `${s.duration}s`],
-          ["Debuff Module", yesNo(s.armor_debuff)],
+          ["Debuff Module", !s.armor_debuff ? "No"
+            : (Array.isArray(s.dummy_debuffs) && s.dummy_debuffs_total && s.dummy_debuffs.length < s.dummy_debuffs_total
+              ? (s.dummy_debuffs.length ? s.dummy_debuffs.join(", ") : "No")
+              : "Yes")],
           ["In operation", yesNo(s.in_operation)],
           ...((s.target_states || []).length ? [["Raid keeps on target", s.target_states.join(", ")]] : []),
           ["Distance", `${s.combat_distance}m`],
