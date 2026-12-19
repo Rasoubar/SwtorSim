@@ -114,10 +114,19 @@ body[data-backend="native"] .web-only { display: none; }
 [data-theme="dark"] .header-social-link { color: var(--ink); background: var(--card); border-color: var(--line); }
 [data-theme="dark"] .header-social-link:hover { color: #ffffff; border-color: var(--accent); }
 .header-social-link svg { width: 15px; height: 15px; fill: currentColor; display: block; }
-@media (max-width: 960px) { main { grid-template-columns: 1fr; } #detail { position: static; max-height: none; } }
+@media (max-width: 960px) {
+  main { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+  #detail { position: static; max-height: none; }
+  header { padding: 8px 10px; gap: 6px 8px; }
+  .header-social-link, .brand-title-stack { display: none; }
+  .header-links { margin-left: 0; flex-wrap: wrap; }
+  .card { padding: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .grid2 { grid-template-columns: 1fr; }
+  input, select { font-size: 16px; max-width: 100%; }
+}
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797517385"></script>
+  <script src="pyodide_client.js?v=1797654038"></script>
 </head>
 <body>
 <header>

@@ -45,18 +45,27 @@
 
   // Determine concurrency:
   // Rotation Builder uses 1 dedicated worker for instant catalog/loadout discovery and fast 30s preview.
-  // Combat Simulator uses multi-core worker pool for parallel Monte Carlo simulations.
+  // Mobile / low-memory devices default to 1 worker to prevent browser tab OOM crashes from multiple WASM heaps.
+  // Desktop Combat Simulator uses multi-core worker pool for parallel Monte Carlo simulations.
   const hardwareCores = typeof navigator !== "undefined" && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4;
+  const isMobileDevice = typeof navigator !== "undefined" && (
+    /Android|iPhone|iPad|iPod|Mobile|Opera Mini|IEMobile/i.test(navigator.userAgent || "") ||
+    (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px) and (pointer: coarse)").matches) ||
+    (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4)
+  );
+  window.__swtorsimIsMobile = isMobileDevice;
+
   let savedCores = null;
   try {
     const raw = localStorage.getItem("swtor_wasm_cores");
     if (raw) savedCores = parseInt(raw, 10);
   } catch (_e) {}
 
-  const defaultCores = savedCores && savedCores >= 1 && savedCores <= hardwareCores ? savedCores : hardwareCores;
-  // The debugger replays one fight many times but starts workers only when asked: default to a modest pool.
+  const autoDefaultCores = isMobileDevice ? 1 : hardwareCores;
   const hasSavedCores = Boolean(savedCores && savedCores >= 1 && savedCores <= hardwareCores);
-  const targetPoolSize = isBuilderPage ? 1 : (isDebuggerPage && !hasSavedCores ? Math.min(6, hardwareCores) : Math.max(1, defaultCores));
+  const defaultCores = hasSavedCores ? savedCores : autoDefaultCores;
+  // The debugger replays one fight many times but starts workers only when asked: default to a modest pool.
+  const targetPoolSize = isBuilderPage ? 1 : (isDebuggerPage && !hasSavedCores ? Math.min(isMobileDevice ? 1 : 6, hardwareCores) : Math.max(1, defaultCores));
 
   let resolveReady, rejectReady;
   const readyPromise = new Promise((resolve, reject) => {
@@ -444,7 +453,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797517385" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797654038" });
     return wState;
   }
 

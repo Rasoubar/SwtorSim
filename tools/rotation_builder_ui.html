@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>SwtorSim - Rotation Builder</title>
 <style>
   :root {
@@ -1488,6 +1488,211 @@
     fill: currentColor;
     display: block;
   }
+  .rb-mobile-nav,
+  .rb-mobile-only {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    body {
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 5px 8px;
+      gap: 4px 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      gap: 6px;
+      flex: 0 1 auto;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
+    .brand-title-stack {
+      display: none;
+    }
+
+    .brand-badge {
+      font-size: 10.5px;
+      padding: 2px 6px;
+    }
+
+    .spec-pill {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 10.5px;
+      padding: 2px 6px;
+    }
+
+    .header-actions {
+      gap: 5px;
+      margin-left: auto;
+      flex-wrap: nowrap;
+    }
+
+    /* Keep top bar a single slim row; secondary links move to settings menu, and Load selects toggle on demand. */
+    #simulatorReturnBtn,
+    #openMapBtn,
+    .header-social-link,
+    .header-actions > label,
+    .header-actions > button[onclick="triggerLocalFileImport()"] {
+      display: none;
+    }
+
+    #runConfigSelect,
+    #existingRotationSelect {
+      display: none;
+    }
+
+    body.rb-load-open .header-actions {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    body.rb-load-open #runConfigSelect,
+    body.rb-load-open #existingRotationSelect {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      font-size: 15px;
+      order: 20;
+    }
+
+    .rb-mobile-only {
+      display: inline-flex;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .workspace > .panel {
+      display: none;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border-right: none;
+    }
+
+    body[data-rb-view="loadout"] .workspace > .panel:nth-child(1),
+    body[data-rb-view="rotation"] .workspace > .panel:nth-child(2),
+    body[data-rb-view="save"] .workspace > .panel:nth-child(3) {
+      display: flex;
+    }
+
+    .panel-header {
+      padding: 6px 10px;
+      font-size: 11px;
+    }
+
+    .panel-body {
+      padding: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .loadout-top {
+      padding: 8px 10px !important;
+    }
+
+    .rotation-mode-bar {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      flex-wrap: nowrap;
+      gap: 4px;
+      min-height: 34px;
+    }
+
+    .rotation-mode-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .rotation-mode-bar > div {
+      height: 34px !important;
+    }
+
+    .mode-tab-btn {
+      padding: 4px 8px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .timeline-toolbar {
+      padding: 6px 8px;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .timeline-toolbar button {
+      padding: 4px 7px;
+      font-size: 11px;
+    }
+
+    .tabs .tab-btn {
+      padding: 7px 6px;
+      font-size: 11px;
+    }
+
+    .panel input[type="text"],
+    .panel input[type="number"],
+    .panel select,
+    .panel textarea {
+      font-size: 16px;
+    }
+
+    .legal-footer {
+      display: none;
+    }
+
+    .rb-mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) 8px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 40;
+    }
+
+    .rb-mobile-nav-btn {
+      min-height: 36px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .rb-mobile-nav-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.32);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .rb-mobile-nav-btn {
+      color: var(--text-muted);
+    }
+
+    [data-theme="dark"] .rb-mobile-nav-btn.active {
+      background: var(--bg-card);
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+  }
 </style>
 </head>
 <body>
@@ -1520,6 +1725,7 @@
     <button onclick="triggerLocalFileImport()" title="Import any .json file from disk">Import File...</button>
     <a class="header-social-link" href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener" title="Join SwtorSim Discord" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></a>
     <a class="header-social-link" href="https://github.com/Rasoubar/SwtorSim" target="_blank" rel="noopener" title="SwtorSim on GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
+    <button type="button" class="btn-sm rb-mobile-only" id="rbMobileLoadToggle" onclick="document.body.classList.toggle('rb-load-open')" title="Show/hide Run Config &amp; Rotation selectors">Load &#9662;</button>
     <details class="header-menu" id="settingsMenu">
       <summary class="header-icon-btn" title="Settings &amp; tools: theme, Rotation Renderer, guided tour" aria-label="Settings">&#9881;</summary>
       <div class="header-menu-list">
@@ -1527,6 +1733,9 @@
           <span>Theme</span>
           <button class="btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Toggle Dark / Light Theme">Dark</button>
         </div>
+        <button class="btn-sm rb-mobile-only" type="button" onclick="window.location.href='index.html'">Combat Simulator</button>
+        <button class="btn-sm rb-mobile-only" type="button" onclick="document.getElementById('settingsMenu').open=false; openVisualMapWindow();">Open Visual Map &#8599;</button>
+        <button class="btn-sm rb-mobile-only" type="button" onclick="document.getElementById('settingsMenu').open=false; triggerLocalFileImport();">Import File...</button>
         <button class="btn-sm" id="openChartBuilderBtn" type="button" onclick="window.open('rotation_chart.html', '_blank')" title="Open Rotation Renderer (export shareable rotation chart PNGs)">Rotation Renderer &#8599;</button>
         <button class="btn-sm" id="openGalacticAxiomBtn" type="button" onclick="window.open('galactic_axiom.html', '_blank')" title="Open Galactic Axiom Rotation Showcase">Galactic Axiom &#8599;</button>
         <button class="btn-sm" id="tutorialBtn" type="button" title="Open the Interactive Guided Tour">Tutorial</button>
@@ -1709,6 +1918,12 @@ if (window.SWTORSIM_HAS_PTS === false) {
     <div class="panel-body" id="rightPanelBody"></div>
   </div>
 </div>
+
+<nav class="rb-mobile-nav" id="rbMobileNav" aria-label="Rotation Builder mobile view switcher">
+  <button type="button" class="rb-mobile-nav-btn" id="rbTabLoadout" onclick="setRbMobileView('loadout')">Loadout</button>
+  <button type="button" class="rb-mobile-nav-btn active" id="rbTabRotation" onclick="setRbMobileView('rotation')">Rotation</button>
+  <button type="button" class="rb-mobile-nav-btn" id="rbTabSave" onclick="setRbMobileView('save')">Save &amp; Sim</button>
+</nav>
 
 <footer class="legal-footer">
   SwtorSim is an unofficial, non-commercial fan project (source code licensed under GPL-3.0). <em>Star Wars: The Old Republic</em>, ability icons, and game data are trademarks/copyrights of Lucasfilm Ltd., Electronic Arts Inc., and Broadsword Online Games.
@@ -5940,6 +6155,18 @@ if (window.SwtorTutorial) {
     ],
   });
 }
+
+function setRbMobileView(view) {
+  const next = (view === "loadout" || view === "save") ? view : "rotation";
+  document.body.dataset.rbView = next;
+  const map = { loadout: "rbTabLoadout", rotation: "rbTabRotation", save: "rbTabSave" };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("active", k === next);
+  });
+}
+window.setRbMobileView = setRbMobileView;
+setRbMobileView("rotation");
 </script>
 </body>
 </html>

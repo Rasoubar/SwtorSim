@@ -755,6 +755,15 @@
       border-left: none;
       border-top: 1px solid var(--ga-border);
     }
+    header {
+      padding: 8px 10px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cards-grid,
+    .grid {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
   }
 </style>
 </head>
@@ -803,10 +812,7 @@
 
     <div id="emptyState" class="empty-state hidden">
       <h2 id="emptyTitle">No rotation images yet for this discipline</h2>
-      <p>
-        Add PNG, WebP, or JPG files to <code>data/galactic_axiom/images/</code> and register them in
-        <code>data/galactic_axiom/manifest.json</code>.
-      </p>
+      <p>Coming soon</p>
     </div>
   </main>
 </div>

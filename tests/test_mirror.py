@@ -357,6 +357,73 @@ class TestMirror(unittest.TestCase):
         self.assertTrue(cfg_suggest["ok"])
         self.assertEqual(cfg_suggest["suggested_filename"], "Gunnery.json")
 
+    def test_shared_blueprint_effects_and_pre_combat_wait_until(self) -> None:
+        vir_cfg = {
+            "class": "Sniper",
+            "spec": "Virulence",
+            "spec_path": "data/extractor/live/disciplines/sniper/virulence.json",
+            "environment": "live",
+            "choices": {"23": 2, "27": 2, "39": 3, "43": 2, "51": 2, "64": 1, "68": 3, "73": 1},
+            "tactical_fqn": "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
+            "legendary_fqns": [],
+            "relic_fqns": [],
+        }
+        df_cfg_res, ctx_i2r = mirror_run_config_data(vir_cfg, self.mirror_index, root=SWTORSIM_ROOT)
+        _, ctx_r2i = mirror_run_config_data(df_cfg_res.data, self.mirror_index, root=SWTORSIM_ROOT)
+
+        sample_vir_rot = {
+            "pre_combat": [
+                {"ability": "crouch"},
+                {
+                    "wait_until": {
+                        "caster_has_buff": "Calculated Pursuit",
+                        "ability_cooldown": {"name": "Adrenaline Probe", "value": 1.5, "comparison": "lt"},
+                    },
+                    "max_wait": 15,
+                },
+            ],
+            "sequence": [
+                {
+                    "type": "priority_block",
+                    "name": "Choke Rules",
+                    "pool": [
+                        {
+                            "ability_id": "cull",
+                            "rules": {
+                                "all": [
+                                    {"target_has_debuff": "Poison Choke (Corrosive Dart)"},
+                                    {"target_debuff_remaining": {"name": "Poison Choke (Corrosive Grenade)", "value": 3.0, "comparison": "gt"}},
+                                    {"caster_has_buff": "Calculated Pursuit"},
+                                ]
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
+
+        df_rot = mirror_rotation_data(
+            sample_vir_rot, ctx_i2r["maps"], self.mirror_index, target_faction=ctx_i2r["target_faction"]
+        )
+        self.assertEqual(df_rot.warnings, [])
+        self.assertEqual(df_rot.data["pre_combat"][1]["wait_until"]["caster_has_buff"], "Hot Pursuit")
+        self.assertEqual(df_rot.data["pre_combat"][1]["wait_until"]["ability_cooldown"]["name"], "Cool Head")
+        df_rules = df_rot.data["sequence"][0]["pool"][0]["rules"]["all"]
+        self.assertEqual(df_rules[0]["target_has_debuff"], "Blood Choke (Vital Shot)")
+        self.assertEqual(df_rules[1]["target_debuff_remaining"]["name"], "Blood Choke (Shrap Bomb)")
+        self.assertEqual(df_rules[2]["caster_has_buff"], "Hot Pursuit")
+
+        # Round-trip Dirty Fighting -> Virulence
+        back_rot = mirror_rotation_data(
+            df_rot.data, ctx_r2i["maps"], self.mirror_index, target_faction=ctx_r2i["target_faction"]
+        )
+        self.assertEqual(back_rot.warnings, [])
+        self.assertEqual(back_rot.data["pre_combat"][1]["wait_until"]["caster_has_buff"], "Calculated Pursuit")
+        back_rules = back_rot.data["sequence"][0]["pool"][0]["rules"]["all"]
+        self.assertEqual(back_rules[0]["target_has_debuff"], "Poison Choke (Corrosive Dart)")
+        self.assertEqual(back_rules[1]["target_debuff_remaining"]["name"], "Poison Choke (Corrosive Grenade)")
+        self.assertEqual(back_rules[2]["caster_has_buff"], "Calculated Pursuit")
+
 
 if __name__ == "__main__":
     unittest.main()

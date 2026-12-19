@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>SwtorSim - Combat Simulator Dashboard</title>
 <style>
   :root {
@@ -2212,6 +2212,615 @@
     background: var(--w80-ghost-hover);
     transform: translateY(-1px);
   }
+
+  /* Mobile-only controls hidden on desktop */
+  .mobile-nav,
+  .mobile-only-menu-btn,
+  .tab-lbl-short,
+  .m-card-list,
+  .m-sort-select {
+    display: none;
+  }
+
+  /* Responsive Mobile & Narrow Tablet Layout */
+  @media (max-width: 900px) {
+    body {
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 5px 8px;
+      gap: 4px 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      gap: 6px;
+      font-size: 13px;
+      flex: 0 1 auto;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+
+    .brand-title-stack {
+      display: none;
+    }
+
+    .brand-badge {
+      font-size: 10.5px;
+      padding: 2px 6px;
+    }
+
+    #statusPill {
+      min-width: 64px;
+      max-width: 108px;
+      font-size: 10px;
+      padding: 2px 6px;
+    }
+
+    /* Hide the reserved empty progress slot on mobile until a run starts, then show compact full-width row. */
+    .sim-progress-box {
+      display: none;
+      width: 100%;
+      order: 10;
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+
+    .sim-progress-box.has-run {
+      display: flex;
+      visibility: visible;
+    }
+
+    .header-controls {
+      gap: 5px;
+      margin-left: auto;
+      flex-shrink: 0;
+      flex-wrap: nowrap;
+    }
+
+    #openRotationBuilderBtn,
+    .header-social-link {
+      display: none;
+    }
+
+    .mobile-only-menu-btn {
+      display: inline-flex;
+    }
+
+    #swtor-core-selector-container label {
+      display: none;
+    }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border-right: none;
+      padding: 8px 8px 18px 8px;
+      gap: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .run-control {
+      top: -8px;
+      margin: -8px -8px 0 -8px;
+      padding: 6px 8px;
+    }
+
+    .run-config-row {
+      margin-bottom: 0;
+    }
+
+    /* Bottom nav already provides the sticky Run/Stop button on mobile, avoiding a double Run bar. */
+    #runSimBtn {
+      display: none;
+    }
+
+    .main-panel {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Switch between Setup and Results views on mobile */
+    body[data-mobile-view="setup"] .main-panel {
+      display: none;
+    }
+
+    body[data-mobile-view="results"] .sidebar {
+      display: none;
+    }
+
+    /* Slimmer KPI strip on mobile (also overrides inline 6-col Monte Carlo strip) */
+    .kpi-strip {
+      grid-template-columns: 1fr 1fr !important;
+      grid-template-rows: auto;
+      gap: 5px;
+      padding: 6px 8px;
+    }
+
+    .kpi-card {
+      padding: 5px 8px;
+    }
+
+    .kpi-card:not(.primary) {
+      padding: 5px 8px;
+    }
+
+    .kpi-card:not(.primary) .kpi-title {
+      font-size: 9.5px;
+    }
+
+    .kpi-card:not(.primary) .kpi-value {
+      font-size: 14px;
+      margin: 1px 0;
+    }
+
+    .kpi-card:not(.primary) .kpi-sub {
+      font-size: 9.5px;
+    }
+
+    .kpi-card.primary {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      padding: 6px 10px;
+    }
+
+    .kpi-card.primary .kpi-value {
+      font-size: 20px;
+      margin: 1px 0;
+    }
+
+    .kpi-meta {
+      grid-column: 1 / -1;
+      font-size: 10px;
+    }
+
+    /* 5-column equal-width short tabs bar: zero sideways scroll */
+    .tabs-bar {
+      padding: 0 6px;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tabs-list {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 2px;
+      overflow: visible;
+    }
+
+    .tab-btn {
+      justify-content: center;
+      white-space: nowrap;
+      padding: 7px 2px;
+      font-size: 11px;
+      gap: 2px;
+    }
+
+    .tab-lbl-full,
+    .tab-btn .tab-badge {
+      display: none;
+    }
+
+    .tab-lbl-short {
+      display: inline;
+    }
+
+    .tabs-bar > div:last-child {
+      width: 100%;
+      justify-content: flex-end;
+      padding-bottom: 5px;
+      gap: 6px !important;
+    }
+
+    .tab-content,
+    .main-panel.is-fresh .start-area {
+      flex: none;
+      overflow: visible;
+      padding: 8px;
+    }
+
+    /* Replace wide desktop tables with zero-scroll mobile card lists */
+    .desktop-only-table {
+      display: none !important;
+    }
+
+    .m-card-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .m-sort-select {
+      display: inline-block;
+      font-size: 12px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    #breakdownSummaryRight {
+      display: none;
+    }
+
+    .m-ab-card {
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+    }
+
+    .m-ab-card:last-child {
+      border-bottom: none;
+    }
+
+    .m-ab-card > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .m-ab-card > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .m-ab-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .m-ab-name {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text-main);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .m-ab-nums {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .m-ab-dps {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--accent);
+    }
+
+    .m-ab-share {
+      font-size: 11px;
+      color: var(--text-muted);
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .m-ab-bar {
+      height: 4px;
+      width: 100%;
+      background: var(--bg-input);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .m-ab-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+
+    .m-ab-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .m-ab-sub-stats {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .m-ab-detail {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px 10px 9px 10px;
+      background: var(--bg-input);
+      border-top: 1px solid var(--border-subtle);
+      font-size: 10.5px;
+    }
+
+    .m-ab-detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .m-ab-detail-item span {
+      color: var(--text-muted);
+      font-size: 9.5px;
+      text-transform: uppercase;
+    }
+
+    .m-ab-detail-item b {
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .m-row-card {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .m-row-card:last-child {
+      border-bottom: none;
+    }
+
+    .m-row-card.is-current {
+      background: rgba(255, 120, 24, 0.10);
+    }
+
+    .m-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .m-row-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .m-row-title {
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .m-row-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .m-row-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    .m-row-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .panel-card-header {
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      gap: 6px;
+    }
+
+    .panel-card-title {
+      flex-wrap: wrap;
+    }
+
+    .log-toolbar {
+      padding: 8px 10px;
+    }
+
+    #logSearchInput {
+      width: 100% !important;
+      flex: 1 1 160px;
+    }
+
+    .gantt-row {
+      grid-template-columns: 1fr auto;
+      row-gap: 4px;
+      padding: 6px 10px;
+    }
+
+    .gantt-track {
+      grid-column: 1 / -1;
+    }
+
+    .start-card {
+      padding: 12px 6px;
+    }
+
+    .sp-grid.sp-classes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .preset-picker-panel {
+      width: min(340px, calc(100vw - 16px));
+      max-height: 68dvh;
+    }
+
+    .modal-box {
+      max-height: 88dvh;
+      overflow-y: auto;
+    }
+
+    .welcome-80-stage {
+      padding: 28px 20px;
+      border-radius: 20px;
+    }
+
+    /* Prevent iOS Safari focus zoom on form controls without bloating bar heights */
+    .sidebar input[type="text"],
+    .sidebar input[type="number"],
+    .sidebar select,
+    .sidebar textarea,
+    .pp-search,
+    #logSearchInput {
+      font-size: 16px;
+    }
+
+    .section-header {
+      padding: 8px 10px;
+    }
+
+    .mode-btn {
+      padding: 6px 8px;
+    }
+
+    /* Compact Mobile Bottom Navigation Bar */
+    .mobile-nav {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: stretch;
+      gap: 6px;
+      padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px)) 8px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 40;
+    }
+
+    .mobile-nav-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mobile-nav-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.32);
+      color: #ffffff;
+    }
+
+    [data-theme="dark"] .mobile-nav-btn {
+      color: var(--text-muted);
+    }
+
+    [data-theme="dark"] .mobile-nav-btn.active {
+      background: var(--bg-card);
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    .mobile-nav-run {
+      min-width: 96px;
+      min-height: 36px;
+      padding: 4px 12px;
+      border-radius: 7px;
+      border: none;
+      background: #1f6f43;
+      color: #d7f5e3;
+      font-size: 12.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .mobile-nav-run:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .mobile-nav-dot {
+      display: none;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .mobile-nav-btn.has-results .mobile-nav-dot {
+      display: inline-block;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .form-grid-3 {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .st-row {
+      grid-template-columns: 30px repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .gantt-row {
+      grid-template-columns: 1fr auto;
+      row-gap: 4px;
+    }
+
+    .gantt-track {
+      grid-column: 1 / -1;
+    }
+  }
 </style>
 </head>
 <body>
@@ -2251,6 +2860,7 @@
           <span>Theme</span>
           <button class="btn btn-sm" id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Toggle Dark / Light Theme">🌙 Dark</button>
         </div>
+        <button class="btn btn-sm mobile-only-menu-btn" id="openRotationBuilderMobileBtn" type="button" onclick="document.getElementById('settingsMenu').open = false; document.getElementById('openRotationBuilderBtn')?.click();" title="Launch or switch to the Web Rotation Builder">Rotation Builder &#8599;</button>
         <button class="btn btn-sm" id="openChartBuilderBtn" type="button" onclick="window.open('rotation_chart.html', '_blank')" title="Open Rotation Renderer (export shareable rotation chart PNGs)">Rotation Renderer &#8599;</button>
         <button class="btn btn-sm" id="openGalacticAxiomBtn" type="button" onclick="window.open('galactic_axiom.html', '_blank')" title="Open Galactic Axiom Rotation Showcase">Galactic Axiom &#8599;</button>
         <button class="btn btn-sm" id="openDebuggerBtn" type="button" title="Open this setup in the Debugger: a traced fight with a timeline, proc and damage details">Debugger &#8599;</button>
@@ -2806,19 +3416,19 @@
     <nav class="tabs-bar">
       <div class="tabs-list">
         <button class="tab-btn active" data-tab="tabBreakdown" onclick="switchTab('tabBreakdown')">
-          Ability Breakdown <span class="tab-badge" id="badgeAbilities">0</span>
+          <span class="tab-lbl-full">Ability Breakdown</span><span class="tab-lbl-short">DPS</span> <span class="tab-badge" id="badgeAbilities">0</span>
         </button>
         <button class="tab-btn" data-tab="tabMonteCarlo" onclick="switchTab('tabMonteCarlo')">
-          Monte Carlo Distribution <span class="tab-badge" id="badgeBatch">BATCH</span>
+          <span class="tab-lbl-full">Monte Carlo Distribution</span><span class="tab-lbl-short">Batch</span> <span class="tab-badge" id="badgeBatch">BATCH</span>
         </button>
         <button class="tab-btn" data-tab="tabBuffs" onclick="switchTab('tabBuffs')">
-          Buffs &amp; Debuffs <span class="tab-badge" id="badgeBuffs">0</span>
+          <span class="tab-lbl-full">Buffs &amp; Debuffs</span><span class="tab-lbl-short">Buffs</span> <span class="tab-badge" id="badgeBuffs">0</span>
         </button>
         <button class="tab-btn" data-tab="tabCombatLog" onclick="switchTab('tabCombatLog')">
-          Combat Event Log <span class="tab-badge" id="badgeLog">0</span>
+          <span class="tab-lbl-full">Combat Event Log</span><span class="tab-lbl-short">Log</span> <span class="tab-badge" id="badgeLog">0</span>
         </button>
         <button class="tab-btn" data-tab="tabCompare" onclick="switchTab('tabCompare')">
-          Run History &amp; Compare <span class="tab-badge" id="badgeHistory">0</span>
+          <span class="tab-lbl-full">Run History &amp; Compare</span><span class="tab-lbl-short">Compare</span> <span class="tab-badge" id="badgeHistory">0</span>
         </button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
@@ -2841,6 +3451,14 @@
             </div>
           </div>
           <div style="font-size:11px;color:var(--text-muted);" id="breakdownSummaryRight">Click column headers to sort</div>
+          <select id="mobileBreakdownSort" class="m-sort-select" aria-label="Sort abilities" onchange="setMobileBreakdownSort(this.value)">
+            <option value="dps">Sort: DPS</option>
+            <option value="share_pct">Sort: Share %</option>
+            <option value="crit_pct">Sort: Crit %</option>
+            <option value="casts">Sort: Casts</option>
+            <option value="dmg_per_cast">Sort: Dmg/Cast</option>
+            <option value="name">Sort: Name</option>
+          </select>
         </div>
         <div id="breakdownTableContainer">
           <div class="empty-state">Run a simulation to see the ability breakdown.</div>
@@ -2915,6 +3533,16 @@
     </footer>
   </main>
 </div>
+
+<!-- MOBILE BOTTOM NAVIGATION BAR (visible at <= 900px) -->
+<nav class="mobile-nav" id="mobileNav" aria-label="Mobile view switcher">
+  <button type="button" class="mobile-nav-btn active" id="mobileTabSetup" data-mobile-view="setup" onclick="setMobileView('setup')">Setup</button>
+  <button type="button" class="mobile-nav-run" id="mobileRunBtn" onclick="document.getElementById('runSimBtn')?.click()">&#9654; Run</button>
+  <button type="button" class="mobile-nav-btn" id="mobileTabResults" data-mobile-view="results" onclick="setMobileView('results')">
+    <span>Results</span>
+    <span class="mobile-nav-dot" aria-hidden="true"></span>
+  </button>
+</nav>
 
 <!-- SAVE RUN CONFIG MODAL -->
 <div class="modal-backdrop" id="saveConfigModal">
@@ -3021,6 +3649,9 @@
   let START_CHECKED = false;  // the setup boxes have been opened (step 2 was clicked)
 
   function openSidebarSection(idx) {
+    if (typeof setMobileView === "function" && window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      setMobileView("setup");
+    }
     const sec = document.querySelectorAll(".sidebar .config-section")[idx];
     if (!sec) return;
     sec.querySelector(".section-body")?.classList.remove("collapsed");
@@ -4743,6 +5374,10 @@
     // The first result replaces the start card with the tabs.
     document.querySelector(".main-panel")?.classList.remove("is-fresh");
     document.getElementById("startArea")?.remove();
+    document.getElementById("mobileTabResults")?.classList.add("has-results");
+    if (typeof setMobileView === "function" && window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
+      setMobileView("results");
+    }
 
     // 1. Update KPI Strip
     const isBatch = res.mode === "BATCH";
@@ -5112,8 +5747,11 @@
     });
 
     const isTest = ACTIVE_RESULT.mode === "TEST";
+    const mSortEl = document.getElementById("mobileBreakdownSort");
+    if (mSortEl && mSortEl.value !== BREAKDOWN_SORT.col) mSortEl.value = BREAKDOWN_SORT.col;
+
     let html = `
-      <table class="data-table">
+      <table class="data-table desktop-only-table">
         <thead>
           <tr>
             <th onclick="sortBreakdownBy('name')">Ability Name</th>
@@ -5133,7 +5771,12 @@
 
     // Bars are scaled to the biggest ability, so the top one fills the bar; the number beside it is the real share.
     const maxShare = Math.max(...rows.map(r => r.share_pct), 0.0001);
+    let mobileCardsHtml = `<div class="m-card-list">`;
     for (const r of rows) {
+      const barWidth = Math.min(100, (r.share_pct / maxShare) * 100);
+      const dpsStr = r.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+      const castsStr = r.casts == null ? "&mdash;" : r.casts.toLocaleString();
+      const dpcStr = r.dmg_per_cast == null ? "&mdash;" : Math.round(r.dmg_per_cast).toLocaleString();
       const minMaxCell = isTest
         ? `<td class="num-col" style="color:var(--text-muted);">${(r.min_hit || 0).toLocaleString()} / ${(r.max_hit || 0).toLocaleString()}</td>`
         : "";
@@ -5141,26 +5784,63 @@
         <tr>
           <td style="font-weight:700;">${r.name}</td>
           <td><span class="${getDamageTypeBadgeClass(r.type_desc)}">${r.type_desc}</span></td>
-          <td class="num-col" style="font-weight:700;color:var(--accent);">${r.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})}</td>
+          <td class="num-col" style="font-weight:700;color:var(--accent);">${dpsStr}</td>
           <td>
             <div class="share-cell">
               <div class="share-bar-bg">
-                <div class="share-bar-fill" style="width:${Math.min(100, (r.share_pct / maxShare) * 100)}%;"></div>
+                <div class="share-bar-fill" style="width:${barWidth}%;"></div>
               </div>
               <span class="share-pct">${r.share_pct.toFixed(1)}%</span>
             </div>
           </td>
           <td class="num-col">${Math.round(r.total_damage).toLocaleString()}</td>
-          <td class="num-col">${r.casts == null ? "&mdash;" : r.casts.toLocaleString()}</td>
-          <td class="num-col" style="font-weight:600;">${r.dmg_per_cast == null ? "&mdash;" : Math.round(r.dmg_per_cast).toLocaleString()}</td>
+          <td class="num-col">${castsStr}</td>
+          <td class="num-col" style="font-weight:600;">${dpcStr}</td>
           <td class="num-col" style="cursor:help;" title="Avg hit: ${Math.round(r.avg_hit).toLocaleString()}">${r.hits.toLocaleString()}</td>
           <td class="num-col" style="color:var(--amber);font-weight:600;">${r.crit_pct.toFixed(1)}%</td>
           ${minMaxCell}
         </tr>
       `;
+
+      const thirdDetail = isTest
+        ? `<div class="m-ab-detail-item"><span>Min / Max</span><b>${(r.min_hit || 0).toLocaleString()} / ${(r.max_hit || 0).toLocaleString()}</b></div>`
+        : `<div class="m-ab-detail-item"><span>Avg Hit</span><b>${Math.round(r.avg_hit || 0).toLocaleString()}</b></div>`;
+      mobileCardsHtml += `
+        <details class="m-ab-card">
+          <summary>
+            <div class="m-ab-top">
+              <span class="m-ab-name">${r.name}</span>
+              <span class="m-ab-nums">
+                <span class="m-ab-dps">${dpsStr}</span>
+                <span class="m-ab-share">${r.share_pct.toFixed(1)}%</span>
+              </span>
+            </div>
+            <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${barWidth}%;"></div></div>
+            <div class="m-ab-sub">
+              <span class="${getDamageTypeBadgeClass(r.type_desc)}">${r.type_desc}</span>
+              <span class="m-ab-sub-stats">
+                <span>Casts ${castsStr}</span>
+                <span>Hits ${r.hits.toLocaleString()}</span>
+                <span style="color:var(--amber);font-weight:600;">Crit ${r.crit_pct.toFixed(1)}%</span>
+              </span>
+            </div>
+          </summary>
+          <div class="m-ab-detail">
+            <div class="m-ab-detail-item"><span>${isTest ? 'Total Dmg' : 'Avg Dmg'}</span><b>${Math.round(r.total_damage).toLocaleString()}</b></div>
+            <div class="m-ab-detail-item"><span>Dmg / Cast</span><b>${dpcStr}</b></div>
+            ${thirdDetail}
+          </div>
+        </details>
+      `;
     }
     html += `</tbody></table>`;
-    container.innerHTML = html;
+    mobileCardsHtml += `</div>`;
+    container.innerHTML = html + mobileCardsHtml;
+  }
+
+  function setMobileBreakdownSort(col) {
+    BREAKDOWN_SORT = { col, asc: col === "name" };
+    renderBreakdownTable();
   }
 
   function renderMonteCarloTab() {
@@ -5325,7 +6005,7 @@
         <div class="panel-card-header">
           <div class="panel-card-title">Buff &amp; Debuff Uptime Summary</div>
         </div>
-        <table class="data-table">
+        <table class="data-table desktop-only-table">
           <thead>
             <tr>
               <th>Effect Name</th>
@@ -5339,26 +6019,46 @@
           <tbody>
     `;
 
+    let mobileBuffsHtml = `<div class="m-card-list">`;
     for (const b of buffs) {
+      const accentColor = b.is_target ? 'var(--purple)' : 'var(--green)';
+      const pct = Math.min(100, b.uptime_pct);
       tableHtml += `
         <tr>
           <td style="font-weight:700;">${b.name}</td>
-          <td style="color:${b.is_target ? 'var(--purple)' : 'var(--green)'};font-weight:600;">${b.entity}</td>
+          <td style="color:${accentColor};font-weight:600;">${b.entity}</td>
           <td class="num-col">${b.count}</td>
           <td class="num-col">${b.max_stacks}</td>
           <td class="num-col">${b.total_uptime.toFixed(2)}s</td>
           <td>
             <div class="share-cell">
               <div class="share-bar-bg">
-                <div class="share-bar-fill" style="width:${Math.min(100, b.uptime_pct)}%;background:${b.is_target ? 'var(--purple)' : 'var(--green)'};"></div>
+                <div class="share-bar-fill" style="width:${pct}%;background:${accentColor};"></div>
               </div>
               <span style="min-width:44px;text-align:right;font-weight:600;">${b.uptime_pct.toFixed(1)}%</span>
             </div>
           </td>
         </tr>
       `;
+      mobileBuffsHtml += `
+        <div class="m-row-card">
+          <div class="m-row-top">
+            <span class="m-row-title">${b.name}</span>
+            <span class="m-row-right">
+              <span style="color:${accentColor};font-weight:600;font-size:10.5px;">${b.entity}</span>
+              <span style="font-weight:700;">${b.uptime_pct.toFixed(1)}%</span>
+            </span>
+          </div>
+          <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${pct}%;background:${accentColor};"></div></div>
+          <div class="m-row-sub">
+            <span>Windows: ${b.count} &middot; Max Stacks: ${b.max_stacks}</span>
+            <span>Active: ${b.total_uptime.toFixed(2)}s</span>
+          </div>
+        </div>
+      `;
     }
-    tableHtml += `</tbody></table></div>`;
+    mobileBuffsHtml += `</div>`;
+    tableHtml += `</tbody></table>${mobileBuffsHtml}</div>`;
     container.innerHTML = ganttHtml + tableHtml;
   }
 
@@ -5402,7 +6102,7 @@
 
     const displayEvents = events.slice(0, 1500);
     let html = `
-      <table class="data-table">
+      <table class="data-table desktop-only-table">
         <thead>
           <tr>
             <th style="width:75px;">Time</th>
@@ -5416,6 +6116,7 @@
         <tbody>
     `;
 
+    let mobileLogHtml = `<div class="m-card-list">`;
     for (const ev of displayEvents) {
       let catBadge;
       if (ev.category === "deadlock") {
@@ -5429,18 +6130,36 @@
       } else {
         catBadge = ev.is_crit ? `<span class="crit-tag">CRIT HIT</span>` : `<span>HIT</span>`;
       }
+      const hpColor = ev.target_hp_pct <= 30 ? 'var(--red)' : 'var(--text-muted)';
       html += `
         <tr>
           <td style="color:var(--text-muted);">${ev.time.toFixed(2)}s${ev.time < 0 ? ' <span style="font-size:10px;opacity:0.8;">pre-pull</span>' : ''}</td>
           <td>${catBadge}</td>
           <td style="font-weight:600;">${ev.ability}</td>
           <td class="${ev.is_crit ? 'crit-tag' : ''}">${ev.text}</td>
-          <td class="num-col" style="color:${ev.target_hp_pct <= 30 ? 'var(--red)' : 'var(--text-muted)'};">${ev.target_hp_pct.toFixed(1)}%</td>
+          <td class="num-col" style="color:${hpColor};">${ev.target_hp_pct.toFixed(1)}%</td>
           <td class="num-col" style="color:var(--cyan);">${ev.resource.toFixed(1)}</td>
         </tr>
       `;
+      mobileLogHtml += `
+        <div class="m-row-card">
+          <div class="m-row-top">
+            <span class="m-row-left">
+              <span style="color:var(--text-muted);font-size:11px;flex-shrink:0;">${ev.time.toFixed(2)}s</span>
+              <span style="font-size:10.5px;flex-shrink:0;">${catBadge}</span>
+              <span class="m-row-title">${ev.ability}</span>
+            </span>
+            <span class="m-row-right" style="color:${hpColor};font-size:10.5px;">HP ${ev.target_hp_pct.toFixed(1)}%</span>
+          </div>
+          <div class="m-row-sub">
+            <span class="${ev.is_crit ? 'crit-tag' : ''}">${ev.text}</span>
+            <span style="color:var(--cyan);flex-shrink:0;">Res ${ev.resource.toFixed(1)}</span>
+          </div>
+        </div>
+      `;
     }
-    html += `</tbody></table>`;
+    mobileLogHtml += `</div>`;
+    html += `</tbody></table>${mobileLogHtml}`;
     if (events.length > 1500) {
       html += `<div style="padding:8px 12px;color:var(--text-muted);font-size:11px;">Showing first 1,500 of ${events.length} matching events. Use the search box or Export .TXT for the full log.</div>`;
     }
@@ -5496,7 +6215,7 @@
       histContainer.innerHTML = `<div class="empty-state">No runs recorded in this session yet.</div>`;
     } else {
       let hHtml = `
-        <table class="data-table">
+        <table class="data-table desktop-only-table">
           <thead>
             <tr>
               <th>Time</th>
@@ -5512,18 +6231,21 @@
           </thead>
           <tbody>
       `;
+      let mobileHistHtml = `<div class="m-card-list">`;
       RUN_HISTORY.forEach((run, idx) => {
         const isCurrent = run === ACTIVE_RESULT;
         const isPinned = run === PINNED_BASELINE;
+        const modeLabel = `${run.mode}${run.mode === 'BATCH' ? ` (${run.iterations})` : ''}`;
+        const execDpsStr = run.execute_phase && run.execute_phase.active ? run.execute_phase.dps.toLocaleString() : '--';
         hHtml += `
           <tr style="${isCurrent ? 'background:rgba(255,120,24,0.10);' : ''}">
             <td>${run._timestamp}</td>
-            <td><span class="tab-badge">${run.mode}${run.mode === 'BATCH' ? ` (${run.iterations})` : ''}</span></td>
+            <td><span class="tab-badge">${modeLabel}</span></td>
             <td style="font-weight:600;">${run.class_name} / ${run.spec}</td>
             <td style="color:var(--text-muted);">${run._rotationLabel}</td>
             <td class="num-col">${(run.dummy_hp / 1000000).toFixed(1)}M</td>
             <td class="num-col" style="font-weight:700;color:var(--accent);">${run.dps.toLocaleString()}</td>
-            <td class="num-col">${run.execute_phase && run.execute_phase.active ? run.execute_phase.dps.toLocaleString() : '--'}</td>
+            <td class="num-col">${execDpsStr}</td>
             <td class="num-col">${run.overall_crit_pct.toFixed(1)}%</td>
             <td class="num-col">
               <button class="btn btn-sm" onclick="selectHistoryRun(${idx})">${isCurrent ? 'Active' : 'View'}</button>
@@ -5531,8 +6253,28 @@
             </td>
           </tr>
         `;
+        mobileHistHtml += `
+          <div class="m-row-card ${isCurrent ? 'is-current' : ''}">
+            <div class="m-row-top">
+              <span class="m-row-left">
+                <span class="m-row-title">${run.class_name} / ${run.spec}</span>
+                <span class="tab-badge" style="flex-shrink:0;">${modeLabel}</span>
+              </span>
+              <span class="m-row-right" style="font-weight:800;color:var(--accent);">${run.dps.toLocaleString()} DPS</span>
+            </div>
+            <div class="m-row-sub">
+              <span>${run._rotationLabel} &middot; ${(run.dummy_hp / 1000000).toFixed(1)}M</span>
+              <span>Exec ${execDpsStr} &middot; Crit ${run.overall_crit_pct.toFixed(1)}% &middot; ${run._timestamp}</span>
+            </div>
+            <div class="m-row-actions">
+              <button class="btn btn-sm" onclick="selectHistoryRun(${idx})">${isCurrent ? 'Active' : 'View'}</button>
+              <button class="btn btn-sm ${isPinned ? 'btn-accent' : ''}" onclick="pinHistoryRun(${idx})">${isPinned ? '📌 Baseline' : 'Pin'}</button>
+            </div>
+          </div>
+        `;
       });
-      hHtml += `</tbody></table>`;
+      mobileHistHtml += `</div>`;
+      hHtml += `</tbody></table>${mobileHistHtml}`;
       histContainer.innerHTML = hHtml;
     }
 
@@ -5551,7 +6293,7 @@
     allNames.sort((a, b) => ((curMap[b]?.dps || 0) - (curMap[a]?.dps || 0)));
 
     let cHtml = `
-      <table class="data-table">
+      <table class="data-table desktop-only-table">
         <thead>
           <tr>
             <th>Ability Name</th>
@@ -5565,21 +6307,41 @@
         <tbody>
     `;
 
+    let mobileCompHtml = `<div class="m-card-list">`;
     for (const name of allNames) {
       const bRow = baseMap[name] || { dps: 0, crit_pct: 0 };
       const cRow = curMap[name] || { dps: 0, crit_pct: 0 };
+      const bDpsStr = bRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+      const cDpsStr = cRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
+      const deltaHtml = formatDeltaBadge(cRow.dps, bRow.dps, "") || '<span style="color:var(--text-muted);">0.0</span>';
       cHtml += `
         <tr>
           <td style="font-weight:700;">${name}</td>
-          <td class="num-col">${bRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})}</td>
-          <td class="num-col" style="font-weight:700;color:var(--accent);">${cRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1})}</td>
-          <td class="num-col">${formatDeltaBadge(cRow.dps, bRow.dps, "") || '<span style="color:var(--text-muted);">0.0</span>'}</td>
+          <td class="num-col">${bDpsStr}</td>
+          <td class="num-col" style="font-weight:700;color:var(--accent);">${cDpsStr}</td>
+          <td class="num-col">${deltaHtml}</td>
           <td class="num-col">${bRow.crit_pct.toFixed(1)}%</td>
           <td class="num-col">${cRow.crit_pct.toFixed(1)}%</td>
         </tr>
       `;
+      mobileCompHtml += `
+        <div class="m-row-card">
+          <div class="m-row-top">
+            <span class="m-row-title">${name}</span>
+            <span class="m-row-right">
+              <span style="font-weight:700;color:var(--accent);">${cDpsStr}</span>
+              ${deltaHtml}
+            </span>
+          </div>
+          <div class="m-row-sub">
+            <span>Base: ${bDpsStr} DPS</span>
+            <span>Crit: ${bRow.crit_pct.toFixed(1)}% &rarr; ${cRow.crit_pct.toFixed(1)}%</span>
+          </div>
+        </div>
+      `;
     }
-    cHtml += `</tbody></table>`;
+    mobileCompHtml += `</div>`;
+    cHtml += `</tbody></table>${mobileCompHtml}`;
     compContainer.innerHTML = cHtml;
   }
 
@@ -6242,6 +7004,47 @@
       ],
     });
   }
+
+  function setMobileView(view) {
+    const next = view === "results" ? "results" : "setup";
+    document.body.dataset.mobileView = next;
+    const setupBtn = document.getElementById("mobileTabSetup");
+    const resultsBtn = document.getElementById("mobileTabResults");
+    if (setupBtn) setupBtn.classList.toggle("active", next === "setup");
+    if (resultsBtn) resultsBtn.classList.toggle("active", next === "results");
+    if (typeof closePresetPicker === "function") closePresetPicker();
+    document.getElementById("configMenu")?.removeAttribute("open");
+    if (next === "results") {
+      const mp = document.querySelector(".main-panel");
+      if (mp) mp.scrollTop = 0;
+    }
+  }
+  window.setMobileView = setMobileView;
+
+  (function initMobileShell() {
+    setMobileView("setup");
+    const runBtn = document.getElementById("runSimBtn");
+    const mobileRunBtn = document.getElementById("mobileRunBtn");
+    if (!runBtn || !mobileRunBtn) return;
+
+    function syncMobileRunBtn() {
+      mobileRunBtn.disabled = Boolean(runBtn.disabled);
+      const txt = (runBtn.textContent || "").trim();
+      if (/stop/i.test(txt)) {
+        mobileRunBtn.textContent = txt;
+      } else if (/warm/i.test(txt)) {
+        mobileRunBtn.textContent = "Warming...";
+      } else if (/simulating/i.test(txt)) {
+        mobileRunBtn.textContent = "Running...";
+      } else {
+        mobileRunBtn.textContent = "\u25b6 Run";
+      }
+    }
+
+    syncMobileRunBtn();
+    const obs = new MutationObserver(syncMobileRunBtn);
+    obs.observe(runBtn, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  })();
 </script>
 </body>
 </html>

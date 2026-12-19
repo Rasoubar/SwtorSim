@@ -274,6 +274,202 @@ def mirror_choices(
     return mapped, warnings
 
 
+def _load_parsed_blueprint(
+    fqn: str,
+    parsed_dir: Path | None,
+    cache: dict[str, dict[str, Any] | None],
+) -> dict[str, Any] | None:
+    """Loads and caches a parsed ability/talent blueprint JSON from ``parsed_dir``."""
+    if not fqn or parsed_dir is None:
+        return None
+    if fqn in cache:
+        return cache[fqn]
+    bp_path = parsed_dir / (fqn.replace(".", "/") + ".json")
+    if not bp_path.is_file():
+        cache[fqn] = None
+        return None
+    try:
+        data = json.loads(bp_path.read_text(encoding="utf-8"))
+        cache[fqn] = data if isinstance(data, dict) else None
+    except (OSError, ValueError, TypeError):
+        cache[fqn] = None
+    return cache[fqn]
+
+
+def _collect_emitted_tags(blueprint: dict[str, Any] | None) -> set[str]:
+    """Collects tags emitted on a blueprint itself and on its effects."""
+    if not isinstance(blueprint, dict):
+        return set()
+    tags: set[str] = set()
+    for t in blueprint.get("tags") or []:
+        if isinstance(t, str) and t:
+            tags.add(t)
+    for eff in blueprint.get("effects") or []:
+        if not isinstance(eff, dict):
+            continue
+        for t in eff.get("tags") or []:
+            if isinstance(t, str) and t:
+                tags.add(t)
+    return tags
+
+
+def _shared_blueprint_effect_refs(blueprint: dict[str, Any] | None) -> dict[str, tuple[set[str], set[str]]]:
+    """Maps each effect name in a shared blueprint to ``(trigger_tags, cond_specs)`` from branches calling it."""
+    if not isinstance(blueprint, dict):
+        return {}
+    effects = blueprint.get("effects") or []
+    eff_name_by_num: dict[Any, str] = {}
+    for eff in effects:
+        if isinstance(eff, dict) and eff.get("number") is not None:
+            name = str(eff.get("name") or "").strip()
+            if name:
+                eff_name_by_num[eff["number"]] = name
+
+    refs: dict[str, tuple[set[str], set[str]]] = {}
+    for eff in effects:
+        if not isinstance(eff, dict):
+            continue
+        for branch in eff.get("branches") or []:
+            if not isinstance(branch, dict):
+                continue
+            called_names = [
+                eff_name_by_num[act["effect"]]
+                for act in (branch.get("actions") or [])
+                if isinstance(act, dict)
+                and act.get("action_type") == "call_effect"
+                and act.get("effect") in eff_name_by_num
+            ]
+            if not called_names:
+                continue
+            trig_tags: set[str] = set()
+            for trig in branch.get("triggers") or []:
+                if isinstance(trig, dict):
+                    for t in trig.get("tags") or []:
+                        if isinstance(t, str) and t:
+                            trig_tags.add(t)
+            cond_specs: set[str] = set()
+            cond_obj = branch.get("conditions")
+            if isinstance(cond_obj, dict):
+                for cond in cond_obj.get("list") or []:
+                    if isinstance(cond, dict) and isinstance(cond.get("ability_spec"), str) and cond["ability_spec"]:
+                        cond_specs.add(cond["ability_spec"])
+            if not trig_tags and not cond_specs:
+                continue
+            for cname in called_names:
+                existing_tags, existing_specs = refs.setdefault(cname, (set(), set()))
+                existing_tags.update(trig_tags)
+                existing_specs.update(cond_specs)
+    return refs
+
+
+def _collect_catalog_fqns(catalog: dict[str, Any] | None) -> set[str]:
+    """Collects all ability and passive/effect-source FQNs present in a loadout catalog."""
+    if not isinstance(catalog, dict):
+        return set()
+    fqns: set[str] = set()
+    for abl in catalog.get("abilities") or []:
+        if isinstance(abl, dict) and abl.get("fqn"):
+            fqns.add(str(abl["fqn"]))
+    for key in ("caster_buffs", "target_debuffs", "procs"):
+        for item in catalog.get(key) or []:
+            if isinstance(item, dict) and item.get("source_fqn"):
+                fqns.add(str(item["source_fqn"]))
+    return fqns
+
+
+class _SharedBlueprintResolver:
+    """Pairs faction-specific effects inside a shared tactical/ability blueprint via calling-branch refs."""
+
+    def __init__(
+        self,
+        source_catalog: dict[str, Any],
+        target_catalog: dict[str, Any],
+        mirror_index: MirrorIndex,
+        target_faction: str | None,
+        parsed_dir: Path | None,
+    ):
+        self.source_catalog = source_catalog
+        self.target_catalog = target_catalog
+        self.mirror_index = mirror_index
+        self.target_faction = target_faction
+        self.parsed_dir = parsed_dir
+        self._bp_cache: dict[str, dict[str, Any] | None] = {}
+        self._refs_cache: dict[str, dict[str, tuple[set[str], set[str]]]] = {}
+        self._tag_index_built = False
+        self._src_tag_to_fqns: dict[str, set[str]] = {}
+        self._tgt_fqn_to_tags: dict[str, set[str]] = {}
+
+    def _ensure_tag_index(self) -> None:
+        if self._tag_index_built or self.parsed_dir is None:
+            return
+        self._tag_index_built = True
+        for fqn in _collect_catalog_fqns(self.source_catalog):
+            bp = _load_parsed_blueprint(fqn, self.parsed_dir, self._bp_cache)
+            for tag in _collect_emitted_tags(bp):
+                self._src_tag_to_fqns.setdefault(tag, set()).add(fqn)
+        for fqn in _collect_catalog_fqns(self.target_catalog):
+            bp = _load_parsed_blueprint(fqn, self.parsed_dir, self._bp_cache)
+            tags = _collect_emitted_tags(bp)
+            if tags:
+                self._tgt_fqn_to_tags[fqn] = tags
+
+    def _get_refs(self, shared_fqn: str) -> dict[str, tuple[set[str], set[str]]]:
+        if shared_fqn not in self._refs_cache:
+            bp = _load_parsed_blueprint(shared_fqn, self.parsed_dir, self._bp_cache)
+            self._refs_cache[shared_fqn] = _shared_blueprint_effect_refs(bp)
+        return self._refs_cache[shared_fqn]
+
+    def match(self, shared_fqn: str, src_name: str, candidates: list[dict[str, Any]]) -> str | None:
+        if self.parsed_dir is None:
+            return None
+        refs = self._get_refs(shared_fqn)
+        src_entry = refs.get(src_name)
+        if not src_entry:
+            return None
+        src_trig_tags, src_cond_specs = src_entry
+
+        mirrored_cond_specs = {
+            mir
+            for spec in src_cond_specs
+            if (mir := self.mirror_index.translate_fqn(spec, self.target_faction)) != spec
+        }
+
+        mirrored_trig_tags: set[str] = set()
+        if src_trig_tags:
+            self._ensure_tag_index()
+            for tag in src_trig_tags:
+                for emitter_fqn in self._src_tag_to_fqns.get(tag, ()):
+                    if emitter_fqn == shared_fqn:
+                        continue
+                    tgt_fqn = self.mirror_index.translate_fqn(emitter_fqn, self.target_faction)
+                    if tgt_fqn and tgt_fqn != emitter_fqn:
+                        mirrored_trig_tags.update(self._tgt_fqn_to_tags.get(tgt_fqn, ()))
+
+        if not mirrored_cond_specs and not mirrored_trig_tags:
+            return None
+
+        best_name: str | None = None
+        best_hits = 0
+        tied = False
+        for cand in candidates:
+            cand_name = str(cand.get("name") or "").strip()
+            if not cand_name or cand_name == src_name:
+                continue
+            cand_entry = refs.get(cand_name)
+            if not cand_entry:
+                continue
+            cand_trig_tags, cand_cond_specs = cand_entry
+            hits = len(mirrored_cond_specs & cand_cond_specs) + len(mirrored_trig_tags & cand_trig_tags)
+            if hits > best_hits:
+                best_hits = hits
+                best_name = cand_name
+                tied = False
+            elif hits == best_hits and hits > 0:
+                tied = True
+
+        return best_name if (best_name is not None and not tied) else None
+
+
 def _pair_named_items(
     source_items: list[dict[str, Any]],
     target_items: list[dict[str, Any]],
@@ -281,6 +477,7 @@ def _pair_named_items(
     target_faction: str | None,
     *,
     kind: str,
+    shared_resolver: _SharedBlueprintResolver | None = None,
 ) -> dict[str, str]:
     """Pairs source buff/debuff/proc names to target names via their mirrored ``source_fqn``."""
     tgt_by_src_fqn: dict[str, list[dict[str, Any]]] = {}
@@ -304,6 +501,14 @@ def _pair_named_items(
         if len(candidates) == 1:
             mapping[src_name] = str(candidates[0].get("name") or src_name)
             continue
+
+        # For shared blueprints (e.g. cross-faction tacticals or shared abilities like Take Cover)
+        # that contain both factions' effects, pair via each effect's calling-branch trigger/condition refs.
+        if shared_resolver is not None and src_fqn == mirrored_src_fqn:
+            resolved = shared_resolver.match(src_fqn, src_name, candidates)
+            if resolved:
+                mapping[src_name] = resolved
+                continue
 
         # Disambiguate when one ability/passive produces multiple buffs, debuffs, or procs.
         best_cand = None
@@ -352,6 +557,7 @@ def build_loadout_mirror_maps(
     target_catalog: dict[str, Any],
     mirror_index: MirrorIndex,
     target_faction: str | None = None,
+    parsed_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Builds slug, ability-name, buff-name, debuff-name, and proc-name translation maps."""
     tgt_abilities_by_fqn = {
@@ -374,12 +580,19 @@ def build_loadout_mirror_maps(
             if src_name and tgt_abl.get("name"):
                 ability_name_map[src_name] = str(tgt_abl["name"])
 
+    shared_resolver = (
+        _SharedBlueprintResolver(source_catalog, target_catalog, mirror_index, target_faction, parsed_dir)
+        if parsed_dir is not None
+        else None
+    )
+
     buff_name_map = _pair_named_items(
         source_catalog.get("caster_buffs") or [],
         target_catalog.get("caster_buffs") or [],
         mirror_index,
         target_faction,
         kind="buff",
+        shared_resolver=shared_resolver,
     )
     debuff_name_map = _pair_named_items(
         source_catalog.get("target_debuffs") or [],
@@ -387,6 +600,7 @@ def build_loadout_mirror_maps(
         mirror_index,
         target_faction,
         kind="debuff",
+        shared_resolver=shared_resolver,
     )
     proc_name_map = _pair_named_items(
         source_catalog.get("procs") or [],
@@ -394,6 +608,7 @@ def build_loadout_mirror_maps(
         mirror_index,
         target_faction,
         kind="proc",
+        shared_resolver=shared_resolver,
     )
 
     return {
@@ -648,6 +863,8 @@ def mirror_rotation_data(
                 e["swap_tactical"] = mirror_index.translate_fqn(e["swap_tactical"], target_faction)
             if isinstance(e.get("rules"), dict):
                 e["rules"] = _mirror_rules(e["rules"], maps, mirror_index, target_faction, warnings)
+            if isinstance(e.get("wait_until"), dict):
+                e["wait_until"] = _mirror_rules(e["wait_until"], maps, mirror_index, target_faction, warnings)
             new_pre.append(e)
         out["pre_combat"] = new_pre
 
@@ -890,7 +1107,9 @@ def mirror_run_config_data(
         parsed_dir=parsed_dir,
         env=env,
     )
-    maps = build_loadout_mirror_maps(src_catalog, tgt_catalog, mirror_index, target_faction=target_faction)
+    maps = build_loadout_mirror_maps(
+        src_catalog, tgt_catalog, mirror_index, target_faction=target_faction, parsed_dir=parsed_dir
+    )
 
     src_cls_name = str(src_spec_data.get("tab_name") or "")
     src_spec_name = str(src_spec_data.get("package_name") or "")

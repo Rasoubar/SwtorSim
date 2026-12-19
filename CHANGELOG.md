@@ -4,6 +4,15 @@
 
 ## Completed Fixes
 
+### 142. Mobile responsive web pages & mobile Pyodide worker cap (`tools/*_ui.html`, `tools/web/pyodide_client.js`, `dist/`)
+- Added `@media (max-width: 900px)` and `@media (max-width: 520px)` responsive layout to `tools/simulator_ui.html` (`viewport-fit=cover`, single-row compact mobile header, single-pane `Setup` / `Results` switcher with compact bottom nav + mirrored `Run` button and duplicate top `#runSimBtn` hidden on mobile, compact `.run-control` and slimmer 2-column KPI strip including Monte Carlo's 6-card strip, 5-column short pill result tabs, zero-sideways-scroll mobile card lists for Ability Breakdown with tap-to-expand details & sort dropdown, Buffs & Debuffs, Combat Event Log, Run History, and Baseline Comparison, stacked Gantt rows, and 16px mobile form controls).
+- Added mobile responsive 3-tab bottom shell (`Loadout` | `Rotation` | `Save & Sim`) and single-row compact header with on-demand `Load` selector toggle to `tools/rotation_builder_ui.html`.
+- Added mobile responsive `@media` polish to `tools/rotation_chart_ui.html`, `tools/rotation_timeline_ui.html`, `tools/rotation_map_ui.html`, `tools/debugger_ui.html`, and `tools/galactic_axiom_ui.html`.
+- Wired `setMobileView` into `renderAllResultPanels` (auto-switches to Results on mobile when a run completes) and `openSidebarSection` (auto-switches to Setup when jumping from start-card steps).
+- Capped default Pyodide Web Worker concurrency to `1` on mobile / low-memory devices (`isMobileDevice`) in `tools/web/pyodide_client.js` (honoring explicit `localStorage` overrides) to prevent mobile browser tab OOM crashes.
+- Rebuilt `dist/` via `tools/build_web_release.py`.
+- Tests: `tests/test_mobile_ui.py`, `tests/test_env_switch_ui.py`, `tests/test_debug_web_build.py`. No combat-math change.
+
 ### 141. Run config picker opens on Empire (`tools/simulator_ui.html`)
 - The start-card config step and the sidebar run-config picker now open on the Empire tab when no config is loaded. A loaded config still opens on its own faction (or Custom, when it has none).
 - Tests: `tests/test_run_config_class_spec.py :: RunConfigEnvironmentTests.test_simulator_run_config_picker_defaults_to_empire`. No combat-math change. `dist/` was not rebuilt.

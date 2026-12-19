@@ -123,6 +123,17 @@
   button { font: inherit; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main); border-radius: 5px; padding: 3px 9px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  @media (max-width: 720px) {
+    header { padding: 6px 10px; gap: 6px 10px; }
+    header h1 { font-size: 13px; gap: 6px; }
+    header .spacer { display: none; }
+    header input[type=range] { width: 92px; }
+    main { padding: 8px; gap: 8px; }
+    .stat { min-width: 0; flex: 1 1 calc(50% - 8px); padding: 5px 8px; }
+    .stat b { font-size: 14px; }
+    .tl { grid-template-columns: 74px minmax(0, 1fr); }
+    .labels div { font-size: 10px; padding-right: 5px; }
+  }
 </style>
 </head>
 <body>
