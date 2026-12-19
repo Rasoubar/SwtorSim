@@ -19,7 +19,7 @@
             "ability_id": "vent_heat",
             "rules": {
                 "caster_energy": {
-                    "value": 65,
+                    "value": 60,
                     "comparison": "gt"
                 }
             }
@@ -45,14 +45,8 @@
     ],
     "sequence": [
         {
-            "type": "priority_block",
-            "name": "Priority Window 1",
-            "pool": [
-                {
-                    "ability_id": "retractable_blade",
-                    "rules": {}
-                }
-            ]
+            "type": "fixed",
+            "ability_id": "retractable_blade"
         },
         {
             "type": "fixed",
@@ -216,10 +210,6 @@
             "name": "Priority Window 4",
             "pool": [
                 {
-                    "ability_id": "thermal_detonator",
-                    "rules": {}
-                },
-                {
                     "ability_id": "energy_burst",
                     "rules": {
                         "caster_buff_stacks": [
@@ -241,26 +231,44 @@
             "pool": [
                 {
                     "ability_id": "rocket_punch",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "rail_shot",
                     "rules": {
-                        "caster_buff_stacks": [
-                            "Energy Lode",
-                            4,
-                            "eq"
-                        ]
+                        "ability_cooldown": {
+                            "name": "Vent Heat",
+                            "value": 1.5,
+                            "comparison": "lt"
+                        }
                     }
                 },
                 {
-                    "ability_id": "rapid_shots",
+                    "ability_id": "rocket_punch",
                     "rules": {
-                        "caster_energy_above": 10
+                        "caster_energy": {
+                            "value": 15,
+                            "comparison": "lt"
+                        }
                     }
                 },
                 {
                     "ability_id": "magnetic_blast",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Vent Heat",
+                            "value": 1.5,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "magnetic_blast",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
                     "rules": {}
                 }
             ]
@@ -269,6 +277,10 @@
             "type": "priority_block",
             "name": "Priority Window 6",
             "pool": [
+                {
+                    "ability_id": "rail_shot",
+                    "rules": {}
+                },
                 {
                     "ability_id": "thermal_detonator",
                     "rules": {}
@@ -284,17 +296,26 @@
                     }
                 },
                 {
-                    "ability_id": "rail_shot",
-                    "rules": {}
-                },
-                {
-                    "ability_id": "rapid_shots",
+                    "ability_id": "magnetic_blast",
                     "rules": {
-                        "caster_energy_above": 10
+                        "ability_cooldown": {
+                            "name": "Vent Heat",
+                            "value": 1.5,
+                            "comparison": "lt"
+                        }
                     }
                 },
                 {
                     "ability_id": "magnetic_blast",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 10,
+                            "comparison": "lt"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rapid_shots",
                     "rules": {}
                 }
             ]

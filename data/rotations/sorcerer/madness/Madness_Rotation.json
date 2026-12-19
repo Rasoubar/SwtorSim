@@ -16,56 +16,6 @@
             "rules": {}
         },
         {
-            "type": "fixed",
-            "ability_id": "creeping_terror"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "affliction"
-        },
-        {
-            "type": "optional",
-            "ability_id": "recklessness",
-            "rules": {}
-        },
-        {
-            "type": "optional",
-            "ability_id": "force_speed",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "force_leech"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "demolish"
-        },
-        {
             "type": "loop_anchor"
         },
         {
@@ -74,7 +24,16 @@
         },
         {
             "type": "fixed",
+            "ability_id": "maddening_torrent"
+        },
+        {
+            "type": "fixed",
             "ability_id": "affliction"
+        },
+        {
+            "type": "optional",
+            "ability_id": "recklessness",
+            "rules": {}
         },
         {
             "type": "optional",
@@ -82,19 +41,8 @@
             "rules": {}
         },
         {
-            "type": "optional",
-            "ability_id": "recklessness",
-            "rules": {
-                "caster_has_buff": "Polarity Shift"
-            }
-        },
-        {
             "type": "fixed",
             "ability_id": "force_leech"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "maddening_torrent"
         },
         {
             "type": "fixed",
