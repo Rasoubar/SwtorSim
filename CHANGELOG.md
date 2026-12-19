@@ -5033,3 +5033,18 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Tests:** new `tests/test_unscoped_meta_stat.py` (both buffs, live and PTS: no armor pen, cooldown kept; a tagged meta-stat armor pen is kept). `tests/test_fake_stealth.py :: test_buff_gives_no_armor_penetration` (was `test_armor_penetration_applies_while_the_buff_is_up`, expected +0.15). Full suite: same 38 pre-existing failures/errors as before the change.
 - **DPS (seed 42):** Concealment 54,199.51 -> 53,614.47 (-1.08%); every other config unchanged. No Scrapper config, so Critical Feeling is covered by tests only.
 - **Docs:** `docs/engine_mechanics.md` section 7.3 and the fake-stealth rule (`[log]`).
+
+## Per-Debuff Selection for Training Dummy Operation Debuffs
+- Added `TRAINING_DUMMY_DEBUFFS`, `TRAINING_DUMMY_DEBUFF_IDS`, `RunConfig.training_dummy_debuffs: list[str] | None`, and `resolve_training_dummy_debuffs()` in `src/swtorsim/run_config.py`, preserving full backward compatibility with `training_dummy_armor_debuff: bool`.
+- Updated `load_training_dummy_armor_debuffs()` in `src/swtorsim/config_load.py` to accept an optional `enabled_debuffs` filter over the 7 canonical raid debuffs (`sundered`, `beat_down`, `marked`, `vulnerable`, `susceptible`, `assailable`, `overwhelmed`).
+- Wired per-debuff selection through `src/swtorsim/web_gui.py` (catalog payload, run execution, worker pool cache key), `src/swtorsim/cli.py` (interactive All / None / Custom prompt), and `src/swtorsim/rotation_builder.py` (dry-run preview).
+- Added a nested 2-column checklist of all 7 raid debuffs under a tri-state master toggle in `tools/simulator_ui.html`, plus run config load/export support and partial-selection display in section summaries, the setup overview, and `tools/share_image.js`.
+- Verified with `tests/test_dummy_debuff_selection.py` (8/8 passing via `.\tools\pyclean.exe`).
+
+## 2026-12-19 - Targeted bonus-damage stats (25, 26, 129, 130) & Ruthless Demolition tactical
+- **Bug:** `abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_01` (Ruthless Demolition / Mystic's Ruthless Blade) applies a targeted `modify_meta_stat` of stat `129` (`STAT_cbt_force_damage_bonus`, `stat_mod_type: 2`, `amount: 0.20`) on `demolish` and `vanquish`. `Player.recalculate_stats` skips targeted modifiers, and `combat_math.py :: handle_caster_buffs` had no handler for targeted bonus-damage stats (`25`, `26`, `129`, `130`, `STAT_cbt_damage_bonus`), so the +20% Force bonus damage was silently dropped.
+- **Fix:**
+  - `src/swtorsim/entities.py :: Player.recalculate_stats`: store each channel's base bonus-damage multiplier (`M/R/F/T_Bonus_Damage_Multiplier`) in `player.stats`.
+  - `src/swtorsim/combat_math.py :: handle_modifiers, handle_caster_buffs, _apply_targeted_bonus_damage, calculate_base_damage`: accumulate targeted `25`/`26`/`129`/`130`/`STAT_cbt_damage_bonus` modifiers (honoring `mod.is_percent`) and apply them additively with the channel's base multiplier inside `calculate_base_damage`.
+  - Regenerated `src/swtorsim/debug/generated/combat_math_traced.py` via `tools/gen_debug_engine.py`.
+- **Tests:** Added `tests/test_ruthless_demolition_tactical.py` (5 tests covering targeted stat `129` on Demolish only, additive stacking with untargeted `F_Bonus_Damage_PCT`, Polarity Shift proc / Force Leech CD reset / instant cast / buff consumption, instant Demolish via Wrath, and Balance Sage mirror).

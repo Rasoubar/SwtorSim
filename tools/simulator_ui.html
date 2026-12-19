@@ -1071,6 +1071,20 @@
     cursor: pointer;
   }
 
+  .debuff-sublist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 10px;
+    margin: 2px 0 6px 20px;
+    padding-left: 8px;
+    border-left: 1px solid var(--border-subtle);
+  }
+
+  .debuff-sublist .checkbox-row {
+    font-size: 11px;
+    gap: 6px;
+  }
+
   /* Computed Sheet Preview Mini-Grid */
   .sheet-mini-grid {
     display: grid;
@@ -3269,11 +3283,12 @@
         <span>▾</span>
       </div>
       <div class="section-body collapsed">
-        <label class="checkbox-row" title="Applies all 8 Operation Dummy debuffs: -20% Armor, +5% Melee/Ranged/Force/Tech Dmg, +7% Internal/Elemental Dmg, +10% AoE Dmg">
-          <input type="checkbox" id="toggleArmorDebuff" checked>
-          <span>Training Dummy Operation Debuffs (All Raid Debuffs)</span>
-          <span class="sig-help" title="Applies all 8 Operation Dummy debuffs: -20% Armor, +5% Melee/Ranged/Force/Tech Dmg, +7% Internal/Elemental Dmg, +10% AoE Dmg">?</span>
+        <label class="checkbox-row" title="Toggle all 7 Operation Dummy raid debuffs, or choose individual debuffs below">
+          <input type="checkbox" id="toggleArmorDebuff" checked onchange="onArmorDebuffMasterChange()">
+          <span>Training Dummy Operation Debuffs</span>
+          <span class="sig-help" title="Toggle all 7 Operation Dummy raid debuffs, or pick individual debuffs below: Sundered (-20% Armor), Beat Down (+5% Melee), Marked (+5% Ranged), Vulnerable (+5% Force), Susceptible (+5% Tech), Assailable (+7% Internal/Elemental), Overwhelmed (+10% AoE).">?</span>
         </label>
+        <div id="dummyDebuffsList" class="debuff-sublist"></div>
         <label class="checkbox-row">
           <input type="checkbox" id="toggleStemMatching">
           <span>Ability Stem Matching (e.g. assassinate_plus)</span>
@@ -3742,7 +3757,11 @@
       engine: (() => {
         const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
         const on = toggles.filter(id => $(id)?.checked).length;
-        const parts = [`${on} of ${toggles.length} toggles on`, `${$("combatDistanceInput")?.value || 0} m`];
+        const ddTotal = document.querySelectorAll("#dummyDebuffsList input[data-dd]").length;
+        const ddOn = readDummyDebuffs().length;
+        const parts = [`${on} of ${toggles.length} toggles on`];
+        if (ddTotal > 0 && ddOn > 0 && ddOn < ddTotal) parts.push(`${ddOn}/${ddTotal} raid debuffs`);
+        parts.push(`${$("combatDistanceInput")?.value || 0} m`);
         if (readTargetStartHpPct() < 100) parts.push(`target from ${readTargetStartHpPct()}% HP`);
         if (num("gcdStallInput") > 0) parts.push(`GCD stall ${num("gcdStallInput")}%`);
         if (num("incomingAttackInput") > 0) parts.push(`attacked every ${num("incomingAttackInput")} s`);
@@ -3865,6 +3884,14 @@
     const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
     const engine = toggles.map(id => {
       const name = ($(id)?.closest("label")?.querySelector("span")?.textContent || id).replace(/\s*\(.*$/, "").trim();
+      if (id === "toggleArmorDebuff") {
+        const ddAll = ((CATALOG && CATALOG.training_dummy_debuffs) || []);
+        const ddOn = readDummyDebuffs();
+        if (ddAll.length && ddOn.length > 0 && ddOn.length < ddAll.length) {
+          const labels = ddAll.filter(d => ddOn.includes(d.id)).map(d => d.label);
+          return row(name, `${ddOn.length}/${ddAll.length} (${labels.join(", ")})`, "on");
+        }
+      }
       return row(name, $(id)?.checked ? "On" : "Off", $(id)?.checked ? "on" : "");
     }).join("") + row("Target starts at", readTargetStartHpPct() < 100 ? `${readTargetStartHpPct()}% HP` : "Full HP")
       + row("Combat distance", `${$("combatDistanceInput")?.value || 0} m`)
@@ -4250,6 +4277,77 @@
     await loadCatalog(true);
   }
 
+  // Run config training_dummy_debuffs: one checkbox per canonical raid debuff + tri-state master toggle.
+  let DUMMY_DEBUFFS_RENDERED = false;
+
+  function readDummyDebuffs() {
+    return [...document.querySelectorAll("#dummyDebuffsList input[data-dd]:checked")].map(cb => cb.dataset.dd);
+  }
+
+  function syncArmorDebuffMasterToggle() {
+    const all = [...document.querySelectorAll("#dummyDebuffsList input[data-dd]")];
+    const master = document.getElementById("toggleArmorDebuff");
+    if (!master || !all.length) return;
+    const checkedCount = all.filter(cb => cb.checked).length;
+    master.checked = checkedCount > 0;
+    master.indeterminate = checkedCount > 0 && checkedCount < all.length;
+  }
+
+  function setDummyDebuffs(ids) {
+    const all = [...document.querySelectorAll("#dummyDebuffsList input[data-dd]")];
+    const master = document.getElementById("toggleArmorDebuff");
+    if (!all.length) {
+      if (master) {
+        master.indeterminate = false;
+        master.checked = ids === null || ids === undefined || (Array.isArray(ids) && ids.length > 0);
+      }
+      return;
+    }
+    if (ids === null || ids === undefined) {
+      all.forEach(cb => { cb.checked = true; });
+    } else {
+      const wanted = new Set(Array.isArray(ids) ? ids : []);
+      all.forEach(cb => { cb.checked = wanted.has(cb.dataset.dd); });
+    }
+    syncArmorDebuffMasterToggle();
+  }
+
+  function onArmorDebuffMasterChange() {
+    const master = document.getElementById("toggleArmorDebuff");
+    if (!master) return;
+    master.indeterminate = false;
+    document.querySelectorAll("#dummyDebuffsList input[data-dd]").forEach(cb => {
+      cb.checked = master.checked;
+    });
+  }
+
+  function renderDummyDebuffs() {
+    const box = document.getElementById("dummyDebuffsList");
+    if (!box) return;
+    const prevTicked = DUMMY_DEBUFFS_RENDERED ? readDummyDebuffs() : null;
+    const masterChecked = Boolean(document.getElementById("toggleArmorDebuff")?.checked);
+    box.innerHTML = "";
+    ((CATALOG && CATALOG.training_dummy_debuffs) || []).forEach(d => {
+      const row = document.createElement("label");
+      row.className = "checkbox-row";
+      row.title = d.description ? `${d.label}: ${d.description}` : d.label;
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.dataset.dd = d.id;
+      cb.addEventListener("change", syncArmorDebuffMasterToggle);
+      const text = document.createElement("span");
+      text.textContent = d.label;
+      row.append(cb, text);
+      box.appendChild(row);
+    });
+    if (prevTicked !== null) {
+      setDummyDebuffs(prevTicked);
+    } else {
+      setDummyDebuffs(masterChecked ? null : []);
+    }
+    DUMMY_DEBUFFS_RENDERED = true;
+  }
+
   // Run config target_states: one checkbox per state the catalog lists; a catalog reload keeps the ticks.
   function readTargetStates() {
     return [...document.querySelectorAll("#targetStatesList input[data-ts]:checked")].map(cb => cb.dataset.ts);
@@ -4294,6 +4392,7 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load catalog");
       CATALOG = data;
+      renderDummyDebuffs();
       renderTargetStates();
 
       function populateSelectWithOptions(selectElem, items, defaultPlaceholder) {
@@ -4920,7 +5019,14 @@
       if (rc.level) document.getElementById("levelInput").value = rc.level;
       if (rc.seed !== undefined) document.getElementById("seedInput").value = rc.seed;
 
-      document.getElementById("toggleArmorDebuff").checked = rc.training_dummy_armor_debuff !== undefined ? Boolean(rc.training_dummy_armor_debuff) : true;
+      const armorOn = rc.training_dummy_armor_debuff !== undefined ? Boolean(rc.training_dummy_armor_debuff) : true;
+      if (!armorOn) {
+        setDummyDebuffs([]);
+      } else if (Array.isArray(rc.training_dummy_debuffs)) {
+        setDummyDebuffs(rc.training_dummy_debuffs);
+      } else {
+        setDummyDebuffs(null);
+      }
       document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
@@ -4953,31 +5059,34 @@
 
     const { clsName, specName } = selectedClassAndSpec();
 
-    return {
-      environment: currentEnvironment,
-      env: currentEnvironment,
-      pts: currentEnvironment === "pts",
-      class: clsName,
-      spec: specName,
-      spec_path: document.getElementById("specSelect").value,
-      stats_path: document.getElementById("buildSelect").value,
-      stats_override: getStatsOverrideFromInputs(),
-      ...readWeaponRanges(),
-      rotation_path: document.getElementById("rotationSelect").value,
-      choices: CURRENT_CHOICES,
-      choices_override: CURRENT_CHOICES,
-      tactical_fqn: document.getElementById("tacticalSelect").value,
-      legendary_fqns: [leg1, leg2].filter(Boolean),
-      relic_fqns: relics,
-      mode: CURRENT_MODE,
-      iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
-      dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
-      target_start_hp_pct: readTargetStartHpPct(),
-      duration: parseFloat(document.getElementById("durationInput").value) || 1000,
-      level: parseInt(document.getElementById("levelInput").value, 10) || 85,
-      seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
-      training_dummy_armor_debuff: document.getElementById("toggleArmorDebuff").checked,
-      target_states: readTargetStates(),
+      const hasDummyDebuffBoxes = document.querySelectorAll("#dummyDebuffsList input[data-dd]").length > 0;
+      const selectedDummyDebuffs = hasDummyDebuffBoxes ? readDummyDebuffs() : null;
+      return {
+        environment: currentEnvironment,
+        env: currentEnvironment,
+        pts: currentEnvironment === "pts",
+        class: clsName,
+        spec: specName,
+        spec_path: document.getElementById("specSelect").value,
+        stats_path: document.getElementById("buildSelect").value,
+        stats_override: getStatsOverrideFromInputs(),
+        ...readWeaponRanges(),
+        rotation_path: document.getElementById("rotationSelect").value,
+        choices: CURRENT_CHOICES,
+        choices_override: CURRENT_CHOICES,
+        tactical_fqn: document.getElementById("tacticalSelect").value,
+        legendary_fqns: [leg1, leg2].filter(Boolean),
+        relic_fqns: relics,
+        mode: CURRENT_MODE,
+        iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
+        dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
+        target_start_hp_pct: readTargetStartHpPct(),
+        duration: parseFloat(document.getElementById("durationInput").value) || 1000,
+        level: parseInt(document.getElementById("levelInput").value, 10) || 85,
+        seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
+        training_dummy_armor_debuff: hasDummyDebuffBoxes ? selectedDummyDebuffs.length > 0 : document.getElementById("toggleArmorDebuff").checked,
+        training_dummy_debuffs: selectedDummyDebuffs,
+        target_states: readTargetStates(),
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
       in_flashpoint_operation: document.getElementById("toggleInOperation").checked,
@@ -5635,6 +5744,12 @@
         target_start_hp_pct: payload.target_start_hp_pct,
         duration: payload.duration,
         armor_debuff: payload.training_dummy_armor_debuff,
+        dummy_debuffs: ((CATALOG && CATALOG.training_dummy_debuffs) || [])
+          .filter(d => Array.isArray(payload.training_dummy_debuffs)
+            ? payload.training_dummy_debuffs.includes(d.id)
+            : Boolean(payload.training_dummy_armor_debuff))
+          .map(d => d.label),
+        dummy_debuffs_total: ((CATALOG && CATALOG.training_dummy_debuffs) || []).length,
         target_states: ((CATALOG && CATALOG.target_states) || [])
           .filter(s => (payload.target_states || []).includes(s.id)).map(s => s.label),
         in_operation: payload.in_flashpoint_operation,
@@ -6403,6 +6518,7 @@
       target_start_hp_pct: p.target_start_hp_pct,
       seed: p.seed,
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
+      ...(Array.isArray(p.training_dummy_debuffs) ? { training_dummy_debuffs: p.training_dummy_debuffs } : {}),
       target_states: p.target_states,
       enable_stem_matching: p.enable_stem_matching,
       enable_frame_timing: p.enable_frame_timing,

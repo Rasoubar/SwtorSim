@@ -1059,6 +1059,10 @@ class Player(Entity):
         tech_pwr = temp_stats.get("Tech Power", 0.0)
         temp_stats["F_Bonus_Damage"] = (base_bonus_damage + (force_pwr * 0.23)) * f_damage_bonus_multiplier
         temp_stats["T_Bonus_Damage"] = (base_bonus_damage + (tech_pwr * 0.23)) * t_damage_bonus_multiplier
+        temp_stats["M_Bonus_Damage_Multiplier"] = m_damage_bonus_multiplier
+        temp_stats["R_Bonus_Damage_Multiplier"] = r_damage_bonus_multiplier
+        temp_stats["F_Bonus_Damage_Multiplier"] = f_damage_bonus_multiplier
+        temp_stats["T_Bonus_Damage_Multiplier"] = t_damage_bonus_multiplier
 
         #diminishing returns
         alacrity_divisor, alacrity_cap = derived_stat(ALACRITY_RATING, self.level)

@@ -69,6 +69,8 @@ def handle_modifiers(caster, target, action_data, damage_type=None):
         'bonus_armor_pen': 0.0,
         'base_weapon_damage_modifier': 0.0,
         'dual_wield_damage_modifier': 0.0,
+        'bonus_damage_pct': 0.0,
+        'bonus_damage_flat': 0.0,
 
         'total_multiplier': 1.0
     }
@@ -543,6 +545,21 @@ def handle_caster_buffs(caster, target, action_tags, ability_fqn, attack_type, d
                     modifiers['dual_wield_damage_modifier'] = modifiers.get('dual_wield_damage_modifier', 0.0) + val
                 continue
 
+            # 7. Targeted Bonus Damage Modifiers (Stats 25, 26, 129, 130, STAT_cbt_damage_bonus)
+            # Untargeted instances are aggregated in Player.recalculate_stats and skipped above via _SKIP_BASE_STATS.
+            if (
+                (stat in ("STAT_cbt_melee_damage_bonus", "26") and is_melee)
+                or (stat in ("STAT_cbt_ranged_damage_bonus", "25") and is_ranged)
+                or (stat in ("STAT_cbt_force_damage_bonus", "129") and is_force)
+                or (stat in ("STAT_cbt_tech_damage_bonus", "130") and is_tech)
+                or stat == "STAT_cbt_damage_bonus"
+            ):
+                if getattr(mod, "is_percent", True):
+                    modifiers['bonus_damage_pct'] = modifiers.get('bonus_damage_pct', 0.0) + val
+                else:
+                    modifiers['bonus_damage_flat'] = modifiers.get('bonus_damage_flat', 0.0) + val
+                continue
+
 _ATTACK_TYPE_CHANNELS = {
     1: "melee",
     2: "ranged",
@@ -711,6 +728,18 @@ def damage_taken_multiplier(target, tags, attack_type, damage_type) -> float:
     return 1.0 + bonus
 
 
+def _apply_targeted_bonus_damage(damage_bonus: float, base_mult: float, modifiers: Optional[dict]) -> float:
+    """Applies targeted bonus-damage modifiers (stats 25, 26, 129, 130) additively with the pool's base multiplier."""
+    if not modifiers:
+        return damage_bonus
+    pct = modifiers.get("bonus_damage_pct", 0.0)
+    flat = modifiers.get("bonus_damage_flat", 0.0)
+    if pct == 0.0 and flat == 0.0:
+        return damage_bonus
+    unscaled = (damage_bonus / base_mult) if base_mult > 0.0 else damage_bonus
+    return (unscaled + flat) * max(0.0, base_mult + pct)
+
+
 def calculate_base_damage(caster, action_data, attack_type, modifiers=None):
     """ Calculates base damage from caster and action data. Returns damage value."""
     shp_min = action_data["shp_min"]
@@ -718,19 +747,34 @@ def calculate_base_damage(caster, action_data, attack_type, modifiers=None):
     coeff = action_data["coeff"]
     standard_health = caster.stats["Standard_health"]
     if attack_type == 3:  # Force
-        damage_bonus = caster.stats.get("F_Bonus_Damage", 0.0) or caster.stats.get("T_Bonus_Damage", 0.0)
+        if caster.stats.get("F_Bonus_Damage", 0.0):
+            damage_bonus = caster.stats["F_Bonus_Damage"]
+            base_mult = caster.stats.get("F_Bonus_Damage_Multiplier", 1.0)
+        else:
+            damage_bonus = caster.stats.get("T_Bonus_Damage", 0.0)
+            base_mult = caster.stats.get("T_Bonus_Damage_Multiplier", 1.0)
+        damage_bonus = _apply_targeted_bonus_damage(damage_bonus, base_mult, modifiers)
         ability_damage_min = (coeff * damage_bonus) + (shp_min * standard_health)
         ability_damage_max = (coeff * damage_bonus) + (shp_max * standard_health)
     elif attack_type == 4:  # Tech
-        damage_bonus = caster.stats.get("T_Bonus_Damage", 0.0) or caster.stats.get("F_Bonus_Damage", 0.0)
+        if caster.stats.get("T_Bonus_Damage", 0.0):
+            damage_bonus = caster.stats["T_Bonus_Damage"]
+            base_mult = caster.stats.get("T_Bonus_Damage_Multiplier", 1.0)
+        else:
+            damage_bonus = caster.stats.get("F_Bonus_Damage", 0.0)
+            base_mult = caster.stats.get("F_Bonus_Damage_Multiplier", 1.0)
+        damage_bonus = _apply_targeted_bonus_damage(damage_bonus, base_mult, modifiers)
         ability_damage_min = (coeff * damage_bonus) + (shp_min * standard_health)
         ability_damage_max = (coeff * damage_bonus) + (shp_max * standard_health)
     elif attack_type in (1, 2):  # Melee (1) / Ranged (2)
         amp = action_data["amp"]
-        if attack_type == 2:
-            damage_bonus = caster.stats.get("R_Bonus_Damage", 0.0) or caster.stats.get("M_Bonus_Damage", 0.0)
+        if attack_type == 2 and caster.stats.get("R_Bonus_Damage", 0.0):
+            damage_bonus = caster.stats["R_Bonus_Damage"]
+            base_mult = caster.stats.get("R_Bonus_Damage_Multiplier", 1.0)
         else:
             damage_bonus = caster.stats.get("M_Bonus_Damage", 0.0)
+            base_mult = caster.stats.get("M_Bonus_Damage_Multiplier", 1.0)
+        damage_bonus = _apply_targeted_bonus_damage(damage_bonus, base_mult, modifiers)
         # Base weapon damage modifier (STAT_cbt_base_weapon_damage_modifier_percentage / 413)
         weapon_mod = 0.0
         if modifiers is not None and "base_weapon_damage_modifier" in modifiers:

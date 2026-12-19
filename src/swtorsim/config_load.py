@@ -8,10 +8,12 @@ from src.swtorsim.abilities import AbilityBlueprint
 from src.swtorsim.effects import ActiveEffect as ParsedEffect
 from src.swtorsim.run_config import (
     TRAINING_DUMMY_ARMOR_DEBUFF_LABEL,
+    TRAINING_DUMMY_DEBUFF_IDS,
     RunConfig,
     get_training_dummy_armor_debuff_path,
     apply_weapon_ranges,
     resolve_skill_tree_fqns,
+    resolve_training_dummy_debuffs,
     validate_run_config,
 )
 
@@ -41,9 +43,15 @@ def load_from_run_config(config: RunConfig) -> SimulationInputs:
         selected_fqns_from_config(config), parsed_dir=parsed_dir
     )
     debuff_module: dict[str, Any] = {}
-    if config.training_dummy_armor_debuff:
+    enabled_dummy_debuffs = resolve_training_dummy_debuffs(config)
+    if enabled_dummy_debuffs:
         debuff_path = get_training_dummy_armor_debuff_path(env)
-        debuff_module.update(load_training_dummy_armor_debuffs(debuff_path=debuff_path))
+        debuff_module.update(
+            load_training_dummy_armor_debuffs(
+                debuff_path=debuff_path,
+                enabled_debuffs=enabled_dummy_debuffs,
+            )
+        )
     debuff_module.update(load_target_state_effects(config.target_states))
     stats_config = load_character_stats_from_json(
         config.class_name, config.stats_path, config.level
@@ -60,31 +68,37 @@ def load_from_run_config(config: RunConfig) -> SimulationInputs:
 
 _DUMMY_DEBUFF_ROUTING = (
     (
+        "sundered",
         "Sundered (Physical)",
         {"STAT_rtg_armor"},
         frozenset(("tag.abl.debuff.armor_reduced_stacks_by_tag", "tag.abl.debuff.armor_reduced", "tag.abl.dispel_type.physical")),
     ),
     (
+        "beat_down",
         "Beat Down (Physical)",
         {"stat_cbt_damage_taken_scale_channel_melee_modifier_percentage"},
         frozenset(("tag.abl.debuff.melee_vulnerability", "tag.abl.dispel_type.physical")),
     ),
     (
+        "marked",
         "Marked (Physical)",
         {"stat_cbt_damage_taken_scale_channel_ranged_modifier_percentage"},
         frozenset(("tag.abl.debuff.ranged_vulnerability", "tag.abl.dispel_type.physical")),
     ),
     (
+        "vulnerable",
         "Vulnerable (Force)",
         {"stat_cbt_damage_taken_scale_channel_force_modifier_percentage"},
         frozenset(("tag.abl.debuff.force_vulnerability", "tag.abl.dispel_type.force")),
     ),
     (
+        "susceptible",
         "Susceptible (Tech)",
         {"stat_cbt_damage_taken_scale_channel_tech_modifier_percentage"},
         frozenset(("tag.abl.debuff.tech_vulnerability", "tag.abl.dispel_type.tech")),
     ),
     (
+        "assailable",
         "Assailable (Mental)",
         {
             "stat_cbt_damage_taken_scale_type_elemental_modifier_percentage",
@@ -93,6 +107,7 @@ _DUMMY_DEBUFF_ROUTING = (
         frozenset(("tag.abl.debuff.elemental_and_internal_vulnerability", "tag.abl.dispel_type.mental")),
     ),
     (
+        "overwhelmed",
         "Overwhelmed (Mental)",
         {"46", "STAT_cbt_damage_received_modifier_percentage"},
         frozenset(("tag.abl.debuff.aoe_vulnerability", "tag.abl.dispel_type.mental")),
@@ -121,11 +136,34 @@ def load_training_dummy_armor_debuff(debuff_path: str | None = None) -> ParsedEf
     return parsed
 
 
-def load_training_dummy_armor_debuffs(debuff_path: str | None = None) -> Dict[str, ParsedEffect]:
-    """Decomposes the operation dummy armor debuff into the 7 canonical permanent raid debuffs."""
+def load_training_dummy_armor_debuffs(
+    debuff_path: str | None = None,
+    enabled_debuffs: list[str] | tuple[str, ...] | set[str] | None = None,
+) -> Dict[str, ParsedEffect]:
+    """Decomposes the operation dummy armor debuff into the canonical permanent raid debuffs.
+
+    When ``enabled_debuffs`` is None, all 7 raid debuffs are returned. Otherwise only the
+    debuffs whose canonical IDs (from ``TRAINING_DUMMY_DEBUFF_IDS``) are listed are returned.
+    """
+    selected_set: set[str] | None = None
+    if enabled_debuffs is not None:
+        selected_set = set()
+        for raw_id in enabled_debuffs:
+            debuff_id = str(raw_id)
+            if debuff_id not in TRAINING_DUMMY_DEBUFF_IDS:
+                raise ValueError(
+                    f"Unknown training dummy debuff '{debuff_id}' "
+                    f"(known: {', '.join(TRAINING_DUMMY_DEBUFF_IDS)})."
+                )
+            selected_set.add(debuff_id)
+        if not selected_set:
+            return {}
+
     base_effect = load_training_dummy_armor_debuff(debuff_path=debuff_path)
     debuffs: Dict[str, ParsedEffect] = {}
-    for debuff_name, stat_keys, tags in _DUMMY_DEBUFF_ROUTING:
+    for debuff_id, debuff_name, stat_keys, tags in _DUMMY_DEBUFF_ROUTING:
+        if selected_set is not None and debuff_id not in selected_set:
+            continue
         matched_mods = [m for m in base_effect.modifiers if str(m.stat) in stat_keys]
         if not matched_mods:
             continue

@@ -26,6 +26,36 @@ GEAR_PATH = "data/extractor/live/gear_abilities_talents.json"
 RELICS_PATH = "data/extractor/live/relics.json"
 TRAINING_DUMMY_ARMOR_DEBUFF_LABEL = "Training Dummy Armor Debuff"
 
+# Canonical raid debuffs decomposed from the Operation Training Dummy Armor Debuff blueprint
+# (config_load.py :: load_training_dummy_armor_debuffs). Users can enable any subset via
+# RunConfig.training_dummy_debuffs; None falls back to all 7 when training_dummy_armor_debuff is True.
+TRAINING_DUMMY_DEBUFFS: tuple[dict[str, str], ...] = (
+    {"id": "sundered", "label": "Sundered", "effect_name": "Sundered (Physical)", "description": "-20% Armor"},
+    {"id": "beat_down", "label": "Beat Down", "effect_name": "Beat Down (Physical)", "description": "+5% Melee damage taken"},
+    {"id": "marked", "label": "Marked", "effect_name": "Marked (Physical)", "description": "+5% Ranged damage taken"},
+    {"id": "vulnerable", "label": "Vulnerable", "effect_name": "Vulnerable (Force)", "description": "+5% Force damage taken"},
+    {"id": "susceptible", "label": "Susceptible", "effect_name": "Susceptible (Tech)", "description": "+5% Tech damage taken"},
+    {"id": "assailable", "label": "Assailable", "effect_name": "Assailable (Mental)", "description": "+7% Internal & Elemental damage taken"},
+    {"id": "overwhelmed", "label": "Overwhelmed", "effect_name": "Overwhelmed (Mental)", "description": "+10% AoE damage taken"},
+)
+TRAINING_DUMMY_DEBUFF_IDS = tuple(d["id"] for d in TRAINING_DUMMY_DEBUFFS)
+
+
+def resolve_training_dummy_debuffs(config: "RunConfig") -> list[str]:
+    """Returns the ordered, deduplicated list of enabled dummy raid debuff IDs for a RunConfig."""
+    if not getattr(config, "training_dummy_armor_debuff", True):
+        return []
+    selected = getattr(config, "training_dummy_debuffs", None)
+    if selected is None:
+        return list(TRAINING_DUMMY_DEBUFF_IDS)
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for debuff_id in selected:
+        if debuff_id not in seen:
+            seen.add(debuff_id)
+            ordered.append(debuff_id)
+    return ordered
+
 # Run config `target_states`: states other raid members keep on the target, put on the dummy for the whole fight as
 # tag-only placeholders (config_load.py :: load_target_state_effects). Stun is left out: the dummy is immune to it.
 TARGET_STATES: tuple[dict[str, str], ...] = (
@@ -185,6 +215,9 @@ class RunConfig:
     # e.g. 30 starts the fight in the sub-30% phase.
     target_start_hp_pct: float = 100.0
     training_dummy_armor_debuff: bool = True
+    # Subset of TRAINING_DUMMY_DEBUFF_IDS to apply when training_dummy_armor_debuff is True.
+    # None (default / omitted in legacy configs) applies all 7 raid debuffs.
+    training_dummy_debuffs: list[str] | None = None
     # TARGET_STATES ids kept on the dummy all fight, as if other raid members applied them (off by default).
     target_states: list[str] = field(default_factory=list)
     enable_stem_matching: bool = False
@@ -365,6 +398,9 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         training_dummy_armor_debuff=_optional_config_bool(
             raw, "training_dummy_armor_debuff", True
         ),
+        training_dummy_debuffs=_optional_config_nullable_str_list(
+            raw, "training_dummy_debuffs"
+        ),
         target_states=_optional_config_str_list(raw, "target_states"),
         enable_stem_matching=_optional_config_bool(
             raw, "enable_stem_matching", False
@@ -469,7 +505,26 @@ def validate_run_config(
             )
     if not isinstance(config.training_dummy_armor_debuff, bool):
         errors.append("training_dummy_armor_debuff must be true or false.")
-    elif config.training_dummy_armor_debuff and not _is_file(actual_debuff):
+    dummy_debuffs = config.training_dummy_debuffs
+    if dummy_debuffs is not None:
+        if not isinstance(dummy_debuffs, list) or not all(isinstance(d, str) for d in dummy_debuffs):
+            errors.append("training_dummy_debuffs must be a list of debuff IDs or null.")
+        else:
+            unknown_debuffs = [d for d in dummy_debuffs if d not in TRAINING_DUMMY_DEBUFF_IDS]
+            if unknown_debuffs:
+                errors.append(
+                    "Unknown training_dummy_debuffs: "
+                    + ", ".join(unknown_debuffs)
+                    + " (known: "
+                    + ", ".join(TRAINING_DUMMY_DEBUFF_IDS)
+                    + ")."
+                )
+    if (
+        isinstance(config.training_dummy_armor_debuff, bool)
+        and (dummy_debuffs is None or (isinstance(dummy_debuffs, list) and all(isinstance(d, str) for d in dummy_debuffs)))
+        and resolve_training_dummy_debuffs(config)
+        and not _is_file(actual_debuff)
+    ):
         errors.append(
             "Training Dummy Armor Debuff file not found: "
             + actual_debuff
@@ -771,6 +826,12 @@ def _blank_string(value: Any) -> bool:
 def _optional_config_str_list(raw: dict, key: str) -> list[str]:
     if key not in raw:
         return []
+    return _require_config_str_list(raw, key)
+
+
+def _optional_config_nullable_str_list(raw: dict, key: str) -> list[str] | None:
+    if key not in raw or raw[key] is None:
+        return None
     return _require_config_str_list(raw, key)
 
 

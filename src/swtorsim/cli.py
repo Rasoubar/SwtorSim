@@ -12,6 +12,7 @@ from src.swtorsim.run_config import (
     ROTATIONS_DIR,
     TACTICAL_PREFIX,
     TRAINING_DUMMY_ARMOR_DEBUFF_LABEL,
+    TRAINING_DUMMY_DEBUFFS,
     RunConfig,
     discipline_names,
     filter_gear_for_class,
@@ -47,7 +48,7 @@ def collect_run_config_interactive() -> RunConfig:
     tactical_fqn = select_tactical(class_name)
     legendary_fqns = select_legendaries(class_name)
     relic_fqns = select_relics()
-    training_dummy_armor_debuff = prompt_training_dummy_armor_debuff()
+    training_dummy_armor_debuff, training_dummy_debuffs = prompt_training_dummy_debuffs()
 
     config = RunConfig(
         spec_path=spec_path,
@@ -60,6 +61,7 @@ def collect_run_config_interactive() -> RunConfig:
         legendary_fqns=legendary_fqns,
         relic_fqns=relic_fqns,
         training_dummy_armor_debuff=training_dummy_armor_debuff,
+        training_dummy_debuffs=training_dummy_debuffs,
         mode=mode,
         iterations=iterations,
     )
@@ -251,12 +253,52 @@ def _relic_menu_options(fqns: list[str]) -> dict[str, str]:
 
 def prompt_training_dummy_armor_debuff() -> bool:
     """Asks whether the operation training dummy armor debuff is on the target."""
-    print("\n📂 Target Debuff:")
+    print("\nTarget Debuff:")
     choice = prompt_menu_choice(
         ["No", TRAINING_DUMMY_ARMOR_DEBUFF_LABEL],
         "Select Target Debuff: ",
     )
     return choice == TRAINING_DUMMY_ARMOR_DEBUFF_LABEL
+
+
+def prompt_training_dummy_debuffs() -> tuple[bool, list[str] | None]:
+    """Prompts for all, none, or a custom subset of Operation Training Dummy debuffs."""
+    print("\nTarget Raid Debuffs:")
+    all_label = f"{TRAINING_DUMMY_ARMOR_DEBUFF_LABEL} (All 7)"
+    custom_label = "Custom (select individual debuffs)"
+    choice = prompt_menu_choice(
+        [all_label, "None", custom_label],
+        "Select Target Raid Debuffs: ",
+    )
+    if choice == all_label:
+        return True, None
+    if choice == "None":
+        return False, []
+
+    print("\nAvailable Operation Raid Debuffs:")
+    for idx, debuff in enumerate(TRAINING_DUMMY_DEBUFFS, 1):
+        print(f"  [{idx}] {debuff['label']} ({debuff['description']})")
+    while True:
+        raw = input("Enter debuff numbers separated by commas (e.g. 1,4,6), or blank for none: ").strip()
+        if not raw:
+            return False, []
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        selected: list[str] = []
+        valid = True
+        for part in parts:
+            if not part.isdigit():
+                valid = False
+                break
+            idx = int(part) - 1
+            if not (0 <= idx < len(TRAINING_DUMMY_DEBUFFS)):
+                valid = False
+                break
+            debuff_id = TRAINING_DUMMY_DEBUFFS[idx]["id"]
+            if debuff_id not in selected:
+                selected.append(debuff_id)
+        if valid:
+            return bool(selected), selected
+        print(f"  [WARN] Invalid selection. Enter numbers from 1 to {len(TRAINING_DUMMY_DEBUFFS)} separated by commas.")
 
 
 def prompt_run_mode() -> tuple[str, int]:

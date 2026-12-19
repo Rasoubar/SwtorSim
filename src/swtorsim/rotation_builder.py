@@ -1314,7 +1314,20 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         )
     debuff_mod = {}
     try:
-        debuff_mod.update(load_training_dummy_armor_debuffs())
+        rc_match = match[1] if match is not None else {}
+        use_dummy_debuff = payload.get(
+            "training_dummy_armor_debuff",
+            rc_match.get("training_dummy_armor_debuff", True),
+        )
+        req_dummy_debuffs = payload.get("training_dummy_debuffs")
+        if not isinstance(req_dummy_debuffs, list):
+            req_dummy_debuffs = rc_match.get("training_dummy_debuffs")
+        if use_dummy_debuff:
+            debuff_mod.update(
+                load_training_dummy_armor_debuffs(
+                    enabled_debuffs=req_dummy_debuffs if isinstance(req_dummy_debuffs, list) else None
+                )
+            )
     except Exception:
         pass
     target_states = _preview_target_states(match[1] if match is not None else None, payload.get("target_states"))
