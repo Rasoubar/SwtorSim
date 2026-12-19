@@ -26,6 +26,8 @@ class MobileUiTests(unittest.TestCase):
         self.assertIn('desktop-only-table', html)
         self.assertIn('/simulating/i.test(txt)', html)
         self.assertNotIn('/simulat/i.test(txt)', html)
+        self.assertIn('_lastPickerResizeW', html)
+        self.assertIn('(function initMobileShell() {\n    setMobileView("results");', html.replace('\r\n', '\n'))
 
     def test_rotation_builder_and_secondary_pages_have_mobile_rules(self):
         rb_html = (ROOT / "tools/rotation_builder_ui.html").read_text(encoding="utf-8")

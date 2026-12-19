@@ -2233,14 +2233,17 @@
       padding: 5px 8px;
       gap: 4px 6px;
       flex-wrap: wrap;
+      max-width: 100%;
+      overflow-x: hidden;
     }
 
     .brand {
       gap: 6px;
       font-size: 13px;
-      flex: 0 1 auto;
+      flex: 1 1 auto;
       min-width: 0;
-      flex-wrap: nowrap;
+      max-width: 100%;
+      flex-wrap: wrap;
     }
 
     .brand-title-stack {
@@ -2259,10 +2262,13 @@
       padding: 2px 6px;
     }
 
-    /* Hide the reserved empty progress slot on mobile until a run starts, then show compact full-width row. */
+    /* Hide the reserved empty progress slot on mobile until a run starts, then show compact full-width row inside header without horizontal overflow. */
     .sim-progress-box {
       display: none;
+      flex: 1 1 100%;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       order: 10;
       padding: 2px 6px;
       font-size: 10px;
@@ -2271,6 +2277,16 @@
     .sim-progress-box.has-run {
       display: flex;
       visibility: visible;
+    }
+
+    .sim-progress-track {
+      min-width: 40px;
+    }
+
+    .sim-progress-text {
+      width: auto !important;
+      min-width: 0;
+      font-size: 10px;
     }
 
     .header-controls {
@@ -3536,9 +3552,9 @@
 
 <!-- MOBILE BOTTOM NAVIGATION BAR (visible at <= 900px) -->
 <nav class="mobile-nav" id="mobileNav" aria-label="Mobile view switcher">
-  <button type="button" class="mobile-nav-btn active" id="mobileTabSetup" data-mobile-view="setup" onclick="setMobileView('setup')">Setup</button>
+  <button type="button" class="mobile-nav-btn" id="mobileTabSetup" data-mobile-view="setup" onclick="setMobileView('setup')">Setup</button>
   <button type="button" class="mobile-nav-run" id="mobileRunBtn" onclick="document.getElementById('runSimBtn')?.click()">&#9654; Run</button>
-  <button type="button" class="mobile-nav-btn" id="mobileTabResults" data-mobile-view="results" onclick="setMobileView('results')">
+  <button type="button" class="mobile-nav-btn active" id="mobileTabResults" data-mobile-view="results" onclick="setMobileView('results')">
     <span>Results</span>
     <span class="mobile-nav-dot" aria-hidden="true"></span>
   </button>
@@ -4083,7 +4099,18 @@
     el.style.top = (r.bottom + 4) + "px";
     el.style.maxHeight = Math.max(160, window.innerHeight - r.bottom - 16) + "px";
   }
-  window.addEventListener("resize", () => { closePresetPicker(); document.getElementById("configMenu")?.removeAttribute("open"); });
+  let _lastPickerResizeW = window.innerWidth;
+  window.addEventListener("resize", () => {
+    const w = window.innerWidth;
+    if (w !== _lastPickerResizeW) {
+      _lastPickerResizeW = w;
+      closePresetPicker();
+      document.getElementById("configMenu")?.removeAttribute("open");
+    } else {
+      const panel = document.getElementById("presetPickerPanel");
+      if (panel && !panel.hidden) placeFloating(panel, document.getElementById("presetPickerBtn"));
+    }
+  });
   document.getElementById("configMenu").addEventListener("toggle", e => {
     const menu = e.currentTarget;
     if (menu.open) placeFloating(menu.querySelector(".header-menu-list"), menu.querySelector("summary"));
@@ -4101,7 +4128,9 @@
     placeFloating(panel, document.getElementById("presetPickerBtn"));
     document.getElementById("presetPickerBtn").setAttribute("aria-expanded", "true");
     panel.querySelector(".pp-item.loaded")?.scrollIntoView({ block: "nearest" });
-    search.focus();
+    if (!(window.matchMedia && window.matchMedia("(max-width: 900px), (pointer: coarse)").matches)) {
+      search.focus();
+    }
   }
   document.getElementById("presetPickerBtn").addEventListener("click", e => {
     e.stopPropagation();
@@ -7022,7 +7051,7 @@
   window.setMobileView = setMobileView;
 
   (function initMobileShell() {
-    setMobileView("setup");
+    setMobileView("results");
     const runBtn = document.getElementById("runSimBtn");
     const mobileRunBtn = document.getElementById("mobileRunBtn");
     if (!runBtn || !mobileRunBtn) return;
