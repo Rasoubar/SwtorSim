@@ -20,7 +20,7 @@
   --bg: #c2e4f6; --panel: #ffffff; --ink: #0c2138; --muted: #496885; --line: #c5e2f5; --accent: #ff7818;
   --stripe: #f0f7fc; --input: #f0f7fc; --card-line: #388bc2;
   --header: #58abdf; --header-ink: #ffffff; --header-muted: #eaf5fc;
-  --hit: #5b6b86; --crit: #d9a406; --cast: #7b8798;
+  --hit: #5b6b86; --crit: #d9a406; --cast: #7b8798; --res: #0284c7;
   --fired: #1f8f55; --failed: #8591a3; --icd: #dc7f12; --cond: #c2410c; --noroll: #8e44ad; --skip: #4f78b4; --miss: #d6204a;
   --good: #1f8f55; --bad: #c2410c;
   /* names the browser build's injected badge and core selector use */
@@ -31,50 +31,86 @@
   --bg: #0e121a; --panel: #1c2331; --ink: #f1f5f9; --muted: #869ab3; --line: #263144; --accent: #ff7818;
   --stripe: #232c3d; --input: #10141d; --card-line: #263144;
   --header: #141a24; --header-ink: #f1f5f9; --header-muted: #869ab3;
-  --hit: #8fa0bd; --crit: #f0c040; --cast: #8c97a8;
+  --hit: #8fa0bd; --crit: #f0c040; --cast: #8c97a8; --res: #38bdf8;
   --fired: #3ecf86; --failed: #8a95a8; --icd: #f0a040; --cond: #ff7b4a; --noroll: #c084fc; --skip: #7ea6e0; --miss: #ff6b8a;
   --good: #3ecf86; --bad: #ff7b4a; --accent-bg: rgba(255, 120, 24, 0.14);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 12px 16px; background: var(--header); color: var(--header-ink); border-bottom: 1px solid var(--card-line); }
-header h1 { font-size: 15px; margin: 0 8px 0 0; align-self: center; display: flex; align-items: center; gap: 10px; color: var(--header-ink); }
+header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; padding: 10px 16px; background: var(--header); color: var(--header-ink); border-bottom: 1px solid var(--card-line); }
+header h1 { font-size: 15px; margin: 0 6px 0 0; align-self: center; display: flex; align-items: center; gap: 8px; color: var(--header-ink); }
 header label { color: var(--header-muted); }
 header .err { background: var(--panel); padding: 1px 6px; border-radius: 4px; }
 .brand-badge { background: linear-gradient(135deg, #ff7818, #e65c00); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .3px; }
-.header-links { display: flex; gap: 8px; align-items: center; align-self: center; margin-left: auto; }
+.header-links { display: flex; gap: 6px; align-items: center; align-self: center; margin-left: auto; }
 .header-links a, .header-links button { color: var(--header-ink); background: transparent; text-decoration: none; font-size: 12px; font-weight: 600; border: 1px solid var(--header-muted); border-radius: 6px; padding: 4px 9px; }
 .header-links a:hover, .header-links button:hover { border-color: var(--accent); color: var(--accent); background: var(--panel); }
 label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
-input, select, button { font: inherit; color: var(--ink); background: var(--input); border: 1px solid var(--card-line); border-radius: 6px; padding: 5px 8px; }
-input[type=number] { width: 90px; }
+input, select, button { font: inherit; color: var(--ink); background: var(--input); border: 1px solid var(--card-line); border-radius: 6px; padding: 4px 8px; }
+input[type=number] { width: 88px; }
+.input-group { display: flex; align-items: stretch; gap: 4px; }
+.input-group input, .input-group select { min-width: 0; }
+.cfg-filter { width: 118px; font-size: 12.5px; }
 button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-button:disabled { opacity: .55; cursor: wait; }
-#status { align-self: center; color: var(--header-muted); font-size: 13px; }
-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(440px, 38vw, 680px); gap: 14px; padding: 14px 16px; align-items: start; }
-.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+button.primary:hover:not(:disabled) { filter: brightness(1.06); }
+button.btn-sm { font-size: 12px; padding: 2px 8px; }
+button.btn-ghost { background: transparent; border-color: var(--line); }
+button:disabled { opacity: .48; cursor: not-allowed; }
+#run:disabled { cursor: wait; }
+#status { align-self: center; color: var(--header-muted); font-size: 12.5px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(430px, 38vw, 660px); gap: 12px; padding: 12px 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 /* The Details column runs the full height of the page, so the sticky Details card stays in view while scrolling. */
 main > .col:last-child { align-self: stretch; }
-.card { background: var(--panel); border: 1px solid var(--card-line); border-radius: 10px; padding: 12px 14px; }
-.card h2 { font-size: 13px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-#summary { display: flex; flex-wrap: wrap; gap: 8px 22px; }
-#summary div b { display: block; font-size: 18px; }
-#summary div span { font-size: 12px; color: var(--muted); }
+.card { background: var(--panel); border: 1px solid var(--card-line); border-radius: 10px; padding: 11px 14px; }
+.card h2 { font-size: 12.5px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+#summary { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+#summary div b { display: block; font-size: 17px; line-height: 1.2; }
+#summary div span { font-size: 11.5px; color: var(--muted); }
+.char-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px; }
+.char-toggle { background: var(--stripe); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; color: var(--ink); }
+.char-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.char-brief { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); flex: 1; min-width: 0; }
+.char-brief b { color: var(--ink); font-weight: 600; }
+#charDrawer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+#charDrawer[hidden] { display: none; }
 #tlwrap { position: relative; }
 canvas { width: 100%; display: block; border-radius: 6px; background: var(--panel); touch-action: none; }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+#minimap { margin-bottom: 6px; border: 1px solid var(--line); cursor: ew-resize; }
+.tools { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0 0 8px; }
+.tools-sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 4px 8px; border-radius: 6px; font-size: 12px; display: none; max-width: 320px; z-index: 5; }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); padding: 4px 8px; border-radius: 6px; font-size: 12px; display: none; max-width: 340px; z-index: 20; box-shadow: 0 4px 14px rgba(0, 0, 0, .28); white-space: pre-line; }
+/* Tabs (both main analytical workspace and Details sub-tabs) */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: -2px 0 10px; padding-bottom: 6px; }
+.tab { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 10px; font-size: 12.5px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.tab:hover:not(:disabled) { color: var(--ink); background: var(--stripe); border-color: var(--line); }
+.tab.active { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+.tab-badge { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 9px; background: var(--stripe); color: var(--muted); border: 1px solid var(--line); }
+.tab.active .tab-badge { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tab-badge.warn { background: var(--cond); color: #fff; border-color: var(--cond); }
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
 table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 th:nth-child(2), td:nth-child(2), th:first-child, td:first-child { text-align: left; }
-th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover { color: var(--ink); }
+th.sortable .sarr { display: inline-block; margin-left: 3px; font-size: 10px; opacity: .75; }
 tr.sel td { background: var(--stripe); }
 tbody tr { cursor: pointer; }
-#proctable { max-height: 340px; overflow: auto; }
-#detail { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+tbody tr:hover td { background: var(--stripe); }
+#proctable { max-height: 440px; overflow: auto; }
+#detail { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow: auto; display: flex; flex-direction: column; }
+.detail-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.detail-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 13px; margin: 6px 0; }
 .kv span:nth-child(odd) { color: var(--muted); }
 .why { padding: 8px 10px; border-radius: 6px; background: var(--stripe); border-left: 4px solid var(--muted); margin: 8px 0; }
@@ -94,7 +130,7 @@ details { margin-top: 6px; } summary { cursor: pointer; color: var(--muted); fon
 body[data-backend="wasm"] .native-only { display: none; }
 body[data-backend="native"] .web-only { display: none; }
 #swtor-core-selector-container label { color: var(--header-ink) !important; }
-.scroll { max-height: 320px; overflow: auto; }
+.scroll { max-height: 440px; overflow: auto; }
 #evtable td, #dectable td, #cascade td { text-align: left; }
 #cascade td:first-child { text-align: right; }
 #dectable td:last-child { text-align: right; }
@@ -103,7 +139,7 @@ body[data-backend="native"] .web-only { display: none; }
 .small { font-size: 12px; }
 .src { padding-left: 4px; border-left: 2px solid var(--line); }
 .sbtn { margin-top: 6px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
 .ic { width: 18px; height: 18px; vertical-align: -4px; margin-right: 5px; border-radius: 3px; }
 .pill { display: inline-block; padding: 0 7px; border-radius: 9px; background: var(--stripe); border: 1px solid var(--line); font-size: 12px; }
 .brand-title-stack { display: inline-flex; flex-direction: column; line-height: 1.15; vertical-align: middle; }
@@ -111,14 +147,18 @@ body[data-backend="native"] .web-only { display: none; }
 [data-theme="dark"] .brand-patch-sub { color: var(--muted); }
 .header-social-link { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; color: #ffffff; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.24); text-decoration: none; transition: background 150ms ease, transform 150ms ease; }
 .header-social-link:hover { background: rgba(255, 255, 255, 0.26); transform: translateY(-1px); }
-[data-theme="dark"] .header-social-link { color: var(--ink); background: var(--card); border-color: var(--line); }
+[data-theme="dark"] .header-social-link { color: var(--ink); background: var(--panel); border-color: var(--line); }
 [data-theme="dark"] .header-social-link:hover { color: #ffffff; border-color: var(--accent); }
 .header-social-link svg { width: 15px; height: 15px; fill: currentColor; display: block; }
+#kbdPopover { position: fixed; top: 54px; right: 16px; width: 290px; background: var(--panel); border: 1px solid var(--card-line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); z-index: 30; font-size: 12.5px; }
+#kbdPopover[hidden] { display: none; }
+#kbdPopover h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+kbd { display: inline-block; padding: 1px 5px; font: 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--stripe); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); }
 @media (max-width: 960px) {
   main { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
   #detail { position: static; max-height: none; }
   header { padding: 8px 10px; gap: 6px 8px; }
-  .header-social-link, .brand-title-stack { display: none; }
+  .header-social-link, .brand-title-stack, .cfg-filter { display: none; }
   .header-links { margin-left: 0; flex-wrap: wrap; }
   .card { padding: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .grid2 { grid-template-columns: 1fr; }
@@ -126,95 +166,160 @@ body[data-backend="native"] .web-only { display: none; }
 }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797738052"></script>
+  <script src="pyodide_client.js?v=1797745189"></script>
 </head>
 <body>
 <header>
-  <h1 style="display:flex;align-items:center;gap:8px;"><span class="brand-badge">SwtorSim</span><span class="brand-title-stack"><span>Debugger</span><span class="brand-patch-sub" title="Game Patch 8.0">Patch 8.0</span></span></h1>
-  <label>Run config <select id="config"></select></label>
+  <h1><span class="brand-badge">SwtorSim</span><span class="brand-title-stack"><span>Debugger</span><span class="brand-patch-sub" title="Game Patch 8.0">Patch 8.0</span></span></h1>
+  <label>Run config
+    <span class="input-group">
+      <input id="cfgFilter" class="cfg-filter" type="search" placeholder="Filter..." aria-label="Filter run configs">
+      <select id="config"></select>
+    </span>
+  </label>
   <label>Data <select id="env"><option value="live">Live (8.0)</option><option value="pts" disabled>PTS</option></select></label>
-  <label>Seed <input id="seed" type="number" placeholder="config"></label>
+  <label>Seed
+    <span class="input-group">
+      <input id="seed" type="number" placeholder="config">
+      <button id="randSeed" type="button" class="btn-sm" title="Pick a random seed and leave ready to run">Rand</button>
+    </span>
+  </label>
   <label>Duration (s) <input id="duration" type="number" placeholder="config"></label>
   <button id="run" class="primary">Run trace</button>
   <button id="cancelBusy" class="web-only" style="display:none" title="Stop the running replays">Cancel</button>
   <span id="status">Pick a config and run a trace.</span>
   <div class="header-links">
+    <button id="kbdBtn" type="button" title="Keyboard shortcuts (?)">?</button>
     <a id="simLink" href="index.html" target="_blank" rel="noopener" title="Open the Combat Simulator in a new tab" hidden>Combat Simulator</a>
     <a class="header-social-link" href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener" title="Join SwtorSim Discord" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></a>
     <a class="header-social-link" href="https://github.com/Rasoubar/SwtorSim" target="_blank" rel="noopener" title="SwtorSim on GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <button id="themeToggleBtn" type="button" title="Toggle Dark / Light Theme">Light</button>
   </div>
 </header>
+<div id="kbdPopover" hidden>
+  <h3>Keyboard shortcuts <button id="kbdClose" type="button" class="btn-sm btn-ghost">&times;</button></h3>
+  <div class="kv small">
+    <span><kbd>j</kbd> / <kbd>k</kbd></span><span>Next / previous event</span>
+    <span><kbd>Alt+&larr;</kbd> / <kbd>Alt+&rarr;</kbd></span><span>Selection history back / forward</span>
+    <span><kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></span><span>Zoom in / out / fit timeline</span>
+    <span><kbd>Shift</kbd>+drag</span><span>Box-zoom timeline range</span>
+    <span><kbd>Esc</kbd></span><span>Clear selection / close popup</span>
+    <span><kbd>?</kbd></span><span>Toggle this help</span>
+  </div>
+</div>
 <main>
   <div class="col">
-    <div class="card"><h2>Fight</h2><div id="summary"><span class="muted">No trace yet.</span></div></div>
-    <div class="card"><h2>Character &amp; gear (at the start of the fight)</h2><div id="character"><span class="muted">No trace yet.</span></div></div>
     <div class="card">
-      <h2>Timeline</h2>
+      <div id="summary"><span class="muted">No trace yet.</span></div>
+      <div class="char-bar">
+        <button id="charToggle" type="button" class="char-toggle" aria-expanded="false">Character &amp; gear &#9662;</button>
+        <div id="charBrief" class="char-brief">Run a trace to inspect starting stats and gear.</div>
+      </div>
+      <div id="charDrawer" hidden><div id="character"><span class="muted">No trace yet.</span></div></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Timeline</h2>
+        <div class="tools" style="margin:0">
+          <button id="jumpStall" class="btn-sm" disabled title="Jump to next rotation stall">Next stall (0)</button>
+          <button id="jumpMiss" class="btn-sm" disabled title="Jump to next missed hit">Next miss (0)</button>
+          <span class="tools-sep"></span>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="showResource" checked> Resource</label>
+        </div>
+      </div>
       <div class="tools">
-        <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">&minus;</button>
-        <button id="fit">Fit</button>
+        <button id="zin" class="btn-sm" aria-label="Zoom in" title="Zoom in (+)">+</button>
+        <button id="zout" class="btn-sm" aria-label="Zoom out" title="Zoom out (-)">&minus;</button>
+        <button id="fit" class="btn-sm" title="Fit whole fight (0)">Fit</button>
+        <span class="tools-sep"></span>
         <label style="flex-direction:row;align-items:center;gap:6px">Buff lane
           <select id="addbuff"><option value="">add...</option></select></label>
         <span id="buffchips"></span>
-        <span class="muted" style="margin-left:auto">Wheel zooms, drag pans, click selects. Rotation lane: one colour per step, red = stall.</span>
+        <span class="muted small" style="margin-left:auto">Wheel zooms, drag pans, Shift+drag box-zooms, click selects.</span>
       </div>
-      <div id="tlwrap"><canvas id="tl" height="300"></canvas></div>
+      <div id="tlwrap">
+        <canvas id="minimap" height="24" title="Overview minimap: click or drag to pan"></canvas>
+        <canvas id="tl" height="300"></canvas>
+      </div>
       <div class="legend" id="legend"></div>
     </div>
-    <div class="card">
-      <h2>Events</h2>
-      <div class="tools">
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-decision" checked> Decisions</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-cast" checked> Casts</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-hit" checked> Hits</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-miss" checked> Misses</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-fired" checked> Procs fired</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-missed"> Procs not fired</label>
-        <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-buff" checked> Buffs</label>
+    <div class="card" id="workspace">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="events" role="tab">Events <span class="tab-badge" id="badge-events">0</span></button>
+        <button type="button" class="tab" data-tab="procs" role="tab">Procs <span class="tab-badge" id="badge-procs">0</span></button>
+        <button type="button" class="tab" data-tab="decisions" role="tab">Rotation <span class="tab-badge" id="badge-decisions">0</span></button>
+        <button type="button" class="tab" data-tab="damage" role="tab">Damage <span class="tab-badge" id="badge-damage">0</span></button>
+        <button type="button" class="tab" data-tab="state" role="tab">State <span class="tab-badge" id="badge-state">-</span></button>
       </div>
-      <div class="tools">
-        <input id="evfilter" placeholder="Filter by name or text" aria-label="Filter events">
-        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="evvisible"> only the timeline's visible range</label>
-        <button id="evprev">Earlier</button><button id="evnext">Later</button>
-        <span class="muted" id="evcount"></span>
+      <div class="tab-pane active" id="pane-events">
+        <div class="tools">
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-decision" checked> Decisions</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-cast" checked> Casts</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-hit" checked> Hits</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-miss" checked> Misses</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-fired" checked> Procs fired</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-missed"> Procs not fired</label>
+          <label style="flex-direction:row;align-items:center;gap:4px"><input type="checkbox" id="ev-buff" checked> Buffs</label>
+        </div>
+        <div class="tools">
+          <input id="evfilter" type="search" placeholder="Filter by name or text" aria-label="Filter events">
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="evvisible"> only the timeline's visible range</label>
+          <button id="evprev" class="btn-sm">Earlier</button><button id="evnext" class="btn-sm">Later</button>
+          <span class="muted small" id="evcount"></span>
+        </div>
+        <div class="muted small" style="margin-bottom:6px">One row per event, in order. Click a row to select it; press <kbd>j</kbd>/<kbd>k</kbd> (or arrow keys when focused) to step through events.</div>
+        <div class="scroll" id="evtable" tabindex="0"></div>
       </div>
-      <div class="muted" style="font-size:12px;margin-bottom:6px">One row per event, in order. Click a row to select it; with the list focused, the up and down arrows step through the events.</div>
-      <div class="scroll" id="evtable" tabindex="0" style="max-height:420px"></div>
-    </div>
-    <div class="card">
-      <h2>Procs</h2>
-      <div class="tools">
-        <input id="procfilter" placeholder="Filter by name" aria-label="Filter procs">
-        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="onlychance" checked> only procs with a chance</label>
+      <div class="tab-pane" id="pane-procs">
+        <div class="tools">
+          <input id="procfilter" type="search" placeholder="Filter by name" aria-label="Filter procs">
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="onlychance" checked> only procs with a chance</label>
+          <span class="muted small" style="margin-left:auto">Click column headers to sort; check Lane to pin on timeline.</span>
+        </div>
+        <div id="proctable"></div>
       </div>
-      <div id="proctable"></div>
-    </div>
-    <div class="card">
-      <h2>Rotation decisions</h2>
-      <div class="tools">
-        <input id="decfilter" placeholder="Filter by step or ability" aria-label="Filter decisions">
-        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="decstalls"> stalls only</label>
-        <span class="muted" id="deccount"></span>
+      <div class="tab-pane" id="pane-decisions">
+        <div class="tools">
+          <input id="decfilter" type="search" placeholder="Filter by step or ability" aria-label="Filter decisions">
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="decstalls"> stalls only</label>
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="decvisible"> visible range only</label>
+          <button id="decprev" class="btn-sm">Earlier</button><button id="decnext" class="btn-sm">Later</button>
+          <span class="muted small" id="deccount"></span>
+        </div>
+        <div class="scroll" id="dectable"></div>
       </div>
-      <div class="scroll" id="dectable"></div>
-    </div>
-    <div class="card">
-      <h2>Damage by ability</h2>
-      <div class="muted" style="font-size:12px;margin-bottom:6px">Click a row to select that ability's first hit, then run a damage check on it. Stat crit chance for reference: <span id="statcrit">-</span>.</div>
-      <div class="scroll" id="abltable"></div>
-    </div>
-    <div class="card">
-      <h2>State at a moment</h2>
-      <div class="tools">
-        <label style="flex-direction:row;align-items:center;gap:6px">Time (s, fight clock)<input id="st-time" type="number" step="0.1" style="width:100px"></label>
-        <button id="st-go" class="primary">Show state</button>
-        <span class="muted">Replays to just before that moment and reads cooldowns, charges, effects, ICDs and stats.</span>
+      <div class="tab-pane" id="pane-damage">
+        <div class="muted small" style="margin-bottom:6px">Click a row to select that ability's first hit (then use Prev/Next hit in Details to step through its hits). Stat crit chance for reference: <span id="statcrit">-</span>.</div>
+        <div class="scroll" id="abltable"></div>
       </div>
-      <div id="stateview" class="muted">Pick a time, or use "Show state just before this" on a selected item.</div>
+      <div class="tab-pane" id="pane-state">
+        <div class="tools">
+          <label style="flex-direction:row;align-items:center;gap:6px">Time (s, fight clock)<input id="st-time" type="number" step="0.1" style="width:100px"></label>
+          <button id="st-go" class="primary">Show state</button>
+          <span class="muted small">Replays to just before that moment and reads cooldowns, charges, effects, ICDs and stats.</span>
+        </div>
+        <div id="stateview" class="muted">Pick a time, or use "Show state just before this" on a selected item.</div>
+      </div>
     </div>
   </div>
-  <div class="col"><div class="card" id="detail"><h2>Details</h2><div id="detailbody" class="muted">Click a hit, a cast, a proc marker, or a proc row.</div></div></div>
+  <div class="col">
+    <div class="card" id="detail">
+      <div class="detail-top">
+        <h2 style="margin:0">Details</h2>
+        <div class="detail-nav">
+          <button id="histBack" type="button" class="btn-sm" disabled title="Previous selection (Alt+Left)">&larr;</button>
+          <button id="histFwd" type="button" class="btn-sm" disabled title="Next selection (Alt+Right)">&rarr;</button>
+          <span id="histPos" class="muted small"></span>
+        </div>
+      </div>
+      <div class="tabs" id="detailTabs" style="display:none">
+        <button type="button" class="tab active" data-dtab="overview">Overview</button>
+        <button type="button" class="tab" data-dtab="causal">Causal &amp; Cascade</button>
+        <button type="button" class="tab" data-dtab="verify">Verify</button>
+      </div>
+      <div id="detailbody" class="muted">Click a hit, a cast, a proc marker, or a proc row.</div>
+    </div>
+  </div>
 </main>
 <div id="tip"></div>
 <script>
@@ -230,7 +335,7 @@ const OUTCOME_VAR = {
 };
 const OUTCOME_ROW = { fired: 0, roll_failed: 1, blocked_icd: 2 };
 const ROLLED = new Set(["fired", "roll_failed", "branch_did_not_run"]);
-const GUTTER = 150, AXIS = 24, ROW = 9;
+const GUTTER = 156, AXIS = 24, ROW = 9;
 
 const $ = (id) => document.getElementById(id);
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -267,38 +372,43 @@ function iconImage(name) {
   return entry.ok ? entry.img : null;
 }
 
-let trace = null, hits = [], misses = [], casts = [], rules = [], evalsByRule = [], buffs = [], buffNames = [], decisions = [], offset = 0, eventRows = [], selectedRow = null, nodes = new Map(), rowByObj = new Map(), kidsOf = new Map(), eventList = [], eventStart = 0, cascadeWindow = 0, cascadeMissed = false, effectsOf = new Map();
+let trace = null, hits = [], misses = [], casts = [], rules = [], evalsByRule = [], buffs = [], buffNames = [], decisions = [], stalls = [], resSamples = [], offset = 0;
+let eventRows = [], selectedRow = null, nodes = new Map(), rowByObj = new Map(), kidsOf = new Map(), eventList = [], eventStart = 0, decStart = 0;
+let cascadeWindow = 0, cascadeMissed = false, effectsOf = new Map();
 const changeCache = new Map();
 let shownRules = new Set(), shownBuffs = [], selected = null, lanes = [], view = { a: 0, b: 1 }, full = { a: 0, b: 1 };
+let allConfigs = [], activeTab = "events", detailTab = "overview";
+let selHistory = [], histIdx = -1;
+let hoverT = null, boxZoom = null, hoverGutterLane = null;
+let procSort = { col: "n", dir: -1 }, ablSort = { col: "total", dir: -1 };
+let stallCursor = -1, missCursor = -1;
 
 // "wasm": the engine runs in this browser (workers); "native": a local Python server answers.
 const BACKEND = window.__swtorsimBackend === "wasm" ? "wasm" : "native";
 document.body.dataset.backend = BACKEND;
 
 /* ---------- theme and the Combat Simulator link ---------- */
-// The theme was set in <head> before the page drew; the button switches it and saves it for every SwtorSim page.
 function applyTheme(t) {
   if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
   else document.documentElement.removeAttribute("data-theme");
   $("themeToggleBtn").textContent = t === "dark" ? "Light" : "Dark";
-  draw(); // the timeline reads its colors when it draws
+  draw();
 }
 $("themeToggleBtn").onclick = () => {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  try { localStorage.setItem("swtorsim_theme", next); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem("swtorsim_theme", next); } catch (e) {}
   applyTheme(next);
 };
 window.addEventListener("storage", (e) => { if (e.key === "swtorsim_theme") applyTheme(e.newValue || "dark"); });
 $("themeToggleBtn").textContent = document.documentElement.getAttribute("data-theme") === "dark" ? "Light" : "Dark";
-// The browser build serves the Combat Simulator next to this page. The local debugger is its own server, so it links
-// back only when the Simulator's Debug button said where the Simulator runs (?from=, an http(s) address).
+
 (function initSimulatorLink() {
   const link = $("simLink");
   if (BACKEND === "wasm") { link.hidden = false; return; }
   try {
     const from = new URL(new URLSearchParams(location.search).get("from") || "");
     if (from.protocol === "http:" || from.protocol === "https:") { link.href = from.origin + "/"; link.hidden = false; }
-  } catch (e) { /* started on its own: no link */ }
+  } catch (e) {}
 })();
 
 async function api(path, body) {
@@ -308,12 +418,10 @@ async function api(path, body) {
   return data;
 }
 
-// The fight being debugged: a saved run config by name, or the Combat Simulator's own setup (its request payload).
 const SETUP_OPTION = "__setup__";
 let currentSource = { config: null }, setupObject = null, lastSetupJson = "";
 const sourceFields = () => (currentSource.setup ? { setup: currentSource.setup } : { config: currentSource.config });
 
-// Progress of the replays that run on several workers in the browser build ("Replaying 120/500").
 let progressTarget = null;
 window.addEventListener("swtor-debug-progress", (ev) => {
   const el = progressTarget && $(progressTarget), d = ev.detail || {};
@@ -323,28 +431,107 @@ function busyStart(targetId) { progressTarget = targetId; $("cancelBusy").style.
 function busyEnd() { progressTarget = null; $("cancelBusy").style.display = "none"; }
 $("cancelBusy").onclick = () => { fetch("/api/simulate_cancel", { method: "POST" }).catch(() => {}); };
 
+/* ---------- tabs & collapsible character drawer ---------- */
+function switchTab(name) {
+  activeTab = name;
+  document.querySelectorAll("#workspace .tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll("#workspace .tab-pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + name));
+  if (name === "events") syncEventLog();
+}
+document.querySelectorAll("#workspace .tab").forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
+
+$("charToggle").onclick = () => {
+  const open = $("charDrawer").hidden;
+  $("charDrawer").hidden = !open;
+  $("charToggle").setAttribute("aria-expanded", String(open));
+  $("charToggle").innerHTML = `Character &amp; gear ${open ? "&#9652;" : "&#9662;"}`;
+};
+
+function populateConfigSelect(filterText) {
+  const sel = $("config"), cur = sel.value, q = (filterText || "").trim().toLowerCase();
+  const setupOpt = sel.querySelector(`option[value="${SETUP_OPTION}"]`);
+  sel.innerHTML = "";
+  if (setupOpt) sel.appendChild(setupOpt);
+  const matching = allConfigs.filter((c) => !q || c.toLowerCase().includes(q));
+  matching.forEach((c) => {
+    const o = document.createElement("option");
+    o.value = c; o.textContent = c;
+    sel.appendChild(o);
+  });
+  if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+}
+
+/* ---------- selection & history ---------- */
+function sameSelection(a, b) {
+  if (!a || !b || a.kind !== b.kind) return false;
+  if (a.kind === "rule") return a.rule === b.rule;
+  return a.obj === b.obj;
+}
+
+function selectItem(sel, opts = {}) {
+  const { row = null, pushHistory = true, center = false, showInView = true } = opts;
+  selected = sel;
+  selectedRow = row;
+  if (sel && pushHistory) {
+    const top = selHistory[histIdx];
+    if (!top || !sameSelection(top.sel, sel)) {
+      selHistory = selHistory.slice(0, histIdx + 1);
+      selHistory.push({ sel, row });
+      if (selHistory.length > 80) selHistory.shift();
+      histIdx = selHistory.length - 1;
+    }
+  }
+  const tm = selectedTimes();
+  if (tm) {
+    if (center) { const span = view.b - view.a; view = { a: tm.t - span / 2, b: tm.t + span / 2 }; }
+    else if (showInView) showEventAt(tm.t);
+  }
+  updateHistoryButtons();
+  renderDetail();
+  renderProcTable();
+  draw();
+}
+
+function updateHistoryButtons() {
+  $("histBack").disabled = histIdx <= 0;
+  $("histFwd").disabled = histIdx < 0 || histIdx >= selHistory.length - 1;
+  $("histPos").textContent = selHistory.length > 1 ? `${histIdx + 1}/${selHistory.length}` : "";
+}
+function historyGo(delta) {
+  const next = histIdx + delta;
+  if (next < 0 || next >= selHistory.length) return;
+  histIdx = next;
+  const entry = selHistory[histIdx];
+  selectItem(entry.sel, { row: entry.row, pushHistory: false, showInView: true });
+}
+$("histBack").onclick = () => historyGo(-1);
+$("histFwd").onclick = () => historyGo(1);
+
 /* ---------- loading ---------- */
 async function init() {
   buildLegend();
   try {
     const { configs } = await api("/api/configs");
-    const options = configs.map((c) => `<option>${esc(c)}</option>`).join("");
-    $("config").insertAdjacentHTML("beforeend", options);
+    allConfigs = configs || [];
+    populateConfigSelect("");
+    try {
+      const savedCfg = localStorage.getItem("swtorsim_debug_last_config");
+      if (savedCfg && allConfigs.includes(savedCfg)) $("config").value = savedCfg;
+    } catch (e) {}
   } catch (e) { $("status").textContent = "Could not load configs: " + e.message; }
   // Opened from the Combat Simulator in the browser build (same origin): the setup it left in local storage.
   if (new URLSearchParams(location.search).get("setup") === "1") {
     try {
       const saved = JSON.parse(localStorage.getItem("swtorsim_debug_setup") || "null");
       if (saved && saved.setup && Date.now() - saved.at < 10 * 60 * 1000) receiveSetup(saved.setup, saved.label);
-    } catch (e) { /* no usable setup: the page starts normally */ }
+    } catch (e) {}
   }
   // Opened as a window from the Combat Simulator ("Debug"): tell it we are ready, it answers with its setup.
   if (window.opener && window.opener !== window) {
-    try { window.opener.postMessage({ type: "swtorsim-debugger-ready" }, "*"); } catch (e) { /* the opener went away */ }
+    try { window.opener.postMessage({ type: "swtorsim-debugger-ready" }, "*"); } catch (e) {}
   }
 }
 
-// Only the window that opened this one may hand it a setup.
 window.addEventListener("message", (ev) => {
   if (!window.opener || ev.source !== window.opener) return;
   const d = ev.data || {};
@@ -353,7 +540,7 @@ window.addEventListener("message", (ev) => {
 
 function receiveSetup(setup, label) {
   const json = JSON.stringify(setup);
-  if (json === lastSetupJson && trace) return; // the same setup sent twice (on opening and on "ready")
+  if (json === lastSetupJson && trace) return;
   lastSetupJson = json; setupObject = setup;
   let option = $("config").querySelector(`option[value="${SETUP_OPTION}"]`);
   if (!option) { option = document.createElement("option"); option.value = SETUP_OPTION; $("config").prepend(option); }
@@ -364,7 +551,14 @@ function receiveSetup(setup, label) {
   $("duration").placeholder = setup.duration != null ? String(setup.duration) : "setup";
   runTrace();
 }
-$("config").onchange = () => { $("env").disabled = $("config").value === SETUP_OPTION; };
+$("config").onchange = () => {
+  $("env").disabled = $("config").value === SETUP_OPTION;
+  if ($("config").value !== SETUP_OPTION) {
+    try { localStorage.setItem("swtorsim_debug_last_config", $("config").value); } catch (e) {}
+  }
+};
+$("cfgFilter").oninput = () => populateConfigSelect($("cfgFilter").value);
+$("randSeed").onclick = () => { $("seed").value = String(Math.floor(Math.random() * 900000) + 100000); };
 
 async function runTrace() {
   const fromSetup = $("config").value === SETUP_OPTION && setupObject;
@@ -381,6 +575,7 @@ async function runTrace() {
   } catch (e) { $("status").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   $("run").disabled = false;
 }
+
 function prepare() {
   const outcomes = trace.proc.outcomes;
   hits = trace.events.filter((e) => e.type === "damage_hit").sort((x, y) => x.t - y.t);
@@ -393,10 +588,11 @@ function prepare() {
   }
   evalsByRule.forEach((a) => a.sort((x, y) => x.t - y.t));
   rules.forEach((r) => { r.stats = ruleStats(r.id); });
-  changeCache.clear(); // cached diffs belong to the previous fight
-  effectsOf = new Map(); // fired proc event id -> the resource and buff changes it made, in the order they happened
+  changeCache.clear();
+  effectsOf = new Map();
   for (const x of trace.proc_effects || []) { if (!effectsOf.has(x.cause)) effectsOf.set(x.cause, []); effectsOf.get(x.cause).push(x); }
-  buffs = trace.buff_windows;
+  buffs = trace.buff_windows || [];
+  resSamples = (trace.resource_samples || []).slice().sort((a, b) => a.t - b.t);
   const dur = {};
   buffs.forEach((w) => { if (!w.is_passive) dur[w.name] = (dur[w.name] || 0) + Math.max(0, (w.end ?? w.start) - w.start); });
   buffNames = Object.keys(dur).sort((a, b) => dur[b] - dur[a]);
@@ -405,12 +601,33 @@ function prepare() {
   const s = trace.summary;
   full = { a: Math.min(0, s.t_start) - 0.5, b: s.duration + 0.5 };
   view = { ...full };
-  selected = null;
+  selected = null; selectedRow = null; selHistory = []; histIdx = -1; detailTab = "overview";
   decisions = trace.rotation || [];
+  stalls = decisions.filter((d) => d.is_stall);
+  stallCursor = -1; missCursor = -1;
   offset = trace.proc.time_offset || 0;
-  buildEventRows(); eventStart = 0;
+  buildEventRows(); eventStart = 0; decStart = 0;
+  updateJumpButtons(); updateHistoryButtons(); updateTabBadges();
   renderSummary(); renderCharacter(); renderBuffControls(); renderProcTable(); renderDecisions(); renderAbilityTable(); renderEventLog(); renderDetail(); layout(); draw();
   $("stateview").className = "muted"; $("stateview").textContent = "Pick a time, or use \"Show state just before this\" on a selected item.";
+  $("badge-state").textContent = "-";
+}
+
+function updateJumpButtons() {
+  $("jumpStall").textContent = `Next stall (${stalls.length})`;
+  $("jumpStall").disabled = stalls.length === 0;
+  $("jumpMiss").textContent = `Next miss (${misses.length})`;
+  $("jumpMiss").disabled = misses.length === 0;
+}
+
+function updateTabBadges() {
+  $("badge-events").textContent = eventRows.length.toLocaleString();
+  $("badge-procs").textContent = String(rules.length);
+  const decBadge = $("badge-decisions");
+  decBadge.textContent = stalls.length ? `${decisions.length} / ${stalls.length} stall${stalls.length > 1 ? "s" : ""}` : String(decisions.length);
+  decBadge.classList.toggle("warn", stalls.length > 0);
+  const ablNames = new Set(hits.map((h) => h.ability));
+  $("badge-damage").textContent = String(ablNames.size);
 }
 
 function ruleStats(id) {
@@ -423,14 +640,25 @@ function ruleStats(id) {
     if (e.outcome === "blocked_condition" || e.outcome === "branch_did_not_run") st.cond++;
     if (ROLLED.has(e.outcome) && e.chance !== null) { st.rolled++; st.expected += e.chance / 100; if (e.outcome !== "roll_failed") st.passes++; }
   }
+  st.expPct = st.rolled ? (100 * st.expected / st.rolled) : null;
+  st.obsPct = st.rolled ? (100 * st.passes / st.rolled) : null;
+  st.delta = (st.expPct !== null && st.obsPct !== null) ? (st.obsPct - st.expPct) : null;
   return st;
 }
 
 /* ---------- panels ---------- */
 function renderSummary() {
   const s = trace.summary, c = trace.character || {};
-  const items = [[Math.round(s.dps).toLocaleString(), "DPS"], [s.duration + "s", "Duration"], [s.total_hits, "Hits"], [s.crit_pct + "%", "Crit rate"],
-    [`${s.misses || 0} (${(s.miss_pct || 0).toFixed(1)}%)`, "Missed hits"], [s.casts_count, "Casts"], [c.class_name || "", [c.spec, c.environment].filter(Boolean).join(" ")]];
+  const items = [
+    [Math.round(s.dps).toLocaleString(), "DPS"],
+    [s.duration + "s", "Duration"],
+    [s.total_hits, "Hits"],
+    [s.crit_pct + "%", "Crit rate"],
+    [`${s.misses || 0} (${(s.miss_pct || 0).toFixed(1)}%)`, "Missed hits"],
+    [s.casts_count, "Casts"],
+    [stalls.length ? `${stalls.length} (${fmt(s.total_stalled_time || 0, 2)}s)` : "0", "Stalls"],
+    [c.class_name || "", [c.spec, c.environment].filter(Boolean).join(" ")]
+  ];
   $("summary").innerHTML = items.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
 }
 
@@ -449,32 +677,67 @@ function renderCharacter() {
     ["Accuracy rating", n(d.accuracy_rating)], ["Accuracy", pct(d.accuracy_pct)],
     ["Armor penetration", pct(d.armor_pen_pct)],
     ["Main hand", d.weapon_range || "-"],
-    ...(d.armor_rating ? [["Armor rating", n(d.armor_rating)], ["Damage reduction", pct(d.damage_reduction)]] : []), // not set for a damage dummy fight
+    ...(d.armor_rating ? [["Armor rating", n(d.armor_rating)], ["Damage reduction", pct(d.damage_reduction)]] : []),
     ...(d.max_health ? [["Max health", n(d.max_health)]] : []),
   ];
   const items = (list) => (list || []).map((x) => `${ic(x.name, 16)}${esc(x.name)}`).join(", ") || '<span class="muted">none</span>';
   $("character").innerHTML = `<div class="kv" style="grid-template-columns:auto 1fr auto 1fr">${rows.map(([k, v]) => `<span>${esc(k)}</span><span>${esc(v)}</span>`).join("")}</div>
     <div class="kv"><span>Tactical</span><span>${g.tactical ? `${ic(g.tactical.name, 16)}${esc(g.tactical.name)}` : '<span class="muted">none</span>'}</span>
     <span>Legendaries</span><span>${items(g.legendaries)}</span><span>Relics</span><span>${items(g.relics)}</span></div>`;
+  const gearBits = [];
+  if (g.tactical) gearBits.push(`${ic(g.tactical.name, 14)}<b>${esc(g.tactical.name)}</b>`);
+  if ((g.legendaries || []).length) gearBits.push(g.legendaries.map((x) => `${ic(x.name, 14)}${esc(x.name)}`).join(", "));
+  $("charBrief").innerHTML = `<span>Mastery <b>${n(d.mastery)}</b></span><span>Crit <b>${pct(d.base_crit_chance)}</b> / <b>${pct(d.crit_multiplier)}</b></span><span>Alac <b>${pct(d.alacrity_pct)}</b> (${d.gcd ?? "-"}s GCD)</span><span>Acc <b>${pct(d.accuracy_pct)}</b></span>${gearBits.length ? `<span>${gearBits.join(" &middot; ")}</span>` : ""}`;
 }
 
 function renderBuffControls() {
   $("addbuff").innerHTML = '<option value="">add...</option>' + buffNames.filter((n) => !shownBuffs.includes(n)).map((n) => `<option>${esc(n)}</option>`).join("");
-  $("buffchips").innerHTML = shownBuffs.map((n, i) => `<button data-i="${i}" title="Remove lane">${ic(n, 14)}${esc(n)} &times;</button>`).join(" ");
+  $("buffchips").innerHTML = shownBuffs.map((n, i) => `<button class="btn-sm" data-i="${i}" title="Remove lane">${ic(n, 14)}${esc(n)} &times;</button>`).join(" ");
+}
+
+function sortArrow(state, col) {
+  if (state.col !== col) return "";
+  return `<span class="sarr">${state.dir > 0 ? "&#9650;" : "&#9660;"}</span>`;
+}
+function toggleSort(state, col, defaultDir = -1) {
+  if (state.col === col) state.dir = -state.dir;
+  else { state.col = col; state.dir = defaultDir; }
 }
 
 function renderProcTable() {
   const q = $("procfilter").value.trim().toLowerCase(), onlyChance = $("onlychance").checked;
+  const valOf = (r, col) => {
+    const s = r.stats;
+    if (col === "source") return String(r.source || "").toLowerCase();
+    if (col === "kind") return `${r.kind}/${r.event}`.toLowerCase();
+    if (col === "exp") return s.expPct ?? -1e9;
+    if (col === "obs") return s.obsPct ?? -1e9;
+    if (col === "delta") return s.delta === null ? -1e9 : Math.abs(s.delta);
+    return s[col] ?? 0;
+  };
   const list = rules.filter((r) => (!q || String(r.source).toLowerCase().includes(q)) && (!onlyChance || (r.mean_chance !== null && r.mean_chance < 100)))
-    .sort((a, b) => b.stats.n - a.stats.n);
+    .sort((a, b) => {
+      const va = valOf(a, procSort.col), vb = valOf(b, procSort.col);
+      if (va === vb) return b.stats.n - a.stats.n;
+      return (va > vb ? 1 : -1) * procSort.dir;
+    });
+  const cols = [
+    ["", "Lane", false], ["source", "Proc", true], ["kind", "Kind / event", true], ["n", "Evals", true],
+    ["fired", "Fired", true], ["failed", "Roll failed", true], ["icd", "ICD", true], ["cond", "Cond", true],
+    ["exp", "Expected", true], ["obs", "Observed", true], ["delta", "Delta", true]
+  ];
+  const thead = cols.map(([k, lbl, sortable]) => sortable
+    ? `<th class="sortable" data-psort="${k}">${lbl}${sortArrow(procSort, k)}</th>`
+    : `<th>${lbl}</th>`).join("");
   const rows = list.map((r) => {
-    const s = r.stats, obs = s.rolled ? (100 * s.passes / s.rolled) : null, exp = s.rolled ? (100 * s.expected / s.rolled) : null;
+    const s = r.stats, exp = s.expPct, obs = s.obsPct, d = s.delta;
+    const dStr = d === null ? "-" : `<span class="${Math.abs(d) > 8 && s.rolled >= 15 ? "bad" : "muted"}">${d >= 0 ? "+" : ""}${fmt(d, 1)}%</span>`;
     return `<tr data-rule="${r.id}" class="${selected && selected.kind === "rule" && selected.rule === r.id ? "sel" : ""}">
       <td><input type="checkbox" data-lane="${r.id}" ${shownRules.has(r.id) ? "checked" : ""} aria-label="Show lane"></td>
       <td>${ic(r.source)}${esc(r.source)}</td><td>${esc(r.kind)} / ${esc(r.event)}</td><td>${s.n}</td><td>${s.fired}</td><td>${s.failed}</td><td>${s.icd}</td><td>${s.cond}</td>
-      <td>${fmt(exp, 1)}${exp === null ? "" : "%"}</td><td>${fmt(obs, 1)}${obs === null ? "" : "%"}</td></tr>`;
+      <td>${fmt(exp, 1)}${exp === null ? "" : "%"}</td><td>${fmt(obs, 1)}${obs === null ? "" : "%"}</td><td>${dStr}</td></tr>`;
   }).join("");
-  $("proctable").innerHTML = `<table><thead><tr><th>Lane</th><th>Proc</th><th>Kind / event</th><th>Evals</th><th>Fired</th><th>Roll failed</th><th>ICD</th><th>Conditions</th><th>Expected</th><th>Observed</th></tr></thead><tbody>${rows || '<tr><td colspan="10" class="muted">No procs match.</td></tr>'}</tbody></table>`;
+  $("proctable").innerHTML = `<table><thead><tr>${thead}</tr></thead><tbody>${rows || '<tr><td colspan="11" class="muted">No procs match.</td></tr>'}</tbody></table>`;
 }
 
 function chip(outcome) { return `<span class="chip" style="background:var(${OUTCOME_VAR[outcome]})">${esc(OUTCOME_LABEL[outcome] || outcome)}</span>`; }
@@ -493,12 +756,79 @@ function whyText(e) {
   return "";
 }
 
+function hasVerifyTab() {
+  if (!selected) return false;
+  if (selected.kind === "hit") return true;
+  if (selected.kind === "eval") return selected.obj.chance !== null;
+  if (selected.kind === "rule") return !!evalsByRule[selected.rule].find((e) => ROLLED.has(e.outcome) && e.chance !== null);
+  return false;
+}
+function hasCausalTab() {
+  return !!(selected && selected.obj);
+}
+
+function detailActionsHtml() {
+  if (!selected) return "";
+  const btns = [];
+  const tm = selectedTimes();
+  if (tm) btns.push(`<button class="btn-sm" data-state="${tm.raw}">State just before</button>`);
+  if (selected.kind === "hit") {
+    const same = hits.filter((x) => x.ability === selected.obj.ability);
+    const idx = same.indexOf(selected.obj);
+    if (same.length > 1) {
+      btns.push(`<button class="btn-sm" data-ablhit="-1" ${idx <= 0 ? "disabled" : ""} title="Previous hit of ${esc(selected.obj.ability)}">&larr; Hit ${idx + 1}/${same.length}</button>`);
+      btns.push(`<button class="btn-sm" data-ablhit="1" ${idx >= same.length - 1 ? "disabled" : ""} title="Next hit of ${esc(selected.obj.ability)}">Hit &rarr;</button>`);
+    }
+    btns.push(`<button class="btn-sm" data-filter-ev="${esc(selected.obj.ability)}">Filter events</button>`);
+  } else if (selected.kind === "cast" || selected.kind === "miss") {
+    btns.push(`<button class="btn-sm" data-filter-ev="${esc(selected.obj.ability)}">Filter events</button>`);
+  } else if (selected.kind === "decision" && selected.obj.chosen) {
+    btns.push(`<button class="btn-sm" data-filter-ev="${esc(selected.obj.chosen)}">Filter events</button>`);
+  } else if (selected.kind === "eval" || selected.kind === "rule") {
+    const rid = selected.kind === "rule" ? selected.rule : selected.obj.rule;
+    const pinned = shownRules.has(rid);
+    btns.push(`<button class="btn-sm" data-toggle-proc="${rid}">${pinned ? "Unpin lane" : "Pin lane"}</button>`);
+    btns.push(`<button class="btn-sm" data-filter-ev="${esc(rules[rid].source)}">Filter events</button>`);
+  } else if (selected.kind === "buff") {
+    const pinned = shownBuffs.includes(selected.obj.name);
+    btns.push(`<button class="btn-sm" data-toggle-buff="${esc(selected.obj.name)}">${pinned ? "Unpin lane" : "Pin lane"}</button>`);
+    btns.push(`<button class="btn-sm" data-filter-ev="${esc(selected.obj.name)}">Filter events</button>`);
+  }
+  return btns.length ? `<div class="detail-actions">${btns.join("")}</div>` : "";
+}
+
 function renderDetail() {
   syncEventLog();
+  const tabsEl = $("detailTabs");
+  if (!selected) {
+    tabsEl.style.display = "none";
+    $("detailbody").innerHTML = "Click a hit, a cast, a proc marker, or a proc row.";
+    $("detailbody").className = "muted";
+    return;
+  }
+  const canCausal = hasCausalTab(), canVerify = hasVerifyTab();
+  if (detailTab === "causal" && !canCausal) detailTab = "overview";
+  if (detailTab === "verify" && !canVerify) detailTab = "overview";
+  tabsEl.style.display = "";
+  tabsEl.querySelectorAll(".tab").forEach((b) => {
+    const t = b.dataset.dtab;
+    b.style.display = (t === "causal" && !canCausal) || (t === "verify" && !canVerify) ? "none" : "";
+    b.classList.toggle("active", t === detailTab);
+  });
   renderDetailCore();
-  if (selected && selected.obj) $("detailbody").insertAdjacentHTML("beforeend", causeHtml());
-  if (selectedTimes()) { $("detailbody").insertAdjacentHTML("beforeend", '<div id="cascade"></div>'); renderCascade(); }
+  if (detailTab === "causal") {
+    const el = $("detailbody");
+    el.innerHTML = detailHeaderHtml() + detailActionsHtml() + causeHtml() + (selectedTimes() ? '<div id="cascade"></div>' : "");
+    if (selectedTimes()) renderCascade();
+  }
 }
+
+$("detailTabs").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-dtab]");
+  if (!b) return;
+  detailTab = b.dataset.dtab;
+  renderDetail();
+});
 
 function selectedTimes() {
   if (!selected || !selected.obj) return null;
@@ -509,30 +839,46 @@ function selectedTimes() {
   return null;
 }
 
+function detailHeaderHtml() {
+  if (!selected) return "";
+  if (selected.kind === "hit") {
+    const h = selected.obj;
+    return `${ic(h.ability, 24)}<b>${esc(h.ability)}</b> ${h.is_crit ? '<span class="chip" style="background:var(--crit);color:#222">Crit</span>' : ""} <span class="muted small">at ${fmt(h.t, 3)}s &middot; ${h.damage.toLocaleString()}</span>`;
+  }
+  if (selected.kind === "miss") return `${ic(selected.obj.ability, 24)}<b>${esc(selected.obj.ability)}</b> <span class="chip" style="background:var(--miss)">Miss</span> <span class="muted small">at ${fmt(selected.obj.t, 3)}s</span>`;
+  if (selected.kind === "cast") return `${ic(selected.obj.ability, 24)}<b>${esc(selected.obj.ability)}</b> ${selected.obj.is_channel ? "(channel)" : ""} <span class="muted small">at ${fmt(selected.obj.t, 3)}s</span>`;
+  if (selected.kind === "decision") return `<b>Rotation decision</b> <span class="muted small">at ${fmt(selected.obj.t, 3)}s</span>`;
+  if (selected.kind === "eval") { const r = rules[selected.obj.rule]; return `${chip(selected.obj.outcome)} ${ic(r.source, 24)}<b>${esc(r.source)}</b> <span class="muted small">at ${fmt(selected.obj.t, 3)}s</span>`; }
+  if (selected.kind === "rule") { const r = rules[selected.rule]; return `${ic(r.source, 24)}<b>${esc(r.source)}</b>`; }
+  if (selected.kind === "buff") { const w = selected.obj; return `${ic(w.name, 24)}<b>${esc(w.name)}</b> <span class="muted small">${fmt(w.start, 2)}s &ndash; ${fmt(w.end, 2)}s</span>`; }
+  return "";
+}
+
 function renderDetailCore() {
   const el = $("detailbody");
-  if (!selected) { el.innerHTML = "Click a hit, a cast, a proc marker, or a proc row."; el.className = "muted"; return; }
   el.className = "";
+  if (detailTab === "causal") return;
   if (selected.kind === "hit") return detailHit(el, selected.obj);
   if (selected.kind === "miss") {
     const m = selected.obj, acc = (trace.derived || {}).accuracy_pct;
-    el.innerHTML = `${ic(m.ability, 24)}<b>${esc(m.ability)}</b> missed<div class="kv"><span>Time</span><span>${fmt(m.t, 3)}s</span><span>Hand</span><span>${m.hand === "off" ? "off hand" : "main hand"}</span>
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}<div class="kv"><span>Time</span><span>${fmt(m.t, 3)}s</span><span>Hand</span><span>${m.hand === "off" ? "off hand" : "main hand"}</span>
       <span>Target</span><span>${esc(m.target || "-")}</span><span>Accuracy stat</span><span>${acc === undefined ? "-" : fmt(acc, 2) + "%"} at the start of the fight</span></div>
-      <div class="muted" style="font-size:12px">The hit failed its accuracy roll, so no damage was dealt and no hit-based procs were evaluated for it.</div>
-      <button class="sbtn" data-state="${m.raw}">Show state just before this</button>`;
+      <div class="muted small">The hit failed its accuracy roll, so no damage was dealt and no hit-based procs were evaluated for it.</div>`;
     return;
   }
   if (selected.kind === "cast") {
     const c = selected.obj, d = decisions.find((x) => x.chosen === c.ability && Math.abs(x.t - c.t) < 0.02);
-    el.innerHTML = `${ic(c.ability, 24)}<b>${esc(c.ability)}</b> ${c.is_channel ? "(channel)" : ""}<div class="kv"><span>Time</span><span>${fmt(c.t, 3)}s</span><span>Duration</span><span>${fmt(c.duration, 2)}s</span><span>Target</span><span>${esc(c.target || "-")}</span></div>
-      <h2>Why this ability was cast</h2>${d ? decisionHtml(d) : '<span class="muted">No rotation decision recorded at this moment (a pre-combat step or a triggered cast).</span>'}
-      <button class="sbtn" data-state="${c.raw}">Show state just before this</button>`;
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}<div class="kv"><span>Time</span><span>${fmt(c.t, 3)}s</span><span>Duration</span><span>${fmt(c.duration, 2)}s</span><span>Target</span><span>${esc(c.target || "-")}</span></div>
+      <h2>Why this ability was cast</h2>${d ? decisionHtml(d) : '<span class="muted">No rotation decision recorded at this moment (a pre-combat step or a triggered cast).</span>'}`;
     return;
   }
-  if (selected.kind === "decision") { const d = selected.obj; el.innerHTML = `<b>Rotation decision</b>${decisionHtml(d)}<button class="sbtn" data-state="${d.t + offset}">Show state just before this</button>`; return; }
+  if (selected.kind === "decision") { const d = selected.obj; el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}${decisionHtml(d)}`; return; }
   if (selected.kind === "eval") return detailEval(el, selected.obj);
   if (selected.kind === "rule") return detailRule(el, rules[selected.rule]);
-  if (selected.kind === "buff") { const w = selected.obj; el.innerHTML = `${ic(w.name, 24)}<b>${esc(w.name)}</b><div class="kv"><span>Entity</span><span>${esc(w.entity)}</span><span>From</span><span>${fmt(w.start, 2)}s</span><span>To</span><span>${fmt(w.end, 2)}s</span><span>Max stacks</span><span>${w.max_stacks}</span></div>`; }
+  if (selected.kind === "buff") {
+    const w = selected.obj;
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}<div class="kv"><span>Entity</span><span>${esc(w.entity)}</span><span>From</span><span>${fmt(w.start, 2)}s</span><span>To</span><span>${fmt(w.end, 2)}s</span><span>Duration</span><span>${fmt((w.end ?? w.start) - w.start, 2)}s</span><span>Max stacks</span><span>${w.max_stacks}</span></div>`;
+  }
 }
 
 function mathRows(obj, depth = 0) {
@@ -542,17 +888,15 @@ function mathRows(obj, depth = 0) {
   }).join("");
 }
 
-// Plain-language stat name: "STAT_cbt_damage_done_modifier_percentage" -> "damage done".
 function statName(raw) { return String(raw).replace(/^(STAT_|stat_)(cbt_|eff_)?/i, "").replace(/_(modifier_)?(percentage|fixed)$/i, "").replace(/_/g, " "); }
 
 function sourceRows(list) {
-  if (!list.length) return '<div class="muted" style="font-size:12px">No effects contribute.</div>';
+  if (!list.length) return '<div class="muted small">No effects contribute.</div>';
   return [...list].sort((a, b) => b.value - a.value).map((s) => `<div class="cand src"><div class="srow"><span>${ic(s.effect, 16)}<b>${esc(s.effect ?? "?")}</b></span>
     <span>${s.value >= 0 ? "+" : ""}${(100 * s.value).toFixed(2)}%</span></div>
     <div class="muted small" title="${esc(s.label || s.stat)}">${esc(statName(s.label || s.stat))} &middot; ${s.where}${s.stacks > 1 ? ` &middot; ${s.stacks} stacks` : ""}</div></div>`).join("");
 }
 
-// Damage range of this hit: lowest and highest base roll after armor and the multiplier, and the same with a crit.
 function rangeHtml(h) {
   const r = (h.math || {}).range;
   if (!r) return "";
@@ -562,14 +906,14 @@ function rangeHtml(h) {
   const row = (label, lo, hi, here) => `<span>${label}${here ? " <b>(this hit)</b>" : ""}</span><span>${n(lo)} &ndash; ${n(hi)}</span>`;
   return `<h2>Damage range</h2>
     <div class="kv">${row("Base roll, before armor", r.base_min, r.base_max, false)}${row("Without a crit", r.min, r.max, !h.is_crit)}${cm === null ? "<span>With a crit</span><span>cannot crit</span>" : row("With a crit", r.min * cm, r.max * cm, h.is_crit)}</div>
-    ${pos === null ? '<div class="muted" style="font-size:12px">This ability deals a fixed amount: no spread.</div>'
+    ${pos === null ? '<div class="muted small">This ability deals a fixed amount: no spread.</div>'
       : `<div class="bar" aria-label="Position of this hit in its damage range"><div class="exp" style="left:${(100 * pos).toFixed(1)}%"></div></div>
-         <div class="muted" style="font-size:12px">This hit rolled ${(100 * pos).toFixed(0)}% of the way from the lowest to the highest ${h.is_crit ? "crit" : "non-crit"} value.</div>`}`;
+         <div class="muted small">This hit rolled ${(100 * pos).toFixed(0)}% of the way from the lowest to the highest ${h.is_crit ? "crit" : "non-crit"} value.</div>`}`;
 }
 
 function hitMathHtml(h) {
   const m = h.math || {};
-  if (!m.sources) return `<div class="kv">${mathRows(m)}</div>`; // a trace without source recording
+  if (!m.sources) return `<div class="kv">${mathRows(m)}</div>`;
   const pct = (v) => (100 * v).toFixed(2) + "%", by = (kind) => m.sources.filter((s) => s.kind === kind);
   const buckets = Object.entries(m.buckets || {}), c = m.crit;
   const flow = `<div class="kv"><span>Base damage</span><span>${Math.round(m.base_damage).toLocaleString()}</span>
@@ -582,7 +926,7 @@ function hitMathHtml(h) {
     return `<div style="margin-top:6px"><b>${esc(key.replace("_", " "))}</b> <span class="muted">&times;${value.toFixed(4)} = 1 + ${pct(value - 1)}</span>${sourceRows(own)}</div>`;
   }).join("");
   const multiplier = `<h2>Multiplier &times;${m.total_multiplier.toFixed(4)}</h2>
-    <div class="muted" style="font-size:12px">Effects in the same bucket add; the buckets then multiply.${buckets.length ? ` Here: ${buckets.map(([, v]) => "&times;" + v.toFixed(4)).join(" ")}.` : ""}</div>${bucketHtml || '<div class="muted" style="font-size:12px">No damage bonuses apply.</div>'}`;
+    <div class="muted small">Effects in the same bucket add; the buckets then multiply.${buckets.length ? ` Here: ${buckets.map(([, v]) => "&times;" + v.toFixed(4)).join(" ")}.` : ""}</div>${bucketHtml || '<div class="muted small">No damage bonuses apply.</div>'}`;
   let crit = "";
   if (c) {
     const bonusChance = by("crit_chance"), bonusMod = by("crit_modifier"), total = c.stat_modifier + c.bonus_modifier;
@@ -592,64 +936,63 @@ function hitMathHtml(h) {
       <h2>Crit modifier ${pct(total)}</h2>
       <div class="kv"><span>Character stat</span><span>${pct(c.stat_modifier)}</span><span>From effects</span><span>${pct(c.bonus_modifier)}</span>
       <span>Crit damage</span><span>${c.multiplier === null ? "not used (no crit)" : "&times;" + c.multiplier.toFixed(4)}</span></div>${sourceRows(bonusMod)}
-      <div class="muted" style="font-size:12px">A crit multiplies damage by 1 + modifier, and the modifier is multiplied by the crit chance when that is above 100%.</div>`;
+      <div class="muted small">A crit multiplies damage by 1 + modifier, and the modifier is multiplied by the crit chance when that is above 100%.</div>`;
   }
-  let pen = "";
-  {
-    pen = `<h2>Armor penetration ${pct(Math.min(1, (m.armor_pen_stat || 0) + (m.bonus_armor_pen || 0)))}</h2>
-      <div class="kv"><span>Character stat</span><span>${pct(m.armor_pen_stat || 0)}</span><span>From effects</span><span>${pct(m.bonus_armor_pen || 0)}</span></div>${sourceRows(by("armor_pen"))}
-      <div class="muted" style="font-size:12px">The two add and are capped at 100%; the target's armor is reduced by this before the damage reduction.</div>`;
-  }
+  const pen = `<h2>Armor penetration ${pct(Math.min(1, (m.armor_pen_stat || 0) + (m.bonus_armor_pen || 0)))}</h2>
+    <div class="kv"><span>Character stat</span><span>${pct(m.armor_pen_stat || 0)}</span><span>From effects</span><span>${pct(m.bonus_armor_pen || 0)}</span></div>${sourceRows(by("armor_pen"))}
+    <div class="muted small">The two add and are capped at 100%; the target's armor is reduced by this before the damage reduction.</div>`;
   const extras = [["weapon_modifier", "Weapon damage modifier", m.base_weapon_damage_modifier],
     ["dual_wield", "Off-hand modifier", m.dual_wield_damage_modifier]].filter(([, , v]) => v).map(([kind, title, v]) => `<h2>${title} ${pct(v)}</h2>${sourceRows(by(kind))}`).join("");
   return flow + rangeHtml(h) + multiplier + crit + pen + extras;
 }
 
 function detailHit(el, h) {
+  if (detailTab === "verify") {
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}<h2>Damage check</h2>
+      <div class="muted small">Replays this hit with fresh random rolls and shows the crit rate and the damage range, next to what the character's stats say. A lead of a second or more also replays the cast before it.</div>
+      <div class="form"><label>Lead (s)<input id="d-lead" type="number" step="0.1" min="0" value="0"></label>
+        <label>Trials<input id="d-trials" type="number" min="10" max="3000" value="300"></label>
+        <label class="native-only">Workers<input id="d-workers" type="number" min="1" max="16" value="${Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))}"></label>
+        <button id="d-go" class="primary">Check damage</button></div><div id="d-result"></div>`;
+    $("d-go").onclick = async () => {
+      const go = $("d-go"); go.disabled = true; $("d-result").innerHTML = '<span class="muted">Replaying...</span>'; busyStart("d-result");
+      try {
+        showDamage(await api("/api/damage", {
+          ...sourceFields(), environment: trace.config.environment, seed: trace.config.seed, ability: h.ability, anchor: h.raw,
+          window: Number($("d-lead").value) || 0, trials: Number($("d-trials").value) || 300, workers: Number($("d-workers").value) || 1,
+          duration: trace.config.duration
+        }));
+      } catch (err) { $("d-result").innerHTML = `<span class="err">${esc(err.message)}</span>`; }
+      go.disabled = false; busyEnd();
+    };
+    return;
+  }
   const near = [];
   rules.forEach((r) => { for (const e of evalsByRule[r.id]) if (Math.abs(e.t - h.t) < 0.0005) near.push(e); });
-  const procs = near.length ? near.map((e) => `<div>${chip(e.outcome)} ${ic(rules[e.rule].source, 16)}${esc(rules[e.rule].source)}</div>`).join("") : '<span class="muted">No proc was evaluated at this instant.</span>';
-  el.innerHTML = `${ic(h.ability, 24)}<b>${esc(h.ability)}</b> ${h.is_crit ? '<span class="chip" style="background:var(--crit);color:#222">Crit</span>' : ""}
+  const procs = near.length ? near.map((e) => `<div class="cand">${chip(e.outcome)} ${ic(rules[e.rule].source, 16)}${esc(rules[e.rule].source)}</div>`).join("") : '<span class="muted">No proc was evaluated at this instant.</span>';
+  el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}
     <div class="kv"><span>Time</span><span>${fmt(h.t, 3)}s</span><span>Damage</span><span>${h.damage.toLocaleString()}</span><span>Type</span><span>${esc(h.attack_type)} / ${esc(h.damage_type)}</span></div>
     <h2>Why this number</h2>${hitMathHtml(h)}
-    <h2>Procs evaluated at this hit</h2>${procs}
-    <button class="sbtn" data-state="${h.raw}">Show state just before this</button>
-    <h2>Damage check</h2>
-    <div class="muted" style="font-size:12px">Replays this hit with fresh random rolls and shows the crit rate and the damage range, next to what the character's stats say. A lead of a second or more also replays the cast before it.</div>
-    <div class="form"><label>Lead (s)<input id="d-lead" type="number" step="0.1" min="0" value="0"></label>
-      <label>Trials<input id="d-trials" type="number" min="10" max="3000" value="300"></label>
-      <label class="native-only">Workers<input id="d-workers" type="number" min="1" max="16" value="${Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1))}"></label>
-      <button id="d-go" class="primary">Check damage</button></div><div id="d-result"></div>`;
-  $("d-go").onclick = async () => {
-    const go = $("d-go"); go.disabled = true; $("d-result").innerHTML = '<span class="muted">Replaying...</span>'; busyStart("d-result");
-    try {
-      showDamage(await api("/api/damage", {
-        ...sourceFields(), environment: trace.config.environment, seed: trace.config.seed, ability: h.ability, anchor: h.raw,
-        window: Number($("d-lead").value) || 0, trials: Number($("d-trials").value) || 300, workers: Number($("d-workers").value) || 1,
-        duration: trace.config.duration
-      }));
-    } catch (err) { $("d-result").innerHTML = `<span class="err">${esc(err.message)}</span>`; }
-    go.disabled = false; busyEnd();
-  };
+    <h2>Procs evaluated at this hit</h2>${procs}`;
 }
 
 function detailEval(el, e) {
   const r = rules[e.rule], hasChance = e.chance !== null;
+  if (detailTab === "verify") {
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}${hasChance ? measureForm(e) : '<div class="muted">No chance on this evaluation, so there is nothing to measure.</div>'}`;
+    if (hasChance) bindMeasure(e);
+    return;
+  }
   const same = evalsByRule[e.rule], i = same.indexOf(e);
   const prevFire = [...same.slice(0, i)].reverse().find((x) => x.outcome === "fired");
-  el.innerHTML = `${chip(e.outcome)} ${ic(r.source, 24)}<b>${esc(r.source)}</b>
+  el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}
     <div class="why" style="border-color:var(${OUTCOME_VAR[e.outcome]})">${esc(whyText(e))}</div>
     ${procDidHtml(e)}
     <div class="kv"><span>Time</span><span>${fmt(e.t, 3)}s</span><span>Kind</span><span>${esc(r.kind)} / ${esc(r.event)}</span>
       <span>Last fired</span><span>${prevFire ? fmt(e.t - prevFire.t, 2) + "s earlier" : "never before"}</span>
-      <span>Evaluations</span><span>${same.length} total, ${r.stats.fired} fired</span></div>
-    <button class="sbtn" data-state="${e.raw}">Show state just before this</button>
-    ${hasChance ? measureForm(e) : '<div class="muted">No chance on this evaluation, so there is nothing to measure.</div>'}`;
-  bindMeasure(e);
+      <span>Evaluations</span><span>${same.length} total, ${r.stats.fired} fired</span></div>`;
 }
 
-// One line per thing a fired proc did, from the trace's cause links. Buff and resource changes come from
-// trace.proc_effects; hits and procs it set off are the proc's child rows.
 function procEffectHtml(x) {
   const chipOf = (color, sign) => `<span class="chip" style="background:var(${color})">${sign}</span>`;
   const who = x.entity ? ` <span class="muted">${esc(x.entity)}</span>` : "";
@@ -676,22 +1019,26 @@ function procDidHtml(e) {
 
 function detailRule(el, r) {
   const first = evalsByRule[r.id].find((e) => ROLLED.has(e.outcome) && e.chance !== null);
+  if (detailTab === "verify") {
+    el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}${first ? measureForm(first) : '<div class="muted">This rule never rolled a chance in this fight.</div>'}`;
+    if (first) bindMeasure(first);
+    return;
+  }
   const counts = Object.entries(r.outcomes).map(([k, v]) => `<span>${esc(OUTCOME_LABEL[k] || k)}</span><span>${v}</span>`).join("");
-  el.innerHTML = `${ic(r.source, 24)}<b>${esc(r.source)}</b><div class="kv"><span>Kind</span><span>${esc(r.kind)} / ${esc(r.event)}</span><span>Mean chance</span><span>${r.mean_chance === null ? "none" : fmt(r.mean_chance, 1) + "%"}</span>${counts}</div>
-    ${first ? measureForm(first) : '<div class="muted">This rule never rolled a chance in this fight.</div>'}`;
-  if (first) bindMeasure(first);
+  el.innerHTML = `${detailHeaderHtml()}${detailActionsHtml()}<div class="kv"><span>Kind</span><span>${esc(r.kind)} / ${esc(r.event)}</span><span>Mean chance</span><span>${r.mean_chance === null ? "none" : fmt(r.mean_chance, 1) + "%"}</span>${counts}</div>
+    ${first ? '<div class="muted small" style="margin-top:8px">Open the <b>Verify</b> tab to run Monte Carlo measurement or an exact 1&ndash;100 roll sweep.</div>' : '<div class="muted small">This rule never rolled a chance in this fight.</div>'}`;
 }
 
 function measureForm(e) {
   const workers = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   return `<h2>Measure this proc</h2>
-    <div class="muted" style="font-size:12px">Replays the fight to this moment many times with fresh random rolls and compares the observed rate with the chance used. A lead of 0 re-rolls only the dice; a lead of a second or two also runs the action that causes the proc (crits, once-per-hit rules).</div>
+    <div class="muted small">Replays the fight to this moment many times with fresh random rolls and compares the observed rate with the chance used. A lead of 0 re-rolls only the dice; a lead of a second or two also runs the action that causes the proc (crits, once-per-hit rules).</div>
     <div class="form"><label>Lead (s)<input id="m-lead" type="number" step="0.1" min="0" value="0"></label>
       <label>Trials<input id="m-trials" type="number" min="10" max="5000" value="500"></label>
       <label class="native-only">Workers<input id="m-workers" type="number" min="1" max="16" value="${workers}"></label>
       <button id="m-go" class="primary">Measure</button></div><div id="m-result"></div>
     <h2>Exact check</h2>
-    <div class="muted" style="font-size:12px">Forces this one roll to every value from 1 to 100 (the rest of the fight replays unchanged) and counts how many pass. With a 30% chance exactly 30 should. No sampling error, but it covers only this single roll.</div>
+    <div class="muted small">Forces this one roll to every value from 1 to 100 (the rest of the fight replays unchanged) and counts how many pass. With a 30% chance exactly 30 should. No sampling error, but it covers only this single roll.</div>
     <div class="form"><button id="s-go">Run exact check</button></div><div id="s-result"></div>`;
 }
 
@@ -740,12 +1087,13 @@ function showMeasure(r) {
   $("m-result").innerHTML = `<div class="why" style="border-color:var(${ok ? "--fired" : "--cond"})"><b class="${ok ? "good" : "bad"}">${ok ? "Consistent" : "MISMATCH"}</b>:
     observed ${(100 * r.observed).toFixed(2)}% vs expected ${(100 * r.expected).toFixed(2)}%.</div>
     <div class="bar" aria-label="Observed interval and expected chance"><div class="range" style="left:${pos(r.interval[0])};width:calc(${pos(r.interval[1])} - ${pos(r.interval[0])})"></div><div class="exp" style="left:${pos(r.expected)}"></div></div>
-    <div class="muted" style="font-size:12px">Bar: 99% interval (blue) and expected chance (line), 0 to ${(100 * top).toFixed(0)}%.</div>
+    <div class="muted small">Bar: 99% interval (orange) and expected chance (line), 0 to ${(100 * top).toFixed(0)}%.</div>
     <div class="kv"><span>Rolls</span><span>${r.rolls} in ${r.trials} trials (${r.rolls_per_trial.toFixed(2)} per trial)</span><span>Fires per trial</span><span>${r.fires_per_trial.toFixed(3)}</span>
     <span>99% interval</span><span>${(100 * r.interval[0]).toFixed(2)}% to ${(100 * r.interval[1]).toFixed(2)}%</span><span>Stopped</span><span>${esc(r.stopped_because)}, ${r.seconds.toFixed(1)}s</span></div>`;
 }
 
 /* ---------- rotation decisions ---------- */
+const DEC_PAGE = 200;
 function decisionHtml(d) {
   const rows = d.candidates.map((c) => {
     const kind = c.accepted ? ["--fired", "Chosen"] : c.rules_passed ? ["--icd", "Blocked"] : ["--failed", "Rule failed"];
@@ -755,15 +1103,20 @@ function decisionHtml(d) {
     <span>Chose</span><span>${ic(d.chosen, 16)}${esc(d.chosen ?? (d.is_stall ? "nothing (stall)" : "-"))}</span></div>${rows || '<span class="muted">No candidates were considered.</span>'}`;
 }
 
-function renderDecisions() {
-  const q = $("decfilter").value.trim().toLowerCase(), stallsOnly = $("decstalls").checked;
-  const list = decisions.filter((d) => (!stallsOnly || d.is_stall) &&
+function renderDecisions(keepStart) {
+  if (!trace) return;
+  const q = $("decfilter").value.trim().toLowerCase(), stallsOnly = $("decstalls").checked, ranged = $("decvisible").checked;
+  const list = decisions.filter((d) => (!stallsOnly || d.is_stall) && (!ranged || (d.t >= view.a && d.t <= view.b)) &&
     (!q || (d.step_name + " " + (d.chosen || "") + " " + d.candidates.map((c) => c.ability).join(" ")).toLowerCase().includes(q)));
-  const shown = list.slice(0, 400);
-  $("deccount").textContent = `${list.length} decisions${list.length > shown.length ? ", first 400 shown" : ""}`;
+  if (!keepStart) decStart = 0;
+  decStart = Math.max(0, Math.min(decStart, Math.max(0, list.length - 1)));
+  const shown = list.slice(decStart, decStart + DEC_PAGE);
+  $("deccount").textContent = list.length ? `${decStart + 1}-${decStart + shown.length} of ${list.length}` : "0 decisions";
+  $("decprev").disabled = decStart === 0; $("decnext").disabled = decStart + DEC_PAGE >= list.length;
   $("dectable").innerHTML = `<table><thead><tr><th>Time</th><th>Step</th><th>Chose</th><th>Rejected</th></tr></thead><tbody>${shown.map((d) => {
     const rejected = d.candidates.filter((c) => !c.accepted).length;
-    return `<tr data-dec="${d.id}"><td>${fmt(d.t, 2)}s</td><td>${esc(d.step_name)}</td><td>${ic(d.chosen)}${esc(d.chosen ?? (d.is_stall ? "stall" : "-"))}</td><td>${rejected}</td></tr>`;
+    const sel = selected && selected.kind === "decision" && selected.obj === d;
+    return `<tr data-dec="${d.id}" class="${sel ? "sel" : ""}"><td>${fmt(d.t, 2)}s</td><td>${esc(d.step_name)}</td><td>${ic(d.chosen)}${d.is_stall ? '<span class="bad">stall</span>' : esc(d.chosen ?? "-")}</td><td>${rejected}</td></tr>`;
   }).join("") || '<tr><td colspan="4" class="muted">No decisions match.</td></tr>'}</tbody></table>`;
 }
 
@@ -776,11 +1129,25 @@ function renderAbilityTable() {
     if (h.is_crit) { a.crits++; a.crit += h.damage; } else { a.normal += h.damage; a.nNormal++; }
     by.set(h.ability, a);
   }
-  const all = [...by.values()].sort((x, y) => y.total - x.total), sum = all.reduce((s, a) => s + a.total, 0) || 1;
+  const all = [...by.values()], sum = all.reduce((s, a) => s + a.total, 0) || 1;
+  all.forEach((a) => {
+    a.critPct = 100 * a.crits / a.n;
+    a.avgNormal = a.nNormal ? a.normal / a.nNormal : -1;
+    a.avgCrit = a.crits ? a.crit / a.crits : -1;
+    a.share = 100 * a.total / sum;
+  });
+  const valOf = (a, col) => col === "name" ? a.name.toLowerCase() : a[col];
+  all.sort((x, y) => {
+    const vx = valOf(x, ablSort.col), vy = valOf(y, ablSort.col);
+    if (vx === vy) return y.total - x.total;
+    return (vx > vy ? 1 : -1) * ablSort.dir;
+  });
   const d = trace.derived || {};
   $("statcrit").textContent = d.base_crit_chance !== undefined ? `${fmt(d.base_crit_chance, 1)}% (at the start of the fight)` : "-";
-  $("abltable").innerHTML = `<table><thead><tr><th>Ability</th><th>Hits</th><th>Crit %</th><th>Avg normal</th><th>Avg crit</th><th>Total</th><th>Share</th></tr></thead><tbody>${all.map((a) =>
-    `<tr data-abl="${esc(a.name)}"><td>${ic(a.name)}${esc(a.name)}</td><td>${a.n}</td><td>${fmt(100 * a.crits / a.n, 1)}%</td><td>${a.nNormal ? Math.round(a.normal / a.nNormal).toLocaleString() : "-"}</td><td>${a.crits ? Math.round(a.crit / a.crits).toLocaleString() : "-"}</td><td>${a.total.toLocaleString()}</td><td>${fmt(100 * a.total / sum, 1)}%</td></tr>`).join("")}</tbody></table>`;
+  const cols = [["name", "Ability"], ["n", "Hits"], ["critPct", "Crit %"], ["avgNormal", "Avg normal"], ["avgCrit", "Avg crit"], ["total", "Total"], ["share", "Share"]];
+  const thead = cols.map(([k, lbl]) => `<th class="sortable" data-asort="${k}">${lbl}${sortArrow(ablSort, k)}</th>`).join("");
+  $("abltable").innerHTML = `<table><thead><tr>${thead}</tr></thead><tbody>${all.map((a) =>
+    `<tr data-abl="${esc(a.name)}"><td>${ic(a.name)}${esc(a.name)}</td><td>${a.n}</td><td>${fmt(a.critPct, 1)}%</td><td>${a.nNormal ? Math.round(a.avgNormal).toLocaleString() : "-"}</td><td>${a.crits ? Math.round(a.avgCrit).toLocaleString() : "-"}</td><td>${a.total.toLocaleString()}</td><td>${fmt(a.share, 1)}%</td></tr>`).join("")}</tbody></table>`;
 }
 
 function showDamage(r) {
@@ -792,18 +1159,20 @@ function showDamage(r) {
     crit rate ${(100 * r.crit_rate).toFixed(1)}% over ${r.hits} hits (99% interval ${(100 * r.interval[0]).toFixed(1)}-${(100 * r.interval[1]).toFixed(1)}%)${r.expected_crit === null ? "" : `, stats say ${(100 * r.expected_crit).toFixed(1)}%`}.
     ${ok || r.expected_crit === null ? "" : "A gap points at inputs (stats, buffs, bonuses) before the math."}</div>
     ${r.expected_crit === null ? "" : `<div class="bar" aria-label="Observed crit interval and stat crit chance"><div class="range" style="left:${pos(r.interval[0])};width:calc(${pos(r.interval[1])} - ${pos(r.interval[0])})"></div><div class="exp" style="left:${pos(r.expected_crit)}"></div></div>
-    <div class="muted" style="font-size:12px">Bar: 99% interval (blue) and the stats' crit chance plus this hit's bonus (line), 0 to ${(100 * top).toFixed(0)}%.</div>`}
+    <div class="muted small">Bar: 99% interval (orange) and the stats' crit chance plus this hit's bonus (line), 0 to ${(100 * top).toFixed(0)}%.</div>`}
     <div class="kv"><span>Normal hit (min / mean / max)</span><span>${range(r.normal)}</span><span>Crit hit (min / mean / max)</span><span>${range(r.crit_damage)}</span>
     <span>Crit / normal mean</span><span>${r.crit_ratio === null ? "-" : r.crit_ratio.toFixed(3)} (crit modifier stat: ${r.expected_ratio === null ? "-" : r.expected_ratio.toFixed(3)})</span>
     <span>Stat crit chance</span><span>${r.reference.crit_chance === undefined ? "-" : (100 * r.reference.crit_chance).toFixed(1) + "%"}${r.bonus_crit ? ` + ${(100 * r.bonus_crit).toFixed(1)}% on this hit` : ""}</span><span>Trials</span><span>${r.trials}, ${r.seconds.toFixed(1)}s</span></div>
-    <div class="muted" style="font-size:12px">The ratio is only a reference: the engine applies the crit multiplier inside its damage buckets with the hit's own bonuses, so it need not equal the stat.</div>`;
+    <div class="muted small">The ratio is only a reference: the engine applies the crit multiplier inside its damage buckets with the hit's own bonuses, so it need not equal the stat.</div>`;
 }
 
 /* ---------- state at a moment ---------- */
 async function showState(raw) {
+  switchTab("state");
   const box = $("stateview"); box.className = ""; box.innerHTML = '<span class="muted">Replaying to that moment...</span>';
-  $("st-time").value = (raw - offset).toFixed(3);
-  box.scrollIntoView({ block: "nearest" });
+  const relT = (raw - offset).toFixed(3);
+  $("st-time").value = relT;
+  $("badge-state").textContent = `${Number(relT).toFixed(1)}s`;
   try {
     const s = await api("/api/state", { ...sourceFields(), environment: trace.config.environment, seed: trace.config.seed, at: raw, duration: trace.config.duration });
     renderState(s);
@@ -824,9 +1193,9 @@ function renderState(s) {
     ${s.casting ? `<span class="pill">casting ${esc(s.casting)}</span>` : ""}${s.channeling ? `<span class="pill">channeling ${esc(s.channeling)}</span>` : ""}
     <span class="pill">target ${Number(s.target.hp).toLocaleString()} / ${Number(s.target.max_hp).toLocaleString()} HP</span></div>
     <div class="grid2" style="margin-top:10px">
-      <div><h2>Not ready (${notReady.length} of ${s.abilities.length})</h2><div class="scroll">${abl(notReady)}</div>
-        <details><summary>All abilities</summary><div class="scroll">${abl(s.abilities)}</div></details></div>
-      <div><h2>Effects <label style="display:inline;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="st-passive" ${$("st-passive")?.checked ? "checked" : ""}> include passives</label></h2><div class="scroll">${effTable(eff)}</div></div>
+      <div><h2>Not ready (${notReady.length} of ${s.abilities.length})</h2><div class="scroll" style="max-height:280px">${abl(notReady)}</div>
+        <details><summary>All abilities</summary><div class="scroll" style="max-height:280px">${abl(s.abilities)}</div></details></div>
+      <div><h2>Effects <label style="display:inline;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="st-passive" ${$("st-passive")?.checked ? "checked" : ""}> include passives</label></h2><div class="scroll" style="max-height:280px">${effTable(eff)}</div></div>
     </div>
     <h2 style="margin-top:10px">Internal cooldowns running (${s.icds.length})</h2>
     ${s.icds.length ? `<table><thead><tr><th>Proc</th><th>Event</th><th>Remaining</th></tr></thead><tbody>${s.icds.map((i) => `<tr><td>${ic(i.source, 16)}${esc(i.source)}</td><td>${esc(i.event)}</td><td>${rel(i.remaining)}</td></tr>`).join("")}</tbody></table>` : '<span class="muted">None running.</span>'}
@@ -844,8 +1213,6 @@ function eventsBetween(t0, t1) {
   return out;
 }
 
-// The rows of a time window as a tree: an event sits under the event that caused it when that one is in the window too.
-// A row whose cause is outside the window is a root and says where it came from.
 function causeTree(all, showMissed) {
   const inWin = new Set(all.map((x) => x.row)), out = [];
   const walk = (row, depth) => {
@@ -881,12 +1248,12 @@ function renderCascade() {
   box.innerHTML = `<h2>At this moment</h2>
     <div class="tools"><label style="flex-direction:row;align-items:center;gap:6px">Include the next <input id="cas-window" type="number" step="0.1" min="0" value="${W}" style="width:70px"> s</label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="cas-missed" ${cascadeMissed ? "checked" : ""}> procs that did not fire</label></div>
-    <div class="muted" style="font-size:12px">Everything recorded at this instant${W > 0 ? ` and the next ${W}s` : ""}, as a tree: an event is indented under the event that caused it (a hit under its cast, a buff under the proc that granted it). The # is the order things happened in: a branch that issues several hits holds their procs, and what they consume, until it ends, so a proc under the first hit can come after the second hit. An event whose cause is outside this window shows where it came from.</div>
-    <div style="margin:6px 0">${[`${n.cast} cast`, `${n.hit} hits (${n.damage.toLocaleString()} damage${n.crit ? `, ${n.crit} crit` : ""})`, `${n.fired} procs fired`, `${n.applied} buffs applied`, `${n.ended} ended`].map((s) => `<span class="pill">${s}</span>`).join(" ")}</div>
+    <div class="muted small">Everything recorded at this instant${W > 0 ? ` and the next ${W}s` : ""}, as a tree: an event is indented under the event that caused it.</div>
+    <div style="margin:6px 0">${[`${n.cast} cast`, `${n.hit} hits (${n.damage.toLocaleString()} dmg${n.crit ? `, ${n.crit} crit` : ""})`, `${n.fired} procs`, `${n.applied} applied`, `${n.ended} ended`].map((s) => `<span class="pill">${s}</span>`).join(" ")}</div>
     <div class="scroll" style="max-height:260px"><table><tbody>${rows || '<tr><td colspan="4" class="muted">Nothing else at this moment.</td></tr>'}</tbody></table></div>
-    ${shown.length > 80 ? `<div class="muted" style="font-size:12px">First 80 of ${shown.length}.</div>` : ""}
+    ${shown.length > 80 ? `<div class="muted small">First 80 of ${shown.length}.</div>` : ""}
     <h2>What changed</h2>
-    <div class="muted" style="font-size:12px">The state just before this moment against the state after ${W > 0 ? `the next ${W}s` : "it"}: resource, GCD, cooldowns, effects, ICDs and stats. Runs a replay.</div>
+    <div class="muted small">The state just before this moment against the state after ${W > 0 ? `the next ${W}s` : "it"}: resource, GCD, cooldowns, effects, ICDs and stats.</div>
     <button class="sbtn" data-change="${tm.raw}">Show what changed</button><div id="chg"></div>`;
   if (changeCache.has(key)) renderChange(changeCache.get(key));
 }
@@ -909,7 +1276,7 @@ function renderChange(res) {
     + section("Effects changed", e.changed.map((x) => `<span class="chip" style="background:var(--icd)">~</span> ${ic(x.name, 16)}${esc(x.name)} <span class="muted">${esc(x.entity)}: ${x.stacks_before !== x.stacks_after ? `stacks ${x.stacks_before} &rarr; ${x.stacks_after}` : ""}${x.refreshed ? `${x.stacks_before !== x.stacks_after ? ", " : ""}refreshed to ${num(x.remaining_after)}s` : ""}</span>`))
     + section("Internal cooldowns started", d.icds.map((i) => `${ic(i.source, 16)}${esc(i.source)} <span class="muted">${esc(i.event)}, ${num(i.remaining, 2)}s${i.restarted ? " (restarted)" : ""}</span>`))
     + (d.stats.length ? `<details><summary>Character stats changed (${d.stats.length})</summary><div class="kv">${d.stats.map((s) => `<span>${esc(s.stat)}</span><span>${s.before} &rarr; ${s.after}</span>`).join("")}</div></details>` : "");
-  $("chg").innerHTML = `<div class="muted" style="font-size:12px;margin-top:6px">From ${num(res.at - offset, 3)}s to ${num(res.at - offset + res.window, 3)}s</div>${html || '<div class="why">Nothing changed.</div>'}`;
+  $("chg").innerHTML = `<div class="muted small" style="margin-top:6px">From ${num(res.at - offset, 3)}s to ${num(res.at - offset + res.window, 3)}s</div>${html || '<div class="why">Nothing changed.</div>'}`;
 }
 
 async function showChange(raw) {
@@ -928,7 +1295,6 @@ async function showChange(raw) {
 const EVENT_PAGE = 300;
 function buildEventRows() {
   const rows = [];
-  // id: this event's id in the trace; cause: the id of the event that caused it (see "Caused by" in the detail panel).
   decisions.forEach((d) => rows.push({ t: d.t, type: "decision", name: d.chosen ?? (d.is_stall ? "stall" : "-"), text: d.step_name, id: d.node ?? null, cause: null, sel: { kind: "decision", obj: d } }));
   casts.forEach((c) => rows.push({ t: c.t, type: "cast", name: c.ability, text: c.is_channel ? `channel ${fmt(c.duration, 1)}s` : "", id: c.id, cause: c.cause ?? null, sel: { kind: "cast", obj: c } }));
   hits.forEach((h) => rows.push({ t: h.t, type: "hit", name: h.ability, text: h.damage.toLocaleString() + (h.is_crit ? " crit" : ""), crit: h.is_crit, id: h.id, cause: h.cause ?? null, sel: { kind: "hit", obj: h } }));
@@ -941,12 +1307,11 @@ function buildEventRows() {
     rows.push({ t: w.start, type: "buff", name: w.name, text: "applied", id: w.id ?? null, cause: w.cause ?? null, sel: { kind: "buff", obj: w } });
     if (w.end !== null && w.end !== undefined) rows.push({ t: w.end, type: "buff", name: w.name, text: "ended", id: w.end_id ?? null, cause: w.end_cause ?? null, sel: { kind: "buff", obj: w } });
   });
-  rows.sort((a, b) => a.t - b.t); // stable: at the same instant a decision comes before its cast, hits and procs
+  rows.sort((a, b) => a.t - b.t);
   eventRows = rows;
   nodes = new Map(); rowByObj = new Map(); kidsOf = new Map();
   rows.forEach((r, i) => { r.idx = i; if (r.id !== null) nodes.set(r.id, r); if (!rowByObj.has(r.sel.obj)) rowByObj.set(r.sel.obj, r); });
   rows.forEach((r) => { if (r.cause !== null && nodes.has(r.cause)) { if (!kidsOf.has(r.cause)) kidsOf.set(r.cause, []); kidsOf.get(r.cause).push(r); } });
-  // Children in the order they happened (event ids count up as the engine works; a proc takes its id when it starts).
   kidsOf.forEach((list) => list.sort((a, b) => a.t - b.t || (a.id ?? 1e12) - (b.id ?? 1e12)));
 }
 
@@ -973,7 +1338,6 @@ function causeHtml() {
       return `<div class="cand">${nodeLink(b)}${from ? ` <span class="muted">from</span> ${nodeLink(from)}` : ""}</div>`;
     }).join("")}<div class="muted small">Only effects with their own start in the log are listed; permanent ones are not.</div>`;
   }
-  // A fired proc lists what it did right under its "why" text (see procDidHtml), so it is not repeated here.
   if (kids.length && r.type !== "fired") html += `<h2>Caused (${kids.length})</h2>${kids.slice(0, 12).map((k) => `<div class="cand">${nodeLink(k)} <span class="muted">${esc(k.text)}</span></div>`).join("")}${kids.length > 12 ? `<div class="muted small">${kids.length - 12} more: see the tree below.</div>` : ""}`;
   return html;
 }
@@ -1004,10 +1368,18 @@ function renderEventLog(keepStart) {
   }).join("") || '<tr><td colspan="4" class="muted">No events match.</td></tr>'}</tbody></table>`;
 }
 
-let eventLogQueued = false;
-function queueEventLog() { if (!eventLogQueued) { eventLogQueued = true; requestAnimationFrame(() => { eventLogQueued = false; renderEventLog(); }); } }
+let rangeSyncQueued = false;
+function queueRangeSync() {
+  if (!rangeSyncQueued) {
+    rangeSyncQueued = true;
+    requestAnimationFrame(() => {
+      rangeSyncQueued = false;
+      if ($("evvisible").checked) renderEventLog();
+      if ($("decvisible").checked) renderDecisions();
+    });
+  }
+}
 
-// Keep the log on the selected item: page to it if it is off the current page, highlight it and scroll it to the middle.
 function syncEventLog() {
   if (!trace || !eventRows.length) return;
   if (selected && selected.obj) {
@@ -1016,8 +1388,10 @@ function syncEventLog() {
     if (idx >= 0 && (idx < eventStart || idx >= eventStart + EVENT_PAGE)) eventStart = Math.max(0, idx - Math.floor(EVENT_PAGE / 3));
   }
   renderEventLog(true);
-  const row = $("evtable").querySelector("tr.sel");
-  if (row) { const box = $("evtable"); box.scrollTop = row.offsetTop - box.clientHeight / 2; }
+  if (activeTab === "events") {
+    const row = $("evtable").querySelector("tr.sel");
+    if (row) { const box = $("evtable"); box.scrollTop = row.offsetTop - box.clientHeight / 2; }
+  }
 }
 
 function showEventAt(t) { if (t < view.a || t > view.b) { const span = view.b - view.a; view = { a: t - span / 2, b: t + span / 2 }; } }
@@ -1025,12 +1399,16 @@ function showEventAt(t) { if (t < view.a || t > view.b) { const span = view.b - 
 function selectEventRow(i) {
   const r = eventList[i];
   if (!r) return;
-  selected = r.sel; selectedRow = r; showEventAt(r.t); renderDetail(); draw();
+  selectItem(r.sel, { row: r, showInView: true });
 }
 
-/* ---------- timeline ---------- */
+/* ---------- timeline & minimap ---------- */
 function buildLanes() {
-  lanes = [{ type: "damage", label: "Damage", h: 84 }, { type: "casts", label: "Casts", h: 22 }, { type: "rotation", label: "Rotation", h: 40 }];
+  lanes = [{ type: "damage", label: "Damage", h: 78 }, { type: "casts", label: "Casts", h: 22 }, { type: "rotation", label: "Rotation", h: 38 }];
+  if ($("showResource").checked && resSamples.length) {
+    const rName = ((trace.character || {}).resource_type || "Resource").replace("Pool", "");
+    lanes.push({ type: "resource", label: rName, h: 34 });
+  }
   [...shownRules].forEach((id) => lanes.push({ type: "proc", rule: id, label: rules[id].source, h: ROW * 4 + 10 }));
   shownBuffs.forEach((n) => lanes.push({ type: "buff", name: n, label: n, h: 18 }));
   let y = AXIS; lanes.forEach((l) => { l.y = y; y += l.h; });
@@ -1039,17 +1417,56 @@ function buildLanes() {
 
 function layout() {
   if (!trace) return;
-  const canvas = $("tl"), total = buildLanes(), dpr = window.devicePixelRatio || 1, w = canvas.parentElement.clientWidth;
+  const dpr = window.devicePixelRatio || 1;
+  const canvas = $("tl"), total = buildLanes(), w = canvas.parentElement.clientWidth;
   canvas.style.height = total + 4 + "px"; canvas.width = Math.round(w * dpr); canvas.height = Math.round((total + 4) * dpr);
   canvas._dpr = dpr; canvas._w = w; canvas._h = total + 4;
+  const mm = $("minimap");
+  mm.style.height = "24px"; mm.width = Math.round(w * dpr); mm.height = Math.round(24 * dpr);
+  mm._dpr = dpr; mm._w = w; mm._h = 24;
 }
 
 const xOf = (t, w) => GUTTER + (t - view.a) / (view.b - view.a) * (w - GUTTER - 8);
 const tOf = (x, w) => view.a + (x - GUTTER) / (w - GUTTER - 8) * (view.b - view.a);
 
+function drawMinimap() {
+  const mm = $("minimap"), ctx = mm.getContext("2d"), w = mm._w, h = mm._h;
+  if (!w || !h) return;
+  ctx.setTransform(mm._dpr, 0, 0, mm._dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const fspan = Math.max(0.01, full.b - full.a);
+  const mx = (t) => GUTTER + Math.max(0, Math.min(1, (t - full.a) / fspan)) * (w - GUTTER - 8);
+  ctx.fillStyle = css("--stripe"); ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = css("--panel"); ctx.fillRect(0, 0, GUTTER - 4, h);
+  ctx.fillStyle = css("--muted"); ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "middle";
+  ctx.fillText("Overview", 8, h / 2);
+  ctx.strokeStyle = css("--line"); ctx.beginPath(); ctx.moveTo(GUTTER - 4, 0); ctx.lineTo(GUTTER - 4, h); ctx.stroke();
+  const maxD = Math.max(1, ...hits.map((x) => x.damage));
+  for (const hit of hits) {
+    const x = mx(hit.t), bh = Math.max(2, (h - 6) * Math.sqrt(hit.damage / maxD));
+    ctx.fillStyle = hit.is_crit ? css("--crit") : css("--hit"); ctx.globalAlpha = 0.55;
+    ctx.fillRect(x, h - 3 - bh, 1.5, bh);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = css("--cond");
+  for (const st of stalls) ctx.fillRect(mx(st.t) - 1, 2, 2, h - 4);
+  // viewport highlight
+  const vx0 = mx(view.a), vx1 = mx(view.b);
+  ctx.fillStyle = css("--accent"); ctx.globalAlpha = 0.2;
+  ctx.fillRect(vx0, 1, Math.max(4, vx1 - vx0), h - 2);
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5;
+  ctx.strokeRect(vx0 + 0.5, 1.5, Math.max(4, vx1 - vx0) - 1, h - 3);
+  ctx.lineWidth = 1; ctx.globalAlpha = 1;
+  const tm = selectedTimes();
+  if (tm) {
+    const sx = mx(tm.t);
+    ctx.strokeStyle = css("--ink"); ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+  }
+}
+
 function draw() {
   if (!trace) return;
-  if ($("evvisible").checked) queueEventLog();
+  if ($("evvisible").checked || $("decvisible").checked) queueRangeSync();
+  drawMinimap();
   const canvas = $("tl"), ctx = canvas.getContext("2d"), w = canvas._w, h = canvas._h;
   ctx.setTransform(canvas._dpr, 0, 0, canvas._dpr, 0, 0); ctx.clearRect(0, 0, w, h);
   ctx.font = "12px system-ui, sans-serif"; ctx.textBaseline = "middle";
@@ -1063,22 +1480,64 @@ function draw() {
   }
   lanes.forEach((l, i) => {
     if (i % 2 === 0) { ctx.fillStyle = stripe; ctx.fillRect(0, l.y, w, l.h); }
-    drawLabel(ctx, l, ink);
     if (l.type === "damage") drawDamage(ctx, l, w);
     else if (l.type === "casts") drawCasts(ctx, l, w);
     else if (l.type === "rotation") drawRotation(ctx, l, w);
+    else if (l.type === "resource") drawResource(ctx, l, w);
     else if (l.type === "proc") drawProc(ctx, l, w);
     else drawBuff(ctx, l, w);
   });
+  // persistent selected-time playhead across all lanes
+  const tm = selectedTimes();
+  if (tm && tm.t >= view.a && tm.t <= view.b) {
+    const sx = xOf(tm.t, w);
+    ctx.save();
+    ctx.strokeStyle = css("--accent"); ctx.lineWidth = 1.5; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(sx, AXIS); ctx.lineTo(sx, h); ctx.stroke();
+    ctx.fillStyle = css("--accent");
+    ctx.beginPath(); ctx.moveTo(sx - 4, AXIS - 6); ctx.lineTo(sx + 4, AXIS - 6); ctx.lineTo(sx, AXIS); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // hover crosshair & time pill
+  if (hoverT !== null && hoverT >= view.a && hoverT <= view.b) {
+    const hx = xOf(hoverT, w);
+    ctx.save();
+    ctx.strokeStyle = muted; ctx.setLineDash([3, 3]); ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.moveTo(hx, AXIS); ctx.lineTo(hx, h); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    const lbl = fmt(hoverT, 2) + "s", tw = ctx.measureText(lbl).width + 10;
+    const bx = Math.max(GUTTER, Math.min(w - tw - 4, hx - tw / 2));
+    ctx.fillStyle = ink; ctx.fillRect(bx, 2, tw, 17);
+    ctx.fillStyle = css("--panel"); ctx.fillText(lbl, bx + 5, 11);
+    ctx.restore();
+  }
+  // Shift+drag box zoom overlay
+  if (boxZoom) {
+    const x0 = Math.max(GUTTER, Math.min(boxZoom.x0, boxZoom.x1));
+    const x1 = Math.min(w - 8, Math.max(boxZoom.x0, boxZoom.x1));
+    ctx.save();
+    ctx.fillStyle = css("--accent"); ctx.globalAlpha = 0.16; ctx.fillRect(x0, AXIS, x1 - x0, h - AXIS);
+    ctx.globalAlpha = 0.85; ctx.strokeStyle = css("--accent"); ctx.strokeRect(x0 + 0.5, AXIS + 0.5, Math.max(1, x1 - x0 - 1), h - AXIS - 1);
+    ctx.restore();
+  }
+  // gutter overlay
   ctx.fillStyle = css("--panel"); ctx.fillRect(0, AXIS, GUTTER - 4, h - AXIS);
   lanes.forEach((l) => drawLabel(ctx, l, ink));
   ctx.strokeStyle = line; ctx.beginPath(); ctx.moveTo(GUTTER - 4, AXIS); ctx.lineTo(GUTTER - 4, h); ctx.stroke();
 }
 
 function drawLabel(ctx, l, ink) {
+  const removable = l.type === "proc" || l.type === "buff";
+  const hovered = hoverGutterLane === l;
   const img = (l.type === "proc" || l.type === "buff") ? iconImage(l.label) : null, y = l.y + Math.min(l.h / 2, 12);
-  ctx.fillStyle = ink;
-  if (img) { ctx.drawImage(img, 6, y - 8, 16, 16); ctx.fillText(l.label, 26, y, GUTTER - 34); } else ctx.fillText(l.label, 8, y, GUTTER - 14);
+  const maxTextW = GUTTER - (img ? 34 : 14) - (removable && hovered ? 16 : 0);
+  ctx.fillStyle = hovered && removable ? css("--accent") : ink;
+  if (img) { ctx.drawImage(img, 6, y - 8, 16, 16); ctx.fillText(l.label, 26, y, maxTextW); }
+  else ctx.fillText(l.label, 8, y, maxTextW);
+  if (removable && hovered) {
+    ctx.fillStyle = css("--bad");
+    ctx.fillText("x", GUTTER - 18, y);
+  }
 }
 
 function visible(arr, key) {
@@ -1089,6 +1548,59 @@ function visible(arr, key) {
   return out;
 }
 
+function resourceAt(t) {
+  if (!resSamples.length) return null;
+  let lo = 0, hi = resSamples.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (resSamples[m].t <= t) lo = m; else hi = m - 1; }
+  return resSamples[lo].v;
+}
+
+function drawResource(ctx, l, w) {
+  if (!resSamples.length) return;
+  const maxR = Math.max(1, (trace.character || {}).max_resource || 100, ...resSamples.map((s) => s.v));
+  const yOf = (v) => l.y + l.h - 4 - Math.max(0, Math.min(1, v / maxR)) * (l.h - 8);
+  let lo = 0, hi = resSamples.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (resSamples[m].t < view.a) lo = m + 1; else hi = m; }
+  const startIdx = Math.max(0, lo - 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(GUTTER, l.y, w - GUTTER - 8, l.h);
+  ctx.clip();
+  const color = css("--res");
+  ctx.beginPath();
+  let curV = resSamples[startIdx].v;
+  ctx.moveTo(xOf(Math.max(view.a, resSamples[startIdx].t), w), l.y + l.h - 4);
+  ctx.lineTo(xOf(Math.max(view.a, resSamples[startIdx].t), w), yOf(curV));
+  for (let i = startIdx + 1; i < resSamples.length; i++) {
+    const s = resSamples[i];
+    const x = xOf(s.t, w);
+    ctx.lineTo(x, yOf(curV));
+    ctx.lineTo(x, yOf(s.v));
+    curV = s.v;
+    if (s.t > view.b) break;
+  }
+  const endX = xOf(view.b, w);
+  ctx.lineTo(endX, yOf(curV));
+  ctx.lineTo(endX, l.y + l.h - 4);
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.globalAlpha = 0.18; ctx.fill();
+  ctx.globalAlpha = 0.9; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  curV = resSamples[startIdx].v;
+  ctx.moveTo(xOf(Math.max(view.a, resSamples[startIdx].t), w), yOf(curV));
+  for (let i = startIdx + 1; i < resSamples.length; i++) {
+    const s = resSamples[i];
+    const x = xOf(s.t, w);
+    ctx.lineTo(x, yOf(curV));
+    ctx.lineTo(x, yOf(s.v));
+    curV = s.v;
+    if (s.t > view.b) break;
+  }
+  ctx.lineTo(endX, yOf(curV));
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawDamage(ctx, l, w) {
   const maxD = Math.max(1, ...hits.map((h) => h.damage));
   for (const hit of visible(hits, "t")) {
@@ -1097,7 +1609,6 @@ function drawDamage(ctx, l, w) {
     ctx.fillRect(x - 1, l.y + l.h - 3 - bh, 2.5, bh);
     if (selected && selected.obj === hit) { ctx.globalAlpha = 1; ctx.strokeStyle = css("--ink"); ctx.strokeRect(x - 3, l.y + l.h - 5 - bh, 6, bh + 4); }
   }
-  // A missed hit has no damage: a red tick hangs from the top of the lane.
   for (const miss of visible(misses, "t")) {
     const x = xOf(miss.t, w);
     ctx.globalAlpha = 1; ctx.fillStyle = css("--miss"); ctx.fillRect(x - 1, l.y + 1, 2.5, 9);
@@ -1116,8 +1627,8 @@ function drawCasts(ctx, l, w) {
     if (selected && selected.obj === c) { ctx.strokeStyle = css("--ink"); ctx.strokeRect(x - 9, l.y + 2, 18, l.h - 4); }
   });
 }
-// One colour per rotation step (stable across zooms); stalls are drawn taller in the warning colour.
-function stepHue(name) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 280; return 40 + h; } // hues 40-320: red is kept for stalls
+
+function stepHue(name) { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) % 280; return 40 + h; }
 function drawRotation(ctx, l, w) {
   const list = visible(decisions, "t"), dark = document.documentElement.getAttribute("data-theme") === "dark";
   ctx.font = "11px system-ui, sans-serif";
@@ -1134,8 +1645,7 @@ function drawRotation(ctx, l, w) {
   ctx.font = "12px system-ui, sans-serif";
 }
 
-function drawProc(
-ctx, l, w) {
+function drawProc(ctx, l, w) {
   for (const e of visible(evalsByRule[l.rule], "t")) {
     const row = OUTCOME_ROW[e.outcome] ?? 3, x = xOf(e.t, w), y = l.y + 5 + row * ROW;
     ctx.fillStyle = css(OUTCOME_VAR[e.outcome]); ctx.fillRect(x - 1, y, 2.5, ROW - 2);
@@ -1169,16 +1679,19 @@ function pick(ev) {
   const t = tOf(x, w), tolerance = 6 / (w - GUTTER - 8) * (view.b - view.a);
   if (lane.type === "damage") {
     const m = nearest(misses, t, "t"), h = nearest(hits, t, "t");
-    // The red ticks sit in the top rows of the lane, so a click there picks a miss.
-    if (m.item && m.dist <= tolerance && (y - lane.y < 12 || m.dist < h.dist)) return { kind: "miss", obj: m.item, label: `${m.item.ability}: missed` };
+    if (m.item && m.dist <= tolerance && (y - lane.y < 12 || m.dist < h.dist)) return { kind: "miss", obj: m.item, label: `${m.item.ability}: missed (${fmt(m.item.t, 2)}s)` };
+    return h.item && h.dist <= tolerance ? { kind: "hit", obj: h.item, label: `${h.item.ability}: ${h.item.damage.toLocaleString()}${h.item.is_crit ? " (crit)" : ""} (${fmt(h.item.t, 2)}s)` } : null;
   }
-  if (lane.type === "damage") { const n = nearest(hits, t, "t"); return n.item && n.dist <= tolerance ? { kind: "hit", obj: n.item, label: `${n.item.ability}: ${n.item.damage.toLocaleString()}${n.item.is_crit ? " (crit)" : ""}` } : null; }
-  if (lane.type === "rotation") { const n = nearest(decisions, t, "t"); return n.item && n.dist <= tolerance ? { kind: "decision", obj: n.item, label: `${n.item.step_name}: ${n.item.chosen ?? (n.item.is_stall ? "stall" : "-")}` } : null; }
-  if (lane.type === "casts") { const n = nearest(casts, t, "t"); return n.item && n.dist <= tolerance ? { kind: "cast", obj: n.item, label: n.item.ability } : null; }
+  if (lane.type === "rotation") { const n = nearest(decisions, t, "t"); return n.item && n.dist <= tolerance ? { kind: "decision", obj: n.item, label: `${n.item.step_name}: ${n.item.chosen ?? (n.item.is_stall ? "stall" : "-")} (${fmt(n.item.t, 2)}s)` } : null; }
+  if (lane.type === "casts") { const n = nearest(casts, t, "t"); return n.item && n.dist <= tolerance ? { kind: "cast", obj: n.item, label: `${n.item.ability} (${fmt(n.item.t, 2)}s)` } : null; }
+  if (lane.type === "resource") {
+    const rv = resourceAt(t), maxR = (trace.character || {}).max_resource || 100;
+    return rv !== null ? { kind: "resource", t, label: `${lane.label}: ${fmt(rv, 1)} / ${fmt(maxR, 0)} at ${fmt(t, 2)}s` } : null;
+  }
   if (lane.type === "proc") {
     const n = nearest(evalsByRule[lane.rule], t, "t");
-    if (n.item && n.dist <= tolerance) return { kind: "eval", obj: n.item, label: `${rules[lane.rule].source}: ${OUTCOME_LABEL[n.item.outcome]}` };
-    return { kind: "gap", rule: lane.rule, t, nearest: n.item, label: `${rules[lane.rule].source}: nothing evaluated here` };
+    if (n.item && n.dist <= tolerance) return { kind: "eval", obj: n.item, label: `${rules[lane.rule].source}: ${OUTCOME_LABEL[n.item.outcome]} (${fmt(n.item.t, 2)}s)` };
+    return { kind: "gap", rule: lane.rule, t, nearest: n.item, label: `${rules[lane.rule].source}: nothing evaluated at ${fmt(t, 2)}s` };
   }
   const win = buffs.find((b) => b.name === lane.name && b.start <= t && (b.end ?? b.start) >= t);
   return win ? { kind: "buff", obj: win, label: `${win.name} (${fmt(win.start, 1)}s to ${fmt(win.end, 1)}s)` } : null;
@@ -1186,10 +1699,22 @@ function pick(ev) {
 
 function showGap(g) {
   const r = rules[g.rule], n = g.nearest;
+  $("detailTabs").style.display = "none";
   $("detailbody").className = "";
   $("detailbody").innerHTML = `<b>${esc(r.source)}</b> at ${fmt(g.t, 2)}s
     <div class="why">Nothing evaluated this proc here. Either no matching event happened (the trigger did not occur), or the event was filtered out before the proc stage (tags, spec, target).</div>
     ${n ? `<div class="kv"><span>Nearest evaluation</span><span>${fmt(n.t, 3)}s (${fmt(Math.abs(n.t - g.t), 2)}s away)</span></div>${chip(n.outcome)} <span class="muted">${esc(whyText(n))}</span>` : ""}`;
+}
+
+function showTip(text, clientX, clientY) {
+  const tip = $("tip");
+  tip.textContent = text;
+  tip.style.display = "block";
+  const r = tip.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - r.width - 8, Math.max(8, clientX + 12));
+  const top = (clientY + 12 + r.height > window.innerHeight - 8) ? Math.max(8, clientY - r.height - 10) : clientY + 12;
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
 }
 
 /* ---------- events ---------- */
@@ -1202,8 +1727,22 @@ function setView(a, b) {
 function legendItem(color, text) { return `<span><i style="background:var(${color})"></i>${text}</span>`; }
 function buildLegend() {
   $("legend").innerHTML = [["--fired", "Fired (row 1)"], ["--failed", "Roll failed (row 2)"], ["--icd", "Blocked by ICD (row 3)"], ["--cond", "Conditions not met"],
-    ["--noroll", "Roll passed, conditions failed"], ["--skip", "Skipped"], ["--hit", "Hit"], ["--crit", "Crit"], ["--miss", "Miss"]].map(([c, t]) => legendItem(c, t)).join("");
+    ["--noroll", "Roll passed, conditions failed"], ["--skip", "Skipped"], ["--hit", "Hit"], ["--crit", "Crit"], ["--miss", "Miss"], ["--res", "Resource"]].map(([c, t]) => legendItem(c, t)).join("");
 }
+
+/* minimap drag/click */
+const minimap = $("minimap");
+let mmDrag = false;
+function mmPanTo(clientX) {
+  const rect = minimap.getBoundingClientRect(), x = clientX - rect.left;
+  if (x < GUTTER) return;
+  const ratio = Math.max(0, Math.min(1, (x - GUTTER) / (rect.width - GUTTER - 8)));
+  const mid = full.a + ratio * (full.b - full.a), half = (view.b - view.a) / 2;
+  setView(mid - half, mid + half);
+}
+minimap.addEventListener("pointerdown", (ev) => { if (!trace) return; mmDrag = true; minimap.setPointerCapture(ev.pointerId); mmPanTo(ev.clientX); });
+minimap.addEventListener("pointermove", (ev) => { if (mmDrag) mmPanTo(ev.clientX); });
+minimap.addEventListener("pointerup", () => { mmDrag = false; });
 
 const canvas = $("tl");
 canvas.addEventListener("wheel", (ev) => {
@@ -1212,40 +1751,104 @@ canvas.addEventListener("wheel", (ev) => {
   setView(t - (t - view.a) * k, t + (view.b - t) * k);
 }, { passive: false });
 let drag = null, moved = false;
-canvas.addEventListener("pointerdown", (ev) => { if (!trace) return; drag = { x: ev.clientX, a: view.a, b: view.b }; moved = false; canvas.setPointerCapture(ev.pointerId); });
+canvas.addEventListener("pointerdown", (ev) => {
+  if (!trace) return;
+  const rect = canvas.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  if (x < GUTTER) return;
+  if (ev.shiftKey) {
+    boxZoom = { x0: x, x1: x }; moved = true; canvas.setPointerCapture(ev.pointerId); return;
+  }
+  drag = { x: ev.clientX, a: view.a, b: view.b }; moved = false; canvas.setPointerCapture(ev.pointerId);
+});
 canvas.addEventListener("pointermove", (ev) => {
   if (!trace) return;
+  const rect = canvas.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  if (boxZoom) {
+    boxZoom.x1 = x; $("tip").style.display = "none"; draw(); return;
+  }
   if (drag) {
-    const w = canvas.getBoundingClientRect().width, dt = (ev.clientX - drag.x) / (w - GUTTER - 8) * (drag.b - drag.a);
+    const dt = (ev.clientX - drag.x) / (rect.width - GUTTER - 8) * (drag.b - drag.a);
     if (Math.abs(ev.clientX - drag.x) > 3) moved = true;
     setView(drag.a - dt, drag.b - dt); $("tip").style.display = "none"; return;
   }
-  const p = pick(ev), tip = $("tip");
-  if (p && p.label) { tip.textContent = p.label; tip.style.display = "block"; tip.style.left = ev.clientX + 12 + "px"; tip.style.top = ev.clientY + 12 + "px"; } else tip.style.display = "none";
+  if (x < GUTTER) {
+    hoverT = null;
+    const gLane = lanes.find((l) => y >= l.y && y < l.y + l.h) || null;
+    if (gLane !== hoverGutterLane) { hoverGutterLane = gLane; draw(); }
+    canvas.style.cursor = (gLane && (gLane.type === "proc" || gLane.type === "buff")) ? "pointer" : "default";
+    $("tip").style.display = "none";
+    return;
+  }
+  canvas.style.cursor = "crosshair";
+  if (hoverGutterLane) hoverGutterLane = null;
+  hoverT = tOf(x, rect.width);
+  draw();
+  const p = pick(ev);
+  if (p && p.label) showTip(p.label, ev.clientX, ev.clientY); else $("tip").style.display = "none";
 });
 canvas.addEventListener("pointerup", (ev) => {
+  const rect = canvas.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+  if (boxZoom) {
+    const x0 = Math.min(boxZoom.x0, boxZoom.x1), x1 = Math.max(boxZoom.x0, boxZoom.x1);
+    boxZoom = null;
+    if (x1 - x0 > 6) setView(tOf(x0, rect.width), tOf(x1, rect.width));
+    else draw();
+    return;
+  }
+  if (x < GUTTER) {
+    drag = null;
+    const lane = lanes.find((l) => y >= l.y && y < l.y + l.h);
+    if (lane && (lane.type === "proc" || lane.type === "buff")) {
+      if (x >= GUTTER - 24) {
+        if (lane.type === "proc") shownRules.delete(lane.rule);
+        else shownBuffs = shownBuffs.filter((n) => n !== lane.name);
+        renderBuffControls(); renderProcTable(); layout(); draw();
+      } else if (lane.type === "proc") {
+        selectItem({ kind: "rule", rule: lane.rule });
+      }
+    }
+    return;
+  }
   const wasDrag = moved; drag = null;
   if (!trace || wasDrag) return;
   const p = pick(ev);
   if (!p) return;
+  if (p.kind === "resource") return;
   if (p.kind === "gap") { selected = null; showGap(p); draw(); return; }
-  selected = p; renderDetail(); renderProcTable(); draw();
+  selectItem(p);
 });
-canvas.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+canvas.addEventListener("pointerleave", () => {
+  $("tip").style.display = "none";
+  if (hoverT !== null || hoverGutterLane) { hoverT = null; hoverGutterLane = null; draw(); }
+});
 canvas.addEventListener("dblclick", () => { view = { ...full }; draw(); });
+
 $("zin").onclick = () => { const m = (view.a + view.b) / 2, h = (view.b - view.a) * 0.4; setView(m - h, m + h); };
 $("zout").onclick = () => { const m = (view.a + view.b) / 2, h = (view.b - view.a) * 0.625; setView(m - h, m + h); };
 $("fit").onclick = () => { view = { ...full }; draw(); };
+$("showResource").onchange = () => { layout(); draw(); };
+$("jumpStall").onclick = () => {
+  if (!stalls.length) return;
+  stallCursor = (stallCursor + 1) % stalls.length;
+  selectItem({ kind: "decision", obj: stalls[stallCursor] }, { center: true });
+};
+$("jumpMiss").onclick = () => {
+  if (!misses.length) return;
+  missCursor = (missCursor + 1) % misses.length;
+  selectItem({ kind: "miss", obj: misses[missCursor] }, { center: true });
+};
 $("run").onclick = runTrace;
 $("procfilter").oninput = renderProcTable;
 $("onlychance").onchange = renderProcTable;
 $("addbuff").onchange = (ev) => { if (ev.target.value) { shownBuffs.push(ev.target.value); renderBuffControls(); layout(); draw(); } };
 $("buffchips").onclick = (ev) => { const b = ev.target.closest("button"); if (b) { shownBuffs.splice(Number(b.dataset.i), 1); renderBuffControls(); layout(); draw(); } };
 $("proctable").addEventListener("click", (ev) => {
+  const th = ev.target.closest("th[data-psort]");
+  if (th) { toggleSort(procSort, th.dataset.psort, th.dataset.psort === "source" || th.dataset.psort === "kind" ? 1 : -1); renderProcTable(); return; }
   const box = ev.target.closest("input[data-lane]");
   if (box) { const id = Number(box.dataset.lane); box.checked ? shownRules.add(id) : shownRules.delete(id); layout(); draw(); return; }
   const tr = ev.target.closest("tr[data-rule]");
-  if (tr) { selected = { kind: "rule", rule: Number(tr.dataset.rule) }; renderDetail(); renderProcTable(); }
+  if (tr) selectItem({ kind: "rule", rule: Number(tr.dataset.rule) });
 });
 ["ev-decision", "ev-cast", "ev-hit", "ev-miss", "ev-fired", "ev-missed", "ev-buff", "evvisible"].forEach((id) => { $(id).onchange = () => renderEventLog(); });
 $("evfilter").oninput = () => renderEventLog();
@@ -1258,38 +1861,96 @@ $("evtable").addEventListener("keydown", (ev) => {
   const cur = selected ? eventList.findIndex((r) => r.sel.obj === selected.obj) : -1;
   selectEventRow(Math.max(0, Math.min(eventList.length - 1, cur + (ev.key === "ArrowDown" ? 1 : -1))));
 });
-$("decfilter").oninput = renderDecisions;
-$("decstalls").onchange = renderDecisions;
+$("decfilter").oninput = () => renderDecisions();
+$("decstalls").onchange = () => renderDecisions();
+$("decvisible").onchange = () => renderDecisions();
+$("decprev").onclick = () => { decStart = Math.max(0, decStart - DEC_PAGE); renderDecisions(true); $("dectable").scrollTop = 0; };
+$("decnext").onclick = () => { decStart += DEC_PAGE; renderDecisions(true); $("dectable").scrollTop = 0; };
 $("dectable").addEventListener("click", (ev) => {
   const tr = ev.target.closest("tr[data-dec]");
   if (!tr) return;
   const d = decisions.find((x) => x.id === Number(tr.dataset.dec));
-  selected = { kind: "decision", obj: d }; renderDetail();
-  const span = view.b - view.a, mid = d.t; view = { a: mid - span / 2, b: mid + span / 2 }; draw();
+  selectItem({ kind: "decision", obj: d }, { center: true });
 });
 $("abltable").addEventListener("click", (ev) => {
+  const th = ev.target.closest("th[data-asort]");
+  if (th) { toggleSort(ablSort, th.dataset.asort, th.dataset.asort === "name" ? 1 : -1); renderAbilityTable(); return; }
   const tr = ev.target.closest("tr[data-abl]");
   if (!tr) return;
   const h = hits.find((x) => x.ability === tr.dataset.abl);
   if (!h) return;
-  selected = { kind: "hit", obj: h }; renderDetail();
-  const span = view.b - view.a; view = { a: h.t - span / 2, b: h.t + span / 2 }; draw();
+  selectItem({ kind: "hit", obj: h }, { center: true });
 });
 $("detailbody").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-state]");
   if (b) { showState(Number(b.dataset.state)); return; }
   const c = ev.target.closest("button[data-change]");
   if (c) { showChange(Number(c.dataset.change)); return; }
+  const ah = ev.target.closest("button[data-ablhit]");
+  if (ah && selected && selected.kind === "hit") {
+    const same = hits.filter((x) => x.ability === selected.obj.ability);
+    const idx = same.indexOf(selected.obj) + Number(ah.dataset.ablhit);
+    if (same[idx]) selectItem({ kind: "hit", obj: same[idx] }, { center: true });
+    return;
+  }
+  const fe = ev.target.closest("button[data-filter-ev]");
+  if (fe) {
+    $("evfilter").value = fe.dataset.filterEv;
+    switchTab("events");
+    renderEventLog();
+    return;
+  }
+  const tp = ev.target.closest("button[data-toggle-proc]");
+  if (tp) {
+    const id = Number(tp.dataset.toggleProc);
+    shownRules.has(id) ? shownRules.delete(id) : shownRules.add(id);
+    renderProcTable(); renderDetail(); layout(); draw();
+    return;
+  }
+  const tb = ev.target.closest("button[data-toggle-buff]");
+  if (tb) {
+    const name = tb.dataset.toggleBuff;
+    if (shownBuffs.includes(name)) shownBuffs = shownBuffs.filter((n) => n !== name);
+    else shownBuffs.push(name);
+    renderBuffControls(); renderDetail(); layout(); draw();
+    return;
+  }
   const row = ev.target.closest("tr.cas[data-ei]");
-  if (row) { const r = eventRows[Number(row.dataset.ei)]; selected = r.sel; selectedRow = r; showEventAt(r.t); renderDetail(); draw(); return; }
+  if (row) { const r = eventRows[Number(row.dataset.ei)]; selectItem(r.sel, { row: r }); return; }
   const link = ev.target.closest("a.nodelink[data-row]");
-  if (link) { ev.preventDefault(); const r = eventRows[Number(link.dataset.row)]; selected = r.sel; selectedRow = r; showEventAt(r.t); renderDetail(); draw(); }
+  if (link) { ev.preventDefault(); const r = eventRows[Number(link.dataset.row)]; selectItem(r.sel, { row: r }); return; }
 });
 $("detailbody").addEventListener("change", (ev) => {
   if (ev.target.id === "cas-window") { cascadeWindow = Math.max(0, Number(ev.target.value) || 0); renderCascade(); }
   if (ev.target.id === "cas-missed") { cascadeMissed = ev.target.checked; renderCascade(); }
 });
 $("st-go").onclick = () => { if (trace && $("st-time").value !== "") showState(Number($("st-time").value) + offset); };
+
+/* ---------- global keyboard shortcuts ---------- */
+$("kbdBtn").onclick = () => { $("kbdPopover").hidden = !$("kbdPopover").hidden; };
+$("kbdClose").onclick = () => { $("kbdPopover").hidden = true; };
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape") {
+    if (!$("kbdPopover").hidden) { $("kbdPopover").hidden = true; return; }
+    if (selected) { selected = null; selectedRow = null; renderDetail(); renderProcTable(); draw(); }
+    return;
+  }
+  if (ev.altKey && ev.key === "ArrowLeft") { ev.preventDefault(); historyGo(-1); return; }
+  if (ev.altKey && ev.key === "ArrowRight") { ev.preventDefault(); historyGo(1); return; }
+  const tag = (ev.target && ev.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (ev.key === "?") { $("kbdPopover").hidden = !$("kbdPopover").hidden; return; }
+  if (!trace) return;
+  if (ev.key === "j" || ev.key === "k") {
+    ev.preventDefault();
+    if (!eventList.length) eventList = filteredEvents();
+    const cur = selected ? eventList.findIndex((r) => r.sel.obj === selected.obj) : -1;
+    selectEventRow(Math.max(0, Math.min(eventList.length - 1, cur + (ev.key === "j" ? 1 : -1))));
+  } else if (ev.key === "+" || ev.key === "=") { $("zin").click(); }
+  else if (ev.key === "-") { $("zout").click(); }
+  else if (ev.key === "0") { $("fit").click(); }
+});
+
 window.addEventListener("resize", () => { layout(); draw(); });
 init();
 </script>
