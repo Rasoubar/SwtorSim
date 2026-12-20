@@ -334,10 +334,12 @@ class Effect:
     def schedule_timer_branches(self, sim, caster, target, context=None, ability=None, active_effect=None):
         """Arms the effect's on_timer_expired branches.
 
-        A lasting effect (``active_effect``, the instance this application made) runs them when that instance runs
-        out (events.py :: run_timer_expired_branches): the delay in the data is the effect's duration, so they follow
-        its Alacrity-scaled end, and a refresh, which replaces the instance, leaves one pending run [log]. An instant
-        effect has no timer of its own: its branches run ``delay`` seconds later as a DelayedBranchEvent."""
+        A lasting effect with ``effStackLimit = 1`` (``stack_charge["nr_occurances"] == 1``) runs them when that
+        instance runs out (events.py :: run_timer_expired_branches): the delay in the data is the effect's duration,
+        so they follow its Alacrity-scaled end, and a refresh, which replaces the instance, leaves one pending run
+        [log: Ataru Form_2]. Effects without ``effStackLimit = 1`` (e.g. Shoulder Cannon_2, Thrash, Voltaic Slash)
+        do not replace the earlier instance's timer, so each application schedules its own DelayedBranchEvent at the
+        effect's (Alacrity-scaled) duration. Instant effects also use DelayedBranchEvent at their raw delay."""
         if sim is None:
             return
         branch_context = dict(context) if context else {}
@@ -347,7 +349,8 @@ class Effect:
         branch_context["effect_tags"] = existing_tags | set(self.tags or ())
         branch_context["effect"] = self
 
-        if active_effect is not None:
+        single_instance = int((self.stack_charge or {}).get("nr_occurances", 0) or 0) == 1
+        if active_effect is not None and single_instance:
             if any(
                 t.get("trigger") == "on_timer_expired"
                 for b in self.branches
@@ -367,7 +370,11 @@ class Effect:
             triggers = getattr(branch, "triggers", [])
             for t in triggers:
                 if t.get("trigger") == "on_timer_expired":
-                    delay = float(t.get("delay", 0.0) or 0.0)
+                    delay = (
+                        float(getattr(active_effect, "duration", 0.0) or 0.0)
+                        if active_effect is not None
+                        else 0.0
+                    ) or float(t.get("delay", 0.0) or 0.0)
                     if delay > 0.0:
                         from src.swtorsim.events import DelayedBranchEvent
 
