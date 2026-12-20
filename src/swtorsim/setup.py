@@ -98,6 +98,180 @@ def build_proc_registry(loadout_blueprints: dict) -> dict[str, dict[str, Any]]:
     return procs_map
 
 
+def build_gainable_buff_catalog(loadout_blueprints: dict, player=None) -> list[dict[str, Any]]:
+    """Lists caster-gainable positive buffs from ``loadout_blueprints`` for ``starting_buffs`` selection.
+
+    Each entry is keyed canonically by ``"<parent_fqn>:<effect_number>"`` (matching ``Entity.apply_effect``).
+    When ``player`` is supplied (after passives load), ``max_stacks`` reflects live ``STAT_eff_charges_max`` mods.
+    """
+    from src.swtorsim.effects import _CHARGE_MAX_STATS, _charge_mod_applies, _effect_charge_mods
+
+    live_max_mods = []
+    if player is not None:
+        for active_eff in (getattr(player, "effects", None) or {}).values():
+            mods = _effect_charge_mods(active_eff)
+            if mods:
+                live_max_mods.extend(m for m in mods if str(m.stat) in _CHARGE_MAX_STATS)
+
+    entries: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for fqn, bp in (loadout_blueprints or {}).items():
+        if str(fqn).startswith("tal."):
+            continue
+        parent_name = str(getattr(bp, "name", None) or fqn).strip()
+        effects = getattr(bp, "effects", {}) or {}
+        eff_iter = effects.values() if isinstance(effects, dict) else effects
+        for eff in eff_iter:
+            if getattr(eff, "slot_type", None) != "conSlotEffectPositive":
+                continue
+            if getattr(eff, "is_hidden", False) or getattr(eff, "is_passive", False):
+                continue
+            eff_tags = [str(t) for t in (getattr(eff, "tags", None) or ())]
+            if any("lockout" in t.lower() for t in eff_tags):
+                continue
+            duration = float(getattr(eff, "duration", 0.0) or 0.0)
+            if duration >= 3600.0:
+                continue  # Class buffs are already applied permanently via apply_class_buffs
+            sc = getattr(eff, "stack_charge", None) or {}
+            if isinstance(sc, dict) and "max" in sc:
+                max_stacks = int(sc.get("max") or 1)
+            elif isinstance(sc, dict):
+                max_stacks = int(sc.get("nr_occurances", 1) or 1)
+            else:
+                max_stacks = 1
+            initial_stacks = int(sc.get("initial", 1) or 1) if isinstance(sc, dict) else 1
+            if duration <= 0.0 and max_stacks <= 1:
+                continue
+
+            eff_num = getattr(eff, "number", None)
+            if eff_num is None:
+                continue
+            eff_id = f"{fqn}:{eff_num}"
+            if eff_id in seen_ids:
+                continue
+            seen_ids.add(eff_id)
+
+            raw_name = str(getattr(eff, "name", None) or parent_name).strip()
+            eff_name = _strip_effect_number_suffix(raw_name, parent_name)
+
+            if live_max_mods:
+                tag_set = frozenset(eff_tags)
+                for mod in live_max_mods:
+                    if not _charge_mod_applies(mod, fqn=fqn, name=raw_name, tags=tag_set):
+                        continue
+                    if mod.is_percent:
+                        max_stacks = int(round(max_stacks * (1.0 + float(mod.value))))
+                    else:
+                        max_stacks += int(mod.value)
+            max_stacks = max(1, max_stacks)
+
+            entries.append({
+                "id": eff_id,
+                "name": eff_name,
+                "label": eff_name,
+                "source_name": parent_name,
+                "source_fqn": str(fqn),
+                "effect_number": eff_num,
+                "max_stacks": max_stacks,
+                "initial_stacks": max(1, min(initial_stacks, max_stacks)),
+                "duration": round(duration, 2),
+                "scales_with_stacks": bool(sc.get("scales_with_stack_charge", False)) if isinstance(sc, dict) else False,
+            })
+
+    name_counts: dict[str, int] = {}
+    for item in entries:
+        k = item["name"].lower()
+        name_counts[k] = name_counts.get(k, 0) + 1
+    for item in entries:
+        if name_counts.get(item["name"].lower(), 0) > 1:
+            if item["source_name"].lower() != item["name"].lower():
+                item["label"] = f"{item['name']} ({item['source_name']} #{item['effect_number']})"
+            else:
+                item["label"] = f"{item['name']} (#{item['effect_number']})"
+
+    entries.sort(key=lambda item: (item["name"].lower(), item["label"].lower(), item["id"]))
+    return entries
+
+
+def apply_starting_buffs(
+    player,
+    sim,
+    starting_buffs: dict[str, int] | None,
+    verbose: bool = True,
+) -> list[str]:
+    """Seeds ``starting_buffs`` (``{effect_id_or_name: stacks}``) on ``player`` before combat begins."""
+    if not starting_buffs:
+        return []
+
+    by_id: dict[str, tuple[Any, Any]] = {}
+    by_name: dict[str, list[tuple[Any, Any]]] = {}
+    seen_abls: set[int] = set()
+    for db in (getattr(player, "ability_db", None) or {}, getattr(player, "passive_db", None) or {}):
+        for abl in db.values():
+            if id(abl) in seen_abls:
+                continue
+            seen_abls.add(id(abl))
+            abl_fqn = getattr(abl, "fqn", None)
+            if not abl_fqn:
+                continue
+            effs = getattr(abl, "effects", None) or {}
+            eff_iter = effs.values() if isinstance(effs, dict) else effs
+            for eff in eff_iter:
+                eff_num = getattr(eff, "number", None)
+                if eff_num is None:
+                    continue
+                canonical_id = f"{abl_fqn}:{eff_num}"
+                by_id[canonical_id] = (abl, eff)
+                if (
+                    getattr(eff, "slot_type", None) == "conSlotEffectPositive"
+                    and not getattr(eff, "is_hidden", False)
+                    and not getattr(eff, "is_passive", False)
+                ):
+                    eff_name = str(getattr(eff, "name", "") or "").strip()
+                    if eff_name:
+                        by_name.setdefault(eff_name.lower(), []).append((abl, eff))
+
+    applied: list[str] = []
+    for raw_key, raw_stacks in starting_buffs.items():
+        key = str(raw_key or "").strip()
+        if not key:
+            continue
+        match = by_id.get(key)
+        if match is None:
+            candidates = by_name.get(key.lower(), [])
+            if len(candidates) == 1:
+                match = candidates[0]
+            elif len(candidates) > 1 and verbose:
+                ids = ", ".join(f"{a.fqn}:{e.number}" for a, e in candidates)
+                print(f"[WARN] Starting buff name '{key}' is ambiguous ({ids}); use a canonical ID.")
+                continue
+        if match is None:
+            if verbose:
+                print(f"[WARN] Starting buff '{key}' is not in the current loadout; skipped.")
+            continue
+
+        owner_abl, eff_bp = match
+        desired_stacks = max(1, int(raw_stacks))
+        active_eff = player.apply_effect(
+            sim,
+            owner_abl,
+            eff_bp,
+            caster=player,
+            initial_stacks_override=desired_stacks,
+        )
+        canonical_id = f"{owner_abl.fqn}:{eff_bp.number}"
+        applied.append(canonical_id)
+        if verbose:
+            sim_log(
+                sim,
+                f"{player.name} starts with {active_eff.name} x{active_eff.stacks}",
+            )
+
+    if applied:
+        player.recalculate_stats()
+    return applied
+
+
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _TACTICAL_BP_CACHE: dict[tuple[str, str], Any] = {}
 
@@ -339,6 +513,7 @@ def prepare_simulation(
     incoming_shield_chance: float = 0.0,
     target_start_hp_pct: float | None = None,
     target_end_hp_pct: float | None = None,
+    starting_buffs: dict[str, int] | None = None,
 ):
     """Prepares simulation entities from unified loadout blueprints.
 
@@ -442,6 +617,15 @@ def prepare_simulation(
     for abl in player.ability_db.values():
         if hasattr(abl, "apply_charge_modifiers"):
             abl.apply_charge_modifiers(player)
+
+    # Seed any configured starting caster buffs (after passives & charge caps are active)
+    resolved_starting_buffs = (
+        starting_buffs
+        if starting_buffs is not None
+        else (getattr(config, "starting_buffs", None) or {})
+    )
+    if resolved_starting_buffs:
+        apply_starting_buffs(player, sim, resolved_starting_buffs, verbose=verbose)
 
     # Assign rotation
     player.rotation = Rotation(name="Custom Profile Loop", steps_config=rotation_config, loop=True)

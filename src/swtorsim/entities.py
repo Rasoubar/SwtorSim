@@ -119,7 +119,7 @@ class Entity:
         if getattr(eff, "modifiers", None) and hasattr(self, "recalculate_stats"):
             self.recalculate_stats()
 
-    def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None): #can be improved on the refresh
+    def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None, initial_stacks_override: Optional[int] = None): #can be improved on the refresh
         """Applies or refreshes an extracted ActiveEffect, calculates expiration, and triggers stat updates if needed."""
         current_time = sim.current_time if sim is not None else 0.0
         raw_duration = float(getattr(effect, "duration", 0.0) or 0.0)
@@ -305,6 +305,8 @@ class Entity:
         self.effects[effect_key] = effect_instance
         if _effect_charge_mods(effect_instance):
             reconcile_charge_caps(self)
+        if initial_stacks_override is not None:
+            effect_instance.set_stacks(max(1, int(initial_stacks_override)))
         self.consider_recalculation(effect_instance)
 
         if sim is not None:

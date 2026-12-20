@@ -223,6 +223,8 @@ class RunConfig:
     training_dummy_debuffs: list[str] | None = None
     # TARGET_STATES ids kept on the dummy all fight, as if other raid members applied them (off by default).
     target_states: list[str] = field(default_factory=list)
+    # Caster buffs to seed at fight start: canonical effect id ("<fqn>:<effect_number>") or buff name -> stack count.
+    starting_buffs: dict[str, int] = field(default_factory=dict)
     enable_stem_matching: bool = False
     # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
     enable_frame_timing: bool = True
@@ -406,6 +408,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
             raw, "training_dummy_debuffs"
         ),
         target_states=_optional_config_str_list(raw, "target_states"),
+        starting_buffs=normalize_starting_buffs(raw.get("starting_buffs")),
         enable_stem_matching=_optional_config_bool(
             raw, "enable_stem_matching", False
         ),
@@ -517,6 +520,10 @@ def validate_run_config(
             errors.append(
                 "Unknown target_states: " + ", ".join(unknown) + " (known: " + ", ".join(TARGET_STATE_IDS) + ")."
             )
+    try:
+        normalize_starting_buffs(getattr(config, "starting_buffs", None))
+    except ValueError as exc:
+        errors.append(str(exc))
     if not isinstance(config.training_dummy_armor_debuff, bool):
         errors.append("training_dummy_armor_debuff must be true or false.")
     dummy_debuffs = config.training_dummy_debuffs
@@ -793,6 +800,22 @@ def _validate_relics(fqns: Any, relic_catalog: list) -> list[str]:
         if fqn not in known:
             errors.append(f"relic_fqns entry '{fqn}' is not a known relic.")
     return errors
+
+
+def normalize_starting_buffs(raw_value: Any) -> dict[str, int]:
+    """Parses ``starting_buffs`` as a mapping of effect id/name -> positive stack count. Absent means empty."""
+    if raw_value is None:
+        return {}
+    if not isinstance(raw_value, dict):
+        raise ValueError("'starting_buffs' must be an object mapping effect IDs or names to stack counts.")
+    parsed: dict[str, int] = {}
+    for key, stacks in raw_value.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("starting_buffs keys must be non-empty strings.")
+        if isinstance(stacks, bool) or not isinstance(stacks, int) or stacks < 1:
+            raise ValueError(f"starting_buffs '{key}' must be a positive integer stack count.")
+        parsed[key.strip()] = int(stacks)
+    return parsed
 
 
 def _optional_stats_override(raw: dict) -> dict[str, float]:

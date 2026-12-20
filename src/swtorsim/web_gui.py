@@ -69,6 +69,7 @@ from src.swtorsim.run_config import (
     get_gear_path,
     get_relics_path,
     infer_run_config_environment,
+    normalize_starting_buffs,
     parse_hand_range,
     relic_menu_label,
     resolve_env_extractor_path,
@@ -89,7 +90,7 @@ from src.swtorsim.settings import (
     set_projectile_flight_time,
     set_stem_matching,
 )
-from src.swtorsim.setup import prepare_simulation
+from src.swtorsim.setup import build_gainable_buff_catalog, prepare_simulation
 
 PARSED_DIR = SWTORSIM_ROOT / "data" / "extractor" / "live" / "parsed"
 SIM_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "simulator_ui.html"
@@ -714,6 +715,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     )
     raw_target_states = payload.get("target_states") or []
     target_states = [str(s) for s in raw_target_states] if isinstance(raw_target_states, list) else []
+    starting_buffs = normalize_starting_buffs(payload.get("starting_buffs"))
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_frame_timing = bool(payload.get("enable_frame_timing", True))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
@@ -761,6 +763,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         training_dummy_armor_debuff=training_dummy_armor_debuff,
         training_dummy_debuffs=training_dummy_debuffs,
         target_states=target_states,
+        starting_buffs=starting_buffs,
         enable_stem_matching=enable_stem_matching,
         enable_frame_timing=enable_frame_timing,
         in_flashpoint_operation=in_flashpoint_operation,
@@ -857,6 +860,7 @@ def preview_character_stats(payload: dict[str, Any]) -> dict[str, Any]:
         "spec": config.spec,
         "computed_player_stats": _extract_computed_player_stats(player),
         "target_armor": round(float(target.stats.get("Armor", 0.0)), 1),
+        "gainable_buffs": build_gainable_buff_catalog(sim_inputs["loadout_blueprints"], player=player),
     }
 
 
@@ -945,6 +949,7 @@ def _run_single_test_detailed(
             incoming_shield_chance=config.incoming_shield_chance,
             target_start_hp_pct=config.target_start_hp_pct,
             target_end_hp_pct=config.target_end_hp_pct,
+            starting_buffs=config.starting_buffs,
         )
         player.combat_distance = config.combat_distance
         target.combat_distance = config.combat_distance
@@ -1432,6 +1437,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
             incoming_shield_chance=settings_dict.get("incoming_shield_chance", 0.0),
             target_start_hp_pct=settings_dict.get("target_start_hp_pct", 100.0),
             target_end_hp_pct=settings_dict.get("target_end_hp_pct", 0.0),
+            starting_buffs=settings_dict.get("starting_buffs") or {},
         )
         player.combat_distance = settings_dict["combat_distance"]
         target.combat_distance = settings_dict["combat_distance"]
@@ -1549,6 +1555,7 @@ def _run_batch_monte_carlo_detailed(
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
         "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
+        "starting_buffs": dict(getattr(config, "starting_buffs", None) or {}),
     }
 
     sim_context = {
@@ -1573,6 +1580,7 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["incoming_shield_chance"],
         settings_dict["target_start_hp_pct"],
         settings_dict["target_end_hp_pct"],
+        tuple(sorted((settings_dict.get("starting_buffs") or {}).items())),
     )
     selected_fqns_tuple = tuple(sim_inputs.get("selected_fqns") or ())
     cores = max(1, min(cpu_count() or 2, iterations))
@@ -1852,6 +1860,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
         "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
+        "starting_buffs": dict(getattr(config, "starting_buffs", None) or {}),
     }
     sim_context = {
         "rotation_config": sim_inputs["rotation_config"],

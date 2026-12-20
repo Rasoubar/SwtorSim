@@ -193,6 +193,7 @@ def run(config):
         incoming_shield_chance=getattr(config, "incoming_shield_chance", 0.0),
         target_start_hp_pct=getattr(config, "target_start_hp_pct", 100.0),
         target_end_hp_pct=getattr(config, "target_end_hp_pct", 0.0),
+        starting_buffs=getattr(config, "starting_buffs", None) or {},
     )
 
     if config.mode == "TEST":

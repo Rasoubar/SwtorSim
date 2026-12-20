@@ -3402,6 +3402,18 @@
         </div>
         <div id="targetStatesList"></div>
 
+        <div class="form-row" style="margin-top:6px;">
+          <div class="form-label">
+            <span>Starting Caster Buffs <span class="sig-help" title="Buffs and stack counts to seed on the caster at fight start (e.g. Maliciousness x2 carried into a pull). Populated from the active spec, choices, tactical, legendaries, and relics.">?</span></span>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;">
+            <select id="startingBuffSelect" style="flex:1;min-width:0;"></select>
+            <input type="number" id="startingBuffStacksInput" value="1" min="1" max="1" step="1" style="width:56px;" title="Starting stacks">
+            <button type="button" id="addStartingBuffBtn" class="btn-secondary" style="padding:4px 8px;white-space:nowrap;" onclick="addSelectedStartingBuff()">Add</button>
+          </div>
+          <div id="startingBuffsList" style="display:flex;flex-direction:column;gap:4px;margin-top:4px;"></div>
+        </div>
+
         <div class="form-row" style="margin-top:4px;">
           <div class="form-label">
             <span>Combat Distance (meters) <span class="sig-help" title="Distance to the target dummy in meters. Sets how long projectiles take to land (distance / projectile speed).">?</span></span>
@@ -4522,6 +4534,122 @@
     setTargetStates(ticked);
   }
 
+  let GAINABLE_BUFFS = [];
+  let STARTING_BUFFS = {};
+
+  function readStartingBuffs() {
+    const out = {};
+    for (const [k, v] of Object.entries(STARTING_BUFFS)) {
+      const n = parseInt(v, 10);
+      if (k && Number.isFinite(n) && n >= 1) out[k] = n;
+    }
+    return out;
+  }
+
+  function setStartingBuffs(obj) {
+    STARTING_BUFFS = {};
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+      for (const [k, v] of Object.entries(obj)) {
+        const n = parseInt(v, 10);
+        if (k && Number.isFinite(n) && n >= 1) STARTING_BUFFS[k] = n;
+      }
+    }
+    renderStartingBuffs();
+  }
+
+  function updateGainableBuffs(buffs) {
+    GAINABLE_BUFFS = Array.isArray(buffs) ? buffs : [];
+    const sel = document.getElementById("startingBuffSelect");
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = "";
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = GAINABLE_BUFFS.length ? "-- Select buff --" : "-- Load a spec first --";
+    sel.appendChild(placeholder);
+    GAINABLE_BUFFS.forEach(b => {
+      const opt = document.createElement("option");
+      opt.value = b.id;
+      const meta = [];
+      if (b.max_stacks > 1) meta.push(`max ${b.max_stacks}`);
+      if (b.duration > 0) meta.push(`${b.duration}s`);
+      opt.textContent = meta.length ? `${b.label} (${meta.join(", ")})` : b.label;
+      sel.appendChild(opt);
+    });
+    if (prev && GAINABLE_BUFFS.some(b => b.id === prev)) {
+      sel.value = prev;
+    }
+    syncStartingBuffStackInput();
+    renderStartingBuffs();
+  }
+
+  function syncStartingBuffStackInput() {
+    const sel = document.getElementById("startingBuffSelect");
+    const inp = document.getElementById("startingBuffStacksInput");
+    if (!sel || !inp) return;
+    const info = GAINABLE_BUFFS.find(b => b.id === sel.value);
+    const maxS = info ? Math.max(1, info.max_stacks || 1) : 1;
+    inp.max = String(maxS);
+    inp.value = String(maxS);
+  }
+
+  function addSelectedStartingBuff() {
+    const sel = document.getElementById("startingBuffSelect");
+    const inp = document.getElementById("startingBuffStacksInput");
+    if (!sel || !sel.value) return;
+    const info = GAINABLE_BUFFS.find(b => b.id === sel.value);
+    const maxS = info ? Math.max(1, info.max_stacks || 1) : 99;
+    const stacks = Math.max(1, Math.min(maxS, parseInt(inp ? inp.value : "1", 10) || 1));
+    STARTING_BUFFS[sel.value] = stacks;
+    renderStartingBuffs();
+  }
+
+  function renderStartingBuffs() {
+    const box = document.getElementById("startingBuffsList");
+    if (!box) return;
+    box.innerHTML = "";
+    const byId = new Map(GAINABLE_BUFFS.map(b => [b.id, b]));
+    Object.entries(STARTING_BUFFS).forEach(([id, stacks]) => {
+      const info = byId.get(id);
+      const maxS = info ? Math.max(1, info.max_stacks || 1) : Math.max(1, stacks);
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:6px;font-size:12px;background:var(--bg-elevated,rgba(255,255,255,0.04));padding:3px 6px;border-radius:4px;";
+      const lbl = document.createElement("span");
+      lbl.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+      lbl.textContent = info ? info.label : id;
+      lbl.title = id;
+      const num = document.createElement("input");
+      num.type = "number";
+      num.min = "1";
+      num.max = String(maxS);
+      num.value = String(Math.min(maxS, Math.max(1, stacks)));
+      num.style.cssText = "width:48px;padding:2px 4px;";
+      num.onchange = () => {
+        const clamped = Math.max(1, Math.min(maxS, parseInt(num.value, 10) || 1));
+        STARTING_BUFFS[id] = clamped;
+        num.value = String(clamped);
+      };
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "btn-secondary";
+      rm.style.cssText = "padding:1px 6px;";
+      rm.textContent = "x";
+      rm.title = "Remove starting buff";
+      rm.onclick = () => {
+        delete STARTING_BUFFS[id];
+        renderStartingBuffs();
+      };
+      row.append(lbl, num, rm);
+      box.appendChild(row);
+    });
+  }
+
+  document.addEventListener("change", (ev) => {
+    if (ev.target && ev.target.id === "startingBuffSelect") {
+      syncStartingBuffStackInput();
+    }
+  });
+
   // Load workspace catalog
   async function loadCatalog(preserveSelections = false) {
     try {
@@ -5170,6 +5298,7 @@
       document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       setTargetStates(rc.target_states || []);
+      setStartingBuffs(rc.starting_buffs || {});
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;
       document.getElementById("incomingAttackInput").value = rc.incoming_attack_interval !== undefined ? Number(rc.incoming_attack_interval) : 0;
@@ -5227,6 +5356,7 @@
         training_dummy_armor_debuff: hasDummyDebuffBoxes ? selectedDummyDebuffs.length > 0 : document.getElementById("toggleArmorDebuff").checked,
         training_dummy_debuffs: selectedDummyDebuffs,
         target_states: readTargetStates(),
+        starting_buffs: readStartingBuffs(),
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
       in_flashpoint_operation: document.getElementById("toggleInOperation").checked,
@@ -5271,6 +5401,9 @@
       const data = await res.json();
       if (res.ok && data.computed_player_stats) {
         updateMiniSheet(data.computed_player_stats);
+        if (Array.isArray(data.gainable_buffs)) {
+          updateGainableBuffs(data.gainable_buffs);
+        }
       }
     } catch (e) {
       // Ignore transient validation errors during partial selection
@@ -6662,6 +6795,7 @@
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
       ...(Array.isArray(p.training_dummy_debuffs) ? { training_dummy_debuffs: p.training_dummy_debuffs } : {}),
       target_states: p.target_states,
+      ...(p.starting_buffs && Object.keys(p.starting_buffs).length ? { starting_buffs: p.starting_buffs } : {}),
       enable_stem_matching: p.enable_stem_matching,
       enable_frame_timing: p.enable_frame_timing,
       in_flashpoint_operation: p.in_flashpoint_operation,

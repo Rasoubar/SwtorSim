@@ -14,7 +14,7 @@ from src.swtorsim.metrics import format_type_descriptor
 class Tester:
     """Orchestrates single-fight verbose runs and multi-core Monte Carlo batch simulations."""
 
-    def __init__(self, rotation_config, stats_config, loadout_blueprints, duration, dummy_hp, debuff_module, enable_stem_matching: bool = False, seed: int = 42, gcd_stall: float = 0.0, incoming_attack_interval: float = 0.0, incoming_avoid_chance: float = 0.0, incoming_shield_chance: float = 0.0, target_start_hp_pct: float = 100.0, target_end_hp_pct: float = 0.0):
+    def __init__(self, rotation_config, stats_config, loadout_blueprints, duration, dummy_hp, debuff_module, enable_stem_matching: bool = False, seed: int = 42, gcd_stall: float = 0.0, incoming_attack_interval: float = 0.0, incoming_avoid_chance: float = 0.0, incoming_shield_chance: float = 0.0, target_start_hp_pct: float = 100.0, target_end_hp_pct: float = 0.0, starting_buffs: dict | None = None):
         self.rotation_config = rotation_config
         self.stats_config = stats_config
         self.loadout_blueprints = loadout_blueprints
@@ -35,6 +35,7 @@ class Tester:
         self.engine_settings["incoming_shield_chance"] = float(incoming_shield_chance)
         self.engine_settings["target_start_hp_pct"] = float(target_start_hp_pct)
         self.engine_settings["target_end_hp_pct"] = float(target_end_hp_pct)
+        self.engine_settings["starting_buffs"] = dict(starting_buffs or {})
 
     def run_test(self, show_buffs: bool = True, tracer=None, config=None):
         """Orchestrates a single simulation."""
@@ -54,6 +55,7 @@ class Tester:
             incoming_shield_chance=self.engine_settings["incoming_shield_chance"],
             target_start_hp_pct=self.engine_settings["target_start_hp_pct"],
             target_end_hp_pct=self.engine_settings["target_end_hp_pct"],
+            starting_buffs=self.engine_settings["starting_buffs"],
         )
         sim.run_timed(duration=self.duration, target=target)
         sim.tracker.print_metrics(sim.current_time, show_buffs=show_buffs)
@@ -114,6 +116,7 @@ class Tester:
                 incoming_shield_chance=(engine_settings or {}).get("incoming_shield_chance", 0.0),
                 target_start_hp_pct=(engine_settings or {}).get("target_start_hp_pct", 100.0),
                 target_end_hp_pct=(engine_settings or {}).get("target_end_hp_pct", 0.0),
+                starting_buffs=(engine_settings or {}).get("starting_buffs") or {},
             )
             sim.run_timed(duration, target)
 
