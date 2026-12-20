@@ -58,6 +58,10 @@ class TraceAndMeasureTests(unittest.TestCase):
         self.assertIn("cast_start", kinds)
         self.assertTrue(self.trace["proc"]["rules"])
         self.assertTrue(self.trace["proc"]["evals"])
+        self.assertIsInstance(self.trace["resource_samples"], list)
+        self.assertTrue(self.trace["resource_samples"])
+        self.assertIn("t", self.trace["resource_samples"][0])
+        self.assertIn("v", self.trace["resource_samples"][0])
         json.dumps(self.trace)  # must be serializable as is
 
     def test_trace_carries_the_stat_sheet_and_the_gear_the_page_shows(self):

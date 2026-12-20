@@ -291,6 +291,7 @@ def run_trace(*, config: str | None = None, setup: dict | None = None, environme
         "rotation": trace["rotation_decisions"],
         "icons": icons,
         "buff_windows": trace["active_buff_windows"],
+        "resource_samples": trace["resource_samples"],
         "proc": proc,
         "proc_effects": effects,
     }

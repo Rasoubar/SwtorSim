@@ -70,6 +70,17 @@ class PageHandshakeTests(unittest.TestCase):
         for field in ("d.mastery", "d.crit_rating", "d.alacrity_rating", "d.accuracy_rating", "g.tactical", "g.legendaries", "g.relics"):
             self.assertIn(field, DEBUGGER_HTML)
 
+    def test_the_debugger_has_tabbed_workspace_timeline_enhancements_and_history(self):
+        for marker in (
+            'id="minimap"', 'id="showResource"', 'id="jumpStall"', 'id="jumpMiss"',
+            'id="charToggle"', 'id="workspace"', 'id="detailTabs"',
+            'id="histBack"', 'id="histFwd"', 'id="cfgFilter"', 'id="randSeed"',
+            'id="kbdPopover"', "drawResource(", "drawMinimap(", "data-psort", "data-asort",
+            "99% interval (orange)",
+        ):
+            self.assertIn(marker, DEBUGGER_HTML)
+        self.assertNotIn("99% interval (blue)", DEBUGGER_HTML)
+
     def test_every_press_of_debug_opens_a_new_tab(self):
         self.assertIn('window.open(url, "_blank")', SIMULATOR_HTML)
         self.assertIn('window.open("about:blank", "_blank")', SIMULATOR_HTML)
