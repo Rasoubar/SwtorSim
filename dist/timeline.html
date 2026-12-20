@@ -23,6 +23,7 @@
     --green-bg: #dcfce7;
     --red: #dc2626;
     --red-bg: #fee2e2;
+    --purple: #9333ea;
     --cyan: #1d72a8;
     --cyan-bg: #d7eefa;
     --grid: #dbeaf5;
@@ -50,6 +51,7 @@
     --green-bg: rgba(34, 197, 94, 0.14);
     --red: #ef4444;
     --red-bg: rgba(239, 68, 68, 0.14);
+    --purple: #c084fc;
     --cyan: #58abdf;
     --cyan-bg: rgba(88, 171, 223, 0.14);
     --grid: #222b3a;
@@ -141,6 +143,8 @@
   <h1><span class="brand-badge">SwtorSim</span> Cast Timeline</h1>
   <span id="runInfo" style="font-size:12px;opacity:.9;"></span>
   <span class="spacer"></span>
+  <label id="lblShowAllBuffs" hidden style="cursor:pointer;"><input type="checkbox" id="chkShowAllBuffs"> All buffs</label>
+  <label id="lblShowTargetDots" hidden style="cursor:pointer;"><input type="checkbox" id="chkShowTargetDots" checked> Target DoTs</label>
   <button type="button" id="clearSelBtn" hidden>Clear step filter</button>
   <button type="button" id="btnDockMode"></button>
   <label for="zoom">Zoom <input id="zoom" type="range" min="12" max="80" value="32"></label>
@@ -313,17 +317,41 @@ function buildModel(state) {
   });
   const activations = all.filter((c) => c.activation === "cast" || c.activation === "channel");
 
-  // Buff lanes: exact windows when the source sends them (simulator), else the buffs seen most often
-  // in the per-cast samples (dry-run).
-  const buffWindows = Array.isArray(res.buff_windows) ? res.buff_windows : null;
-  let buffs;
-  if (buffWindows) {
-    buffs = buffWindows.map((b) => b.name);
+  // Buff lanes: exact dynamic windows when the source sends them (simulator & dry-run),
+  // else fallback to per-cast samples for older payloads.
+  const showAllBuffs = !!document.getElementById("chkShowAllBuffs")?.checked;
+  const showTargetDots = document.getElementById("chkShowTargetDots")?.checked !== false;
+  const rawBuffWindows = Array.isArray(res.buff_windows) ? res.buff_windows : null;
+  let playerBuffWindows = null;
+  let targetBuffWindows = null;
+  let buffs = [];
+  let targetBuffs = [];
+  let hasMoreBuffs = false;
+  let hasTargetBuffs = false;
+  if (rawBuffWindows) {
+    const pAll = rawBuffWindows.filter((b) => !b.is_target);
+    const tAll = rawBuffWindows.filter((b) => !!b.is_target);
+    hasTargetBuffs = tAll.length > 0;
+    hasMoreBuffs = pAll.length > 10 || tAll.length > 10;
+    playerBuffWindows = showAllBuffs ? pAll : pAll.slice(0, 10);
+    targetBuffWindows = showTargetDots ? (showAllBuffs ? tAll : tAll.slice(0, 10)) : [];
+    buffs = playerBuffWindows.map((b) => b.name);
+    targetBuffs = targetBuffWindows.map((b) => b.name);
   } else {
     const freq = {};
-    rot.forEach((c) => (c.buffs || []).forEach((b) => { freq[b] = (freq[b] || 0) + 1; }));
-    buffs = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([b]) => b);
+    rot.forEach((c) => (c.buffs || []).forEach((b) => {
+      const base = String(b).replace(/\s*\(x\d+\)$/, "");
+      freq[base] = (freq[base] || 0) + 1;
+    }));
+    const sortedNames = Object.entries(freq).sort((a, b) => b[1] - a[1]).map(([b]) => b);
+    hasMoreBuffs = sortedNames.length > 10;
+    buffs = showAllBuffs ? sortedNames : sortedNames.slice(0, 10);
   }
+  const buffWindows = rawBuffWindows ? [...playerBuffWindows, ...targetBuffWindows] : null;
+  const lblAll = document.getElementById("lblShowAllBuffs");
+  if (lblAll) lblAll.hidden = !hasMoreBuffs;
+  const lblTgt = document.getElementById("lblShowTargetDots");
+  if (lblTgt) lblTgt.hidden = !hasTargetBuffs;
 
   const thresholds = new Set();
   rotation.forEach((s) => (s.pool || [s]).forEach((p) => {
@@ -342,7 +370,7 @@ function buildModel(state) {
   const resMax = Math.max(100, ...all.map((c) => Number(c.resource) || 0));
 
   return {
-    res, seq, loopStart, all, rot, stepCount, buffWindows, entryCount, passes, gcd, gaps, gapTotal, buffs, hasTiming, activations,
+    res, seq, loopStart, all, rot, stepCount, buffWindows, playerBuffWindows, targetBuffWindows, entryCount, passes, gcd, gaps, gapTotal, buffs, targetBuffs, hasTiming, activations,
     thresholds: [...thresholds].sort((a, b) => a - b),
     tMin, tMax, resMax: Math.ceil(resMax / 10) * 10,
     swaps: res.tactical_swaps || [], skipped: res.pre_combat_skipped || [],
@@ -394,7 +422,8 @@ function render() {
              <span><i style="background:var(--gap)"></i>Idle (GCD ready, nothing casting)</span>`
           : `<span><i style="background:var(--gap)"></i>Gap longer than one GCD (idle, or a cast/channel longer than the GCD)</span>`}
         <span><i style="background:var(--amber);width:3px"></i>Off-GCD cast</span>
-        <span><i style="background:var(--green);opacity:.5"></i>${m.buffWindows ? "Buff active" : "Buff active (sampled at each cast)"}</span>
+        <span><i style="background:var(--green);opacity:.65"></i>${m.buffWindows ? "Player buff" : "Buff active (sampled at each cast)"}</span>
+        ${m.targetBuffs.length ? `<span><i style="background:var(--amber);opacity:.7"></i>Target DoT</span><span><i style="background:var(--purple);opacity:.65"></i>Target debuff</span>` : ""}
         <span><i style="border:1px dashed var(--text-muted)"></i>Resource threshold used by a rule</span>
       </div>
     </div>
@@ -413,8 +442,10 @@ function layoutRows() {
     { key: "pass", h: 20, label: "Pass" },
     { key: "gcd", h: 46, label: "GCD" },
     { key: "off", h: 34, label: "Off-GCD" },
-    ...(m.buffs.length ? [{ key: "bhead", h: 18, label: "Buffs", grp: true }] : []),
-    ...m.buffs.map((b) => ({ key: `buff:${b}`, h: 14, label: b })),
+    ...(m.buffs.length ? [{ key: "bhead", h: 18, label: "Player Buffs", grp: true }] : []),
+    ...m.buffs.map((b) => ({ key: `buff:p:${b}`, h: 14, label: b })),
+    ...(m.targetBuffs.length ? [{ key: "thead", h: 18, label: "Target DoTs / Debuffs", grp: true }] : []),
+    ...m.targetBuffs.map((b) => ({ key: `buff:t:${b}`, h: 14, label: b })),
     { key: "sp", h: 8, label: "" },
     { key: "res", h: 110, label: "Resource" },
     { key: "pad", h: 8, label: "" },
@@ -569,16 +600,19 @@ function draw() {
   });
 
   (m.buffWindows || []).forEach((b) => {
-    const r = row(`buff:${b.name}`);
+    const r = row(`buff:${b.is_target ? "t" : "p"}:${b.name}`);
+    if (!r) return;
+    const fill = b.category === "target_dot" ? "var(--amber)" : b.is_target ? "var(--purple)" : "var(--green)";
     (b.windows || []).forEach(([a, e]) => {
       const x0 = X(Math.max(a, m.tMin)), x1 = X(Math.min(e, m.tMax));
-      if (x1 - x0 > 0.3) g += `<rect x="${x0}" y="${r.y + 3}" width="${x1 - x0}" height="${r.h - 6}" fill="var(--green)" opacity="0.5"/>`;
+      if (x1 - x0 > 0.3) g += `<rect x="${x0}" y="${r.y + 3}" width="${x1 - x0}" height="${r.h - 6}" fill="${fill}" opacity="0.58"/>`;
     });
   });
   if (!m.buffWindows) m.buffs.forEach((b) => {
-    const r = row(`buff:${b}`);
+    const r = row(`buff:p:${b}`);
+    if (!r) return;
     m.all.forEach((c, i) => {
-      if (!(c.buffs || []).includes(b)) return;
+      if (!(c.buffs || []).some((x) => String(x).replace(/\s*\(x\d+\)$/, "") === b)) return;
       const end = m.all[i + 1] ? m.all[i + 1].t : Math.min(m.tMax, c.t + m.gcd);
       if (end <= c.t) return;
       g += `<rect x="${X(c.t)}" y="${r.y + 3}" width="${X(end) - X(c.t)}" height="${r.h - 6}" fill="var(--green)" opacity="0.5"/>`;
@@ -706,6 +740,8 @@ function bindTimeline() {
 
 document.getElementById("zoom").addEventListener("input", () => { if (MODEL) draw(); });
 document.getElementById("clearSelBtn").addEventListener("click", () => setSelected(null, true));
+document.getElementById("chkShowAllBuffs").addEventListener("change", () => { if (STATE) render(); });
+document.getElementById("chkShowTargetDots").addEventListener("change", () => { if (STATE) render(); });
 
 if (channel) {
   channel.onmessage = (e) => {
