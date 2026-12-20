@@ -214,6 +214,9 @@ class RunConfig:
     # Dummy HP at the fight start, in % of `dummy_hp` (max HP is unchanged). 100 = full HP (default);
     # e.g. 30 starts the fight in the sub-30% phase.
     target_start_hp_pct: float = 100.0
+    # Stop the fight once the dummy's HP reaches or drops below this % of `dummy_hp`. 0 = fight until death (default);
+    # e.g. 30 stops the fight once the target reaches 30% HP (without triggering death/kill procs).
+    target_end_hp_pct: float = 0.0
     training_dummy_armor_debuff: bool = True
     # Subset of TRAINING_DUMMY_DEBUFF_IDS to apply when training_dummy_armor_debuff is True.
     # None (default / omitted in legacy configs) applies all 7 raid debuffs.
@@ -395,6 +398,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         duration=_optional_config_int(raw, "duration", 1000),
         dummy_hp=_optional_config_int(raw, "dummy_hp", 10_000_000),
         target_start_hp_pct=_optional_config_float(raw, "target_start_hp_pct", 100.0),
+        target_end_hp_pct=_optional_config_float(raw, "target_end_hp_pct", 0.0),
         training_dummy_armor_debuff=_optional_config_bool(
             raw, "training_dummy_armor_debuff", True
         ),
@@ -478,12 +482,22 @@ def validate_run_config(
         or not 0.0 <= config.gcd_stall <= 1.0
     ):
         errors.append("gcd_stall must be a number from 0 to 1.")
-    if (
-        isinstance(config.target_start_hp_pct, bool)
-        or not isinstance(config.target_start_hp_pct, (int, float))
-        or not 0.0 < config.target_start_hp_pct <= 100.0
-    ):
+    start_pct_valid = (
+        not isinstance(config.target_start_hp_pct, bool)
+        and isinstance(config.target_start_hp_pct, (int, float))
+        and 0.0 < config.target_start_hp_pct <= 100.0
+    )
+    if not start_pct_valid:
         errors.append("target_start_hp_pct must be a number greater than 0 and at most 100.")
+    end_pct_valid = (
+        not isinstance(config.target_end_hp_pct, bool)
+        and isinstance(config.target_end_hp_pct, (int, float))
+        and 0.0 <= config.target_end_hp_pct < 100.0
+    )
+    if not end_pct_valid:
+        errors.append("target_end_hp_pct must be a number at least 0 and less than 100.")
+    if start_pct_valid and end_pct_valid and config.target_end_hp_pct >= config.target_start_hp_pct:
+        errors.append("target_end_hp_pct must be less than target_start_hp_pct.")
     if (
         isinstance(config.incoming_attack_interval, bool)
         or not isinstance(config.incoming_attack_interval, (int, float))

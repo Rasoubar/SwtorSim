@@ -692,6 +692,12 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         target_start_hp_pct = 100.0
     else:
         target_start_hp_pct = float(raw_start_pct)
+    # Stop threshold in % of max HP; missing / unset = 0 (fight until death). validate_run_config checks the range.
+    raw_end_pct = payload.get("target_end_hp_pct")
+    if isinstance(raw_end_pct, bool) or raw_end_pct is None or str(raw_end_pct).strip() == "":
+        target_end_hp_pct = 0.0
+    else:
+        target_end_hp_pct = float(raw_end_pct)
     level = max(1, min(100, int(payload.get("level") or 85)))
 
     raw_seed = payload.get("seed")
@@ -751,6 +757,7 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         duration=duration,
         dummy_hp=dummy_hp,
         target_start_hp_pct=target_start_hp_pct,
+        target_end_hp_pct=target_end_hp_pct,
         training_dummy_armor_debuff=training_dummy_armor_debuff,
         training_dummy_debuffs=training_dummy_debuffs,
         target_states=target_states,
@@ -937,6 +944,7 @@ def _run_single_test_detailed(
             incoming_avoid_chance=config.incoming_avoid_chance,
             incoming_shield_chance=config.incoming_shield_chance,
             target_start_hp_pct=config.target_start_hp_pct,
+            target_end_hp_pct=config.target_end_hp_pct,
         )
         player.combat_distance = config.combat_distance
         target.combat_distance = config.combat_distance
@@ -1248,6 +1256,7 @@ def _run_single_test_detailed(
         "level": config.level,
         "dummy_hp": config.dummy_hp,
         "target_start_hp_pct": config.target_start_hp_pct,
+        "target_end_hp_pct": config.target_end_hp_pct,
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(fight_duration, 2),
@@ -1422,6 +1431,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
             incoming_avoid_chance=settings_dict.get("incoming_avoid_chance", 0.0),
             incoming_shield_chance=settings_dict.get("incoming_shield_chance", 0.0),
             target_start_hp_pct=settings_dict.get("target_start_hp_pct", 100.0),
+            target_end_hp_pct=settings_dict.get("target_end_hp_pct", 0.0),
         )
         player.combat_distance = settings_dict["combat_distance"]
         target.combat_distance = settings_dict["combat_distance"]
@@ -1538,6 +1548,7 @@ def _run_batch_monte_carlo_detailed(
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
+        "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
     }
 
     sim_context = {
@@ -1561,6 +1572,7 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["incoming_avoid_chance"],
         settings_dict["incoming_shield_chance"],
         settings_dict["target_start_hp_pct"],
+        settings_dict["target_end_hp_pct"],
     )
     selected_fqns_tuple = tuple(sim_inputs.get("selected_fqns") or ())
     cores = max(1, min(cpu_count() or 2, iterations))
@@ -1775,6 +1787,7 @@ def _aggregate_batch_results(
         "level": config.level,
         "dummy_hp": config.dummy_hp,
         "target_start_hp_pct": config.target_start_hp_pct,
+        "target_end_hp_pct": config.target_end_hp_pct,
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(avg_duration, 2),
@@ -1838,6 +1851,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
+        "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
     }
     sim_context = {
         "rotation_config": sim_inputs["rotation_config"],

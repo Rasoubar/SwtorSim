@@ -140,11 +140,12 @@ class Simulation:
             timestamp, seq, event = heapq.heappop(self.queue)
             self.current_time = timestamp
             event.resolve(self)
-            if target is not None and getattr(target, "hp", 1) <= 0:
+            end_hp = getattr(target, "end_hp", 0) if target is not None else 0
+            if target is not None and getattr(target, "hp", 1) <= end_hp:
                 break
 
     def run_timed(self, duration=300.0, target=None):
-        """Pops and resolves events in chronological order until ``duration`` of combat is reached or ``target.hp <= 0``."""
+        """Pops and resolves events in chronological order until ``duration`` of combat is reached or ``target.hp <= target.end_hp``."""
         while self.queue:
             stop_time = self._stop_time(duration)
             if stop_time is not None and self.queue[0][0] > stop_time:
@@ -152,8 +153,14 @@ class Simulation:
             timestamp, seq, event = heapq.heappop(self.queue)
             self.current_time = timestamp
             event.resolve(self)
-            if target is not None and getattr(target, "hp", 1) <= 0:
-                self.log("Rip dummy.", timestamp)
+            end_hp = getattr(target, "end_hp", 0) if target is not None else 0
+            if target is not None and getattr(target, "hp", 1) <= end_hp:
+                if end_hp > 0:
+                    max_hp = getattr(target, "max_hp", 0)
+                    pct = (end_hp / max_hp * 100.0) if max_hp > 0 else 0.0
+                    self.log(f"Target reached end HP threshold ({pct:.4g}%).", timestamp)
+                else:
+                    self.log("Rip dummy.", timestamp)
                 break
         self.flush_log()
         if hasattr(self, "tracker") and hasattr(self.tracker, "finalize_stalls"):

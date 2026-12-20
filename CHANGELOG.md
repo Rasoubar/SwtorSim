@@ -5048,3 +5048,9 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
   - `src/swtorsim/combat_math.py :: handle_modifiers, handle_caster_buffs, _apply_targeted_bonus_damage, calculate_base_damage`: accumulate targeted `25`/`26`/`129`/`130`/`STAT_cbt_damage_bonus` modifiers (honoring `mod.is_percent`) and apply them additively with the channel's base multiplier inside `calculate_base_damage`.
   - Regenerated `src/swtorsim/debug/generated/combat_math_traced.py` via `tools/gen_debug_engine.py`.
 - **Tests:** Added `tests/test_ruthless_demolition_tactical.py` (5 tests covering targeted stat `129` on Demolish only, additive stacking with untargeted `F_Bonus_Damage_PCT`, Polarity Shift proc / Force Leech CD reset / instant cast / buff consumption, instant Demolish via Wrath, and Balance Sage mirror).
+
+## 2026-12-19 - Target Ending HP Threshold (`target_end_hp_pct`)
+- Added `RunConfig.target_end_hp_pct: float = 0.0` with JSON loading and range/cross-field validation (`0.0 <= target_end_hp_pct < 100.0` and `target_end_hp_pct < target_start_hp_pct`) in `src/swtorsim/run_config.py`.
+- Added `Dummy.end_hp` in `src/swtorsim/entities.py`, `apply_target_end_hp()` and `prepare_simulation(..., target_end_hp_pct=...)` in `src/swtorsim/setup.py`, and updated `Simulation.run_timed` / `Simulation.run_until` in `src/swtorsim/engine.py` to stop when `target.hp <= target.end_hp` without firing death/kill triggers when `end_hp > 0`.
+- Wired `target_end_hp_pct` through `src/swtorsim/tester.py`, `main.py`, `src/swtorsim/web_gui.py` (payload parsing, single/batch execution, worker pool cache key, metadata), `tools/simulator_ui.html` (Stop target at `% HP` control, range validation, section summaries, setup overview, config load/export), and `tools/share_image.js`.
+- **Tests:** Added `tests/test_target_end_hp_pct.py` (11/11 passing via `.\tools\pyclean.exe`).

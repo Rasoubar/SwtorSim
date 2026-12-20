@@ -309,6 +309,16 @@ def apply_target_start_hp(target, start_hp_pct: float) -> None:
     target.start_hp = target.hp
 
 
+def apply_target_end_hp(target, end_hp_pct: float) -> None:
+    """Sets ``target.end_hp`` to ``end_hp_pct`` % of its max HP (run config ``target_end_hp_pct``).
+
+    0 means the fight runs until ``target.hp <= 0`` (death). Any value in (0, 100) stops the fight
+    once ``target.hp <= target.end_hp`` without firing death/kill triggers.
+    """
+    pct = min(100.0, max(0.0, float(end_hp_pct)))
+    target.end_hp = 0 if pct <= 0.0 else int(target.max_hp * pct / 100.0)
+
+
 def prepare_simulation(
     rotation_config,
     stats_config,
@@ -328,11 +338,14 @@ def prepare_simulation(
     incoming_avoid_chance: float = 0.0,
     incoming_shield_chance: float = 0.0,
     target_start_hp_pct: float | None = None,
+    target_end_hp_pct: float | None = None,
 ):
     """Prepares simulation entities from unified loadout blueprints.
 
     ``target_start_hp_pct``: dummy HP at the fight start in % of ``dummy_hp`` (max HP stays ``dummy_hp``).
     None reads ``config.target_start_hp_pct`` when a run config is given, else 100 (full HP).
+    ``target_end_hp_pct``: dummy HP stop threshold in % of ``dummy_hp``.
+    None reads ``config.target_end_hp_pct`` when a run config is given, else 0 (fight until death).
     """
     active_abilities = {}
     passive_blueprints = {}
@@ -374,6 +387,9 @@ def prepare_simulation(
     if target_start_hp_pct is None:
         target_start_hp_pct = getattr(config, "target_start_hp_pct", 100.0) if config is not None else 100.0
     apply_target_start_hp(target, target_start_hp_pct)
+    if target_end_hp_pct is None:
+        target_end_hp_pct = getattr(config, "target_end_hp_pct", 0.0) if config is not None else 0.0
+    apply_target_end_hp(target, target_end_hp_pct)
     from src.swtorsim.effects import EffectCollection
     target.effects = EffectCollection(copy.deepcopy(debuff_module))
     target.recalculate_stats()

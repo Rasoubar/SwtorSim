@@ -361,9 +361,9 @@
         ];
         const settings = sc.settings ? [
           ["Dummy HP", fmt0(s.dummy_hp)],
-          // Run config target_start_hp_pct: shown only when the dummy starts below full HP.
-          ...(Number(s.target_start_hp_pct) > 0 && Number(s.target_start_hp_pct) < 100
-            ? [["Target starts at", `${Number(s.target_start_hp_pct)}% HP`]] : []),
+          // Run config target_start_hp_pct / target_end_hp_pct: shown as a combined range when non-default.
+          ...((Number(s.target_start_hp_pct ?? 100) < 100) || (Number(s.target_end_hp_pct ?? 0) > 0)
+            ? [["Target HP", `${Number(s.target_start_hp_pct ?? 100)}% -> ${Number(s.target_end_hp_pct ?? 0)}%`]] : []),
           ["Time cap", `${s.duration}s`],
           ["Debuff Module", !s.armor_debuff ? "No"
             : (Array.isArray(s.dummy_debuffs) && s.dummy_debuffs_total && s.dummy_debuffs.length < s.dummy_debuffs_total

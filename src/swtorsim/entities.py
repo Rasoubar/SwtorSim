@@ -1341,6 +1341,8 @@ class Dummy(Entity):
         self.hp = hp
         # HP at the fight start (setup.py :: apply_target_start_hp may start below max_hp).
         self.start_hp = hp
+        # HP stop threshold (setup.py :: apply_target_end_hp; 0 = fight until death).
+        self.end_hp = 0
         self.toughness = 5
         self.creature_type = 1
         self.is_droid = False

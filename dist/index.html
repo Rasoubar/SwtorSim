@@ -1071,18 +1071,88 @@
     cursor: pointer;
   }
 
-  .debuff-sublist {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px 10px;
-    margin: 2px 0 6px 20px;
-    padding-left: 8px;
-    border-left: 1px solid var(--border-subtle);
+  .debuff-control {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  .debuff-sublist .checkbox-row {
-    font-size: 11px;
+  .debuff-header-row {
+    display: flex;
+    align-items: center;
     gap: 6px;
+    padding: 2px 0;
+  }
+
+  .debuff-header-row .checkbox-row {
+    padding: 0;
+    min-width: 0;
+  }
+
+  .debuff-options-btn {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.4;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+
+  .debuff-options-btn:hover,
+  .debuff-options-btn[aria-expanded="true"],
+  .debuff-options-btn.is-custom {
+    background: var(--bg-card-hover);
+    border-color: var(--text-muted);
+  }
+
+  .debuff-drawer {
+    margin: 4px 0 6px 22px;
+  }
+
+  .debuff-drawer[hidden] {
+    display: none;
+  }
+
+  .debuff-pill-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .debuff-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.25;
+    background: var(--bg-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+    opacity: 0.78;
+  }
+
+  .debuff-pill:hover {
+    opacity: 1;
+    border-color: var(--border);
+    color: var(--text-main);
+  }
+
+  .debuff-pill.is-active {
+    background: var(--green-bg);
+    border-color: var(--green);
+    color: var(--green);
+    font-weight: 600;
+    opacity: 1;
   }
 
   /* Computed Sheet Preview Mini-Grid */
@@ -2853,7 +2923,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797710332"></script>
+  <script src="pyodide_client.js?v=1797738052"></script>
 </head>
 <body>
 
@@ -3285,12 +3355,19 @@
         <span>▾</span>
       </div>
       <div class="section-body collapsed">
-        <label class="checkbox-row" title="Toggle all 7 Operation Dummy raid debuffs, or choose individual debuffs below">
-          <input type="checkbox" id="toggleArmorDebuff" checked onchange="onArmorDebuffMasterChange()">
-          <span>Training Dummy Operation Debuffs</span>
-          <span class="sig-help" title="Toggle all 7 Operation Dummy raid debuffs, or pick individual debuffs below: Sundered (-20% Armor), Beat Down (+5% Melee), Marked (+5% Ranged), Vulnerable (+5% Force), Susceptible (+5% Tech), Assailable (+7% Internal/Elemental), Overwhelmed (+10% AoE).">?</span>
-        </label>
-        <div id="dummyDebuffsList" class="debuff-sublist"></div>
+        <div class="debuff-control">
+          <div class="debuff-header-row">
+            <label class="checkbox-row" title="Toggle all 7 Operation Dummy raid debuffs">
+              <input type="checkbox" id="toggleArmorDebuff" checked onchange="onArmorDebuffMasterChange()">
+              <span>Training Dummy Operation Debuffs</span>
+            </label>
+            <button type="button" id="toggleDummyDebuffsAdvanced" class="debuff-options-btn" onclick="toggleDummyDebuffsAdvanced()" aria-expanded="false" title="Choose individual Operation Dummy debuffs">Options</button>
+            <span class="sig-help" title="Toggle all 7 Operation Dummy raid debuffs, or click Options to pick individual debuffs: Sundered (-20% Armor), Beat Down (+5% Melee), Marked (+5% Ranged), Vulnerable (+5% Force), Susceptible (+5% Tech), Assailable (+7% Internal/Elemental), Overwhelmed (+10% AoE).">?</span>
+          </div>
+          <div id="dummyDebuffsDrawer" class="debuff-drawer" hidden>
+            <div id="dummyDebuffsList" class="debuff-pill-grid"></div>
+          </div>
+        </div>
         <label class="checkbox-row">
           <input type="checkbox" id="toggleStemMatching">
           <span>Ability Stem Matching (e.g. assassinate_plus)</span>
@@ -3306,13 +3383,20 @@
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
         </label>
-        <div class="form-row">
-          <div class="checkbox-row">
-            <input type="checkbox" id="toggleTargetStartHp" onchange="updateTargetStartHpInput()">
-            <label for="toggleTargetStartHp">Start target at</label>
-            <input type="number" id="targetStartHpInput" value="30" min="1" max="100" step="1" style="width:64px;" disabled>
-            <span>% HP</span>
-            <span class="sig-help" title="The dummy starts the fight at this share of its HP (max HP stays the Target Dummy HP in section 1). 30 starts the fight below 30% HP, so execute effects (sub-30% damage bonuses, below-30% conditions) apply from the first hit. The fight ends when the remaining HP is gone or at Max Time.">?</span>
+        <div class="form-row" style="margin-top:4px;">
+          <div class="form-label">
+            <span>Target HP Range (%) <span class="sig-help" title="Start and stop HP percentages of the dummy's max HP (from section 1). Default 100% to 0% runs a full fight until death. Use 100% to 30% for pre-execute, 30% to 0% for execute-only, or any custom phase window (e.g. 70% to 30%). Stopping above 0% ends the fight without triggering kill/death procs.">?</span></span>
+            <div class="chip-row">
+              <span class="chip" onclick="setTargetHpRange(100, 0)">100-0%</span>
+              <span class="chip" onclick="setTargetHpRange(100, 30)">100-30%</span>
+              <span class="chip" onclick="setTargetHpRange(30, 0)">30-0%</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <input type="number" id="targetStartHpInput" value="100" min="1" max="100" step="1" style="flex:1;min-width:0;">
+            <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">% to</span>
+            <input type="number" id="targetEndHpInput" value="0" min="0" max="99" step="1" style="flex:1;min-width:0;">
+            <span style="font-size:11px;color:var(--text-muted);">%</span>
           </div>
         </div>
         <div class="form-label" style="margin-top:4px;">
@@ -3674,6 +3758,11 @@
       : (!legendary[0] || !legendary[1]) ? "pick 2 implants" : "";
   }
 
+  // What stops a run in the Engine section ("" when valid).
+  function engineProblem() {
+    return readTargetEndHpPct() >= readTargetStartHpPct() ? "end HP must be < start HP" : "";
+  }
+
   // Start card state: which box panel is open under the steps ("", "config" or "setup") and its config tab / class.
   let START_MODE = "";
   let START_TAB = "imp";
@@ -3759,12 +3848,14 @@
       engine: (() => {
         const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
         const on = toggles.filter(id => $(id)?.checked).length;
-        const ddTotal = document.querySelectorAll("#dummyDebuffsList input[data-dd]").length;
+        const ddTotal = document.querySelectorAll("#dummyDebuffsList button[data-dd]").length;
         const ddOn = readDummyDebuffs().length;
         const parts = [`${on} of ${toggles.length} toggles on`];
         if (ddTotal > 0 && ddOn > 0 && ddOn < ddTotal) parts.push(`${ddOn}/${ddTotal} raid debuffs`);
         parts.push(`${$("combatDistanceInput")?.value || 0} m`);
-        if (readTargetStartHpPct() < 100) parts.push(`target from ${readTargetStartHpPct()}% HP`);
+        const startHp = readTargetStartHpPct();
+        const endHp = readTargetEndHpPct();
+        if (startHp < 100 || endHp > 0) parts.push(`target ${startHp}% -> ${endHp}% HP`);
         if (num("gcdStallInput") > 0) parts.push(`GCD stall ${num("gcdStallInput")}%`);
         if (num("incomingAttackInput") > 0) parts.push(`attacked every ${num("incomingAttackInput")} s`);
         return parts.join(" \u00b7 ");
@@ -3784,7 +3875,7 @@
       });
     });
     // What stops a run, per section: shown as an amber chip (these are the same checks as the Run button and the run itself).
-    const problems = { loadout: loadoutProblem() };
+    const problems = { loadout: loadoutProblem(), engine: engineProblem() };
     // Start card (the ability panel before the first run): step 1 ticks when a config is loaded, step 2 when the loadout is
     // complete (the same checks as the amber chip). Step 3 is the run itself, so it never ticks: the first result replaces the card.
     if ($("startCard")) {
@@ -3895,12 +3986,13 @@
         }
       }
       return row(name, $(id)?.checked ? "On" : "Off", $(id)?.checked ? "on" : "");
-    }).join("") + row("Target starts at", readTargetStartHpPct() < 100 ? `${readTargetStartHpPct()}% HP` : "Full HP")
+    }).join("") + row("Target HP", (readTargetStartHpPct() === 100 && readTargetEndHpPct() === 0) ? "Full (100% -> 0%)" : `${readTargetStartHpPct()}% -> ${readTargetEndHpPct()}%`)
       + row("Combat distance", `${$("combatDistanceInput")?.value || 0} m`)
       + (Number($("gcdStallInput")?.value) > 0 ? row("GCD stall", `${$("gcdStallInput").value}%`) : "")
       + (Number($("incomingAttackInput")?.value) > 0 ? row("Attacked every", `${$("incomingAttackInput").value} s`) : "");
+    const engProblem = engineProblem();
     return '<div class="sp-setup">' + card(0, "Execution", "✓", exec) + card(1, "Loadout", problem || "✓", loadout, !!problem)
-      + card(2, "Stats", "✓", stats) + card(3, "Engine", "✓", engine) + "</div>";
+      + card(2, "Stats", "✓", stats) + card(3, "Engine", engProblem || "✓", engine, !!engProblem) + "</div>";
   }
 
   function renderStartPanel(force) {
@@ -4200,23 +4292,35 @@
     document.getElementById("dummyHpInput").value = val;
   }
 
-  // Run config target_start_hp_pct: off (unticked) = 100, the dummy starts at full HP. Ticked = the input, 30 by default.
-  function updateTargetStartHpInput() {
-    document.getElementById("targetStartHpInput").disabled = !document.getElementById("toggleTargetStartHp").checked;
-  }
-
+  // Run config target_start_hp_pct / target_end_hp_pct: default 100% -> 0% (full fight until death).
   function readTargetStartHpPct() {
-    if (!document.getElementById("toggleTargetStartHp").checked) return 100;
-    const v = parseFloat(document.getElementById("targetStartHpInput").value);
-    return Number.isFinite(v) ? Math.min(100, Math.max(1, v)) : 30;
+    const v = parseFloat(document.getElementById("targetStartHpInput")?.value);
+    return Number.isFinite(v) ? Math.min(100, Math.max(1, v)) : 100;
   }
 
   function setTargetStartHpPct(pct) {
     const v = Number(pct);
-    const on = Number.isFinite(v) && v > 0 && v < 100;
-    document.getElementById("toggleTargetStartHp").checked = on;
-    document.getElementById("targetStartHpInput").value = on ? v : 30;
-    updateTargetStartHpInput();
+    const el = document.getElementById("targetStartHpInput");
+    if (el) el.value = (Number.isFinite(v) && v > 0 && v <= 100) ? v : 100;
+    updateSimulateButtonState();
+  }
+
+  function readTargetEndHpPct() {
+    const v = parseFloat(document.getElementById("targetEndHpInput")?.value);
+    return Number.isFinite(v) ? Math.min(99, Math.max(0, v)) : 0;
+  }
+
+  function setTargetEndHpPct(pct) {
+    const v = Number(pct);
+    const el = document.getElementById("targetEndHpInput");
+    if (el) el.value = (Number.isFinite(v) && v >= 0 && v < 100) ? v : 0;
+    updateSimulateButtonState();
+  }
+
+  function setTargetHpRange(startPct, endPct) {
+    setTargetStartHpPct(startPct);
+    setTargetEndHpPct(endPct);
+    if (typeof syncSidebarSections === "function") syncSidebarSections();
   }
 
   function setDistance(val) {
@@ -4279,24 +4383,58 @@
     await loadCatalog(true);
   }
 
-  // Run config training_dummy_debuffs: one checkbox per canonical raid debuff + tri-state master toggle.
+  // Run config training_dummy_debuffs: compact toggleable pills inside an Advanced drawer + tri-state master toggle.
   let DUMMY_DEBUFFS_RENDERED = false;
 
+  function _dummyDebuffPills() {
+    return [...document.querySelectorAll("#dummyDebuffsList button[data-dd]")];
+  }
+
+  function _setPillActive(pill, active) {
+    pill.classList.toggle("is-active", Boolean(active));
+    pill.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+
   function readDummyDebuffs() {
-    return [...document.querySelectorAll("#dummyDebuffsList input[data-dd]:checked")].map(cb => cb.dataset.dd);
+    return _dummyDebuffPills()
+      .filter(pill => pill.classList.contains("is-active"))
+      .map(pill => pill.dataset.dd);
+  }
+
+  function updateDummyDebuffsAdvancedButton() {
+    const btn = document.getElementById("toggleDummyDebuffsAdvanced");
+    const drawer = document.getElementById("dummyDebuffsDrawer");
+    if (!btn || !drawer) return;
+    const isOpen = !drawer.hidden;
+    const all = _dummyDebuffPills();
+    const checkedCount = all.filter(pill => pill.classList.contains("is-active")).length;
+    const isCustom = all.length > 0 && checkedCount > 0 && checkedCount < all.length;
+    btn.title = isCustom
+      ? `Choose individual Operation Dummy debuffs (${checkedCount}/${all.length} active)`
+      : "Choose individual Operation Dummy debuffs";
+    btn.classList.toggle("is-custom", isCustom);
+    btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  }
+
+  function toggleDummyDebuffsAdvanced(forceOpen) {
+    const drawer = document.getElementById("dummyDebuffsDrawer");
+    if (!drawer) return;
+    drawer.hidden = typeof forceOpen === "boolean" ? !forceOpen : !drawer.hidden;
+    updateDummyDebuffsAdvancedButton();
   }
 
   function syncArmorDebuffMasterToggle() {
-    const all = [...document.querySelectorAll("#dummyDebuffsList input[data-dd]")];
+    const all = _dummyDebuffPills();
     const master = document.getElementById("toggleArmorDebuff");
     if (!master || !all.length) return;
-    const checkedCount = all.filter(cb => cb.checked).length;
+    const checkedCount = all.filter(pill => pill.classList.contains("is-active")).length;
     master.checked = checkedCount > 0;
     master.indeterminate = checkedCount > 0 && checkedCount < all.length;
+    updateDummyDebuffsAdvancedButton();
   }
 
   function setDummyDebuffs(ids) {
-    const all = [...document.querySelectorAll("#dummyDebuffsList input[data-dd]")];
+    const all = _dummyDebuffPills();
     const master = document.getElementById("toggleArmorDebuff");
     if (!all.length) {
       if (master) {
@@ -4306,10 +4444,10 @@
       return;
     }
     if (ids === null || ids === undefined) {
-      all.forEach(cb => { cb.checked = true; });
+      all.forEach(pill => _setPillActive(pill, true));
     } else {
       const wanted = new Set(Array.isArray(ids) ? ids : []);
-      all.forEach(cb => { cb.checked = wanted.has(cb.dataset.dd); });
+      all.forEach(pill => _setPillActive(pill, wanted.has(pill.dataset.dd)));
     }
     syncArmorDebuffMasterToggle();
   }
@@ -4318,9 +4456,8 @@
     const master = document.getElementById("toggleArmorDebuff");
     if (!master) return;
     master.indeterminate = false;
-    document.querySelectorAll("#dummyDebuffsList input[data-dd]").forEach(cb => {
-      cb.checked = master.checked;
-    });
+    _dummyDebuffPills().forEach(pill => _setPillActive(pill, master.checked));
+    updateDummyDebuffsAdvancedButton();
   }
 
   function renderDummyDebuffs() {
@@ -4330,17 +4467,18 @@
     const masterChecked = Boolean(document.getElementById("toggleArmorDebuff")?.checked);
     box.innerHTML = "";
     ((CATALOG && CATALOG.training_dummy_debuffs) || []).forEach(d => {
-      const row = document.createElement("label");
-      row.className = "checkbox-row";
-      row.title = d.description ? `${d.label}: ${d.description}` : d.label;
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.dataset.dd = d.id;
-      cb.addEventListener("change", syncArmorDebuffMasterToggle);
-      const text = document.createElement("span");
-      text.textContent = d.label;
-      row.append(cb, text);
-      box.appendChild(row);
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "debuff-pill";
+      pill.dataset.dd = d.id;
+      pill.title = d.description ? `${d.label}: ${d.description}` : d.label;
+      pill.textContent = d.label;
+      pill.addEventListener("click", () => {
+        _setPillActive(pill, !pill.classList.contains("is-active"));
+        syncArmorDebuffMasterToggle();
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      box.appendChild(pill);
     });
     if (prevTicked !== null) {
       setDummyDebuffs(prevTicked);
@@ -5017,6 +5155,7 @@
       if (rc.iterations) document.getElementById("iterationsInput").value = rc.iterations;
       if (rc.dummy_hp) document.getElementById("dummyHpInput").value = rc.dummy_hp;
       setTargetStartHpPct(rc.target_start_hp_pct !== undefined ? rc.target_start_hp_pct : 100);
+      setTargetEndHpPct(rc.target_end_hp_pct !== undefined ? rc.target_end_hp_pct : 0);
       if (rc.duration) document.getElementById("durationInput").value = rc.duration;
       if (rc.level) document.getElementById("levelInput").value = rc.level;
       if (rc.seed !== undefined) document.getElementById("seedInput").value = rc.seed;
@@ -5061,7 +5200,7 @@
 
     const { clsName, specName } = selectedClassAndSpec();
 
-      const hasDummyDebuffBoxes = document.querySelectorAll("#dummyDebuffsList input[data-dd]").length > 0;
+      const hasDummyDebuffBoxes = _dummyDebuffPills().length > 0;
       const selectedDummyDebuffs = hasDummyDebuffBoxes ? readDummyDebuffs() : null;
       return {
         environment: currentEnvironment,
@@ -5083,6 +5222,7 @@
         iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
         dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
         target_start_hp_pct: readTargetStartHpPct(),
+        target_end_hp_pct: readTargetEndHpPct(),
         duration: parseFloat(document.getElementById("durationInput").value) || 1000,
         level: parseInt(document.getElementById("levelInput").value, 10) || 85,
         seed: parseInt(document.getElementById("seedInput").value, 10) || 42,
@@ -5744,6 +5884,7 @@
       settings: {
         dummy_hp: payload.dummy_hp,
         target_start_hp_pct: payload.target_start_hp_pct,
+        target_end_hp_pct: payload.target_end_hp_pct,
         duration: payload.duration,
         armor_debuff: payload.training_dummy_armor_debuff,
         dummy_debuffs: ((CATALOG && CATALOG.training_dummy_debuffs) || [])
@@ -6518,6 +6659,7 @@
       level: p.level,
       dummy_hp: p.dummy_hp,
       target_start_hp_pct: p.target_start_hp_pct,
+      target_end_hp_pct: p.target_end_hp_pct,
       seed: p.seed,
       training_dummy_armor_debuff: p.training_dummy_armor_debuff,
       ...(Array.isArray(p.training_dummy_debuffs) ? { training_dummy_debuffs: p.training_dummy_debuffs } : {}),
@@ -6668,16 +6810,29 @@
   function updateSimulateButtonState() {
     const spec = document.getElementById("specSelect")?.value;
     const rot = document.getElementById("rotationSelect")?.value;
+    const engProb = typeof engineProblem === "function" ? engineProblem() : "";
     const btn = document.getElementById("runSimBtn");
     if (!btn) return;
     if (!spec || !rot) {
       btn.disabled = true;
       btn.title = "Select a Class, Discipline, and Rotation to simulate";
+    } else if (engProb) {
+      btn.disabled = true;
+      btn.title = "Target stop HP % must be less than starting HP %";
     } else {
       btn.disabled = false;
       btn.title = "Run combat simulation";
     }
   }
+
+  document.getElementById("targetStartHpInput")?.addEventListener("input", () => {
+    updateSimulateButtonState();
+    if (typeof syncSidebarSections === "function") syncSidebarSections();
+  });
+  document.getElementById("targetEndHpInput")?.addEventListener("input", () => {
+    updateSimulateButtonState();
+    if (typeof syncSidebarSections === "function") syncSidebarSections();
+  });
 
   document.getElementById("classSelect").addEventListener("change", async e => {
     populateSpecsForClass(e.target.value);
