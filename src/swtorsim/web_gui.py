@@ -46,6 +46,8 @@ from src.swtorsim.miss_log import log_misses
 from src.swtorsim.metrics import (
     ATTACK_TYPE_NAMES,
     DAMAGE_TYPE_NAMES,
+    build_buff_rows,
+    build_timeline_buff_windows,
     format_type_descriptor,
     has_proper_effect_name,
 )
@@ -1180,49 +1182,11 @@ def _run_single_test_detailed(
             "dps": 0.0,
         }
 
-    # Format buff and debuff active windows
-    buff_rows: list[dict[str, Any]] = []
-    for (entity_name, eff_name), windows in sim.tracker.effect_history.items():
-        if not has_proper_effect_name(eff_name):
-            continue
-        merged_windows: list[dict[str, Any]] = []
-        total_active = 0.0
-        for w in windows:
-            s_t = round(float(w["start"]) - time_origin, 2)
-            e_t = round(float(w["end"]) - time_origin, 2)
-            dur = round(max(0.0, float(w["duration"])), 2)
-            if dur <= 0.0:
-                continue
-            # Uptime counts only the in-fight part of each window (pre-pull time excluded)
-            total_active += max(0.0, min(e_t, fight_duration) - max(s_t, 0.0))
-            merged_windows.append(
-                {
-                    "start": s_t,
-                    "end": e_t,
-                    "duration": dur,
-                    "max_stacks": int(w.get("max_stacks", 1)),
-                }
-            )
-        if not merged_windows:
-            continue
-        pct = min(100.0, (total_active / fight_duration) * 100.0) if fight_duration > 0 else 0.0
-        max_stacks_overall = max((w["max_stacks"] for w in merged_windows), default=1)
-        buff_rows.append(
-            {
-                "name": eff_name,
-                "entity": entity_name,
-                "is_target": entity_name == target.name,
-                "count": len(merged_windows),
-                "max_stacks": max_stacks_overall,
-                "total_uptime": round(total_active, 2),
-                "uptime_pct": round(pct, 1),
-                "windows": merged_windows,
-            }
-        )
-    buff_rows.sort(key=lambda r: (r["is_target"], -r["total_uptime"]))
+    # Format buff and debuff active windows (with classification, icons, and stack averages)
+    buff_rows = build_buff_rows(sim.tracker, target.name, time_origin, fight_duration)
 
     # Cast Timeline payload (tools/rotation_timeline_ui.html): casts, rotation snapshot, icon/name maps,
-    # and exact player-buff windows (the 10 with the most uptime) instead of per-cast samples.
+    # and exact dynamic buff/DoT windows (excluding passives, hidden helpers, and lockouts).
     timeline_casts = cast_recorder.finalize(time_origin)
     timeline_steps = rotation_steps_of(sim_inputs["rotation_config"])
     pre_runner = getattr(player, "pre_combat", None)
@@ -1230,12 +1194,7 @@ def _run_single_test_detailed(
         "casts": timeline_casts,
         "rotation": timeline_steps,
         **cast_recorder.ability_maps(timeline_steps),
-        "buff_windows": [
-            {"name": b["name"], "windows": [[w["start"], w["end"]] for w in b["windows"]]}
-            for b in sorted(
-                (b for b in buff_rows if not b["is_target"]), key=lambda b: -b["total_uptime"]
-            )[:10]
-        ],
+        "buff_windows": build_timeline_buff_windows(buff_rows),
         "tactical_swaps": [
             {**sw, "combat_time": round(float(sw["t"]) - time_origin, 2)}
             for sw in (getattr(pre_runner, "swaps", None) or [])

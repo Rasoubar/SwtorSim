@@ -1369,6 +1369,12 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     # T0 = first damage (pre-combat rows get negative combat_time); raw sim time stays in "time"
     t0 = sim.combat_start_time if sim.combat_start_time is not None else (sim.pre_combat_end_time or 0.0)
     cast_log = recorder.finalize(t0)
+    buff_windows: list[dict[str, Any]] = []
+    if hasattr(sim, "tracker") and sim.tracker is not None:
+        from src.swtorsim.metrics import build_buff_rows, build_timeline_buff_windows
+        sim.tracker.finalize_effects(sim.current_time)
+        buff_rows = build_buff_rows(sim.tracker, target.name, t0, combat_dur)
+        buff_windows = build_timeline_buff_windows(buff_rows)
     runner = getattr(player, "pre_combat", None)
     swaps = [
         {**sw, "time": round(sw["t"], 2), "combat_time": round(sw["t"] - t0, 2)}
@@ -1384,6 +1390,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
         "total_damage": round(total_dmg, 0),
         "dps": round(dps, 1),
         "casts": cast_log,
+        "buff_windows": buff_windows,
         "combat_start_time": round(t0, 2),
         "pre_combat_duration": round(max(0.0, t0), 2),
         "tactical_swaps": swaps,

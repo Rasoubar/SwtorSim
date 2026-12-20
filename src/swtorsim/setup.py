@@ -313,14 +313,18 @@ def _register_passive_blueprint(player, bp, sim):
             }
         )
         eff.is_passive = True
+        eff.icon = getattr(bp, "icon", None)
         eff_key = bp.name or bp.fqn
         player.effects[eff_key] = eff
+        from src.swtorsim.metrics import extract_effect_meta
+        meta = extract_effect_meta(eff)
+        meta["is_passive"] = True
         sim.tracker.log_effect_applied(
             player.name,
             eff_key,
             sim.current_time,
             stacks=getattr(eff, "stacks", 1),
-            is_passive=True,
+            **meta,
         )
     return passive_abl
 
@@ -580,13 +584,14 @@ def prepare_simulation(
     sim.incoming_attack_victim = player
     player.current_target = target
 
+    from src.swtorsim.metrics import extract_effect_meta
     for eff_key, eff in target.effects.items():
         sim.tracker.log_effect_applied(
             target.name,
             eff_key,
             0.0,
             stacks=getattr(eff, "stacks", 1),
-            is_passive=getattr(eff, "is_passive", False),
+            **extract_effect_meta(eff),
         )
 
     sim.loading = True

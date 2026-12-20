@@ -65,7 +65,7 @@ class CastTimelineRecorder:
     ticks / ticks_total / tick_interval. `finalize(time_origin)` adds combat_time / combat_end_time.
     """
 
-    def __init__(self, player: Any, max_buffs: int = 6):
+    def __init__(self, player: Any, max_buffs: int | None = None):
         self.player = player
         self.max_buffs = max_buffs
         self.rows: list[dict[str, Any]] = []
@@ -173,13 +173,27 @@ class CastTimelineRecorder:
                 else:
                     kind, busy = "instant", 0.0
                 gcd = max(0.0, float(getattr(caster, "next_gcd", 0.0)) - s.current_time) if a.triggers_gcd else 0.0
-                active_buffs = [
-                    eff.name
-                    for eff in caster.effects.values()
-                    if not getattr(eff, "is_expired", False)
-                    and not getattr(eff, "is_passive", False)
-                    and not any("lockout" in t for t in getattr(eff, "tags", ()))
-                ]
+                from src.swtorsim.metrics import has_proper_effect_name
+                active_buffs: list[str] = []
+                seen_buffs: set[str] = set()
+                for eff in caster.effects.values():
+                    if getattr(eff, "is_expired", False) or getattr(eff, "is_passive", False):
+                        continue
+                    bp = getattr(eff, "effect_blueprint", None)
+                    raw_hidden = bool(getattr(eff, "is_hidden", False) or (bp is not None and getattr(bp, "is_hidden", False)))
+                    slot_type = getattr(eff, "slot_type", None) or (getattr(bp, "slot_type", None) if bp is not None else None)
+                    if raw_hidden and slot_type == "conSlotEffectOther":
+                        continue
+                    if any("lockout" in str(t).lower() for t in getattr(eff, "tags", ())):
+                        continue
+                    ename = getattr(eff, "name", "")
+                    if not has_proper_effect_name(ename):
+                        continue
+                    stacks = int(getattr(eff, "stacks", 1) or 1)
+                    label = f"{ename} (x{stacks})" if stacks > 1 else ename
+                    if label not in seen_buffs:
+                        seen_buffs.add(label)
+                        active_buffs.append(label)
                 row = {
                     "time": round(s.current_time, 2),
                     "ability": a.name,
@@ -189,7 +203,7 @@ class CastTimelineRecorder:
                     "step_index": step_idx + 1,
                     "step_label": step_label,
                     "phase": phase,
-                    "buffs": active_buffs[: self.max_buffs],
+                    "buffs": active_buffs[: self.max_buffs] if self.max_buffs is not None else active_buffs,
                     "activation": kind,
                     "gcd": round(gcd, 3),
                     "busy": round(busy, 3),

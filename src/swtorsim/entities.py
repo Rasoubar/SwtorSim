@@ -312,12 +312,15 @@ class Entity:
         if sim is not None:
             self._sim_ref = sim
             if hasattr(sim, "tracker") and sim.tracker is not None and hasattr(sim.tracker, "log_effect_applied"):
+                from src.swtorsim.metrics import extract_effect_meta
+                meta = extract_effect_meta(effect_instance)
+                meta["is_passive"] = bool(is_passive or meta.get("is_passive", False))
                 sim.tracker.log_effect_applied(
                     self.name,
                     display_name,
                     current_time,
                     stacks=getattr(effect_instance, "stacks", 1),
-                    is_passive=is_passive,
+                    **meta,
                 )
             if getattr(sim, "tracer", None) is not None:
                 if existing is not None and not getattr(existing, "is_expired", False):

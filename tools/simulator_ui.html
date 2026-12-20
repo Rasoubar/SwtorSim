@@ -1597,22 +1597,136 @@
   }
 
   /* Buff Gantt Timeline */
-  .gantt-row {
+  .buff-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+    flex-wrap: wrap;
+  }
+
+  .buff-toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .buff-toggle-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    padding: 3px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+  }
+
+  .buff-toggle-lbl:hover {
+    border-color: var(--border);
+    color: var(--text-main);
+  }
+
+  .buff-toggle-lbl input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .gantt-ruler {
     display: grid;
-    grid-template-columns: 200px 75px 1fr;
+    grid-template-columns: 220px 75px 1fr;
     align-items: center;
     gap: 10px;
-    padding: 6px 12px;
+    padding: 5px 12px 4px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-input);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .gantt-ruler-track {
+    position: relative;
+    height: 16px;
+  }
+
+  .gantt-ruler-tick {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .gantt-ruler-tick.edge-left { transform: none; }
+  .gantt-ruler-tick.edge-right { transform: translateX(-100%); }
+
+  .gantt-row {
+    display: grid;
+    grid-template-columns: 220px 75px 1fr;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 12px;
     border-bottom: 1px solid var(--border-subtle);
+    cursor: pointer;
+    transition: background 0.12s ease;
+  }
+
+  .gantt-row:hover {
+    background: var(--bg-input);
+  }
+
+  .gantt-row.is-selected {
+    background: var(--accent-bg);
   }
 
   .gantt-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-weight: 600;
     font-size: 12px;
+    min-width: 0;
+  }
+
+  .gantt-label-text {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .buff-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-input);
+  }
+
+  .buff-cat-pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .buff-cat-pill.player_buff { color: var(--green); background: rgba(22, 163, 74, 0.14); }
+  .buff-cat-pill.target_dot { color: var(--amber); background: rgba(217, 119, 6, 0.15); }
+  .buff-cat-pill.target_debuff { color: var(--purple); background: rgba(147, 51, 234, 0.15); }
+  .buff-cat-pill.passive { color: var(--text-muted); background: rgba(100, 116, 139, 0.16); }
+  .buff-cat-pill.lockout { color: var(--red); background: rgba(220, 38, 38, 0.14); }
+  .buff-cat-pill.hidden { color: var(--text-muted); background: rgba(100, 116, 139, 0.12); }
 
   .gantt-pct {
     font-size: 11px;
@@ -1630,6 +1744,16 @@
     overflow: hidden;
   }
 
+  .gantt-gridline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border-subtle);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+
   .gantt-seg {
     position: absolute;
     top: 1px;
@@ -1643,9 +1767,38 @@
     border: 1px solid var(--green);
   }
 
+  .gantt-seg.target-dot {
+    background: rgba(217, 119, 6, 0.78);
+    border: 1px solid var(--amber);
+  }
+
   .gantt-seg.target-debuff {
-    background: rgba(255, 120, 24, 0.75);
+    background: rgba(147, 51, 234, 0.72);
     border: 1px solid var(--purple);
+  }
+
+  .gantt-seg.passive-eff {
+    background: rgba(100, 116, 139, 0.45);
+    border: 1px solid var(--border);
+  }
+
+  .gantt-seg.lockout-eff {
+    background: rgba(220, 38, 38, 0.48);
+    border: 1px solid var(--red);
+  }
+
+  .buff-th-sort {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .buff-th-sort:hover {
+    color: var(--accent);
+  }
+
+  .data-table tr.is-selected {
+    background: var(--accent-bg);
   }
 
   /* Combat Log Controls */
@@ -5838,7 +5991,8 @@
 
     // Badges
     document.getElementById("badgeAbilities").textContent = (res.breakdown || []).length;
-    document.getElementById("badgeBuffs").textContent = (res.buffs || []).length;
+    const dynamicBuffCount = (res.buffs || []).filter(b => !b.is_passive && !b.is_hidden && !b.is_lockout).length;
+    document.getElementById("badgeBuffs").textContent = dynamicBuffCount || (res.buffs || []).length;
     document.getElementById("badgeLog").textContent = (res.combat_log || []).length;
     document.getElementById("badgeHistory").textContent = RUN_HISTORY.length;
 
@@ -6369,6 +6523,92 @@
     `;
   }
 
+  let BUFF_FILTER = "all";
+  let BUFF_SHOW_PASSIVES = false;
+  let BUFF_SHOW_INTERNAL = false;
+  let BUFF_SEARCH = "";
+  let BUFF_SORT = { key: "default", dir: -1 };
+  let BUFF_SELECTED = null;
+
+  function _buffIconHtml(iconName) {
+    if (!iconName) return "";
+    const clean = iconName.toLowerCase().endsWith(".png") ? iconName : `${iconName}.png`;
+    const url = `icons/${encodeURIComponent(clean)}`;
+    const lower = `icons/${encodeURIComponent(clean.toLowerCase())}`;
+    const onerr = url !== lower
+      ? `if(!this.dataset.r){this.dataset.r='1';this.src='${lower}';}else{this.style.display='none';}`
+      : `this.style.display='none'`;
+    return `<img class="buff-icon" src="${url}" onerror="${onerr}" alt="">`;
+  }
+
+  function _buffCategory(b) {
+    if (b.category) return b.category;
+    if (b.is_hidden) return "hidden";
+    if (b.is_lockout) return "lockout";
+    if (b.is_passive) return "passive";
+    if (b.is_target && b.is_dot) return "target_dot";
+    return b.is_target ? "target_debuff" : "player_buff";
+  }
+
+  function _buffCategoryMeta(cat) {
+    switch (cat) {
+      case "player_buff":   return { label: "Buff",    segCls: "player-buff",   color: "var(--green)" };
+      case "target_dot":    return { label: "DoT",     segCls: "target-dot",    color: "var(--amber)" };
+      case "target_debuff": return { label: "Debuff",  segCls: "target-debuff", color: "var(--purple)" };
+      case "passive":       return { label: "Passive", segCls: "passive-eff",   color: "var(--text-muted)" };
+      case "lockout":       return { label: "Lockout", segCls: "lockout-eff",   color: "var(--red)" };
+      case "hidden":        return { label: "Hidden",  segCls: "passive-eff",   color: "var(--text-muted)" };
+      default:              return { label: "Effect",  segCls: "player-buff",   color: "var(--green)" };
+    }
+  }
+
+  function setBuffFilter(filter) {
+    BUFF_FILTER = filter;
+    renderBuffsTab();
+  }
+
+  function toggleBuffPassives(checked) {
+    BUFF_SHOW_PASSIVES = !!checked;
+    if (BUFF_SHOW_PASSIVES && BUFF_FILTER !== "all") BUFF_FILTER = "all";
+    renderBuffsTab();
+  }
+
+  function toggleBuffInternal(checked) {
+    BUFF_SHOW_INTERNAL = !!checked;
+    if (BUFF_SHOW_INTERNAL && BUFF_FILTER !== "all") BUFF_FILTER = "all";
+    renderBuffsTab();
+  }
+
+  function setBuffSearch(val) {
+    BUFF_SEARCH = String(val || "");
+    renderBuffsTab();
+  }
+
+  function setBuffSort(key) {
+    if (BUFF_SORT.key === key) {
+      BUFF_SORT.dir = -BUFF_SORT.dir;
+    } else {
+      BUFF_SORT.key = key;
+      BUFF_SORT.dir = (key === "name" || key === "category") ? 1 : -1;
+    }
+    renderBuffsTab();
+  }
+
+  function toggleBuffSelected(rowKey) {
+    BUFF_SELECTED = BUFF_SELECTED === rowKey ? null : rowKey;
+    renderBuffsTab();
+  }
+
+  function _ganttRulerTicks(dur) {
+    const rawStep = dur / 6;
+    const niceSteps = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
+    const step = niceSteps.find(s => s >= rawStep) || Math.ceil(rawStep / 60) * 60;
+    const ticks = [0];
+    for (let t = step; t < dur - step * 0.25; t += step) ticks.push(t);
+    ticks.push(dur);
+    return ticks;
+  }
+
   function renderBuffsTab() {
     const container = document.getElementById("buffsContent");
     if (!ACTIVE_RESULT || ACTIVE_RESULT.mode !== "TEST") {
@@ -6376,28 +6616,121 @@
       return;
     }
 
-    const buffs = ACTIVE_RESULT.buffs || [];
+    const allBuffs = ACTIVE_RESULT.buffs || [];
     const dur = Math.max(1, ACTIVE_RESULT.duration || 1);
-    if (!buffs.length) {
+    if (!allBuffs.length) {
       container.innerHTML = `<div class="empty-state">No buff or debuff windows recorded.</div>`;
       return;
     }
 
+    const counts = { all: 0, player_buff: 0, target_dot: 0, target_debuff: 0, passive: 0, lockout: 0, hidden: 0, internal: 0 };
+    for (const b of allBuffs) {
+      const cat = _buffCategory(b);
+      if (cat === "passive") counts.passive++;
+      else if (cat === "lockout") { counts.lockout++; counts.internal++; }
+      else if (cat === "hidden") { counts.hidden++; counts.internal++; }
+      else {
+        counts.all++;
+        if (counts[cat] !== undefined) counts[cat]++;
+      }
+    }
+
+    const q = BUFF_SEARCH.trim().toLowerCase();
+    let buffs = allBuffs.filter(b => {
+      const cat = _buffCategory(b);
+      if (cat === "passive" && !BUFF_SHOW_PASSIVES) return false;
+      if ((cat === "lockout" || cat === "hidden") && !BUFF_SHOW_INTERNAL) return false;
+      if (BUFF_FILTER !== "all" && cat !== BUFF_FILTER) {
+        // When user explicitly toggles passives/internal on while on "All Dynamic", keep them visible;
+        // on a specific category pill, strictly match that category.
+        return false;
+      }
+      if (q && !String(b.name || "").toLowerCase().includes(q) && !String(b.entity || "").toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (BUFF_SORT.key !== "default") {
+      const k = BUFF_SORT.key;
+      const d = BUFF_SORT.dir;
+      buffs = [...buffs].sort((a, b) => {
+        if (k === "name") return d * String(a.name || "").localeCompare(String(b.name || ""));
+        if (k === "category") return d * _buffCategory(a).localeCompare(_buffCategory(b));
+        const av = Number(a[k] ?? 0), bv = Number(b[k] ?? 0);
+        return d * (av - bv);
+      });
+    }
+
+    const internalLabel = counts.lockout && counts.hidden
+      ? `Lockouts / Hidden (${counts.internal})`
+      : counts.lockout
+      ? `Lockouts (${counts.lockout})`
+      : `Hidden (${counts.hidden})`;
+    const toolbarHtml = `
+      <div class="buff-toolbar">
+        <div class="buff-toolbar-group">
+          <span class="chip ${BUFF_FILTER === 'all' ? 'active' : ''}" onclick="setBuffFilter('all')">All Dynamic (${counts.all})</span>
+          <span class="chip ${BUFF_FILTER === 'player_buff' ? 'active' : ''}" onclick="setBuffFilter('player_buff')">Player Buffs (${counts.player_buff})</span>
+          <span class="chip ${BUFF_FILTER === 'target_dot' ? 'active' : ''}" onclick="setBuffFilter('target_dot')">Target DoTs (${counts.target_dot})</span>
+          <span class="chip ${BUFF_FILTER === 'target_debuff' ? 'active' : ''}" onclick="setBuffFilter('target_debuff')">Target Debuffs (${counts.target_debuff})</span>
+        </div>
+        <div class="buff-toolbar-group">
+          ${counts.passive ? `<label class="buff-toggle-lbl" title="Show permanent spec passives, class buffs, and static dummy debuffs"><input type="checkbox" ${BUFF_SHOW_PASSIVES ? 'checked' : ''} onchange="toggleBuffPassives(this.checked)"> Passives / Static (${counts.passive})</label>` : ''}
+          ${counts.internal ? `<label class="buff-toggle-lbl" title="Show internal ICD lockout trackers and hidden engine effects"><input type="checkbox" ${BUFF_SHOW_INTERNAL ? 'checked' : ''} onchange="toggleBuffInternal(this.checked)"> ${internalLabel}</label>` : ''}
+          <input type="text" id="buffSearchInput" value="${escapeHtmlAttr(BUFF_SEARCH)}" placeholder="Filter buffs..." oninput="setBuffSearch(this.value)" style="width:165px;">
+        </div>
+      </div>
+    `;
+
+    const ticks = _ganttRulerTicks(dur);
+    const rulerTicksHtml = ticks.map((t, idx) => {
+      const pct = (t / dur) * 100;
+      const cls = idx === 0 ? " edge-left" : (idx === ticks.length - 1 ? " edge-right" : "");
+      const lbl = t === dur ? `${dur.toFixed(1)}s` : `${Math.round(t)}s`;
+      return `<span class="gantt-ruler-tick${cls}" style="left:${pct.toFixed(2)}%;">${lbl}</span>`;
+    }).join("");
+    const gridlinesHtml = ticks.slice(1, -1).map(t => {
+      const pct = (t / dur) * 100;
+      return `<div class="gantt-gridline" style="left:${pct.toFixed(2)}%;"></div>`;
+    }).join("");
+
     let ganttHtml = `
       <div class="panel-card">
         <div class="panel-card-header">
-          <div class="panel-card-title">Active Effect Windows Timeline (0.0s — ${dur.toFixed(1)}s)</div>
-          <div style="display:flex;gap:12px;font-size:11px;">
-            <span style="color:var(--green);">■ Player Buffs</span>
-            <span style="color:var(--purple);">■ Target Debuffs / DoTs</span>
+          <div class="panel-card-title">Active Effect Windows Timeline (0.0s &mdash; ${dur.toFixed(1)}s)</div>
+          <div style="display:flex;gap:12px;font-size:11px;flex-wrap:wrap;">
+            <span style="color:var(--green);">&#9632; Player Buffs</span>
+            <span style="color:var(--amber);">&#9632; Target DoTs</span>
+            <span style="color:var(--purple);">&#9632; Target Debuffs</span>
+            ${BUFF_SHOW_PASSIVES ? `<span style="color:var(--text-muted);">&#9632; Passives</span>` : ''}
+            ${BUFF_SHOW_INTERNAL ? `<span style="color:var(--red);">&#9632; Lockouts</span>` : ''}
           </div>
         </div>
-        <div>
+        ${toolbarHtml}
+    `;
+
+    if (!buffs.length) {
+      ganttHtml += `<div class="empty-state">No effects match the current filter.</div></div>`;
+      container.innerHTML = ganttHtml;
+      return;
+    }
+
+    ganttHtml += `
+      <div class="gantt-ruler">
+        <span>Effect</span>
+        <span style="text-align:right;">Uptime</span>
+        <div class="gantt-ruler-track">${rulerTicksHtml}</div>
+      </div>
+      <div>
     `;
 
     for (const b of buffs) {
-      const segCls = b.is_target ? "gantt-seg target-debuff" : "gantt-seg player-buff";
-      let segs = "";
+      const cat = _buffCategory(b);
+      const cm = _buffCategoryMeta(cat);
+      const rowKey = `${b.entity}::${b.name}`;
+      const selCls = BUFF_SELECTED === rowKey ? " is-selected" : "";
+      let segs = gridlinesHtml;
       for (const w of (b.windows || [])) {
         // Times are fight-relative (0 = first damage); clip pre-pull parts of windows to the fight
         const visStart = Math.max(0, w.start);
@@ -6405,12 +6738,21 @@
         if (visEnd <= visStart) continue;
         const leftPct = Math.max(0, Math.min(100, (visStart / dur) * 100));
         const widthPct = Math.max(0.3, Math.min(100 - leftPct, ((visEnd - visStart) / dur) * 100));
-        const stackStr = w.max_stacks > 1 ? ` (x${w.max_stacks})` : "";
-        segs += `<div class="${segCls}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${b.name}: ${w.start.toFixed(2)}s - ${w.end.toFixed(2)}s (${w.duration.toFixed(2)}s)${stackStr}"></div>`;
+        let stackStr = w.max_stacks > 1 ? ` (max x${w.max_stacks})` : "";
+        if (Array.isArray(w.stack_segments) && w.stack_segments.length > 1) {
+          const seq = w.stack_segments.map(s => `x${s[2]}`).join(" -> ");
+          stackStr = ` | Stacks: ${seq}`;
+        }
+        const tip = `${b.name}: ${w.start.toFixed(2)}s - ${w.end.toFixed(2)}s (${w.duration.toFixed(2)}s)${stackStr}`;
+        segs += `<div class="gantt-seg ${cm.segCls}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%;" title="${escapeHtmlAttr(tip)}"></div>`;
       }
       ganttHtml += `
-        <div class="gantt-row">
-          <div class="gantt-label" title="${b.name} (${b.entity})">${b.name} ${b.max_stacks > 1 ? `<span style="color:var(--amber);font-size:10px;">x${b.max_stacks}</span>` : ''}</div>
+        <div class="gantt-row${selCls}" onclick="toggleBuffSelected('${escapeHtmlAttr(rowKey)}')">
+          <div class="gantt-label" title="${escapeHtmlAttr(`${b.name} (${b.entity} - ${cm.label})`)}">
+            ${_buffIconHtml(b.icon)}
+            <span class="gantt-label-text">${escapeHtmlAttr(b.name)}</span>
+            ${b.max_stacks > 1 ? `<span style="color:var(--amber);font-size:10px;flex-shrink:0;">x${b.max_stacks}</span>` : ''}
+          </div>
           <div class="gantt-pct">${b.uptime_pct.toFixed(1)}%</div>
           <div class="gantt-track">${segs}</div>
         </div>
@@ -6418,20 +6760,23 @@
     }
     ganttHtml += `</div></div>`;
 
+    const sortArrow = (key) => BUFF_SORT.key === key ? (BUFF_SORT.dir > 0 ? " &#9650;" : " &#9660;") : "";
     let tableHtml = `
       <div class="panel-card">
         <div class="panel-card-header">
-          <div class="panel-card-title">Buff &amp; Debuff Uptime Summary</div>
+          <div class="panel-card-title">Buff &amp; Debuff Uptime Summary (${buffs.length})</div>
         </div>
         <table class="data-table desktop-only-table">
           <thead>
             <tr>
-              <th>Effect Name</th>
-              <th>Entity</th>
-              <th class="num-col">Windows</th>
-              <th class="num-col">Max Stacks</th>
-              <th class="num-col">Total Active Time</th>
-              <th>Uptime %</th>
+              <th class="buff-th-sort" onclick="setBuffSort('name')">Effect Name${sortArrow('name')}</th>
+              <th class="buff-th-sort" onclick="setBuffSort('category')">Type${sortArrow('category')}</th>
+              <th class="num-col buff-th-sort" onclick="setBuffSort('count')">Windows${sortArrow('count')}</th>
+              <th class="num-col buff-th-sort" onclick="setBuffSort('avg_stacks')">Avg Stacks${sortArrow('avg_stacks')}</th>
+              <th class="num-col buff-th-sort" onclick="setBuffSort('max_stacks')">Max Stacks${sortArrow('max_stacks')}</th>
+              <th class="num-col buff-th-sort" onclick="setBuffSort('avg_window')">Avg Dur${sortArrow('avg_window')}</th>
+              <th class="num-col buff-th-sort" onclick="setBuffSort('total_uptime')">Total Active${sortArrow('total_uptime')}</th>
+              <th class="buff-th-sort" onclick="setBuffSort('uptime_pct')">Uptime %${sortArrow('uptime_pct')}</th>
             </tr>
           </thead>
           <tbody>
@@ -6439,19 +6784,31 @@
 
     let mobileBuffsHtml = `<div class="m-card-list">`;
     for (const b of buffs) {
-      const accentColor = b.is_target ? 'var(--purple)' : 'var(--green)';
+      const cat = _buffCategory(b);
+      const cm = _buffCategoryMeta(cat);
+      const rowKey = `${b.entity}::${b.name}`;
+      const selCls = BUFF_SELECTED === rowKey ? " is-selected" : "";
       const pct = Math.min(100, b.uptime_pct);
+      const avgSt = b.avg_stacks !== undefined ? Number(b.avg_stacks).toFixed(b.max_stacks > 1 ? 2 : 0) : String(b.max_stacks || 1);
+      const avgWin = b.avg_window !== undefined ? Number(b.avg_window) : (b.count ? b.total_uptime / b.count : 0);
       tableHtml += `
-        <tr>
-          <td style="font-weight:700;">${b.name}</td>
-          <td style="color:${accentColor};font-weight:600;">${b.entity}</td>
+        <tr class="${selCls}" onclick="toggleBuffSelected('${escapeHtmlAttr(rowKey)}')" style="cursor:pointer;">
+          <td style="font-weight:700;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${_buffIconHtml(b.icon)}
+              <span>${escapeHtmlAttr(b.name)}</span>
+            </div>
+          </td>
+          <td><span class="buff-cat-pill ${cat}">${cm.label}</span></td>
           <td class="num-col">${b.count}</td>
+          <td class="num-col">${avgSt}</td>
           <td class="num-col">${b.max_stacks}</td>
+          <td class="num-col">${avgWin.toFixed(1)}s</td>
           <td class="num-col">${b.total_uptime.toFixed(2)}s</td>
           <td>
             <div class="share-cell">
               <div class="share-bar-bg">
-                <div class="share-bar-fill" style="width:${pct}%;background:${accentColor};"></div>
+                <div class="share-bar-fill" style="width:${pct}%;background:${cm.color};"></div>
               </div>
               <span style="min-width:44px;text-align:right;font-weight:600;">${b.uptime_pct.toFixed(1)}%</span>
             </div>
@@ -6461,16 +6818,16 @@
       mobileBuffsHtml += `
         <div class="m-row-card">
           <div class="m-row-top">
-            <span class="m-row-title">${b.name}</span>
+            <span class="m-row-title" style="display:flex;align-items:center;gap:6px;">${_buffIconHtml(b.icon)}${escapeHtmlAttr(b.name)}</span>
             <span class="m-row-right">
-              <span style="color:${accentColor};font-weight:600;font-size:10.5px;">${b.entity}</span>
+              <span class="buff-cat-pill ${cat}">${cm.label}</span>
               <span style="font-weight:700;">${b.uptime_pct.toFixed(1)}%</span>
             </span>
           </div>
-          <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${pct}%;background:${accentColor};"></div></div>
+          <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${pct}%;background:${cm.color};"></div></div>
           <div class="m-row-sub">
-            <span>Windows: ${b.count} &middot; Max Stacks: ${b.max_stacks}</span>
-            <span>Active: ${b.total_uptime.toFixed(2)}s</span>
+            <span>Windows: ${b.count} &middot; Stacks: ${avgSt} avg / ${b.max_stacks} max</span>
+            <span>Active: ${b.total_uptime.toFixed(2)}s (${avgWin.toFixed(1)}s/win)</span>
           </div>
         </div>
       `;
@@ -6478,6 +6835,12 @@
     mobileBuffsHtml += `</div>`;
     tableHtml += `</tbody></table>${mobileBuffsHtml}</div>`;
     container.innerHTML = ganttHtml + tableHtml;
+    const searchEl = document.getElementById("buffSearchInput");
+    if (searchEl && document.activeElement !== searchEl && BUFF_SEARCH) {
+      // Keep focus intact if user is actively typing
+      searchEl.focus();
+      searchEl.setSelectionRange(BUFF_SEARCH.length, BUFF_SEARCH.length);
+    }
   }
 
   function setLogFilter(filter) {

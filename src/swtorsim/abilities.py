@@ -177,6 +177,7 @@ class Effect:
     tick_interval: float = 0.0
     eff_ignore_alacrity: bool = False
     is_passive: bool = False
+    is_hidden: bool = False
     slot_type: Optional[str] = None
     name: Optional[str] = None
     icon: Optional[str] = None
@@ -208,6 +209,7 @@ class Effect:
             tick_interval=float(raw_tick) if raw_tick is not None else 0.0,
             eff_ignore_alacrity=bool(data.get("effIgnoreAlacrity", False)),
             is_passive=is_passive,
+            is_hidden=bool(data.get("is_hidden", False)),
             slot_type=data.get("slot_type"),
             name=data.get("name"),
             icon=data.get("icon"),
@@ -1290,12 +1292,13 @@ def handle_modify_stack_charge(sim, caster, target, action, context=None):
         _recalculate_for_stack_change(owner_entity, eff)
 
     if cur_stacks > 0 and sim is not None and hasattr(sim, "tracker") and sim.tracker is not None:
+        from src.swtorsim.metrics import extract_effect_meta
         sim.tracker.log_effect_applied(
             owner_entity.name,
             _logged_effect_name(eff, owner_key),
             getattr(sim, "current_time", 0.0),
             stacks=cur_stacks,
-            is_passive=getattr(eff, "is_passive", False),
+            **extract_effect_meta(eff),
         )
 
     if delta > 0 and cur_stacks > old_stacks:
@@ -1433,12 +1436,13 @@ def handle_set_effect_stack_charge(sim, caster, target, action, ability=None, co
     eff.set_stacks(target_stacks)
 
     if getattr(eff, "stacks", 1) > 0 and sim is not None and hasattr(sim, "tracker") and sim.tracker is not None:
+        from src.swtorsim.metrics import extract_effect_meta
         sim.tracker.log_effect_applied(
             owner_entity.name,
             _logged_effect_name(eff, owner_key),
             getattr(sim, "current_time", 0.0),
             stacks=eff.stacks,
-            is_passive=getattr(eff, "is_passive", False),
+            **extract_effect_meta(eff),
         )
 
     if getattr(eff, "stacks", 1) > 0:

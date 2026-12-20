@@ -118,12 +118,15 @@ def apply_class_buffs(player, sim=None) -> List[str]:
         added.append(buff_name)
 
         if sim is not None and getattr(sim, "tracker", None) is not None:
+            from src.swtorsim.metrics import extract_effect_meta
+            meta = extract_effect_meta(effect)
+            meta["is_passive"] = True
             sim.tracker.log_effect_applied(
                 player.name,
                 buff_name,
                 0.0,
                 stacks=getattr(effect, "stacks", 1),
-                is_passive=True,
+                **meta,
             )
 
     player.permanent_bonuses = dict(HIDDEN_BONUSES)

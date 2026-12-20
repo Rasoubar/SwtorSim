@@ -426,7 +426,9 @@ class ActiveEffect:
 
     # State
     is_passive: bool = False
+    is_hidden: bool = False
     is_expired: bool = False
+    icon: Optional[str] = None
     total_ticks: int = 0
     ticks_remaining: int = 0
     tick_generation: int = 0  # bumped by reset_timer so a pending DotTick on the old tick phase is discarded
@@ -684,6 +686,10 @@ class ActiveEffect:
         if tick_interval is not None and float(tick_interval) <= 0.0:
             tick_interval = None
 
+        eff_icon = getattr(effect, "icon", None) or (
+            getattr(getattr(ability, "blueprint", None), "icon", None) if ability is not None else None
+        )
+
         return cls(
             fqn=parent_fqn,
             name=getattr(effect, "name", None) or parent_name,
@@ -702,6 +708,8 @@ class ActiveEffect:
             modifier_gates=modifier_gates,
             branches=serialized_branches,
             is_passive=is_passive,
+            is_hidden=bool(getattr(effect, "is_hidden", False)),
+            icon=eff_icon,
             effect_blueprint=effect,
             ability_ref=ability,
             caster_ref=caster,

@@ -41,6 +41,180 @@ def has_proper_effect_name(name: str) -> bool:
     return True
 
 
+def extract_effect_meta(effect) -> dict:
+    """Extracts display/classification metadata from a live ActiveEffect for telemetry."""
+    if effect is None:
+        return {}
+    tags = getattr(effect, "tags", None) or ()
+    tags_lower = " ".join(str(t).lower() for t in tags)
+    is_passive = bool(getattr(effect, "is_passive", False))
+    bp = getattr(effect, "effect_blueprint", None)
+    raw_hidden = bool(getattr(effect, "is_hidden", False) or (bp is not None and getattr(bp, "is_hidden", False)))
+    slot_type = getattr(effect, "slot_type", None) or (getattr(bp, "slot_type", None) if bp is not None else None)
+    # In SWTOR's GOM data, many visible buffs (e.g. Energy Lode, Supercharged Velocity, Dispatcher's Challenge)
+    # carry is_hidden=True inside conSlotEffectPositive; only conSlotEffectOther is a true internal/hidden effect.
+    is_hidden = bool(raw_hidden and slot_type == "conSlotEffectOther")
+    is_lockout = "lockout" in tags_lower
+    is_dot = bool(
+        "damage_over_time" in tags_lower
+        or "periodic_damage" in tags_lower
+        or (
+            (getattr(effect, "total_ticks", 0) or 0) > 0
+            and not is_passive
+            and getattr(effect, "slot_type", None) != "conSlotEffectPositive"
+        )
+    )
+    icon = getattr(effect, "icon", None)
+    if not icon and bp is not None:
+        icon = getattr(bp, "icon", None)
+    if not icon:
+        abl = getattr(effect, "ability_ref", None)
+        if abl is not None:
+            icon = getattr(getattr(abl, "blueprint", None), "icon", None)
+    fqn = getattr(effect, "fqn", None)
+    return {
+        "is_passive": is_passive,
+        "is_hidden": is_hidden,
+        "is_lockout": is_lockout,
+        "is_dot": is_dot,
+        "icon": icon or None,
+        "fqn": fqn or None,
+    }
+
+
+def build_buff_rows(
+    tracker: "Metrics",
+    target_name: str,
+    time_origin: float,
+    fight_duration: float,
+) -> list[dict]:
+    """Formats tracker.effect_history into UI-ready buff/debuff rows with classification and stack stats."""
+    rows: list[dict] = []
+    meta_map = getattr(tracker, "effect_meta", {}) or {}
+    for (entity_name, eff_name), windows in tracker.effect_history.items():
+        if not has_proper_effect_name(eff_name):
+            continue
+        meta = meta_map.get((entity_name, eff_name), {})
+        is_target = entity_name == target_name
+        is_passive = bool(meta.get("is_passive", False))
+        is_hidden = bool(meta.get("is_hidden", False))
+        is_lockout = bool(meta.get("is_lockout", False))
+        is_dot = bool(is_target and meta.get("is_dot", False))
+
+        if is_lockout:
+            category = "lockout"
+        elif is_passive:
+            category = "passive"
+        elif is_hidden:
+            category = "hidden"
+        elif is_dot:
+            category = "target_dot"
+        elif is_target:
+            category = "target_debuff"
+        else:
+            category = "player_buff"
+
+        merged_windows: list[dict] = []
+        total_active = 0.0
+        weighted_stacks = 0.0
+        weighted_dur = 0.0
+        for w in windows:
+            s_t = round(float(w["start"]) - time_origin, 2)
+            e_t = round(float(w["end"]) - time_origin, 2)
+            dur = round(max(0.0, float(w["duration"])), 2)
+            if dur <= 0.0:
+                continue
+            in_fight = max(0.0, min(e_t, fight_duration) - max(s_t, 0.0))
+            total_active += in_fight
+
+            raw_segs = w.get("stack_segments") or [(w["start"], w["end"], int(w.get("max_stacks", 1)))]
+            compact_segs: list[list] = []
+            distinct_stacks: set[int] = set()
+            for seg_s, seg_e, seg_st in raw_segs:
+                rs = round(float(seg_s) - time_origin, 2)
+                re_ = round(float(seg_e) - time_origin, 2)
+                st = int(seg_st or 1)
+                distinct_stacks.add(st)
+                seg_in_fight = max(0.0, min(re_, fight_duration) - max(rs, 0.0))
+                if seg_in_fight > 0.0:
+                    weighted_stacks += seg_in_fight * st
+                    weighted_dur += seg_in_fight
+                if re_ > rs:
+                    compact_segs.append([rs, re_, st])
+
+            win_entry: dict = {
+                "start": s_t,
+                "end": e_t,
+                "duration": dur,
+                "max_stacks": int(w.get("max_stacks", 1)),
+            }
+            if len(distinct_stacks) > 1 and compact_segs:
+                win_entry["stack_segments"] = compact_segs
+            merged_windows.append(win_entry)
+
+        if not merged_windows:
+            continue
+        pct = min(100.0, (total_active / fight_duration) * 100.0) if fight_duration > 0 else 0.0
+        max_stacks_overall = max((w["max_stacks"] for w in merged_windows), default=1)
+        avg_stacks = (weighted_stacks / weighted_dur) if weighted_dur > 0.0 else float(max_stacks_overall)
+        avg_window = (total_active / len(merged_windows)) if merged_windows else 0.0
+        rows.append(
+            {
+                "name": eff_name,
+                "entity": entity_name,
+                "is_target": is_target,
+                "category": category,
+                "is_passive": is_passive,
+                "is_hidden": is_hidden,
+                "is_lockout": is_lockout,
+                "is_dot": is_dot,
+                "icon": meta.get("icon") or "",
+                "fqn": meta.get("fqn") or "",
+                "count": len(merged_windows),
+                "max_stacks": max_stacks_overall,
+                "avg_stacks": round(avg_stacks, 2),
+                "avg_window": round(avg_window, 2),
+                "total_uptime": round(total_active, 2),
+                "uptime_pct": round(pct, 1),
+                "windows": merged_windows,
+            }
+        )
+
+    cat_order = {
+        "player_buff": 0,
+        "target_dot": 1,
+        "target_debuff": 2,
+        "passive": 3,
+        "lockout": 4,
+        "hidden": 5,
+    }
+    rows.sort(key=lambda r: (cat_order.get(r["category"], 9), r["is_target"], -r["total_uptime"], r["name"].lower()))
+    return rows
+
+
+def build_timeline_buff_windows(buff_rows: list[dict]) -> list[dict]:
+    """Returns dynamic (non-passive, non-hidden, non-lockout) buff/DoT windows for the Cast Timeline."""
+    dynamic = [
+        b for b in buff_rows
+        if not b.get("is_passive") and not b.get("is_hidden") and not b.get("is_lockout")
+    ]
+    dynamic.sort(key=lambda b: (bool(b.get("is_target")), -float(b.get("total_uptime", 0.0)), b["name"].lower()))
+    return [
+        {
+            "name": b["name"],
+            "entity": b["entity"],
+            "is_target": bool(b["is_target"]),
+            "category": b.get("category", "target_debuff" if b["is_target"] else "player_buff"),
+            "icon": b.get("icon") or "",
+            "uptime_pct": b.get("uptime_pct", 0.0),
+            "total_uptime": b.get("total_uptime", 0.0),
+            "max_stacks": b.get("max_stacks", 1),
+            "windows": [[w["start"], w["end"]] for w in b.get("windows", [])],
+        }
+        for b in dynamic
+    ]
+
+
 class Metrics:
     """Accumulates per-ability damage, critical hit counts, execute phase stats, and effect uptimes."""
 
@@ -56,6 +230,7 @@ class Metrics:
         self.combat_end_time = None
         self.active_effects = {}
         self.effect_history = {}
+        self.effect_meta = {}
         self.seed = None
         self.stall_events = []
         self._active_stall = None
@@ -181,22 +356,75 @@ class Metrics:
         current_time: float,
         stacks: int = 1,
         is_passive: bool = False,
+        is_hidden: bool = False,
+        is_lockout: bool = False,
+        is_dot: bool = False,
+        icon: str | None = None,
+        fqn: str | None = None,
     ):
         """Records the application or refresh/stack update of an effect."""
         if not has_proper_effect_name(effect_key):
             return
         key = (entity_name, effect_key)
+        meta = self.effect_meta.get(key)
+        if meta is None:
+            self.effect_meta[key] = {
+                "is_passive": bool(is_passive),
+                "is_hidden": bool(is_hidden),
+                "is_lockout": bool(is_lockout),
+                "is_dot": bool(is_dot),
+                "icon": icon or None,
+                "fqn": fqn or None,
+            }
+        else:
+            # A dynamic/visible re-application clears passive/hidden if the same display name is actively shown;
+            # otherwise preserve non-empty icon/fqn and sticky classification flags.
+            if not is_passive and meta["is_passive"]:
+                meta["is_passive"] = False
+            if not is_hidden and meta["is_hidden"]:
+                meta["is_hidden"] = False
+            if is_lockout:
+                meta["is_lockout"] = True
+            if is_dot:
+                meta["is_dot"] = True
+            if icon and not meta["icon"]:
+                meta["icon"] = icon
+            if fqn and not meta["fqn"]:
+                meta["fqn"] = fqn
+
         if key not in self.active_effects:
             self.active_effects[key] = {
                 "start": current_time,
                 "current_stacks": stacks,
                 "max_stacks": stacks,
+                "stack_seg_start": current_time,
+                "stack_segments": [],
             }
         else:
-            self.active_effects[key]["current_stacks"] = stacks
-            self.active_effects[key]["max_stacks"] = max(
-                self.active_effects[key]["max_stacks"], stacks
-            )
+            entry = self.active_effects[key]
+            if stacks != entry["current_stacks"]:
+                if current_time > entry["stack_seg_start"]:
+                    entry["stack_segments"].append(
+                        (entry["stack_seg_start"], current_time, entry["current_stacks"])
+                    )
+                entry["stack_seg_start"] = current_time
+                entry["current_stacks"] = stacks
+            entry["max_stacks"] = max(entry["max_stacks"], stacks)
+
+    @staticmethod
+    def _close_effect_entry(entry: dict, current_time: float) -> dict:
+        dur = max(0.0, current_time - entry["start"])
+        segs = list(entry.get("stack_segments") or [])
+        seg_start = entry.get("stack_seg_start", entry["start"])
+        if current_time > seg_start or not segs:
+            segs.append((seg_start, current_time, entry["current_stacks"]))
+        return {
+            "start": entry["start"],
+            "end": current_time,
+            "duration": dur,
+            "max_stacks": entry["max_stacks"],
+            "stack_segments": segs,
+        }
 
     def log_effect_removed(self, entity_name: str, effect_key: str, current_time: float):
         """Records the removal or expiration of an active effect."""
@@ -205,57 +433,60 @@ class Metrics:
             entry = self.active_effects.pop(key)
             if key not in self.effect_history:
                 self.effect_history[key] = []
-            dur = max(0.0, current_time - entry["start"])
-            self.effect_history[key].append({
-                "start": entry["start"],
-                "end": current_time,
-                "duration": dur,
-                "max_stacks": entry["max_stacks"],
-            })
+            self.effect_history[key].append(self._close_effect_entry(entry, current_time))
 
     def finalize_effects(self, current_time: float):
         """Closes any active effect windows at fight conclusion."""
         for key, entry in list(self.active_effects.items()):
             if key not in self.effect_history:
                 self.effect_history[key] = []
-            dur = max(0.0, current_time - entry["start"])
-            self.effect_history[key].append({
-                "start": entry["start"],
-                "end": current_time,
-                "duration": dur,
-                "max_stacks": entry["max_stacks"],
-            })
+            self.effect_history[key].append(self._close_effect_entry(entry, current_time))
         self.active_effects.clear()
 
-    def print_buff_breakdown(self, duration: float):
+    def print_buff_breakdown(self, duration: float, include_passives: bool = False):
         """Prints a structured report of when each buff and debuff was active throughout the fight."""
         self.finalize_effects(duration)
         if not self.effect_history:
             return
 
-        print("\n" + "=" * 90)
-        print("BUFF & EFFECT ACTIVE WINDOWS")
-        print("=" * 90)
-        print(f"{'Effect Name':<28} | {'Entity':<14} | {'Uptime':<8} | {'Uptime %':<8} | {'Active Intervals'}")
-        print("-" * 90)
-
         filtered = []
+        hidden_count = 0
         for (entity, name), windows in self.effect_history.items():
             if not has_proper_effect_name(name):
                 continue
+            meta = self.effect_meta.get((entity, name), {})
+            if not include_passives and (
+                meta.get("is_passive") or meta.get("is_hidden") or meta.get("is_lockout")
+            ):
+                hidden_count += 1
+                continue
             total_active = sum(w["duration"] for w in windows)
-            pct = (total_active / duration) * 100 if duration > 0 else 0
-            filtered.append(((entity, name), windows, total_active, pct))
+            if total_active <= 0.0:
+                continue
+            pct = min(100.0, (total_active / duration) * 100) if duration > 0 else 0.0
+            filtered.append(((entity, name), windows, total_active, pct, meta))
 
-        filtered.sort(key=lambda x: x[2], reverse=True)
+        if not filtered and hidden_count == 0:
+            return
 
-        for (entity, name), windows, total_active, pct in filtered:
+        print("\n" + "=" * 96)
+        title = "BUFF & EFFECT ACTIVE WINDOWS"
+        if not include_passives and hidden_count:
+            title += f" (dynamic only; {hidden_count} passive/hidden/lockout omitted)"
+        print(title)
+        print("=" * 96)
+        print(f"{'Effect Name':<28} | {'Entity':<14} | {'Uptime':<8} | {'Uptime %':<8} | {'Active Intervals'}")
+        print("-" * 96)
+
+        filtered.sort(key=lambda x: (x[0][0] != "Player", -x[2]))
+
+        for (entity, name), windows, total_active, pct, _meta in filtered:
             intervals_str = ", ".join(
                 f"[{w['start']:.2f}s-{w['end']:.2f}s" + (f" x{w['max_stacks']}" if w['max_stacks'] > 1 else "") + "]"
                 for w in windows
             )
             print(f"{name:<28} | {entity:<14} | {total_active:6.1f}s | {pct:6.1f}%  | {intervals_str}")
-        print("=" * 90)
+        print("=" * 96)
 
     def print_metrics(self, duration, show_buffs: bool = False):
         """Prints the metrics logged data"""
