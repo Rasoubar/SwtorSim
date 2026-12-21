@@ -65,13 +65,6 @@
           "icon_url": "icons/spinningstrike.png"
         },
         {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
-        },
-        {
           "name": "Maul",
           "key": "Maul",
           "off_gcd": false,
@@ -476,13 +469,6 @@
           "icon_url": "icons/lowslash.png"
         },
         {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
-        },
-        {
           "name": "Maul",
           "key": "Maul",
           "off_gcd": false,
@@ -878,13 +864,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/abl_si_as_leeching_strike.png"
-        },
-        {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
         },
         {
           "name": "Mind Trap",
@@ -1333,13 +1312,6 @@
           "icon_url": "icons/whirlingassault.png"
         },
         {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
-        },
-        {
           "name": "Vicious Slash",
           "key": "Vicious_Slash",
           "off_gcd": false,
@@ -1380,13 +1352,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/rage.png"
-        },
-        {
-          "name": "Furious Power",
-          "key": "Furious_Power",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/raging_face_6_0.png"
         },
         {
           "name": "Invincible",
@@ -1751,13 +1716,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/whirlingassault.png"
-        },
-        {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
         },
         {
           "name": "Vicious Slash",
@@ -2152,13 +2110,6 @@
           "icon_url": "icons/whirlingassault.png"
         },
         {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
-        },
-        {
           "name": "Vengeful Slam",
           "key": "Vengeful_Slam",
           "off_gcd": false,
@@ -2502,13 +2453,6 @@
           "icon_url": "icons/forcestream.png"
         },
         {
-          "name": "Intimidating Roar",
-          "key": "Intimidating_Roar",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/afraid.png"
-        },
-        {
           "name": "Mad Dash",
           "key": "Mad_Dash",
           "off_gcd": false,
@@ -2535,13 +2479,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/whirlingassault.png"
-        },
-        {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
         },
         {
           "name": "Vicious Slash",
@@ -2890,13 +2827,6 @@
           "icon_url": "icons/choke.png"
         },
         {
-          "name": "Intimidating Roar",
-          "key": "Intimidating_Roar",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/afraid.png"
-        },
-        {
           "name": "Mad Dash",
           "key": "Mad_Dash",
           "off_gcd": false,
@@ -2930,13 +2860,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/whirlingassault.png"
-        },
-        {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
         },
         {
           "name": "Vicious Throw",
@@ -3285,13 +3208,6 @@
           "icon_url": "icons/abl_sw_ju_furious_strike.png"
         },
         {
-          "name": "Intimidating Roar",
-          "key": "Intimidating_Roar",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/afraid.png"
-        },
-        {
           "name": "Mad Dash",
           "key": "Mad_Dash",
           "off_gcd": false,
@@ -3332,13 +3248,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/whirlingassault.png"
-        },
-        {
-          "name": "Unnatural Might",
-          "key": "Unnatural_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/swsithpureblood.png"
         },
         {
           "name": "Vicious Slash",
@@ -3694,13 +3603,6 @@
           "icon_url": "icons/heatseekermissiles.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Jet Boost",
           "key": "Jet_Boost",
           "off_gcd": false,
@@ -3860,13 +3762,6 @@
           "off_gcd": true,
           "from_tree": true,
           "icon_url": "icons/uti_imp_rep_alacrity_raid_buff.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         }
       ],
       "skill_tree": [
@@ -4120,13 +4015,6 @@
           "icon_url": "icons/healingscan.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Jet Boost",
           "key": "Jet_Boost",
           "off_gcd": false,
@@ -4314,13 +4202,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/bodyguardhealproc.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         }
       ],
       "skill_tree": [
@@ -4567,13 +4448,6 @@
           "icon_url": "icons/tacticalnuke.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Incendiary Missile",
           "key": "Incendiary_Missile",
           "off_gcd": false,
@@ -4754,13 +4628,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/mercom_sg_io_imp.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         }
       ],
       "skill_tree": [
@@ -4958,13 +4825,6 @@
           "icon_url": "icons/criticalblade.png"
         },
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Dart",
           "key": "Corrosive_Dart",
           "off_gcd": false,
@@ -5124,13 +4984,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/coveredescape.png"
-        },
-        {
-          "name": "Countermeasures",
-          "key": "Countermeasures",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/abl_ag_sn_countermeasures.png"
         },
         {
           "name": "Distraction",
@@ -5377,13 +5230,6 @@
       "faction": "imp",
       "abilities": [
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Assault",
           "key": "Corrosive_Assault",
           "off_gcd": false,
@@ -5550,13 +5396,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/coveredescape.png"
-        },
-        {
-          "name": "Countermeasures",
-          "key": "Countermeasures",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/abl_ag_sn_countermeasures.png"
         },
         {
           "name": "Distraction",
@@ -5810,13 +5649,6 @@
           "icon_url": "icons/criticalblade.png"
         },
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Dart",
           "key": "Corrosive_Dart",
           "off_gcd": false,
@@ -5990,13 +5822,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/coveredescape.png"
-        },
-        {
-          "name": "Countermeasures",
-          "key": "Countermeasures",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/abl_ag_sn_countermeasures.png"
         },
         {
           "name": "Distraction",
@@ -6292,13 +6117,6 @@
           "icon_url": "icons/grapple.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Jet Charge",
           "key": "Jet_Charge",
           "off_gcd": false,
@@ -6386,7 +6204,7 @@
           "name": "Hydraulic Overrides",
           "key": "Hydraulic_Overrides",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/deflection.png"
         },
         {
@@ -6437,13 +6255,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicmissle.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         },
         {
           "name": "Vent Heat",
@@ -6696,13 +6507,6 @@
           "icon_url": "icons/grapple.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Immolate",
           "key": "Immolate",
           "off_gcd": false,
@@ -6783,7 +6587,7 @@
           "name": "Hydraulic Overrides",
           "key": "Hydraulic_Overrides",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/deflection.png"
         },
         {
@@ -6820,13 +6624,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicmissle.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         },
         {
           "name": "Thermal Yield",
@@ -7093,13 +6890,6 @@
           "icon_url": "icons/bountyhunter.png"
         },
         {
-          "name": "Hunter's Boon",
-          "key": "Hunter's_Boon",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/cyborgmerc.png"
-        },
-        {
           "name": "Rail Shot",
           "key": "Rail_Shot",
           "off_gcd": false,
@@ -7180,7 +6970,7 @@
           "name": "Hydraulic Overrides",
           "key": "Hydraulic_Overrides",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/deflection.png"
         },
         {
@@ -7231,13 +7021,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicmissle.png"
-        },
-        {
-          "name": "Thermal Sensor Override",
-          "key": "Thermal_Sensor_Override",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/electronics.png"
         },
         {
           "name": "Vent Heat",
@@ -7434,13 +7217,6 @@
       "faction": "imp",
       "abilities": [
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Dart",
           "key": "Corrosive_Dart",
           "off_gcd": false,
@@ -7474,13 +7250,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/abl_sm_gs_extra_shrapnel.png"
-        },
-        {
-          "name": "Flash Bang",
-          "key": "Flash_Bang",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashbang.png"
         },
         {
           "name": "Fragmentation Grenade",
@@ -7628,13 +7397,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/escape.png"
-        },
-        {
-          "name": "Evasion",
-          "key": "Evasion",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Hololocate",
@@ -7865,13 +7627,6 @@
           "icon_url": "icons/ambush.png"
         },
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Dart",
           "key": "Corrosive_Dart",
           "off_gcd": false,
@@ -7891,13 +7646,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/smokegrenade.png"
-        },
-        {
-          "name": "Flash Bang",
-          "key": "Flash_Bang",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashbang.png"
         },
         {
           "name": "Followthrough",
@@ -8038,13 +7786,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/escape.png"
-        },
-        {
-          "name": "Evasion",
-          "key": "Evasion",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Hololocate",
@@ -8275,13 +8016,6 @@
       "faction": "imp",
       "abilities": [
         {
-          "name": "Coordination",
-          "key": "Coordination",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/rushedshot.png"
-        },
-        {
           "name": "Corrosive Dart",
           "key": "Corrosive_Dart",
           "off_gcd": false,
@@ -8315,13 +8049,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/smokegrenade.png"
-        },
-        {
-          "name": "Flash Bang",
-          "key": "Flash_Bang",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashbang.png"
         },
         {
           "name": "Fragmentation Grenade",
@@ -8455,13 +8182,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/escape.png"
-        },
-        {
-          "name": "Evasion",
-          "key": "Evasion",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Hololocate",
@@ -8741,13 +8461,6 @@
           "icon_url": "icons/rescue.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Storm",
           "key": "Force_Storm",
           "off_gcd": false,
@@ -8774,13 +8487,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/lightningstrike.png"
-        },
-        {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
         },
         {
           "name": "Overload",
@@ -9182,13 +8888,6 @@
           "icon_url": "icons/abl_si_so_storm_brewing.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Storm",
           "key": "Force_Storm",
           "off_gcd": false,
@@ -9222,13 +8921,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/abl_sorc_lightning_force_lightning_plus.png"
-        },
-        {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
         },
         {
           "name": "Overload",
@@ -9623,13 +9315,6 @@
           "icon_url": "icons/abl_si_so_force_leech.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Storm",
           "key": "Force_Storm",
           "off_gcd": false,
@@ -9642,13 +9327,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/abl_sorc_madness_force_lightning_plus.png"
-        },
-        {
-          "name": "Mark of Power",
-          "key": "Mark_of_Power",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/markofpower.png"
         },
         {
           "name": "Overload",
@@ -10036,13 +9714,6 @@
           "icon_url": "icons/medicinepack.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Full Auto",
           "key": "Full_Auto",
           "off_gcd": false,
@@ -10181,13 +9852,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/carbonitereinforcedshield.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Supercharged Celerity",
@@ -10483,13 +10147,6 @@
           "icon_url": "icons/medicinepack.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Full Auto",
           "key": "Full_Auto",
           "off_gcd": false,
@@ -10635,13 +10292,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/carbonitereinforcedshield.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Supercharged Celerity",
@@ -10930,13 +10580,6 @@
           "icon_url": "icons/medicinepack.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Grav Round",
           "key": "Grav_Round",
           "off_gcd": false,
@@ -11075,13 +10718,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/carbonitereinforcedshield.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Supercharged Celerity",
@@ -11349,13 +10985,6 @@
           "icon_url": "icons/forceleap.png"
         },
         {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
-        },
-        {
           "name": "Force Push",
           "key": "Force_Push",
           "off_gcd": false,
@@ -11466,13 +11095,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/drainingpresence.png"
-        },
-        {
-          "name": "Force Clarity",
-          "key": "Force_Clarity",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/determined_face_6_0.png"
         },
         {
           "name": "Force Kick",
@@ -11781,13 +11403,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forceleap.png"
-        },
-        {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
         },
         {
           "name": "Force Push",
@@ -12168,13 +11783,6 @@
           "icon_url": "icons/forceleap.png"
         },
         {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
-        },
-        {
           "name": "Force Push",
           "key": "Force_Push",
           "off_gcd": false,
@@ -12553,13 +12161,6 @@
           "icon_url": "icons/smokegrenade.png"
         },
         {
-          "name": "Flash Grenade",
-          "key": "Flash_Grenade",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashgrenade.png"
-        },
-        {
           "name": "Flurry of Bolts",
           "key": "Flurry_of_Bolts",
           "off_gcd": false,
@@ -12588,13 +12189,6 @@
           "icon_url": "icons/cripplingfire.png"
         },
         {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
-        },
-        {
           "name": "Quickdraw",
           "key": "Quickdraw",
           "off_gcd": false,
@@ -12621,13 +12215,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/unload.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Sweeping Gunfire",
@@ -12691,13 +12278,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicgrenade.png"
-        },
-        {
-          "name": "Dodge",
-          "key": "Dodge",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Escape",
@@ -12984,13 +12564,6 @@
           "icon_url": "icons/abl_sm_gs_extra_shrapnel.png"
         },
         {
-          "name": "Flash Grenade",
-          "key": "Flash_Grenade",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashgrenade.png"
-        },
-        {
           "name": "Flurry of Bolts",
           "key": "Flurry_of_Bolts",
           "off_gcd": false,
@@ -13017,13 +12590,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/cripplingfire.png"
-        },
-        {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
         },
         {
           "name": "Quickdraw",
@@ -13059,13 +12625,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/unload.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Sweeping Gunfire",
@@ -13122,13 +12681,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicgrenade.png"
-        },
-        {
-          "name": "Dodge",
-          "key": "Dodge",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Escape",
@@ -13415,13 +12967,6 @@
           "icon_url": "icons/smokegrenade.png"
         },
         {
-          "name": "Flash Grenade",
-          "key": "Flash_Grenade",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/flashgrenade.png"
-        },
-        {
           "name": "Flurry of Bolts",
           "key": "Flurry_of_Bolts",
           "off_gcd": false,
@@ -13443,13 +12988,6 @@
           "icon_url": "icons/cripplingfire.png"
         },
         {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
-        },
-        {
           "name": "Penetrating Rounds",
           "key": "Penetrating_Rounds",
           "off_gcd": false,
@@ -13469,13 +13007,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/smugglerrecuperate.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Sweeping Gunfire",
@@ -13546,13 +13077,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/sonicgrenade.png"
-        },
-        {
-          "name": "Dodge",
-          "key": "Dodge",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/evasion.png"
         },
         {
           "name": "Escape",
@@ -13839,25 +13363,11 @@
           "icon_url": "icons/abl_jc_sa_force_serenity.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Stun",
           "key": "Force_Stun",
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forcestun.png"
-        },
-        {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
         },
         {
           "name": "Force Wave",
@@ -14259,25 +13769,11 @@
           "icon_url": "icons/skydrop.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Stun",
           "key": "Force_Stun",
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forcestun.png"
-        },
-        {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
         },
         {
           "name": "Force Wave",
@@ -14679,25 +14175,11 @@
           "icon_url": "icons/skydrop.png"
         },
         {
-          "name": "Force Slow",
-          "key": "Force_Slow",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/movementslowed.png"
-        },
-        {
           "name": "Force Stun",
           "key": "Force_Stun",
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forcestun.png"
-        },
-        {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
         },
         {
           "name": "Force Wave",
@@ -15148,13 +14630,6 @@
           "icon_url": "icons/abl_sm_sc_lacerating_blast.png"
         },
         {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
-        },
-        {
           "name": "Point Blank Shot",
           "key": "Point_Blank_Shot",
           "off_gcd": false,
@@ -15202,13 +14677,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/slowreleasestimpak.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Stealth",
@@ -15314,13 +14782,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/uti_imp_rep_crit_chance_raid_buff.png"
-        },
-        {
-          "name": "Surrender",
-          "key": "Surrender",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/surrender.png"
         },
         {
           "name": "Truculence",
@@ -15609,13 +15070,6 @@
           "icon_url": "icons/abl_sm_sc_lacerating_blast.png"
         },
         {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
-        },
-        {
           "name": "Quick Shot",
           "key": "Quick_Shot",
           "off_gcd": false,
@@ -15642,13 +15096,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/slowreleasestimpak.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Stealth",
@@ -15761,13 +15208,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/uti_imp_rep_crit_chance_raid_buff.png"
-        },
-        {
-          "name": "Surrender",
-          "key": "Surrender",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/surrender.png"
         },
         {
           "name": "Truculence",
@@ -16042,13 +15482,6 @@
           "icon_url": "icons/abl_sm_sc_lacerating_blast.png"
         },
         {
-          "name": "Lucky Shots",
-          "key": "Lucky_Shots",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/scorelliannomad.png"
-        },
-        {
           "name": "Quick Shot",
           "key": "Quick_Shot",
           "off_gcd": false,
@@ -16075,13 +15508,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/slowreleasestimpak.png"
-        },
-        {
-          "name": "Sprint",
-          "key": "Sprint",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/sprint.png"
         },
         {
           "name": "Stealth",
@@ -16194,13 +15620,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/uti_imp_rep_crit_chance_raid_buff.png"
-        },
-        {
-          "name": "Surrender",
-          "key": "Surrender",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/surrender.png"
         },
         {
           "name": "Truculence",
@@ -16398,13 +15817,6 @@
       "faction": "pub",
       "abilities": [
         {
-          "name": "Awe",
-          "key": "Awe",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/blinded.png"
-        },
-        {
           "name": "Blade Barrage",
           "key": "Blade_Barrage",
           "off_gcd": false,
@@ -16459,13 +15871,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forceleap.png"
-        },
-        {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
         },
         {
           "name": "Force Stasis",
@@ -16786,13 +16191,6 @@
       "faction": "pub",
       "abilities": [
         {
-          "name": "Awe",
-          "key": "Awe",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/blinded.png"
-        },
-        {
           "name": "Blade Barrage",
           "key": "Blade_Barrage",
           "off_gcd": false,
@@ -16854,13 +16252,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forceleap.png"
-        },
-        {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
         },
         {
           "name": "Force Stasis",
@@ -17188,13 +16579,6 @@
       "faction": "pub",
       "abilities": [
         {
-          "name": "Awe",
-          "key": "Awe",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/blinded.png"
-        },
-        {
           "name": "Blade Barrage",
           "key": "Blade_Barrage",
           "off_gcd": false,
@@ -17249,13 +16633,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/abl_jk_se_force_melt.png"
-        },
-        {
-          "name": "Force Might",
-          "key": "Force_Might",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/xpbonus.png"
         },
         {
           "name": "Force Stasis",
@@ -17630,13 +17007,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forcestun.png"
-        },
-        {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
         },
         {
           "name": "Force Wave",
@@ -18034,13 +17404,6 @@
           "off_gcd": false,
           "from_tree": false,
           "icon_url": "icons/forcestun.png"
-        },
-        {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
         },
         {
           "name": "Force Wave",
@@ -18447,13 +17810,6 @@
           "icon_url": "icons/forcestun.png"
         },
         {
-          "name": "Force Valor",
-          "key": "Force_Valor",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/forcevalor.png"
-        },
-        {
           "name": "Force Wave",
           "key": "Force_Wave",
           "off_gcd": false,
@@ -18816,13 +18172,6 @@
           "icon_url": "icons/orbitalbombardment.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Hammer Shot",
           "key": "Hammer_Shot",
           "off_gcd": false,
@@ -18931,7 +18280,7 @@
           "name": "Hold the Line",
           "key": "Hold_the_Line",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/trepublicelite.png"
         },
         {
@@ -18961,13 +18310,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/blastermagazine2.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Riot Strike",
@@ -19213,13 +18555,6 @@
           "icon_url": "icons/abl_tr_va_flak_shell.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Guard",
           "key": "Guard",
           "off_gcd": false,
@@ -19321,7 +18656,7 @@
           "name": "Hold the Line",
           "key": "Hold_the_Line",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/trepublicelite.png"
         },
         {
@@ -19358,13 +18693,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/blastermagazine2.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Riot Gas",
@@ -19624,13 +18952,6 @@
           "icon_url": "icons/abl_tr_va_flak_shell.png"
         },
         {
-          "name": "Fortification",
-          "key": "Fortification",
-          "off_gcd": false,
-          "from_tree": false,
-          "icon_url": "icons/touterrimveteran.png"
-        },
-        {
           "name": "Gut",
           "key": "Gut",
           "off_gcd": false,
@@ -19725,7 +19046,7 @@
           "name": "Hold the Line",
           "key": "Hold_the_Line",
           "off_gcd": true,
-          "from_tree": false,
+          "from_tree": true,
           "icon_url": "icons/trepublicelite.png"
         },
         {
@@ -19762,13 +19083,6 @@
           "off_gcd": true,
           "from_tree": false,
           "icon_url": "icons/blastermagazine2.png"
-        },
-        {
-          "name": "Reserve Powercell",
-          "key": "Reserve_Powercell",
-          "off_gcd": true,
-          "from_tree": false,
-          "icon_url": "icons/blasterpowerpacka.png"
         },
         {
           "name": "Riot Strike",

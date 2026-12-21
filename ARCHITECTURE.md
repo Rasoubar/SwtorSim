@@ -28,7 +28,7 @@ This file maps files and functions. For how the engine behaves and why (each gam
 | `swtorsim/tester.py` | Single-run & Monte Carlo runner | `Tester :: run_test, run_monte_carlo` |
 | `extractor/abilities.py` | GOM ability/effect/action decoder | `build_abilities, _decode_effect, _decode_branch, _decode_action, _decode_condition, _decode_trigger` |
 | `extractor/talents.py` | Talent stat change extractor | `build_talents, _parse_stat_change` |
-| `extractor/disciplines.py` | Discipline APC tree builder | `build_disciplines, _apply_replacements` |
+| `extractor/disciplines.py` | Discipline APC tree builder | `build_disciplines, _apply_replacements, _drop_skill_tree_abilities, _class_base_entries` (the class base package adds only its talents, no `abl.*` abilities) |
 | `extractor/mod_stats.py` | GOM stat ID enum decoder | `load_stat_labels, decode_stat_name` |
 | `extractor/eff_triggers.py` | GOM trigger enum decoder | `load_trigger_labels, decode_trigger_name` |
 | `swtorsim/rotation_builder.py` | Local Web UI rotation builder | `discover_loadout_catalog, normalize_rotation_steps, normalize_clip, normalize_stop, normalize_pre_combat_steps, normalize_weave_steps, normalize_pull_gate, normalize_default_lead, build_rotation_file_data, class_tactical_fqns, find_preview_run_config, run_dry_run_preview, launch_web_builder` (serves `/` = builder UI, `/timeline[.html]` = Cast Timeline, `/map[.html]` = Rotation Map, `/rule_form.js` = shared rule form, `/share_image.js` = shared Share Image painter) |
