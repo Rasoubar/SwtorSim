@@ -20,3 +20,7 @@ testfile.py
 
 # User-created presets saved from the Web GUI / Builder
 data/*/custom/
+
+# Cloudflare Wrangler local dev secrets and state
+.dev.vars
+.wrangler/

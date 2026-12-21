@@ -765,6 +765,129 @@
       grid-template-columns: minmax(0, 1fr) !important;
     }
   }
+
+  /* Contributor Upload Modal & Auth Controls */
+  .ga-auth-slot {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ga-user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--ga-border);
+    background: var(--ga-card);
+    color: var(--ga-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ga-user-chip img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+  .btn-discord {
+    border-color: #5865F2;
+    background: rgba(88, 101, 242, 0.2);
+  }
+  .btn-danger {
+    border-color: rgba(248, 113, 113, 0.55);
+    color: #fca5a5;
+  }
+  .btn-danger:hover {
+    background: rgba(248, 113, 113, 0.18);
+  }
+  .ga-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 17, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 16px;
+  }
+  .ga-modal-backdrop.hidden {
+    display: none;
+  }
+  .ga-modal {
+    width: min(520px, 100%);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--ga-panel);
+    border: 1px solid var(--ga-border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ga-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ga-modal-head h2 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--ga-gold-strong);
+  }
+  .ga-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ga-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ga-muted);
+  }
+  .ga-field input[type="text"],
+  .ga-field select,
+  .ga-field textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--ga-border);
+    background: var(--ga-input);
+    color: var(--ga-text);
+    font: inherit;
+  }
+  .ga-field textarea {
+    min-height: 76px;
+    resize: vertical;
+  }
+  .ga-preview-wrap {
+    border: 1px dashed var(--ga-border);
+    border-radius: 8px;
+    padding: 8px;
+    background: var(--ga-stage-bg);
+    text-align: center;
+  }
+  .ga-preview-wrap img {
+    max-width: 100%;
+    max-height: 190px;
+    border-radius: 4px;
+    object-fit: contain;
+  }
+  .ga-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .ga-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ga-muted);
+  }
 </style>
 </head>
 <body>
@@ -784,6 +907,8 @@
   </div>
 
   <div class="header-controls">
+    <button id="openUploadBtn" class="btn btn-gold hidden" type="button">+ Upload Rotation</button>
+    <div id="gaAuthSlot" class="ga-auth-slot"></div>
     <button id="themeToggleBtn" class="btn" type="button" title="Toggle Dark / Light Theme">Light Mode</button>
     <a class="btn" href="index.html" title="Return to SwtorSim Combat Simulator">&larr; Combat Simulator</a>
   </div>
@@ -831,6 +956,8 @@
       <div class="lb-group">
         <button id="prevEntryBtn" class="btn hidden" type="button" title="Previous image (Left Arrow)">&larr;</button>
         <button id="nextEntryBtn" class="btn hidden" type="button" title="Next image (Right Arrow)">&rarr;</button>
+        <button id="editEntryBtn" class="btn hidden" type="button">Edit</button>
+        <button id="deleteEntryBtn" class="btn btn-danger hidden" type="button">Delete</button>
         <button id="copyImgBtn" class="btn btn-gold" type="button">Copy Image</button>
         <button id="downloadImgBtn" class="btn" type="button">Download</button>
         <button id="closeLightboxBtn" class="btn" type="button" title="Close (Esc)">&times;</button>
@@ -865,6 +992,49 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+
+<!-- Contributor Upload / Edit Modal -->
+<div id="uploadModalBackdrop" class="ga-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+  <div class="ga-modal">
+    <div class="ga-modal-head">
+      <h2 id="uploadModalTitle">Upload Rotation Image</h2>
+      <button id="closeUploadModalBtn" class="btn" type="button" title="Close">&times;</button>
+    </div>
+    <form id="uploadForm">
+      <div class="ga-field">
+        <label for="uploadTitle">Title</label>
+        <input id="uploadTitle" type="text" maxlength="120" placeholder="e.g. Hatred Single-Target Opener (7.6)" required>
+      </div>
+      <div class="ga-field" style="margin-top:10px;">
+        <label for="uploadDiscipline">Discipline</label>
+        <select id="uploadDiscipline" required></select>
+      </div>
+      <div class="ga-field" style="margin-top:10px;">
+        <label for="uploadAuthor">Author</label>
+        <input id="uploadAuthor" type="text" maxlength="80" placeholder="Display name">
+      </div>
+      <div class="ga-field" style="margin-top:10px;">
+        <label for="uploadFile">Rotation Image (PNG, JPEG, or WebP — max 5 MB)</label>
+        <input id="uploadFile" type="file" accept="image/png,image/jpeg,image/webp">
+      </div>
+      <label class="ga-check-row" style="margin-top:8px;">
+        <input id="uploadCompressWebp" type="checkbox" checked>
+        <span>Compress to WebP in browser before upload (saves storage)</span>
+      </label>
+      <div id="uploadPreviewWrap" class="ga-preview-wrap hidden" style="margin-top:10px;">
+        <img id="uploadPreviewImg" src="" alt="Preview">
+      </div>
+      <div class="ga-field" style="margin-top:10px;">
+        <label for="uploadNotes">Theorycrafting Notes (optional)</label>
+        <textarea id="uploadNotes" maxlength="2000" placeholder="Alacrity threshold, tactical notes, opener caveats..."></textarea>
+      </div>
+      <div class="ga-modal-foot" style="margin-top:14px;">
+        <button id="cancelUploadBtn" class="btn" type="button">Cancel</button>
+        <button id="uploadSubmitBtn" class="btn btn-gold" type="submit">Upload</button>
+      </div>
+    </form>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -983,9 +1153,11 @@
   }
 
   function resolveImageUrl(rawPath) {
-    const p = String(rawPath || "").trim().replace(/^\/+/, "");
-    if (!p) return "";
-    if (/^(https?:|data:|blob:)/i.test(p)) return p;
+    const raw = String(rawPath || "").trim();
+    if (!raw) return "";
+    if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+    if (raw.startsWith("/api/")) return raw;
+    const p = raw.replace(/^\/+/, "");
     if (p.startsWith("galactic_axiom/")) return p;
     return "galactic_axiom/" + p;
   }
@@ -1359,41 +1531,75 @@
       author: raw.author ? String(raw.author) : "",
       updated: raw.updated ? String(raw.updated) : "",
       loadout: raw.loadout && typeof raw.loadout === "object" ? raw.loadout : null,
-      notes: raw.notes ? String(raw.notes) : ""
+      notes: raw.notes ? String(raw.notes) : "",
+      source: raw.source === "cloud" ? "cloud" : "static"
     };
   }
 
-  async function loadManifest() {
+  async function loadManifest({ preserveSelection = false } = {}) {
+    const combined = [];
+    const seenIds = new Set();
+
+    // 1. Dynamic cloud entries (Cloudflare D1 + R2)
+    try {
+      const apiResp = await fetch("/api/galactic_axiom/entries", { cache: "no-store" });
+      if (apiResp.ok && (apiResp.headers.get("Content-Type") || "").includes("application/json")) {
+        const apiData = await apiResp.json();
+        const apiList = Array.isArray(apiData?.entries) ? apiData.entries : [];
+        apiList.forEach((raw, idx) => {
+          const norm = normalizeEntry({ ...raw, source: "cloud" }, idx);
+          if (norm.discipline && norm.imageUrl && !seenIds.has(norm.id)) {
+            seenIds.add(norm.id);
+            combined.push(norm);
+          }
+        });
+      }
+    } catch (_) {}
+
+    // 2. Bundled static manifest.json fallback/entries
     try {
       const resp = await fetch("galactic_axiom/manifest.json", { cache: "no-store" });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      const rawList = Array.isArray(data) ? data : (Array.isArray(data?.entries) ? data.entries : []);
-      entries = rawList.map(normalizeEntry).filter((e) => e.discipline && e.imageUrl);
-    } catch (_) {
-      entries = [];
-    }
+      if (resp.ok) {
+        const data = await resp.json();
+        const rawList = Array.isArray(data) ? data : (Array.isArray(data?.entries) ? data.entries : []);
+        rawList.forEach((raw, idx) => {
+          const norm = normalizeEntry({ ...raw, source: "static" }, idx);
+          if (norm.discipline && norm.imageUrl && !seenIds.has(norm.id)) {
+            seenIds.add(norm.id);
+            combined.push(norm);
+          }
+        });
+      }
+    } catch (_) {}
 
-    // Apply URL deep link (?spec=...&id=...) or default to first populated discipline if any
-    const params = new URLSearchParams(window.location.search);
-    const paramSpec = normKey(params.get("spec"));
-    const paramId = params.get("id");
+    entries = combined;
 
-    if (paramSpec && SPEC_BY_ID[paramSpec]) {
-      selectedSpecId = paramSpec;
-      faction = SPEC_BY_ID[paramSpec].faction;
-    } else if (entries.length > 0 && SPEC_BY_ID[entries[0].discipline]) {
-      selectedSpecId = entries[0].discipline;
-      faction = SPEC_BY_ID[selectedSpecId].faction;
+    if (!preserveSelection) {
+      // Apply URL deep link (?spec=...&id=...) or default to first populated discipline if any
+      const params = new URLSearchParams(window.location.search);
+      const paramSpec = normKey(params.get("spec"));
+      const paramId = params.get("id");
+
+      if (paramSpec && SPEC_BY_ID[paramSpec]) {
+        selectedSpecId = paramSpec;
+        faction = SPEC_BY_ID[paramSpec].faction;
+      } else if (entries.length > 0 && SPEC_BY_ID[entries[0].discipline]) {
+        selectedSpecId = entries[0].discipline;
+        faction = SPEC_BY_ID[selectedSpecId].faction;
+      }
+
+      renderSidebar();
+      renderGallery();
+
+      if (paramId) {
+        const foundIdx = currentList.findIndex((item) => item.entry.id === paramId);
+        if (foundIdx >= 0) openLightboxAt(foundIdx);
+      }
+      return;
     }
 
     renderSidebar();
     renderGallery();
-
-    if (paramId) {
-      const foundIdx = currentList.findIndex((item) => item.entry.id === paramId);
-      if (foundIdx >= 0) openLightboxAt(foundIdx);
-    }
   }
 
   // --- Wire Events ---
@@ -1480,7 +1686,242 @@
     if (e.key === "swtorsim_theme" && e.newValue) applyTheme(e.newValue);
   });
 
+  // --- Contributor Auth & Upload Modal ---
+  let authUser = null;
+  let editingEntryId = null;
+
+  function updateLightboxContributorButtons() {
+    const editBtn = document.getElementById("editEntryBtn");
+    const delBtn = document.getElementById("deleteEntryBtn");
+    const active = activeIndex >= 0 && currentList[activeIndex] ? currentList[activeIndex].entry : null;
+    const canManage = Boolean(authUser && authUser.is_axiom_uploader && active && active.source === "cloud");
+    editBtn.classList.toggle("hidden", !canManage);
+    delBtn.classList.toggle("hidden", !canManage);
+  }
+
+  function populateDisciplineSelect() {
+    const sel = document.getElementById("uploadDiscipline");
+    if (!sel || sel.options.length > 0) return;
+    for (const [facKey, facLabel] of [["imp", "Imperial"], ["pub", "Republic"]]) {
+      const grp = document.createElement("optgroup");
+      grp.label = facLabel;
+      for (const pair of STYLES) {
+        const styleName = pair[facKey].style;
+        for (const sp of pair[facKey].specs) {
+          const opt = document.createElement("option");
+          opt.value = sp.id;
+          opt.textContent = `${sp.name} ${styleName}`;
+          grp.appendChild(opt);
+        }
+      }
+      sel.appendChild(grp);
+    }
+  }
+
+  async function maybeCompressToWebP(file) {
+    const compressToggle = document.getElementById("uploadCompressWebp");
+    if (!compressToggle || !compressToggle.checked || file.type === "image/webp") {
+      return file;
+    }
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.90));
+      if (blob && blob.type === "image/webp" && blob.size < file.size) {
+        return new File([blob], "rotation.webp", { type: "image/webp" });
+      }
+    } catch (_) {}
+    return file;
+  }
+
+  function openUploadModal(entryToEdit = null) {
+    populateDisciplineSelect();
+    editingEntryId = entryToEdit ? entryToEdit.id : null;
+    document.getElementById("uploadModalTitle").textContent = editingEntryId
+      ? "Edit Rotation Showcase Entry"
+      : "Upload Rotation Image";
+    document.getElementById("uploadTitle").value = entryToEdit ? entryToEdit.title : "";
+    document.getElementById("uploadDiscipline").value = entryToEdit ? entryToEdit.discipline : selectedSpecId;
+    document.getElementById("uploadAuthor").value = entryToEdit
+      ? (entryToEdit.author || "")
+      : ((authUser && authUser.username) || "");
+    document.getElementById("uploadNotes").value = entryToEdit ? (entryToEdit.notes || "") : "";
+    const fileInput = document.getElementById("uploadFile");
+    fileInput.value = "";
+    fileInput.required = !editingEntryId;
+    const previewWrap = document.getElementById("uploadPreviewWrap");
+    const previewImg = document.getElementById("uploadPreviewImg");
+    if (entryToEdit && entryToEdit.imageUrl) {
+      previewImg.src = entryToEdit.imageUrl;
+      previewWrap.classList.remove("hidden");
+    } else {
+      previewImg.src = "";
+      previewWrap.classList.add("hidden");
+    }
+    document.getElementById("uploadSubmitBtn").textContent = editingEntryId ? "Save Changes" : "Upload";
+    document.getElementById("uploadModalBackdrop").classList.remove("hidden");
+  }
+
+  function closeUploadModal() {
+    document.getElementById("uploadModalBackdrop").classList.add("hidden");
+    editingEntryId = null;
+  }
+
+  async function initAxiomAuth() {
+    const slot = document.getElementById("gaAuthSlot");
+    const uploadBtn = document.getElementById("openUploadBtn");
+    slot.textContent = "";
+    uploadBtn.classList.add("hidden");
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) return;
+      const data = await res.json();
+      if (!data.oauth_configured && !data.signed_in) return;
+
+      if (!data.signed_in) {
+        authUser = null;
+        const a = document.createElement("a");
+        a.className = "btn btn-discord";
+        a.href = `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        a.textContent = "Sign in with Discord";
+        slot.appendChild(a);
+        return;
+      }
+
+      authUser = data.user || null;
+      const chip = document.createElement("span");
+      chip.className = "ga-user-chip";
+      if (authUser && authUser.avatar_url) {
+        const img = document.createElement("img");
+        img.src = authUser.avatar_url;
+        img.alt = "";
+        chip.appendChild(img);
+      }
+      const nameEl = document.createElement("span");
+      nameEl.textContent = (authUser && authUser.username) || "Signed In";
+      chip.appendChild(nameEl);
+      slot.appendChild(chip);
+
+      const signOutBtn = document.createElement("button");
+      signOutBtn.type = "button";
+      signOutBtn.className = "btn";
+      signOutBtn.textContent = "Sign Out";
+      signOutBtn.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        authUser = null;
+        updateLightboxContributorButtons();
+        initAxiomAuth();
+      });
+      slot.appendChild(signOutBtn);
+
+      if (authUser && authUser.is_axiom_uploader) {
+        uploadBtn.classList.remove("hidden");
+      }
+      updateLightboxContributorButtons();
+    } catch (_) {}
+  }
+
+  document.getElementById("openUploadBtn").addEventListener("click", () => openUploadModal(null));
+  document.getElementById("closeUploadModalBtn").addEventListener("click", closeUploadModal);
+  document.getElementById("cancelUploadBtn").addEventListener("click", closeUploadModal);
+  document.getElementById("uploadFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    const wrap = document.getElementById("uploadPreviewWrap");
+    const img = document.getElementById("uploadPreviewImg");
+    if (!file) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    img.src = URL.createObjectURL(file);
+    wrap.classList.remove("hidden");
+  });
+
+  document.getElementById("uploadForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById("uploadSubmitBtn");
+    submitBtn.disabled = true;
+    const prevLabel = submitBtn.textContent;
+    submitBtn.textContent = "Saving...";
+    try {
+      const fd = new FormData();
+      fd.set("title", document.getElementById("uploadTitle").value.trim());
+      fd.set("discipline", document.getElementById("uploadDiscipline").value);
+      fd.set("author", document.getElementById("uploadAuthor").value.trim());
+      fd.set("notes", document.getElementById("uploadNotes").value.trim());
+
+      const fileInput = document.getElementById("uploadFile");
+      if (fileInput.files && fileInput.files[0]) {
+        const processed = await maybeCompressToWebP(fileInput.files[0]);
+        fd.set("file", processed, processed.name || "rotation.webp");
+      }
+
+      const url = editingEntryId
+        ? `/api/galactic_axiom/entries/${encodeURIComponent(editingEntryId)}`
+        : "/api/galactic_axiom/entries";
+      const method = editingEntryId ? "PATCH" : "POST";
+
+      const res = await fetch(url, { method, body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || `Upload failed (HTTP ${res.status})`);
+        return;
+      }
+      const chosenDisc = document.getElementById("uploadDiscipline").value;
+      closeUploadModal();
+      closeLightbox();
+      if (SPEC_BY_ID[chosenDisc]) {
+        selectedSpecId = chosenDisc;
+        faction = SPEC_BY_ID[chosenDisc].faction;
+      }
+      await loadManifest({ preserveSelection: true });
+      showToast(method === "POST" ? "Rotation image uploaded" : "Rotation entry updated");
+    } catch (_) {
+      showToast("Network error while saving entry");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevLabel;
+    }
+  });
+
+  document.getElementById("editEntryBtn").addEventListener("click", () => {
+    if (activeIndex < 0 || !currentList[activeIndex]) return;
+    openUploadModal(currentList[activeIndex].entry);
+  });
+
+  document.getElementById("deleteEntryBtn").addEventListener("click", async () => {
+    if (activeIndex < 0 || !currentList[activeIndex]) return;
+    const entry = currentList[activeIndex].entry;
+    if (!window.confirm(`Delete "${entry.title}" from Galactic Axiom?`)) return;
+    try {
+      const res = await fetch(`/api/galactic_axiom/entries/${encodeURIComponent(entry.id)}`, {
+        method: "DELETE"
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || `Delete failed (HTTP ${res.status})`);
+        return;
+      }
+      closeLightbox();
+      await loadManifest({ preserveSelection: true });
+      showToast("Entry deleted");
+    } catch (_) {
+      showToast("Network error while deleting entry");
+    }
+  });
+
+  const _origOpenLightboxAt = openLightboxAt;
+  openLightboxAt = function (index) {
+    _origOpenLightboxAt(index);
+    updateLightboxContributorButtons();
+  };
+
   initTheme();
+  initAxiomAuth();
   loadManifest();
 })();
 </script>

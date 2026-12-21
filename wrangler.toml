@@ -1,0 +1,17 @@
+# Cloudflare Pages + Functions local/production binding configuration.
+# Secrets (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_SECRET, AXIOM_UPLOADERS)
+# MUST NOT be placed here — configure them in Cloudflare Pages Dashboard (Encrypted)
+# or in local `.dev.vars` (git-ignored) when running `wrangler pages dev dist`.
+
+name = "swtorsim"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "swtorsim-sync"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "AXIOM_BUCKET"
+bucket_name = "swtorsim-axiom"
