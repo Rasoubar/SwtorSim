@@ -167,7 +167,7 @@
   <div class="brand">
     <div>
       <div class="brand-title">SwtorSim DPS Leaderboard</div>
-      <div class="brand-sub">Verified simulation benchmarks &amp; combat-log parses</div>
+      <div class="brand-sub">Verified simulation benchmarks &amp; reproducible rotations</div>
     </div>
   </div>
   <div class="header-controls">
@@ -185,13 +185,6 @@
   </div>
 
   <section class="filters">
-    <div class="filter-group">
-      <label for="fCategory">Category</label>
-      <select id="fCategory">
-        <option value="sim">Simulated Benchmark</option>
-        <option value="parse">Live Parse</option>
-      </select>
-    </div>
     <div class="filter-group">
       <label for="fPatch">Patch</label>
       <input id="fPatch" type="text" value="7.6" style="width:84px;">
@@ -257,15 +250,12 @@
     <form id="submitForm">
       <div class="grid-2">
         <div class="field">
-          <label for="sCategory">Category</label>
-          <select id="sCategory">
-            <option value="sim">Simulated Benchmark</option>
-            <option value="parse">Live Parse</option>
-          </select>
-        </div>
-        <div class="field">
           <label for="sPatch">Patch</label>
           <input id="sPatch" type="text" value="7.6" maxlength="24" required>
+        </div>
+        <div class="field">
+          <label for="sIterations">Batch Iterations</label>
+          <input id="sIterations" type="number" value="1000" min="1" max="100000" required>
         </div>
       </div>
       <div class="grid-2">
@@ -293,12 +283,12 @@
         <input id="sPlayerName" type="text" maxlength="64" required>
       </div>
       <div class="field">
-        <label for="sRunConfig">Run Config JSON (required for Simulated Benchmark)</label>
-        <textarea id="sRunConfig" placeholder='{"discipline": "hatred", ...}'></textarea>
+        <label for="sRunConfig">Run Config JSON</label>
+        <textarea id="sRunConfig" placeholder='{"discipline": "hatred", ...}' required></textarea>
       </div>
       <div class="field">
-        <label for="sRotation">Rotation JSON (required for Simulated Benchmark)</label>
-        <textarea id="sRotation" placeholder='{"steps": [...]}'></textarea>
+        <label for="sRotation">Rotation JSON</label>
+        <textarea id="sRotation" placeholder='{"steps": [...]}' required></textarea>
       </div>
       <div class="field">
         <label for="sNotes">Notes (optional)</label>
@@ -429,13 +419,11 @@
     tbody.textContent = "";
     const params = new URLSearchParams();
     params.set("status", activeStatusTab);
-    const cat = document.getElementById("fCategory").value;
     const patch = document.getElementById("fPatch").value.trim();
     const fac = document.getElementById("fFaction").value;
     const disc = document.getElementById("fDiscipline").value;
     const hp = document.getElementById("fDummyHp").value;
     const bestOnly = document.getElementById("fBestOnly").checked;
-    if (cat) params.set("category", cat);
     if (patch) params.set("patch", patch);
     if (fac) params.set("faction", fac);
     if (disc) params.set("discipline", disc);
@@ -603,7 +591,7 @@
     loadEntries();
   });
 
-  ["fCategory", "fFaction", "fDiscipline", "fDummyHp", "fBestOnly"].forEach((id) => {
+  ["fFaction", "fDiscipline", "fDummyHp", "fBestOnly"].forEach((id) => {
     document.getElementById(id).addEventListener("change", loadEntries);
   });
   document.getElementById("refreshBtn").addEventListener("click", loadEntries);
@@ -618,16 +606,16 @@
   document.getElementById("submitForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const payload = {
-      category: document.getElementById("sCategory").value,
       patch: document.getElementById("sPatch").value.trim(),
+      iterations: Number(document.getElementById("sIterations").value) || 1000,
       discipline: document.getElementById("sDiscipline").value,
       dummy_hp: Number(document.getElementById("sDummyHp").value),
       dps: Number(document.getElementById("sDps").value),
       duration_sec: Number(document.getElementById("sDuration").value),
       player_name: document.getElementById("sPlayerName").value.trim(),
       notes: document.getElementById("sNotes").value.trim(),
-      run_config: document.getElementById("sRunConfig").value.trim() || null,
-      rotation: document.getElementById("sRotation").value.trim() || null
+      run_config: document.getElementById("sRunConfig").value.trim(),
+      rotation: document.getElementById("sRotation").value.trim()
     };
     const res = await fetch("/api/leaderboard/entries", {
       method: "POST",

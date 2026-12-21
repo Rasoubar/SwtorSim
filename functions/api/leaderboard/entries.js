@@ -8,13 +8,11 @@ import {
 import { getSession } from "../../_lib/session.js";
 
 const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + rotation
-const VALID_CATEGORIES = new Set(["sim", "parse"]);
 const VALID_STATUSES = new Set(["approved", "pending", "rejected"]);
 
 function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIsMod = false) {
   const out = {
     id: row.id,
-    category: row.category,
     patch: row.patch,
     discipline: row.discipline,
     combat_style: row.combat_style,
@@ -45,7 +43,6 @@ export async function onRequestGet(context) {
   }
 
   const url = new URL(request.url);
-  const category = (url.searchParams.get("category") || "").trim().toLowerCase();
   const patch = (url.searchParams.get("patch") || "").trim();
   const discipline = normalizeDisciplineId(url.searchParams.get("discipline"));
   const faction = (url.searchParams.get("faction") || "").trim().toLowerCase();
@@ -69,10 +66,6 @@ export async function onRequestGet(context) {
   const where = ["status = ?"];
   const binds = [requestedStatus];
 
-  if (VALID_CATEGORIES.has(category)) {
-    where.push("category = ?");
-    binds.push(category);
-  }
   if (patch && patch.length <= 24) {
     where.push("patch = ?");
     binds.push(patch);
@@ -91,8 +84,8 @@ export async function onRequestGet(context) {
   }
 
   const cols = includePayloads
-    ? "id, category, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at"
-    : "id, category, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, (run_config_json IS NOT NULL) AS run_config_json, (rotation_json IS NOT NULL) AS rotation_json, notes, status, reviewed_by, created_at, updated_at";
+    ? "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at"
+    : "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, (run_config_json IS NOT NULL) AS run_config_json, (rotation_json IS NOT NULL) AS rotation_json, notes, status, reviewed_by, created_at, updated_at";
 
   const sql = `SELECT ${cols} FROM dps_leaderboard WHERE ${where.join(" AND ")} ORDER BY dps DESC LIMIT 250`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
@@ -102,7 +95,7 @@ export async function onRequestGet(context) {
     const seen = new Set();
     const deduped = [];
     for (const r of rows) {
-      const k = `${r.submitter_id}|${r.discipline}|${r.category}|${r.patch}|${r.dummy_hp}`;
+      const k = `${r.submitter_id}|${r.discipline}|${r.patch}|${r.dummy_hp}`;
       if (!seen.has(k)) {
         seen.add(k);
         deduped.push(r);
@@ -135,11 +128,6 @@ export async function onRequestPost(context) {
     body = await request.json();
   } catch (_e) {
     return jsonResponse({ error: "Request body must be valid JSON." }, 400);
-  }
-
-  const category = String(body.category || "sim").trim().toLowerCase();
-  if (!VALID_CATEGORIES.has(category)) {
-    return jsonResponse({ error: "category must be 'sim' or 'parse'." }, 400);
   }
 
   const discipline = normalizeDisciplineId(body.discipline);
@@ -187,9 +175,9 @@ export async function onRequestPost(context) {
     }
   }
 
-  if (category === "sim" && (!runConfigJson || !rotationJson)) {
+  if (!runConfigJson || !rotationJson) {
     return jsonResponse(
-      { error: "Simulated leaderboard entries must include both run_config and rotation JSON for verification." },
+      { error: "Leaderboard entries must include both run_config and rotation JSON for verification." },
       400
     );
   }
@@ -209,12 +197,11 @@ export async function onRequestPost(context) {
 
   await env.DB.prepare(
     `INSERT INTO dps_leaderboard
-     (id, category, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
-      category,
       patch,
       discipline,
       specInfo.combat_style,

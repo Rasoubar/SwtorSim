@@ -36,7 +36,6 @@ export async function onRequestGet(context) {
   return jsonResponse({
     entry: {
       id: row.id,
-      category: row.category,
       patch: row.patch,
       discipline: row.discipline,
       combat_style: row.combat_style,

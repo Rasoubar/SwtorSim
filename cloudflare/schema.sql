@@ -40,22 +40,21 @@ CREATE TABLE IF NOT EXISTS axiom_entries (
 CREATE INDEX IF NOT EXISTS idx_axiom_discipline ON axiom_entries (discipline);
 CREATE INDEX IF NOT EXISTS idx_axiom_updated ON axiom_entries (updated_at DESC);
 
--- 3. DPS Leaderboard entries (simulated benchmarks and/or verified combat-log parses)
+-- 3. DPS Leaderboard entries (SwtorSim simulated benchmarks with attached run_config & rotation)
 CREATE TABLE IF NOT EXISTS dps_leaderboard (
   id TEXT PRIMARY KEY,            -- UUID v4
-  category TEXT NOT NULL,         -- 'sim' | 'parse'
   patch TEXT NOT NULL,            -- e.g. '7.6' | '8.0'
   discipline TEXT NOT NULL,       -- Validated against the 24 SWTOR spec IDs
   combat_style TEXT NOT NULL,
   faction TEXT NOT NULL,          -- 'imp' | 'pub'
   dummy_hp INTEGER NOT NULL,      -- e.g. 6500000 | 10000000
-  dps REAL NOT NULL,              -- Mean DPS (sim) or fight DPS (parse)
-  duration_sec REAL NOT NULL,     -- Mean/fight duration in seconds
-  iterations INTEGER NOT NULL DEFAULT 1, -- Batch count (sim) or 1 (parse)
+  dps REAL NOT NULL,              -- Mean simulated DPS
+  duration_sec REAL NOT NULL,     -- Mean fight duration in seconds
+  iterations INTEGER NOT NULL DEFAULT 1, -- Monte Carlo batch count
   player_name TEXT NOT NULL,      -- Display name (defaults to Discord username)
   submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID (internal only)
-  run_config_json TEXT,           -- Attached run_config JSON (enables "Load & Verify in Sim")
-  rotation_json TEXT,             -- Attached rotation JSON (enables "Load & Verify in Sim")
+  run_config_json TEXT NOT NULL,  -- Attached run_config JSON (enables "Load & Verify in Sim")
+  rotation_json TEXT NOT NULL,    -- Attached rotation JSON (enables "Load & Verify in Sim")
   notes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'approved' | 'rejected'
   reviewed_by TEXT,               -- Moderator Discord ID (internal only)
@@ -64,6 +63,6 @@ CREATE TABLE IF NOT EXISTS dps_leaderboard (
 );
 
 CREATE INDEX IF NOT EXISTS idx_lb_rank
-  ON dps_leaderboard (status, category, patch, discipline, dummy_hp, dps DESC);
+  ON dps_leaderboard (status, patch, discipline, dummy_hp, dps DESC);
 CREATE INDEX IF NOT EXISTS idx_lb_submitter
-  ON dps_leaderboard (submitter_id, discipline, category, patch);
+  ON dps_leaderboard (submitter_id, discipline, patch);
