@@ -24,6 +24,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
             }
             self.assertIn("user_files", tables)
             self.assertIn("axiom_entries", tables)
+            self.assertIn("dps_leaderboard", tables)
 
             # Verify upsert works identically to functions/api/cloud/files.js
             conn.execute(
@@ -55,16 +56,18 @@ class CloudSyncAssetsTests(unittest.TestCase):
     def test_pages_functions_files_and_exports_exist(self):
         expected_handlers = {
             "functions/_lib/security.js": ["verifyOrigin", "validateCustomFilesMap", "detectImageFormat"],
-            "functions/_lib/roles.js": ["isAxiomUploader"],
+            "functions/_lib/roles.js": ["isAxiomUploader", "isLeaderboardMod"],
             "functions/_lib/session.js": ["createSessionToken", "verifySessionToken", "getSession"],
             "functions/api/auth/login.js": ["onRequestGet"],
             "functions/api/auth/callback.js": ["onRequestGet"],
             "functions/api/auth/logout.js": ["onRequestPost"],
-            "functions/api/auth/me.js": ["onRequestGet"],
+            "functions/api/auth/me.js": ["onRequestGet", "is_leaderboard_mod"],
             "functions/api/cloud/files.js": ["onRequestGet", "onRequestPut", "onRequestDelete"],
             "functions/api/galactic_axiom/entries.js": ["onRequestGet", "onRequestPost"],
             "functions/api/galactic_axiom/entries/[id].js": ["onRequestPatch", "onRequestDelete"],
             "functions/api/galactic_axiom/image/[key].js": ["onRequestGet"],
+            "functions/api/leaderboard/entries.js": ["onRequestGet", "onRequestPost"],
+            "functions/api/leaderboard/entries/[id].js": ["onRequestGet", "onRequestPatch", "onRequestDelete"],
         }
         for rel_path, symbols in expected_handlers.items():
             full = SWTORSIM_ROOT / rel_path
@@ -79,6 +82,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
             'urlStr.startsWith("/api/auth/")',
             'urlStr.startsWith("/api/cloud/")',
             'urlStr.startsWith("/api/galactic_axiom/")',
+            'urlStr.startsWith("/api/leaderboard/")',
             "initCloudAuthAndSync",
             "pullFromCloud",
             "pushToCloud",
@@ -98,6 +102,18 @@ class CloudSyncAssetsTests(unittest.TestCase):
             'id="deleteEntryBtn"',
             "maybeCompressToWebP",
             "initAxiomAuth",
+        ):
+            self.assertIn(marker, html)
+
+    def test_dps_leaderboard_ui_markers(self):
+        html = (SWTORSIM_ROOT / "tools" / "dps_leaderboard_ui.html").read_text(encoding="utf-8")
+        for marker in (
+            "/api/leaderboard/entries",
+            "loadAndVerifyInSim",
+            "Load & Verify in Sim",
+            'id="submitModal"',
+            'id="tabPending"',
+            "is_leaderboard_mod",
         ):
             self.assertIn(marker, html)
 

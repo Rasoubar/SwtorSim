@@ -33,12 +33,14 @@ CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
 CHART_PRESETS_DIR = SWTORSIM_ROOT / "data" / "chart_presets"
 GALACTIC_AXIOM_UI_PATH = SWTORSIM_ROOT / "tools" / "galactic_axiom_ui.html"
 GALACTIC_AXIOM_DIR = SWTORSIM_ROOT / "data" / "galactic_axiom"
+LEADERBOARD_UI_PATH = SWTORSIM_ROOT / "tools" / "dps_leaderboard_ui.html"
 MAINTENANCE_UI_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 MAINTENANCE_ENTRYPOINTS = (
     "index.html",
     "rotation_builder.html",
     "rotation_chart.html",
     "galactic_axiom.html",
+    "dps_leaderboard.html",
     "timeline.html",
     "map.html",
     "debugger.html",
@@ -267,6 +269,13 @@ def build_web_release(
         shutil.copytree(GALACTIC_AXIOM_DIR, dist_ga)
         ga_files = sum(1 for p in dist_ga.rglob("*") if p.is_file())
         print(f"[OK] Copied dist/galactic_axiom/ ({ga_files} files)")
+
+    # 13. DPS Leaderboard (100% static page; talks to /api/leaderboard/*)
+    if LEADERBOARD_UI_PATH.is_file():
+        shutil.copy2(LEADERBOARD_UI_PATH, DIST_DIR / "dps_leaderboard.html")
+        print("[OK] Copied dist/dps_leaderboard.html (DPS Leaderboard)")
+    else:
+        print(f"[FAIL] dps_leaderboard_ui.html not found at {LEADERBOARD_UI_PATH}")
 
     print("\n" + "=" * 65)
     print("  [OK] WEB RELEASE BUILD COMPLETE!")

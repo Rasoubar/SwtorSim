@@ -813,7 +813,8 @@
     const isCloudRoute =
       urlStr.startsWith("/api/auth/") ||
       urlStr.startsWith("/api/cloud/") ||
-      urlStr.startsWith("/api/galactic_axiom/");
+      urlStr.startsWith("/api/galactic_axiom/") ||
+      urlStr.startsWith("/api/leaderboard/");
 
     if (state.mode === "native" || !urlStr.startsWith("/api/") || isCloudRoute) {
       return originalFetch.apply(this, arguments);

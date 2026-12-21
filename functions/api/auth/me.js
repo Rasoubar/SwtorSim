@@ -1,4 +1,4 @@
-import { isAxiomUploader } from "../../_lib/roles.js";
+import { isAxiomUploader, isLeaderboardMod } from "../../_lib/roles.js";
 import { jsonResponse } from "../../_lib/security.js";
 import { buildDiscordAvatarUrl, getSession } from "../../_lib/session.js";
 
@@ -20,6 +20,7 @@ export async function onRequestGet(context) {
       username: session.username,
       avatar_url: buildDiscordAvatarUrl(session.sub, session.avatar),
       is_axiom_uploader: isAxiomUploader(session.sub, env),
+      is_leaderboard_mod: isLeaderboardMod(session.sub, env),
     },
   });
 }

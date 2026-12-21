@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwtorSim — DPS Leaderboard</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0d1424;
+    --card: #121c30;
+    --input: #0a101d;
+    --border: #233252;
+    --text: #f1f5f9;
+    --muted: #8fa3c0;
+    --gold: #e8be56;
+    --gold-strong: #f6d57a;
+    --imp: #f87171;
+    --pub: #60a5fa;
+    --green: #22c55e;
+    --red: #f87171;
+  }
+  [data-theme="light"] {
+    --bg: #eef4fa;
+    --panel: #ffffff;
+    --card: #ffffff;
+    --input: #f1f5f9;
+    --border: #cbd8e8;
+    --text: #0f1f38;
+    --muted: #526885;
+    --gold: #b88416;
+    --gold-strong: #8f630a;
+    --imp: #dc2626;
+    --pub: #2563eb;
+    --green: #16a34a;
+    --red: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-title { font-size: 17px; font-weight: 700; color: var(--gold-strong); }
+  .brand-sub { font-size: 12px; color: var(--muted); }
+  .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { border-color: var(--gold); }
+  .btn-gold { border-color: var(--gold); color: var(--gold-strong); }
+  .btn-discord { border-color: #5865F2; background: rgba(88, 101, 242, 0.2); }
+  .btn-danger { border-color: rgba(248, 113, 113, 0.55); color: var(--red); }
+  .btn-ok { border-color: rgba(34, 197, 94, 0.55); color: var(--green); }
+  .hidden { display: none !important; }
+  main { max-width: 1220px; margin: 0 auto; padding: 18px 20px 40px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab-btn.active { border-color: var(--gold); color: var(--gold-strong); background: rgba(232, 190, 86, 0.14); }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group label { font-size: 11px; font-weight: 600; color: var(--muted); }
+  select, input[type="text"], input[type="number"], textarea {
+    padding: 6px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    font: inherit;
+  }
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+  .dps-cell { font-weight: 700; color: var(--gold-strong); font-variant-numeric: tabular-nums; }
+  .fac-imp { color: var(--imp); font-weight: 600; }
+  .fac-pub { color: var(--pub); font-weight: 600; }
+  .empty-row { text-align: center; color: var(--muted); padding: 28px !important; }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 17, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 16px;
+  }
+  .modal {
+    width: min(560px, 100%);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; }
+  .modal-head h2 { margin: 0; font-size: 16px; color: var(--gold-strong); }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .field textarea { min-height: 76px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--card);
+    border: 1px solid var(--gold);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    z-index: 200;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div>
+      <div class="brand-title">SwtorSim DPS Leaderboard</div>
+      <div class="brand-sub">Verified simulation benchmarks &amp; combat-log parses</div>
+    </div>
+  </div>
+  <div class="header-controls">
+    <button id="openSubmitBtn" class="btn btn-gold hidden" type="button">+ Submit DPS</button>
+    <div id="lbAuthSlot" class="header-controls"></div>
+    <button id="themeToggleBtn" class="btn" type="button">Light Mode</button>
+    <a class="btn" href="index.html">&larr; Combat Simulator</a>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button id="tabApproved" class="btn tab-btn active" type="button">Leaderboard</button>
+    <button id="tabPending" class="btn tab-btn hidden" type="button">Moderation Queue</button>
+  </div>
+
+  <section class="filters">
+    <div class="filter-group">
+      <label for="fCategory">Category</label>
+      <select id="fCategory">
+        <option value="sim">Simulated Benchmark</option>
+        <option value="parse">Live Parse</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="fPatch">Patch</label>
+      <input id="fPatch" type="text" value="7.6" style="width:84px;">
+    </div>
+    <div class="filter-group">
+      <label for="fFaction">Faction</label>
+      <select id="fFaction">
+        <option value="">All</option>
+        <option value="imp">Imperial</option>
+        <option value="pub">Republic</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label for="fDiscipline">Discipline</label>
+      <select id="fDiscipline"><option value="">All Disciplines</option></select>
+    </div>
+    <div class="filter-group">
+      <label for="fDummyHp">Dummy HP</label>
+      <select id="fDummyHp">
+        <option value="">All Dummies</option>
+        <option value="1000000">1.0M</option>
+        <option value="2500000">2.5M</option>
+        <option value="6000000">6.0M</option>
+        <option value="6500000" selected>6.5M</option>
+        <option value="10000000">10.0M</option>
+      </select>
+    </div>
+    <label style="display:inline-flex;align-items:center;gap:6px;padding-bottom:6px;color:var(--muted);">
+      <input id="fBestOnly" type="checkbox" checked>
+      <span>Personal Best Only</span>
+    </label>
+    <button id="refreshBtn" class="btn" type="button">Refresh</button>
+  </section>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Player</th>
+          <th>Discipline</th>
+          <th>Faction</th>
+          <th>Dummy</th>
+          <th>DPS</th>
+          <th>Duration</th>
+          <th>Patch</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="lbBody">
+        <tr><td colspan="9" class="empty-row">Loading leaderboard...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<div id="submitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Submit DPS Entry</h2>
+      <button id="closeSubmitBtn" class="btn" type="button">&times;</button>
+    </div>
+    <form id="submitForm">
+      <div class="grid-2">
+        <div class="field">
+          <label for="sCategory">Category</label>
+          <select id="sCategory">
+            <option value="sim">Simulated Benchmark</option>
+            <option value="parse">Live Parse</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sPatch">Patch</label>
+          <input id="sPatch" type="text" value="7.6" maxlength="24" required>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="sDiscipline">Discipline</label>
+          <select id="sDiscipline" required></select>
+        </div>
+        <div class="field">
+          <label for="sDummyHp">Dummy HP</label>
+          <input id="sDummyHp" type="number" value="6500000" min="100000" max="50000000" required>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="sDps">DPS</label>
+          <input id="sDps" type="number" step="0.01" min="1" max="250000" required>
+        </div>
+        <div class="field">
+          <label for="sDuration">Duration (seconds)</label>
+          <input id="sDuration" type="number" step="0.01" min="1" max="7200" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="sPlayerName">Player Display Name</label>
+        <input id="sPlayerName" type="text" maxlength="64" required>
+      </div>
+      <div class="field">
+        <label for="sRunConfig">Run Config JSON (required for Simulated Benchmark)</label>
+        <textarea id="sRunConfig" placeholder='{"discipline": "hatred", ...}'></textarea>
+      </div>
+      <div class="field">
+        <label for="sRotation">Rotation JSON (required for Simulated Benchmark)</label>
+        <textarea id="sRotation" placeholder='{"steps": [...]}'></textarea>
+      </div>
+      <div class="field">
+        <label for="sNotes">Notes (optional)</label>
+        <input id="sNotes" type="text" maxlength="1000" placeholder="Gear rating, tactical, alacrity...">
+      </div>
+      <div class="modal-foot">
+        <button id="cancelSubmitBtn" class="btn" type="button">Cancel</button>
+        <button id="confirmSubmitBtn" class="btn btn-gold" type="submit">Submit</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+(() => {
+  const DISCIPLINES = [
+    ["hatred", "Hatred Assassin", "imp"], ["deception", "Deception Assassin", "imp"], ["darkness", "Darkness Assassin", "imp"],
+    ["serenity", "Serenity Shadow", "pub"], ["infiltration", "Infiltration Shadow", "pub"], ["kinetic_combat", "Kinetic Combat Shadow", "pub"],
+    ["madness", "Madness Sorcerer", "imp"], ["lightning", "Lightning Sorcerer", "imp"], ["corruption", "Corruption Sorcerer", "imp"],
+    ["balance", "Balance Sage", "pub"], ["telekinetics", "Telekinetics Sage", "pub"], ["seer", "Seer Sage", "pub"],
+    ["vengeance", "Vengeance Juggernaut", "imp"], ["rage", "Rage Juggernaut", "imp"], ["immortal", "Immortal Juggernaut", "imp"],
+    ["vigilance", "Vigilance Guardian", "pub"], ["focus", "Focus Guardian", "pub"], ["defense", "Defense Guardian", "pub"],
+    ["annihilation", "Annihilation Marauder", "imp"], ["carnage", "Carnage Marauder", "imp"], ["fury", "Fury Marauder", "imp"],
+    ["watchman", "Watchman Sentinel", "pub"], ["combat", "Combat Sentinel", "pub"], ["concentration", "Concentration Sentinel", "pub"],
+    ["lethality", "Lethality Operative", "imp"], ["concealment", "Concealment Operative", "imp"], ["medicine", "Medicine Operative", "imp"],
+    ["ruffian", "Ruffian Scoundrel", "pub"], ["scrapper", "Scrapper Scoundrel", "pub"], ["sawbones", "Sawbones Scoundrel", "pub"],
+    ["virulence", "Virulence Sniper", "imp"], ["engineering", "Engineering Sniper", "imp"], ["marksmanship", "Marksmanship Sniper", "imp"],
+    ["dirty_fighting", "Dirty Fighting Gunslinger", "pub"], ["saboteur", "Saboteur Gunslinger", "pub"], ["sharpshooter", "Sharpshooter Gunslinger", "pub"],
+    ["innovative_ordnance", "Innovative Ordnance Mercenary", "imp"], ["arsenal", "Arsenal Mercenary", "imp"], ["bodyguard", "Bodyguard Mercenary", "imp"],
+    ["assault_specialist", "Assault Specialist Commando", "pub"], ["gunnery", "Gunnery Commando", "pub"], ["combat_medic", "Combat Medic Commando", "pub"],
+    ["pyrotech", "Pyrotech Powertech", "imp"], ["advanced_prototype", "Advanced Prototype Powertech", "imp"], ["shield_tech", "Shield Tech Powertech", "imp"],
+    ["plasmatech", "Plasmatech Vanguard", "pub"], ["tactics", "Tactics Vanguard", "pub"], ["shield_specialist", "Shield Specialist Vanguard", "pub"]
+  ];
+  const DISC_LABEL = Object.fromEntries(DISCIPLINES.map(([id, label]) => [id, label]));
+
+  let authUser = null;
+  let activeStatusTab = "approved";
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  function applyTheme(t) {
+    const isLight = t === "light";
+    document.documentElement.setAttribute("data-theme", isLight ? "light" : "dark");
+    document.getElementById("themeToggleBtn").textContent = isLight ? "Dark Mode" : "Light Mode";
+  }
+
+  function initDisciplines() {
+    const fSel = document.getElementById("fDiscipline");
+    const sSel = document.getElementById("sDiscipline");
+    for (const [id, label] of DISCIPLINES) {
+      const o1 = document.createElement("option");
+      o1.value = id;
+      o1.textContent = label;
+      fSel.appendChild(o1);
+      const o2 = document.createElement("option");
+      o2.value = id;
+      o2.textContent = label;
+      sSel.appendChild(o2);
+    }
+  }
+
+  async function loadAndVerifyInSim(entryId) {
+    try {
+      const res = await fetch(`/api/leaderboard/entries/${encodeURIComponent(entryId)}`, { cache: "no-store" });
+      if (!res.ok) {
+        showToast("Could not load simulation payload");
+        return;
+      }
+      const data = await res.json();
+      const entry = data && data.entry;
+      if (!entry || !entry.run_config_json || !entry.rotation_json) {
+        showToast("No simulator payload attached to this entry");
+        return;
+      }
+      const existing = JSON.parse(localStorage.getItem("swtor_custom_files") || "{}");
+      const safeTag = String(entry.id).slice(0, 8);
+      const rotPath = `data/rotations/custom/${entry.combat_style}/${entry.discipline}/lb_${safeTag}.json`;
+      const cfgPath = `data/run_config/custom/lb_${entry.discipline}_${safeTag}.json`;
+      const cfgObj = JSON.parse(entry.run_config_json);
+      cfgObj.rotation_path = rotPath;
+      existing[rotPath] = entry.rotation_json;
+      existing[cfgPath] = JSON.stringify(cfgObj, null, 2);
+      localStorage.setItem("swtor_custom_files", JSON.stringify(existing));
+      showToast("Saved leaderboard build to custom configs — opening Simulator...");
+      window.open("index.html", "_blank");
+    } catch (_) {
+      showToast("Failed to load build into Simulator");
+    }
+  }
+
+  async function reviewEntry(entryId, status) {
+    const res = await fetch(`/api/leaderboard/entries/${encodeURIComponent(entryId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || "Moderation update failed");
+      return;
+    }
+    showToast(`Entry marked ${status}`);
+    loadEntries();
+  }
+
+  async function deleteEntry(entryId) {
+    if (!window.confirm("Delete this leaderboard entry?")) return;
+    const res = await fetch(`/api/leaderboard/entries/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || "Delete failed");
+      return;
+    }
+    showToast("Entry deleted");
+    loadEntries();
+  }
+
+  async function loadEntries() {
+    const tbody = document.getElementById("lbBody");
+    tbody.textContent = "";
+    const params = new URLSearchParams();
+    params.set("status", activeStatusTab);
+    const cat = document.getElementById("fCategory").value;
+    const patch = document.getElementById("fPatch").value.trim();
+    const fac = document.getElementById("fFaction").value;
+    const disc = document.getElementById("fDiscipline").value;
+    const hp = document.getElementById("fDummyHp").value;
+    const bestOnly = document.getElementById("fBestOnly").checked;
+    if (cat) params.set("category", cat);
+    if (patch) params.set("patch", patch);
+    if (fac) params.set("faction", fac);
+    if (disc) params.set("discipline", disc);
+    if (hp) params.set("dummy_hp", hp);
+    if (bestOnly && activeStatusTab === "approved") params.set("best_only", "true");
+
+    try {
+      const res = await fetch(`/api/leaderboard/entries?${params.toString()}`, { cache: "no-store" });
+      if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 9;
+        td.className = "empty-row";
+        td.textContent = "Leaderboard backend unavailable in local static mode.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+      const data = await res.json();
+      const rows = Array.isArray(data.entries) ? data.entries : [];
+      if (rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 9;
+        td.className = "empty-row";
+        td.textContent = activeStatusTab === "pending" ? "No pending submissions." : "No matching DPS entries yet.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      rows.forEach((entry, idx) => {
+        const tr = document.createElement("tr");
+        const cells = [
+          String(idx + 1),
+          entry.player_name || "Player",
+          DISC_LABEL[entry.discipline] || entry.discipline,
+          entry.faction === "pub" ? "Republic" : "Imperial",
+          `${(entry.dummy_hp / 1_000_000).toFixed(1)}M`,
+          Number(entry.dps).toLocaleString(undefined, { maximumFractionDigits: 1 }),
+          `${Number(entry.duration_sec).toFixed(1)}s`,
+          entry.patch
+        ];
+        cells.forEach((txt, cIdx) => {
+          const td = document.createElement("td");
+          td.textContent = txt;
+          if (cIdx === 3) td.className = entry.faction === "pub" ? "fac-pub" : "fac-imp";
+          if (cIdx === 5) td.className = "dps-cell";
+          tr.appendChild(td);
+        });
+
+        const actTd = document.createElement("td");
+        actTd.style.display = "flex";
+        actTd.style.gap = "6px";
+
+        if (entry.has_sim_payload) {
+          const loadBtn = document.createElement("button");
+          loadBtn.type = "button";
+          loadBtn.className = "btn btn-gold";
+          loadBtn.textContent = "Load & Verify in Sim";
+          loadBtn.addEventListener("click", () => loadAndVerifyInSim(entry.id));
+          actTd.appendChild(loadBtn);
+        }
+
+        if (activeStatusTab === "pending" && authUser && authUser.is_leaderboard_mod) {
+          const okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "btn btn-ok";
+          okBtn.textContent = "Approve";
+          okBtn.addEventListener("click", () => reviewEntry(entry.id, "approved"));
+          actTd.appendChild(okBtn);
+
+          const rejBtn = document.createElement("button");
+          rejBtn.type = "button";
+          rejBtn.className = "btn btn-danger";
+          rejBtn.textContent = "Reject";
+          rejBtn.addEventListener("click", () => reviewEntry(entry.id, "rejected"));
+          actTd.appendChild(rejBtn);
+        }
+
+        const canDelete = authUser && (authUser.is_leaderboard_mod || authUser.id === entry.submitter_id);
+        if (canDelete) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn btn-danger";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", () => deleteEntry(entry.id));
+          actTd.appendChild(delBtn);
+        }
+
+        tr.appendChild(actTd);
+        tbody.appendChild(tr);
+      });
+    } catch (_) {
+      showToast("Failed to fetch leaderboard entries");
+    }
+  }
+
+  async function initAuth() {
+    const slot = document.getElementById("lbAuthSlot");
+    const submitBtn = document.getElementById("openSubmitBtn");
+    const pendingTab = document.getElementById("tabPending");
+    slot.textContent = "";
+    submitBtn.classList.add("hidden");
+    pendingTab.classList.add("hidden");
+
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) return;
+      const data = await res.json();
+      if (!data.signed_in && !data.oauth_configured) return;
+
+      if (!data.signed_in) {
+        authUser = null;
+        const a = document.createElement("a");
+        a.className = "btn btn-discord";
+        a.href = `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        a.textContent = "Sign in with Discord";
+        slot.appendChild(a);
+        return;
+      }
+
+      authUser = data.user || null;
+      submitBtn.classList.remove("hidden");
+      if (authUser && authUser.is_leaderboard_mod) {
+        pendingTab.classList.remove("hidden");
+      }
+
+      const name = document.createElement("span");
+      name.textContent = (authUser && authUser.username) || "Signed In";
+      name.style.fontWeight = "600";
+      slot.appendChild(name);
+
+      const outBtn = document.createElement("button");
+      outBtn.type = "button";
+      outBtn.className = "btn";
+      outBtn.textContent = "Sign Out";
+      outBtn.addEventListener("click", async () => {
+        await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        authUser = null;
+        activeStatusTab = "approved";
+        initAuth();
+        loadEntries();
+      });
+      slot.appendChild(outBtn);
+    } catch (_) {}
+  }
+
+  document.getElementById("themeToggleBtn").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    try { localStorage.setItem("swtorsim_theme", next); } catch (_) {}
+    applyTheme(next);
+  });
+
+  document.getElementById("tabApproved").addEventListener("click", () => {
+    activeStatusTab = "approved";
+    document.getElementById("tabApproved").classList.add("active");
+    document.getElementById("tabPending").classList.remove("active");
+    loadEntries();
+  });
+
+  document.getElementById("tabPending").addEventListener("click", () => {
+    activeStatusTab = "pending";
+    document.getElementById("tabPending").classList.add("active");
+    document.getElementById("tabApproved").classList.remove("active");
+    loadEntries();
+  });
+
+  ["fCategory", "fFaction", "fDiscipline", "fDummyHp", "fBestOnly"].forEach((id) => {
+    document.getElementById(id).addEventListener("change", loadEntries);
+  });
+  document.getElementById("refreshBtn").addEventListener("click", loadEntries);
+
+  document.getElementById("openSubmitBtn").addEventListener("click", () => {
+    document.getElementById("sPlayerName").value = (authUser && authUser.username) || "";
+    document.getElementById("submitModal").classList.remove("hidden");
+  });
+  document.getElementById("closeSubmitBtn").addEventListener("click", () => document.getElementById("submitModal").classList.add("hidden"));
+  document.getElementById("cancelSubmitBtn").addEventListener("click", () => document.getElementById("submitModal").classList.add("hidden"));
+
+  document.getElementById("submitForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      category: document.getElementById("sCategory").value,
+      patch: document.getElementById("sPatch").value.trim(),
+      discipline: document.getElementById("sDiscipline").value,
+      dummy_hp: Number(document.getElementById("sDummyHp").value),
+      dps: Number(document.getElementById("sDps").value),
+      duration_sec: Number(document.getElementById("sDuration").value),
+      player_name: document.getElementById("sPlayerName").value.trim(),
+      notes: document.getElementById("sNotes").value.trim(),
+      run_config: document.getElementById("sRunConfig").value.trim() || null,
+      rotation: document.getElementById("sRotation").value.trim() || null
+    };
+    const res = await fetch("/api/leaderboard/entries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showToast(data.error || `Submit failed (HTTP ${res.status})`);
+      return;
+    }
+    document.getElementById("submitModal").classList.add("hidden");
+    showToast(data.status === "approved" ? "Submitted & approved!" : "Submitted for moderator verification!");
+    loadEntries();
+  });
+
+  try { applyTheme(localStorage.getItem("swtorsim_theme") || "dark"); } catch (_) { applyTheme("dark"); }
+  initDisciplines();
+  initAuth().then(loadEntries);
+})();
+</script>
+</body>
+</html>
