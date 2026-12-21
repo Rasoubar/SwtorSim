@@ -207,9 +207,6 @@ class DamageHit(Event):
         self.from_proc = from_proc
         self.ability_fqn = ability_fqn
         self.is_crit = False
-        # Pre-combat (pre-pull) casts never land a hit: a hit issued while the pre-combat runner owns the player is
-        # dropped, even if it lands later (projectile flight), so the fight clock starts on the rotation.
-        self.pre_combat_dropped = is_pre_combat_active(source)
         # A hit on its own source never lands, at any time (e.g. the DoT of a damaging pre-combat step aimed at
         # the player, ticking after the pull): it would start the fight clock and count as damage dealt.
         self.self_hit_dropped = source is target
@@ -217,7 +214,7 @@ class DamageHit(Event):
     def resolve(self, sim):
         """Calls damage calculation, determines when to apply damage, calls for damage to land,
         calls for proc evaluation."""
-        if self.pre_combat_dropped or self.self_hit_dropped:
+        if self.self_hit_dropped:
             if self.group is not None and self.counted:
                 self.group.hit_resolved(sim)
             return

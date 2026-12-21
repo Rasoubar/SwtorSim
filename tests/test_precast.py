@@ -152,8 +152,8 @@ class PreCastCombatClockTests(unittest.TestCase):
         self.assertAlmostEqual(sim.tracker.get_combat_duration(stop_time), 5.0, places=2)
         self.assertGreaterEqual(sim.tracker.get_combat_duration(sim.current_time), 4.5)
 
-    def test_precast_never_damages_dummy_and_rotation_starts_clock(self):
-        """Pre-combat hits are dropped (even delayed ones); the first rotation hit starts the fight clock."""
+    def test_precast_attackable_damages_dummy_and_starts_clock(self):
+        """A single-target attackable pre-cast aimed at the dummy pulls it and starts the fight clock on impact."""
         rotation = [{"type": "fixed", "ability_id": "thrash"}]
         sim, player, target = prepare_simulation(
             rotation,
@@ -175,7 +175,8 @@ class PreCastCombatClockTests(unittest.TestCase):
 
         sim.run_timed(duration=3.0, target=target)
         self.assertGreaterEqual(sim.combat_start_time, cast_dur - 1e-6)
-        self.assertFalse([n for n in sim.tracker.breakdown if "Eradicate" in n])
+        self.assertLessEqual(sim.combat_start_time, cast_dur + 0.15)
+        self.assertIn("Eradicate", sim.tracker.breakdown)
         self.assertIn("Thrash", sim.tracker.breakdown)
         self.assertEqual(hp_before - target.hp, sim.tracker.total_damage)
 
@@ -261,12 +262,11 @@ class PreCastCombatClockTests(unittest.TestCase):
         # Continue simulation to 5.0s of combat
         sim.run_timed(duration=5.0, target=target)
 
-        # When Eradicate finished and dealt damage, breaking stealth and consuming Recklessness
+        # When Eradicate finishes, it breaks stealth, deals damage, and starts the fight clock
         self.assertFalse(player.is_stealthed, "Stealth must break once the pre-cast starts")
-        # The pre-cast deals no damage: combat starts with the first rotation hit, once the cast is done
         self.assertGreaterEqual(sim.combat_start_time, expected_hit_time - 1e-6)
         self.assertLessEqual(sim.combat_start_time, expected_hit_time + 0.1)
-        self.assertNotIn("Eradicate", sim.tracker.breakdown)
+        self.assertIn("Eradicate", sim.tracker.breakdown)
 
     def test_no_precast_defaults_to_first_hit(self):
         """Verifies that with no pre-cast configured, behavior is fully backwards compatible."""
@@ -322,10 +322,10 @@ class PreCastCombatClockTests(unittest.TestCase):
         # Run 2 seconds of combat
         sim.run_timed(duration=2.0, target=target)
 
-        # Pre-combat abilities and the precast executed, but the precast dealt no damage to the dummy
+        # Pre-combat abilities and the precast executed, with Eradicate pulling the dummy
         self.assertIsNotNone(sim.combat_start_time)
         self.assertIn("Thrash", sim.tracker.breakdown)
-        self.assertFalse([n for n in sim.tracker.breakdown if "Eradicate" in n])
+        self.assertIn("Eradicate", sim.tracker.breakdown)
 
     def test_channel_concludes_before_subsequent_precast_ability(self):
         """Verifies that channeled pre-combat steps finalize cleanly before subsequent steps execute."""
@@ -652,6 +652,64 @@ class FightRelativeTimeOutputTests(unittest.TestCase):
         self.assertLessEqual(result["duration"], 4.0 + 1e-6)
         for row in result["buffs"]:
             self.assertLessEqual(row["total_uptime"], result["duration"] + 0.01, row["name"])
+
+
+class PreCombatPersonalHeavyOrdnanceTests(unittest.TestCase):
+    """Pre-combat Personal Heavy Ordnance loads charges and Missile Loader even when targeting the dummy."""
+
+    def test_personal_heavy_ordnance_precast_loads_missiles_without_touching_dummy(self):
+        import json
+        from src.swtorsim.abilities import Ability, AbilityBlueprint
+        from src.swtorsim.engine import Simulation
+        from src.swtorsim.events import PreCombatRunner
+
+        bp_path = (
+            ROOT
+            / "data"
+            / "extractor"
+            / "live"
+            / "parsed"
+            / "abl"
+            / "bounty_hunter"
+            / "skill"
+            / "advanced_prototype"
+            / "shoulder_cannon_base.json"
+        )
+        with bp_path.open(encoding="utf-8") as f:
+            bp = AbilityBlueprint.from_dict(json.load(f))
+
+        sim = Simulation(verbose=False)
+        player = Player("Powertech")
+        target = Dummy("Target Dummy", 10_000_000)
+        ability = Ability(bp)
+        player.ability_db["shoulder_cannon_base"] = ability
+        player.ability_db[bp.fqn] = ability
+
+        runner = PreCombatRunner(
+            player,
+            target,
+            [{"ability": "shoulder_cannon_base"}, {"wait": 22.0}],
+        )
+        player.pre_combat = runner
+        sim.pre_combat_runner = runner
+        sim.schedule_relative(0.0, PreCombatEvent(player, target))
+        sim.run_until(0.5, target=target)
+
+        # Caster receives charges (effect 2) and Missile Loader (effect 4); dummy stays untouched.
+        all_tags = {t for eff in player.effects.values() for t in (getattr(eff, "tags", None) or ())}
+        self.assertIn("tag.abl.bounty_hunter.shoulder_cannon_charges", all_tags)
+        self.assertIn("tag.abl.bounty_hunter.shoulder_cannon_charge_builder", all_tags)
+        self.assertEqual(target.effects, {})
+        self.assertEqual(target.hp, 10_000_000)
+
+        # Missile Loader ticks 5 times over 20s (1 initial + 5 = 6 stacks without Power Loaders).
+        sim.run_until(21.0, target=target)
+        charges_eff = next(
+            eff for eff in player.effects.values()
+            if "tag.abl.bounty_hunter.shoulder_cannon_charges" in (getattr(eff, "tags", None) or ())
+        )
+        self.assertEqual(charges_eff.stacks, 6)
+        self.assertEqual(target.hp, 10_000_000)
 
 
 if __name__ == "__main__":

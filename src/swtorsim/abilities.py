@@ -34,7 +34,15 @@ def _resolve_target_overrides(overrides, current_target, caster, context=None):
         o_type = override.get("type") if isinstance(override, dict) else None
         if o_type == "caster":
             resolved = caster
-        elif o_type in ("aoe_sphere", "aoe_cone", "enemies_list", "primary_target"):
+        elif o_type in ("aoe_sphere", "aoe_cone"):
+            if caster is not None:
+                from src.swtorsim.events import is_pre_combat_active
+                if is_pre_combat_active(caster):
+                    # AoEs cast during pre-combat (out of range of the dummy) hit 0 targets.
+                    resolved = None
+                    continue
+            resolved = enemy_target
+        elif o_type in ("enemies_list", "primary_target"):
             resolved = enemy_target
         elif o_type == "party_members":
             # In single-actor simulation, party members resolves to caster
@@ -102,6 +110,8 @@ class Branch:
         Returns ``(branch_ran, branch_succeeded)``.
         """
         actual_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        if actual_target is None and self.target_overrides:
+            return False, True
 
         if self.conditions:
             if not validate_all(self.conditions, caster, actual_target, sim=sim, context=context):
@@ -248,6 +258,8 @@ class Effect:
         if not gate.conditions:
             return True
         gate_target = _resolve_target_overrides(gate.target_overrides, target, caster, context)
+        if gate_target is None and gate.target_overrides:
+            return False
         return bool(validate_all(gate.conditions, caster, gate_target, sim=sim, context=context))
 
     def execute_triggered_branches(
@@ -393,6 +405,8 @@ class Effect:
     def execute(self, sim, caster, target, context=None, ability=None):
         """Resolves an effect: routes persistent effects to actor, or resolves instant branches."""
         effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        if effect_target is None and self.target_overrides:
+            return
         if not self.target_overrides:
             has_caster_trigger = any(
                 t.get("trigger") in ("on_damage_dealt", "on_ability_activate")
@@ -414,12 +428,6 @@ class Effect:
 
         if hasattr(effect_target, "is_immune_to_effect") and effect_target.is_immune_to_effect(self):
             return
-
-        # Pre-combat (pre-pull) casts never touch the dummy: effects they aim at an enemy are not applied.
-        if caster is not None and effect_target is not caster:
-            from src.swtorsim.events import is_pre_combat_active
-            if is_pre_combat_active(caster):
-                return
 
         if self.is_persistent:
             parent_fqn = (
