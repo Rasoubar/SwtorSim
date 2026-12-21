@@ -23,9 +23,11 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
 
+  const session = await getSession(request, env);
+  const isMod = Boolean(session && isLeaderboardMod(session.sub, env));
+
   if (row.status !== "approved") {
-    const session = await getSession(request, env);
-    const allowed = session && (session.sub === row.submitter_id || isLeaderboardMod(session.sub, env));
+    const allowed = Boolean(session && (session.sub === row.submitter_id || isMod));
     if (!allowed) {
       return jsonResponse({ error: "Entry not found." }, 404);
     }
@@ -44,12 +46,11 @@ export async function onRequestGet(context) {
       duration_sec: Number(row.duration_sec) || 0,
       iterations: Number(row.iterations) || 1,
       player_name: row.player_name || "",
-      submitter_id: row.submitter_id,
+      can_delete: Boolean(isMod || (session && session.sub === row.submitter_id)),
       run_config_json: row.run_config_json || null,
       rotation_json: row.rotation_json || null,
       notes: row.notes || "",
       status: row.status,
-      reviewed_by: row.reviewed_by || null,
       created_at: Number(row.created_at) || 0,
       updated_at: Number(row.updated_at) || 0,
     },
@@ -123,7 +124,7 @@ export async function onRequestDelete(context) {
   }
 
   const existing = await env.DB.prepare(
-    "SELECT id, submitter_id, proof_r2_key FROM dps_leaderboard WHERE id = ?"
+    "SELECT id, submitter_id FROM dps_leaderboard WHERE id = ?"
   )
     .bind(id)
     .first();
@@ -138,9 +139,6 @@ export async function onRequestDelete(context) {
   }
 
   await env.DB.prepare("DELETE FROM dps_leaderboard WHERE id = ?").bind(id).run();
-  if (existing.proof_r2_key && env.AXIOM_BUCKET) {
-    await env.AXIOM_BUCKET.delete(existing.proof_r2_key).catch(() => {});
-  }
 
   return jsonResponse({ ok: true, id });
 }

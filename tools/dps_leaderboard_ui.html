@@ -516,8 +516,7 @@
           actTd.appendChild(rejBtn);
         }
 
-        const canDelete = authUser && (authUser.is_leaderboard_mod || authUser.id === entry.submitter_id);
-        if (canDelete) {
+        if (entry.can_delete) {
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "btn btn-danger";

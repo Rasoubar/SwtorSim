@@ -1338,7 +1338,7 @@
       const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
       loginBtn.href = `/api/auth/login?return_to=${returnTo}`;
       loginBtn.textContent = "Sign in with Discord";
-      loginBtn.title = "Sign in with Discord to sync your custom rotations and configs across devices";
+      loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud data anytime.";
       loginBtn.style.fontSize = "11px";
       loginBtn.style.fontWeight = "600";
       loginBtn.style.padding = "3px 8px";

@@ -1,4 +1,4 @@
--- SwtorSim Cloudflare D1 Schema
+-- SwtorSim Cloudflare D1 Schema (100% D1-only, no R2 / no credit card required)
 -- Run via: wrangler d1 execute swtorsim-sync --remote --file=cloudflare/schema.sql
 -- Or locally: wrangler d1 execute swtorsim-sync --local --file=cloudflare/schema.sql
 
@@ -10,20 +10,29 @@ CREATE TABLE IF NOT EXISTS user_files (
   updated_at INTEGER NOT NULL     -- Unix epoch ms (optimistic concurrency)
 );
 
--- 2. Galactic Axiom showcase entries (metadata in D1, image binary in R2)
+-- 2a. Galactic Axiom image binaries (compressed WebP/PNG/JPEG <= 850 KB, cached at Cloudflare edge)
+CREATE TABLE IF NOT EXISTS axiom_images (
+  image_key TEXT PRIMARY KEY,     -- e.g. '<uuid>.webp'
+  data BLOB NOT NULL,             -- Validated image bytes
+  content_type TEXT NOT NULL,     -- 'image/webp' | 'image/png' | 'image/jpeg'
+  byte_size INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+-- 2b. Galactic Axiom showcase metadata
 CREATE TABLE IF NOT EXISTS axiom_entries (
   id TEXT PRIMARY KEY,            -- UUID v4
   title TEXT NOT NULL,
   discipline TEXT NOT NULL,       -- Validated against the 24 SWTOR spec IDs
   combat_style TEXT NOT NULL,
   faction TEXT NOT NULL,          -- 'imp' | 'pub'
-  r2_key TEXT NOT NULL UNIQUE,    -- e.g. 'axiom/<uuid>.webp'
+  image_key TEXT NOT NULL UNIQUE, -- References axiom_images.image_key
   content_type TEXT NOT NULL,     -- 'image/webp' | 'image/png' | 'image/jpeg'
   byte_size INTEGER NOT NULL,
   author TEXT NOT NULL,           -- Display name (editable by uploader)
   loadout_json TEXT,              -- Optional JSON object (tactical, implants, etc.)
   notes TEXT NOT NULL DEFAULT '',
-  uploaded_by TEXT NOT NULL,      -- Uploader's Discord numeric ID
+  uploaded_by TEXT NOT NULL,      -- Uploader's Discord numeric ID (internal only)
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
@@ -44,13 +53,12 @@ CREATE TABLE IF NOT EXISTS dps_leaderboard (
   duration_sec REAL NOT NULL,     -- Mean/fight duration in seconds
   iterations INTEGER NOT NULL DEFAULT 1, -- Batch count (sim) or 1 (parse)
   player_name TEXT NOT NULL,      -- Display name (defaults to Discord username)
-  submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID
+  submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID (internal only)
   run_config_json TEXT,           -- Attached run_config JSON (enables "Load & Verify in Sim")
   rotation_json TEXT,             -- Attached rotation JSON (enables "Load & Verify in Sim")
-  proof_r2_key TEXT,              -- Optional R2 key for combat log / screenshot proof
   notes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'approved' | 'rejected'
-  reviewed_by TEXT,               -- Moderator Discord ID
+  reviewed_by TEXT,               -- Moderator Discord ID (internal only)
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );

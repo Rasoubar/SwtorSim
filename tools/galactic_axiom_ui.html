@@ -1014,7 +1014,7 @@
         <input id="uploadAuthor" type="text" maxlength="80" placeholder="Display name">
       </div>
       <div class="ga-field" style="margin-top:10px;">
-        <label for="uploadFile">Rotation Image (PNG, JPEG, or WebP — max 5 MB)</label>
+        <label for="uploadFile">Rotation Image (PNG, JPEG, or WebP — auto-compressed under 850 KB)</label>
         <input id="uploadFile" type="file" accept="image/png,image/jpeg,image/webp">
       </div>
       <label class="ga-check-row" style="margin-top:8px;">
@@ -1719,21 +1719,45 @@
   }
 
   async function maybeCompressToWebP(file) {
+    const MAX_BYTES = 850 * 1024;
     const compressToggle = document.getElementById("uploadCompressWebp");
-    if (!compressToggle || !compressToggle.checked || file.type === "image/webp") {
+    if ((!compressToggle || !compressToggle.checked) && file.size <= MAX_BYTES) {
       return file;
     }
     try {
       const bitmap = await createImageBitmap(file);
+      let w = bitmap.width;
+      let h = bitmap.height;
+      const maxDim = 2560;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
+      }
       const canvas = document.createElement("canvas");
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
+      canvas.width = w;
+      canvas.height = h;
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(bitmap, 0, 0);
+      ctx.drawImage(bitmap, 0, 0, w, h);
       bitmap.close();
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.90));
-      if (blob && blob.type === "image/webp" && blob.size < file.size) {
-        return new File([blob], "rotation.webp", { type: "image/webp" });
+
+      for (const quality of [0.90, 0.82, 0.72, 0.62, 0.50]) {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", quality));
+        if (blob && blob.type === "image/webp" && blob.size <= MAX_BYTES) {
+          return new File([blob], "rotation.webp", { type: "image/webp" });
+        }
+      }
+      // Final fallback: scale down to 1600px max dimension at 0.75 quality
+      const scale = Math.min(1, 1600 / Math.max(w, h));
+      if (scale < 1) {
+        const small = document.createElement("canvas");
+        small.width = Math.max(1, Math.round(w * scale));
+        small.height = Math.max(1, Math.round(h * scale));
+        small.getContext("2d").drawImage(canvas, 0, 0, small.width, small.height);
+        const blob = await new Promise((resolve) => small.toBlob(resolve, "image/webp", 0.75));
+        if (blob && blob.type === "image/webp") {
+          return new File([blob], "rotation.webp", { type: "image/webp" });
+        }
       }
     } catch (_) {}
     return file;

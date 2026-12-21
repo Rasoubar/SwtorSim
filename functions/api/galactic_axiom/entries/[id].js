@@ -23,11 +23,11 @@ export async function onRequestPatch(context) {
   if (!isAxiomUploader(session.sub, env)) {
     return jsonResponse({ error: "Not authorized to edit Galactic Axiom entries." }, 403);
   }
-  if (!env.DB || !env.AXIOM_BUCKET) {
-    return jsonResponse({ error: "Cloud storage bindings are not configured." }, 503);
+  if (!env.DB) {
+    return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
   }
 
-  const id = String(params && params.id || "").trim();
+  const id = String((params && params.id) || "").trim();
   if (!UUID_RE.test(id)) {
     return jsonResponse({ error: "Invalid entry ID." }, 400);
   }
@@ -46,10 +46,11 @@ export async function onRequestPatch(context) {
   let author = existing.author;
   let notes = existing.notes;
   let loadoutJson = existing.loadout_json;
-  let r2Key = existing.r2_key;
+  let imageKey = existing.image_key;
   let contentType = existing.content_type;
   let byteSize = existing.byte_size;
-  let oldR2KeyToDelete = null;
+  let newImageBytes = null;
+  let oldImageKeyToDelete = null;
 
   const reqContentType = request.headers.get("Content-Type") || "";
   if (reqContentType.includes("multipart/form-data")) {
@@ -89,24 +90,20 @@ export async function onRequestPatch(context) {
     if (file && typeof file.arrayBuffer === "function" && file.size > 0) {
       const bytes = new Uint8Array(await file.arrayBuffer());
       if (bytes.byteLength > MAX_AXIOM_IMAGE_BYTES) {
-        return jsonResponse({ error: "Image exceeds 5 MB limit." }, 413);
+        return jsonResponse(
+          { error: `Image exceeds ${Math.round(MAX_AXIOM_IMAGE_BYTES / 1024)} KB limit.` },
+          413
+        );
       }
       const detected = detectImageFormat(bytes);
       if (!detected) {
         return jsonResponse({ error: "Only valid PNG, JPEG, and WebP images are allowed." }, 400);
       }
-      const newKey = `axiom/${crypto.randomUUID()}.${detected.ext}`;
-      await env.AXIOM_BUCKET.put(newKey, bytes, {
-        httpMetadata: {
-          contentType: detected.contentType,
-          cacheControl: "public, max-age=31536000, immutable",
-        },
-        customMetadata: { entryId: id, uploadedBy: session.sub },
-      });
-      oldR2KeyToDelete = existing.r2_key;
-      r2Key = newKey;
+      oldImageKeyToDelete = existing.image_key;
+      imageKey = `${crypto.randomUUID()}.${detected.ext}`;
       contentType = detected.contentType;
       byteSize = bytes.byteLength;
+      newImageBytes = bytes;
     }
   } else {
     let body;
@@ -133,42 +130,49 @@ export async function onRequestPatch(context) {
   }
 
   const now = Date.now();
-  try {
-    await env.DB.prepare(
+  const stmts = [];
+  if (newImageBytes) {
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO axiom_images (image_key, data, content_type, byte_size, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).bind(imageKey, newImageBytes, contentType, byteSize, now)
+    );
+  }
+  stmts.push(
+    env.DB.prepare(
       `UPDATE axiom_entries
-       SET title = ?, discipline = ?, combat_style = ?, faction = ?, r2_key = ?, content_type = ?, byte_size = ?, author = ?, loadout_json = ?, notes = ?, updated_at = ?
+       SET title = ?, discipline = ?, combat_style = ?, faction = ?, image_key = ?, content_type = ?, byte_size = ?, author = ?, loadout_json = ?, notes = ?, updated_at = ?
        WHERE id = ?`
+    ).bind(
+      title,
+      discipline,
+      combatStyle,
+      faction,
+      imageKey,
+      contentType,
+      byteSize,
+      author,
+      loadoutJson,
+      notes,
+      now,
+      id
     )
-      .bind(
-        title,
-        discipline,
-        combatStyle,
-        faction,
-        r2Key,
-        contentType,
-        byteSize,
-        author,
-        loadoutJson,
-        notes,
-        now,
-        id
-      )
-      .run();
-  } catch (_err) {
-    if (oldR2KeyToDelete) {
-      await env.AXIOM_BUCKET.delete(r2Key).catch(() => {});
-    }
-    return jsonResponse({ error: "Failed to update entry." }, 500);
+  );
+  if (oldImageKeyToDelete && oldImageKeyToDelete !== imageKey) {
+    stmts.push(env.DB.prepare("DELETE FROM axiom_images WHERE image_key = ?").bind(oldImageKeyToDelete));
   }
 
-  if (oldR2KeyToDelete && oldR2KeyToDelete !== r2Key) {
-    await env.AXIOM_BUCKET.delete(oldR2KeyToDelete).catch(() => {});
+  try {
+    await env.DB.batch(stmts);
+  } catch (_err) {
+    return jsonResponse({ error: "Failed to update entry." }, 500);
   }
 
   return jsonResponse({
     ok: true,
     id,
-    image: `/api/galactic_axiom/image/${r2Key.replace(/^axiom\//, "")}`,
+    image: `/api/galactic_axiom/image/${imageKey}`,
     updated: new Date(now).toISOString().slice(0, 10),
   });
 }
@@ -185,26 +189,27 @@ export async function onRequestDelete(context) {
   if (!isAxiomUploader(session.sub, env)) {
     return jsonResponse({ error: "Not authorized to delete Galactic Axiom entries." }, 403);
   }
-  if (!env.DB || !env.AXIOM_BUCKET) {
-    return jsonResponse({ error: "Cloud storage bindings are not configured." }, 503);
+  if (!env.DB) {
+    return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
   }
 
-  const id = String(params && params.id || "").trim();
+  const id = String((params && params.id) || "").trim();
   if (!UUID_RE.test(id)) {
     return jsonResponse({ error: "Invalid entry ID." }, 400);
   }
 
-  const existing = await env.DB.prepare("SELECT r2_key FROM axiom_entries WHERE id = ?")
+  const existing = await env.DB.prepare("SELECT image_key FROM axiom_entries WHERE id = ?")
     .bind(id)
     .first();
   if (!existing) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
 
-  await env.DB.prepare("DELETE FROM axiom_entries WHERE id = ?").bind(id).run();
-  if (existing.r2_key) {
-    await env.AXIOM_BUCKET.delete(existing.r2_key).catch(() => {});
+  const stmts = [env.DB.prepare("DELETE FROM axiom_entries WHERE id = ?").bind(id)];
+  if (existing.image_key) {
+    stmts.push(env.DB.prepare("DELETE FROM axiom_images WHERE image_key = ?").bind(existing.image_key));
   }
+  await env.DB.batch(stmts);
 
   return jsonResponse({ ok: true, id });
 }

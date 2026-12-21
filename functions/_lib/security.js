@@ -5,7 +5,7 @@
 export const MAX_USER_FILES_BYTES = 1024 * 1024; // 1 MB UTF-8
 export const MAX_USER_FILES_COUNT = 200;
 export const MAX_USER_FILE_KEY_LENGTH = 220;
-export const MAX_AXIOM_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_AXIOM_IMAGE_BYTES = 850 * 1024; // 850 KB (fits safely inside D1 BLOB row limit)
 
 const CUSTOM_FILE_KEY_RE = /^data\/(Choices|builds|run_config|rotations)\/custom\/[a-zA-Z0-9 _\-./]+\.json$/;
 const RETURN_TO_RE = /^\/[a-zA-Z0-9_.\-\/?=&%]*$/;

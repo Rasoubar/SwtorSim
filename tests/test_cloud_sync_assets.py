@@ -23,8 +23,21 @@ class CloudSyncAssetsTests(unittest.TestCase):
                 ).fetchall()
             }
             self.assertIn("user_files", tables)
+            self.assertIn("axiom_images", tables)
             self.assertIn("axiom_entries", tables)
             self.assertIn("dps_leaderboard", tables)
+
+            # Verify D1 BLOB image round-trip
+            png_stub = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x00"
+            conn.execute(
+                "INSERT INTO axiom_images (image_key, data, content_type, byte_size, created_at) VALUES (?, ?, ?, ?, ?)",
+                ("test.png", png_stub, "image/png", len(png_stub), 1000),
+            )
+            img_row = conn.execute(
+                "SELECT data, content_type FROM axiom_images WHERE image_key = ?",
+                ("test.png",),
+            ).fetchone()
+            self.assertEqual(img_row, (png_stub, "image/png"))
 
             # Verify upsert works identically to functions/api/cloud/files.js
             conn.execute(
@@ -59,7 +72,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
             "functions/_lib/roles.js": ["isAxiomUploader", "isLeaderboardMod"],
             "functions/_lib/session.js": ["createSessionToken", "verifySessionToken", "getSession"],
             "functions/api/auth/login.js": ["onRequestGet"],
-            "functions/api/auth/callback.js": ["onRequestGet"],
+            "functions/api/auth/callback.js": ["onRequestGet", "token/revoke", 'grantedScope !== "identify"'],
             "functions/api/auth/logout.js": ["onRequestPost"],
             "functions/api/auth/me.js": ["onRequestGet", "is_leaderboard_mod"],
             "functions/api/cloud/files.js": ["onRequestGet", "onRequestPut", "onRequestDelete"],
@@ -116,6 +129,19 @@ class CloudSyncAssetsTests(unittest.TestCase):
             "is_leaderboard_mod",
         ):
             self.assertIn(marker, html)
+
+    def test_security_headers_and_no_r2_binding(self):
+        headers = (SWTORSIM_ROOT / "tools" / "web" / "_headers").read_text(encoding="utf-8")
+        self.assertIn("X-Content-Type-Options: nosniff", headers)
+        self.assertIn("X-Frame-Options: DENY", headers)
+        self.assertIn("Referrer-Policy: strict-origin-when-cross-origin", headers)
+
+        wrangler = (SWTORSIM_ROOT / "wrangler.toml").read_text(encoding="utf-8")
+        self.assertNotIn("r2_buckets", wrangler)
+        self.assertNotIn("AXIOM_BUCKET", wrangler)
+
+        lb_entries = (SWTORSIM_ROOT / "functions" / "api" / "leaderboard" / "entries.js").read_text(encoding="utf-8")
+        self.assertIn("can_delete:", lb_entries)
 
     def test_gitignore_protects_dev_vars(self):
         gitignore = (SWTORSIM_ROOT / ".gitignore").read_text(encoding="utf-8")

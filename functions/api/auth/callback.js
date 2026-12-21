@@ -83,6 +83,7 @@ export async function onRequestGet(context) {
 
   const tokenData = await tokenRes.json();
   const accessToken = tokenData && tokenData.access_token;
+  const grantedScope = String((tokenData && tokenData.scope) || "").trim();
   if (!accessToken) {
     return jsonResponse(
       { error: "Discord did not return an access token." },
@@ -91,9 +92,38 @@ export async function onRequestGet(context) {
     );
   }
 
+  // Fail closed if Discord returned anything other than the minimal `identify` scope.
+  if (grantedScope !== "identify") {
+    await fetch("https://discord.com/api/oauth2/token/revoke", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: env.DISCORD_CLIENT_ID,
+        client_secret: env.DISCORD_CLIENT_SECRET,
+        token: accessToken,
+      }).toString(),
+    }).catch(() => {});
+    return jsonResponse(
+      { error: "Unexpected OAuth scope returned by Discord." },
+      400,
+      { "Set-Cookie": clearStateCookie(secure) }
+    );
+  }
+
   const userRes = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
+
+  // Immediately revoke Discord's access token so it is dead on Discord's servers within milliseconds.
+  await fetch("https://discord.com/api/oauth2/token/revoke", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      client_secret: env.DISCORD_CLIENT_SECRET,
+      token: accessToken,
+    }).toString(),
+  }).catch(() => {});
 
   if (!userRes.ok) {
     return jsonResponse(

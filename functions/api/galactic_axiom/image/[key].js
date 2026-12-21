@@ -8,29 +8,34 @@ const EXT_TO_CONTENT_TYPE = {
 
 export async function onRequestGet(context) {
   const { env, params } = context;
-  if (!env.AXIOM_BUCKET) {
+  if (!env.DB) {
     return new Response("Storage unavailable", { status: 503 });
   }
 
-  const key = String(params && params.key || "").trim();
+  const key = String((params && params.key) || "").trim();
   const match = SAFE_IMAGE_KEY_RE.exec(key);
   if (!match) {
     return new Response("Invalid image key", { status: 400 });
   }
 
-  const obj = await env.AXIOM_BUCKET.get(`axiom/${key}`);
-  if (!obj) {
+  const row = await env.DB.prepare(
+    "SELECT data, content_type FROM axiom_images WHERE image_key = ?"
+  )
+    .bind(key)
+    .first();
+  if (!row || !row.data) {
     return new Response("Not found", { status: 404 });
   }
 
   const ext = match[1].toLowerCase();
-  const headers = new Headers();
-  headers.set("Content-Type", EXT_TO_CONTENT_TYPE[ext] || "application/octet-stream");
-  headers.set("Cache-Control", "public, max-age=31536000, immutable");
-  headers.set("X-Content-Type-Options", "nosniff");
-  if (obj.httpEtag) {
-    headers.set("ETag", obj.httpEtag);
-  }
+  const bytes = row.data instanceof Uint8Array ? row.data : new Uint8Array(row.data);
 
-  return new Response(obj.body, { status: 200, headers });
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": EXT_TO_CONTENT_TYPE[ext] || "application/octet-stream",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }

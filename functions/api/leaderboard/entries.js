@@ -11,7 +11,7 @@ const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + ro
 const VALID_CATEGORIES = new Set(["sim", "parse"]);
 const VALID_STATUSES = new Set(["approved", "pending", "rejected"]);
 
-function rowToEntry(row, includePayloads = false) {
+function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIsMod = false) {
   const out = {
     id: row.id,
     category: row.category,
@@ -24,11 +24,10 @@ function rowToEntry(row, includePayloads = false) {
     duration_sec: Number(row.duration_sec) || 0,
     iterations: Number(row.iterations) || 1,
     player_name: row.player_name || "",
-    submitter_id: row.submitter_id,
+    can_delete: Boolean(viewerIsMod || (viewerSession && viewerSession.sub === row.submitter_id)),
     has_sim_payload: Boolean(row.run_config_json || row.rotation_json),
     notes: row.notes || "",
     status: row.status,
-    reviewed_by: row.reviewed_by || null,
     created_at: Number(row.created_at) || 0,
     updated_at: Number(row.updated_at) || 0,
   };
@@ -59,12 +58,12 @@ export async function onRequestGet(context) {
     requestedStatus = "approved";
   }
 
+  const viewerSession = await getSession(request, env);
+  const viewerIsMod = Boolean(viewerSession && isLeaderboardMod(viewerSession.sub, env));
+
   // Non-moderators can only query approved entries
-  if (requestedStatus !== "approved") {
-    const session = await getSession(request, env);
-    if (!session || !isLeaderboardMod(session.sub, env)) {
-      return jsonResponse({ error: "Moderator authorization required to view non-approved entries." }, 403);
-    }
+  if (requestedStatus !== "approved" && !viewerIsMod) {
+    return jsonResponse({ error: "Moderator authorization required to view non-approved entries." }, 403);
   }
 
   const where = ["status = ?"];
@@ -113,7 +112,7 @@ export async function onRequestGet(context) {
   }
 
   return jsonResponse({
-    entries: rows.map((r) => rowToEntry(r, includePayloads)),
+    entries: rows.map((r) => rowToEntry(r, includePayloads, viewerSession, viewerIsMod)),
     cloud_available: true,
   });
 }
@@ -210,8 +209,8 @@ export async function onRequestPost(context) {
 
   await env.DB.prepare(
     `INSERT INTO dps_leaderboard
-     (id, category, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, proof_r2_key, notes, status, reviewed_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`
+     (id, category, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,

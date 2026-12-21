@@ -25,7 +25,6 @@ export async function onRequestGet(context) {
   discordUrl.searchParams.set("response_type", "code");
   discordUrl.searchParams.set("scope", "identify");
   discordUrl.searchParams.set("state", nonce);
-  discordUrl.searchParams.set("prompt", "none");
 
   const headers = new Headers();
   headers.set("Location", discordUrl.toString());

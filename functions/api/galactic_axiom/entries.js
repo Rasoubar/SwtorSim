@@ -24,7 +24,7 @@ function rowToPublicEntry(row) {
       }
     } catch (_e) {}
   }
-  const filename = String(row.r2_key || "").replace(/^axiom\//, "");
+  const filename = String(row.image_key || "").trim();
   return {
     id: row.id,
     title: row.title,
@@ -36,7 +36,6 @@ function rowToPublicEntry(row) {
     updated: formatDateLabel(row.updated_at),
     loadout,
     notes: row.notes || "",
-    uploaded_by: row.uploaded_by,
     source: "cloud",
   };
 }
@@ -48,7 +47,7 @@ export async function onRequestGet(context) {
   }
 
   const { results } = await env.DB.prepare(
-    `SELECT id, title, discipline, combat_style, faction, r2_key, author, loadout_json, notes, uploaded_by, updated_at
+    `SELECT id, title, discipline, combat_style, faction, image_key, author, loadout_json, notes, updated_at
      FROM axiom_entries
      ORDER BY updated_at DESC`
   ).all();
@@ -71,8 +70,8 @@ export async function onRequestPost(context) {
   if (!isAxiomUploader(session.sub, env)) {
     return jsonResponse({ error: "Your Discord account is not authorized to upload Galactic Axiom images." }, 403);
   }
-  if (!env.DB || !env.AXIOM_BUCKET) {
-    return jsonResponse({ error: "Cloud storage bindings (DB / AXIOM_BUCKET) are not configured." }, 503);
+  if (!env.DB) {
+    return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
   }
 
   let formData;
@@ -93,7 +92,10 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "Uploaded file is empty." }, 400);
   }
   if (bytes.byteLength > MAX_AXIOM_IMAGE_BYTES) {
-    return jsonResponse({ error: `Image exceeds ${MAX_AXIOM_IMAGE_BYTES / (1024 * 1024)} MB limit.` }, 413);
+    return jsonResponse(
+      { error: `Image exceeds ${Math.round(MAX_AXIOM_IMAGE_BYTES / 1024)} KB limit (enable WebP compression).` },
+      413
+    );
   }
 
   const detected = detectImageFormat(bytes);
@@ -131,35 +133,26 @@ export async function onRequestPost(context) {
   }
 
   const id = crypto.randomUUID();
-  const filename = `${id}.${detected.ext}`;
-  const r2Key = `axiom/${filename}`;
+  const imageKey = `${id}.${detected.ext}`;
   const now = Date.now();
 
-  // Write binary to R2 first, then insert metadata into D1 (rollback R2 on DB failure)
-  await env.AXIOM_BUCKET.put(r2Key, bytes, {
-    httpMetadata: {
-      contentType: detected.contentType,
-      cacheControl: "public, max-age=31536000, immutable",
-    },
-    customMetadata: {
-      entryId: id,
-      uploadedBy: session.sub,
-    },
-  });
-
   try {
-    await env.DB.prepare(
-      `INSERT INTO axiom_entries
-       (id, title, discipline, combat_style, faction, r2_key, content_type, byte_size, author, loadout_json, notes, uploaded_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO axiom_images (image_key, data, content_type, byte_size, created_at)
+         VALUES (?, ?, ?, ?, ?)`
+      ).bind(imageKey, bytes, detected.contentType, bytes.byteLength, now),
+      env.DB.prepare(
+        `INSERT INTO axiom_entries
+         (id, title, discipline, combat_style, faction, image_key, content_type, byte_size, author, loadout_json, notes, uploaded_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
         id,
         title,
         discipline,
         specInfo.combat_style,
         specInfo.faction,
-        r2Key,
+        imageKey,
         detected.contentType,
         bytes.byteLength,
         author,
@@ -168,11 +161,10 @@ export async function onRequestPost(context) {
         session.sub,
         now,
         now
-      )
-      .run();
-  } catch (err) {
-    await env.AXIOM_BUCKET.delete(r2Key).catch(() => {});
-    return jsonResponse({ error: "Failed to save entry metadata." }, 500);
+      ),
+    ]);
+  } catch (_err) {
+    return jsonResponse({ error: "Failed to save image and entry metadata." }, 500);
   }
 
   return jsonResponse(
@@ -184,11 +176,10 @@ export async function onRequestPost(context) {
         discipline,
         combat_style: specInfo.combat_style,
         faction: specInfo.faction,
-        r2_key: r2Key,
+        image_key: imageKey,
         author,
         loadout_json: loadoutJson,
         notes,
-        uploaded_by: session.sub,
         updated_at: now,
       }),
     },
