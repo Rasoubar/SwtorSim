@@ -800,17 +800,6 @@
 </nav>
 
 <div class="container leaderboard-wide">
-  <div class="page-top">
-    <div>
-      <h1 style="display:inline;">DPS Leaderboard</h1>
-      <span id="panelMeta" class="page-top-sub"></span>
-    </div>
-    <div class="view-tabs">
-      <button id="tabApproved" class="btn btn-xs btn-tab-active" type="button">Leaderboard</button>
-      <button id="tabPending" class="btn btn-xs btn-default hidden" type="button">Mod Queue</button>
-    </div>
-  </div>
-
   <div class="well well-sm">
     <form class="form-inline" id="leaderboard-filter" onsubmit="return false;">
       <div class="form-group">
@@ -861,6 +850,10 @@
       </div>
       <button id="displayBtn" type="button" class="btn btn-primary">Display</button>
       <div class="well-spacer"></div>
+      <div class="view-tabs">
+        <button id="tabApproved" class="btn btn-xs btn-tab-active hidden" type="button">Leaderboard</button>
+        <button id="tabPending" class="btn btn-xs btn-default hidden" type="button">Mod Queue</button>
+      </div>
       <button id="toggleSummaryBtn" type="button" class="btn btn-default btn-xs" title="Toggle top DPS per discipline strip">&#9662; Spec Summary</button>
     </form>
   </div>
@@ -1561,11 +1554,8 @@
   function renderTable() {
     updateSortArrows();
     const rows = getFilteredRows();
-    const hpVal = document.getElementById("fDummyHp").value;
-    const hpLabel = hpVal ? `${(Number(hpVal) / 1_000_000).toFixed(1)}M Dummy` : "All Dummies";
     const patchVal = document.getElementById("fPatch").value.trim() || "All";
     document.getElementById("headerPatchVal").textContent = patchVal;
-    document.getElementById("panelMeta").textContent = `${rows.length} ${rows.length === 1 ? "parse" : "parses"} · ${hpLabel}`;
 
     const tbody = document.getElementById("lbBody");
     tbody.textContent = "";
@@ -1848,8 +1838,9 @@
   function updateTabButtons() {
     const app = document.getElementById("tabApproved");
     const pen = document.getElementById("tabPending");
-    app.className = "btn btn-xs " + (activeStatusTab === "approved" ? "btn-tab-active" : "btn-default");
-    pen.className = "btn btn-xs " + (activeStatusTab === "pending" ? "btn-tab-active" : "btn-default") + (authUser && authUser.is_leaderboard_mod ? "" : " hidden");
+    const isMod = Boolean(authUser && authUser.is_leaderboard_mod);
+    app.className = "btn btn-xs " + (activeStatusTab === "approved" ? "btn-tab-active" : "btn-default") + (isMod ? "" : " hidden");
+    pen.className = "btn btn-xs " + (activeStatusTab === "pending" ? "btn-tab-active" : "btn-default") + (isMod ? "" : " hidden");
   }
 
   // Event wiring
