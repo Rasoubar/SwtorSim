@@ -1,6 +1,7 @@
 # Active Task Queue & Current Roadmap
 
 ## 1. Active Roadmap & Backlog
+- [ ] **Before deploying Discord sign-in** (CHANGELOG 2026-12-22): run `cloudflare/migrations/0001_submitter_username.sql` and `0002_sync_enabled.sql` on the live D1 database if it already exists. Still open: rate and submission limits, a privacy page, separate uploader / moderator lists.
 - [ ] **0.1 s server steps: open items** (CHANGELOG 2026-12-09, "Frame timing for channels"; `docs/engine_mechanics.md` sections 2, 6.6, 7.5): channel ticks, channel ends and same-time order follow `enable_frame_timing` (on by default since 2026-12-09; the case: `docs/frame_timing_case.md`). Open, in this order:
   - **Marksmanship replays:** their replay configs list Ballistic Redistribution as a legendary implant and fail to load, so Marksmanship / Sharpshooter was not replayed against its logs with steps on.
   - **DoT and buff ticks on steps:** logs fit `application + ceil(k x interval / 0.1) x 0.1` (203 of 252 DoT chains; Force Crush / Force Exhaustion repeat 1.0 / 0.9 / 0.9 in 64 of 70). Open before implementing: whether a refresh restarts the count (one refresh in the user's Affliction test does, evidence 8.1), and why the scratch model gave Dirty Fighting another +1.4% (not isolated). Rate limits against DoT ticks are not confirmed in any log (Efficient Systems restores carry no amount).
