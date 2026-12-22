@@ -37,10 +37,36 @@ class AbilityCast(Event):
         from src.swtorsim.abilities import Ability
         Ability.cast(self.ability, self.source, self.target,sim)
 
+def start_combat(sim, source, target, can_reenter: bool = True) -> None:
+    """The one place a fight starts: called when damage lands and when the player puts a lasting debuff-slot effect
+    on the enemy (abilities.py :: Effect.execute), whichever comes first [log].
+
+    The first call sets T0 on the simulation and its metrics and arms the incoming attacks. The player enters combat
+    at the same moment (``on_enter_combat``). After an ``exit_combat`` a later call puts the player back in combat;
+    ``can_reenter=False`` (periodic damage) does not."""
+    if sim is None:
+        return
+    first = getattr(sim, "combat_start_time", None) is None
+    if first:
+        sim.combat_start_time = sim.current_time
+        tracker = getattr(sim, "tracker", None)
+        if tracker is not None and getattr(tracker, "combat_start_time", None) is None:
+            tracker.combat_start_time = sim.current_time
+        interval = float(getattr(sim, "incoming_attack_interval", 0.0) or 0.0)
+        attacker = getattr(sim, "incoming_attack_attacker", None)
+        victim = getattr(sim, "incoming_attack_victim", None)
+        if interval > 0.0 and attacker is not None and victim is not None:
+            sim.schedule_relative(interval, IncomingAttack(attacker, victim, interval))
+    if (first or can_reenter) and getattr(source, "is_player", False) and not getattr(source, "in_combat", False):
+        source.in_combat = True
+        if hasattr(sim, "triggers"):
+            sim.triggers.dispatch("on_enter_combat", sim, {"caster": source, "target": target, "actor": source})
+
+
 class ApplyDamageLand(Event):
     """Applies pre-calculated damage to the target. Needed because of impact_delay, when damage is calculated earlier
     than it is applied."""
-    def __init__(self, source, target, final_damage, is_crit, ability_name, attack_type=None, damage_type=None, math_audit=None):
+    def __init__(self, source, target, final_damage, is_crit, ability_name, attack_type=None, damage_type=None, math_audit=None, is_periodic=False):
         super().__init__()
         self.source = source
         self.target = target
@@ -50,17 +76,12 @@ class ApplyDamageLand(Event):
         self.attack_type = attack_type
         self.damage_type = damage_type
         self.math_audit = math_audit
+        self.is_periodic = is_periodic
 
     def resolve(self, sim):
         """Applies pre-calculated damage to the target, logs it into metrics."""
         crit_string = " (CRITICAL!)" if self.is_crit else ""
-        if sim is not None and getattr(sim, "combat_start_time", None) is None:
-            sim.combat_start_time = sim.current_time
-            interval = float(getattr(sim, "incoming_attack_interval", 0.0) or 0.0)
-            attacker = getattr(sim, "incoming_attack_attacker", None)
-            victim = getattr(sim, "incoming_attack_victim", None)
-            if interval > 0.0 and attacker is not None and victim is not None:
-                sim.schedule_relative(interval, IncomingAttack(attacker, victim, interval))
+        start_combat(sim, self.source, self.target, can_reenter=not self.is_periodic)
         sim.tracker.log_damage(
             self.ability_name,
             self.final_damage,
@@ -281,6 +302,7 @@ class DamageHit(Event):
             attack_type=resolved_at,
             damage_type=resolved_dt,
             math_audit=action_with_ctx.get("_audit"),
+            is_periodic=is_periodic,
         )
         instant_land.resolve(sim)
 
@@ -326,7 +348,7 @@ def is_pre_combat_active(player) -> bool:
 @contextmanager
 def _pre_combat_origin(player, active: bool):
     """While ``active``, the player counts as in pre-combat: an event scheduled by a pre-combat cast that resolves after
-    the pull (e.g. Lacerate's 0.25 s timer branch) lands no hit and applies nothing to the enemy, like the cast itself."""
+    the pull (e.g. Lacerate's 0.25 s timer branch) finds no target for its sphere / cone AoEs, like the cast itself."""
     if not active or player is None:
         yield
         return

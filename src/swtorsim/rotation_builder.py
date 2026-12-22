@@ -1366,7 +1366,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     combat_dur = sim.get_combat_duration() if getattr(sim, "combat_start_time", None) is not None else duration
     dps = total_dmg / combat_dur if combat_dur > 0 else 0.0
 
-    # T0 = first damage (pre-combat rows get negative combat_time); raw sim time stays in "time"
+    # T0 = combat start (pre-combat rows get negative combat_time); raw sim time stays in "time"
     t0 = sim.combat_start_time if sim.combat_start_time is not None else (sim.pre_combat_end_time or 0.0)
     cast_log = recorder.finalize(t0)
     buff_windows: list[dict[str, Any]] = []

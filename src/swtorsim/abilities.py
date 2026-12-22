@@ -9,7 +9,15 @@ from pathlib import Path
 from src.swtorsim.combat_math import accuracy_roll
 from src.swtorsim.effects import damage_stack_multiplier
 from src.swtorsim.entities import Dummy, Player
-from src.swtorsim.events import ChargeRestoreEvent, DamageHit, HitGroup, ResourceGainEvent, frame_ceil
+from src.swtorsim.events import (
+    ChargeRestoreEvent,
+    DamageHit,
+    HitGroup,
+    ResourceGainEvent,
+    frame_ceil,
+    is_pre_combat_active,
+    start_combat,
+)
 from src.swtorsim.requirements import owner_effect_stacks, validate_all
 from src.swtorsim.engine import sim_log
 from src.swtorsim.metrics import has_proper_effect_name
@@ -36,9 +44,9 @@ def _resolve_target_overrides(overrides, current_target, caster, context=None):
             resolved = caster
         elif o_type in ("aoe_sphere", "aoe_cone"):
             if caster is not None:
-                from src.swtorsim.events import is_pre_combat_active
                 if is_pre_combat_active(caster):
-                    # AoEs cast during pre-combat (out of range of the dummy) hit 0 targets.
+                    # Sphere / cone AoEs cast during pre-combat (out of range of the dummy) hit 0 targets; every other
+                    # pre-combat attack lands and can start the fight.
                     resolved = None
                     continue
             resolved = enemy_target
@@ -241,6 +249,15 @@ class Effect:
         """True if the effect evaluates immediately and does not live on an actor."""
         return not self.is_persistent
 
+    def _starts_combat(self, sim, caster, effect_target) -> bool:
+        """Whether applying this lasting effect puts the player in combat (events.py :: start_combat): a debuff-slot
+        effect (``conSlotEffectNegative``) of the player on an enemy, hidden or not. Internal carriers
+        (``conSlotEffectOther``: Dual Saber Throw, Shoulder Cannon missiles) do not; their damage does [log].
+        Effects applied while the character loads never start the fight."""
+        if sim is None or self.slot_type != "conSlotEffectNegative" or getattr(sim, "loading", False):
+            return False
+        return bool(getattr(caster, "is_player", False)) and not getattr(effect_target, "is_player", False)
+
     def _gate_branch_ran(self, index, trigger_name, executed_branches, caster, target, sim, context) -> bool:
         """Whether the else-gated branch ``index`` counts as having run for this event.
 
@@ -368,8 +385,6 @@ class Effect:
                 for b in self.branches
                 for t in getattr(b, "triggers", [])
             ):
-                from src.swtorsim.events import is_pre_combat_active
-
                 active_effect.timer_expired = {
                     "caster": caster,
                     "ability": ability,
@@ -444,6 +459,8 @@ class Effect:
             was_refreshed = existing is not None and not getattr(existing, "is_expired", False)
             old_stacks = getattr(existing, "stacks", 0) if was_refreshed else 0
             called_tags = frozenset((context or {}).get("called_effect_tags") or ())
+            if self._starts_combat(sim, caster, effect_target):
+                start_combat(sim, caster, effect_target)
             effect_key, effect_instance, duration = effect_target.apply_effect(
                 sim, ability, self, caster, extra_dispatch_tags=called_tags
             )
@@ -2042,14 +2059,6 @@ class Ability:
         defer_stealth_break = is_aggressive and resolves_now and hasattr(caster, "break_stealth")
         if is_aggressive and not defer_stealth_break and hasattr(caster, "break_stealth"):
             caster.break_stealth(sim)
-        if is_aggressive and not getattr(caster, "in_combat", False):
-            caster.in_combat = True
-            if sim is not None and hasattr(sim, "triggers"):
-                sim.triggers.dispatch(
-                    "on_enter_combat",
-                    sim,
-                    {"caster": caster, "target": target, "actor": caster},
-                )
         ability_target = target if self.targets_enemy else caster
 
         # Route by channel or cast activation (resolved above, before resource spending)

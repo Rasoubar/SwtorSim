@@ -1695,7 +1695,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797879786"></script>
+  <script src="pyodide_client.js?v=1797914264"></script>
 </head>
 <body>
 
@@ -5092,7 +5092,7 @@ function renderRightPanel() {
           ${(dryRunResult.tactical_swaps || []).length ? `<span><strong>Tactical at pull:</strong> ${escapeHtml(tacticalDisplayName(dryRunResult.final_tactical))}</span>` : ""}
           ${dryRunResult.pull_gate_wait !== null && dryRunResult.pull_gate_wait !== undefined ? `<span><strong>Pull gate held:</strong> ${dryRunResult.pull_gate_wait.toFixed(2)}s</span>` : ""}
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = first damage); negative times are pre-combat.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = combat start); negative times are pre-combat.</div>
         <div style="max-height:460px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
           <table class="cast-table">
             <thead>

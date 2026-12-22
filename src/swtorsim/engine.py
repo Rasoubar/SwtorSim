@@ -81,7 +81,7 @@ class Simulation:
         heapq.heappush(self.queue, (absolute_time, self._queue_order(event), event))
 
     def time_origin(self) -> float:
-        """Raw sim time shown as 0.00: first damage, else pre-combat end, else 0."""
+        """Raw sim time shown as 0.00: combat start, else pre-combat end, else 0."""
         if self.combat_start_time is not None:
             return self.combat_start_time
         return self.pre_combat_end_time or 0.0
@@ -92,9 +92,9 @@ class Simulation:
         return t - self.time_origin()
 
     def log(self, message: str, timestamp: float | None = None) -> None:
-        """Prints a verbose line stamped relative to T0 (first damage).
+        """Prints a verbose line stamped relative to T0 (combat start, see events.py :: start_combat).
 
-        Before the first damage T0 is unknown, so lines are buffered and printed with their
+        Before combat starts T0 is unknown, so lines are buffered and printed with their
         (negative) relative times once combat starts or the run ends.
         """
         if not self.verbose:
@@ -116,13 +116,13 @@ class Simulation:
         self._pending_log.clear()
 
     def get_combat_duration(self) -> float:
-        """Returns elapsed combat duration (seconds) since the first damage landed."""
+        """Returns elapsed combat duration (seconds) since combat started."""
         if self.combat_start_time is None:
             return 0.0
         return max(0.0, self.current_time - self.combat_start_time)
 
     def _stop_time(self, duration: float) -> float | None:
-        """Fight end time: ``duration`` after the first damage; pre-combat time never counts.
+        """Fight end time: ``duration`` after combat started; pre-combat time never counts.
 
         Before combat starts: unbounded while a pre-combat runner is active (hard-capped at
         ``_PRE_COMBAT_HARD_CAP + duration`` as a deadlock guard), else ``duration`` after the

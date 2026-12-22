@@ -3420,7 +3420,7 @@ function renderPreCombat() {
         <button class="btn-sm" onclick="addPreCombatStep('until')">+ Wait Until</button>
       </div>
     </div>
-    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage.</div>'}
+    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage or lasting debuff on the target. Attacks here can hit and start it, except area attacks around you.</div>'}
     ${rows}
     ${preCombatSteps.some(s => s.swap_tactical) ? `<div class="pc-footer">Tactical at pull: <strong>${escapeHtml(tacticalDisplayName(pullTac))}</strong></div>` : ""}
     <div class="pull-gate-box">
@@ -5090,7 +5090,7 @@ function renderRightPanel() {
           ${(dryRunResult.tactical_swaps || []).length ? `<span><strong>Tactical at pull:</strong> ${escapeHtml(tacticalDisplayName(dryRunResult.final_tactical))}</span>` : ""}
           ${dryRunResult.pull_gate_wait !== null && dryRunResult.pull_gate_wait !== undefined ? `<span><strong>Pull gate held:</strong> ${dryRunResult.pull_gate_wait.toFixed(2)}s</span>` : ""}
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = first damage); negative times are pre-combat.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = combat start); negative times are pre-combat.</div>
         <div style="max-height:460px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
           <table class="cast-table">
             <thead>

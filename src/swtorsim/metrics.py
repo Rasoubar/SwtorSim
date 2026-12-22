@@ -284,7 +284,7 @@ class Metrics:
             self._active_stall = None
 
     def get_combat_duration(self, current_time: float | None = None) -> float:
-        """Returns elapsed combat duration (seconds) since the first damage landed."""
+        """Returns elapsed combat duration (seconds) since combat started."""
         if self.combat_start_time is None:
             return 0.0
         end_val = current_time if current_time is not None else (self.combat_end_time or self.combat_start_time)
