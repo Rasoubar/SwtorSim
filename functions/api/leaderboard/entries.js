@@ -11,6 +11,21 @@ import { getSession } from "../../_lib/session.js";
 const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + rotation
 const VALID_STATUSES = new Set(["approved", "pending", "rejected"]);
 
+function extractTacticalName(runConfigJson) {
+  if (!runConfigJson || typeof runConfigJson !== "string") return "";
+  try {
+    const cfg = JSON.parse(runConfigJson);
+    const fqn = String((cfg && cfg.tactical_fqn) || "").trim();
+    if (!fqn) return "";
+    const tail = fqn.split(".").pop() || "";
+    return tail
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+  } catch (_e) {
+    return "";
+  }
+}
+
 function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIsMod = false) {
   const out = {
     id: row.id,
@@ -23,6 +38,7 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
     duration_sec: Number(row.duration_sec) || 0,
     iterations: Number(row.iterations) || 1,
     player_name: row.player_name || "",
+    tactical: extractTacticalName(row.run_config_json),
     can_delete: Boolean(viewerIsMod || (viewerSession && viewerSession.sub === row.submitter_id)),
     has_sim_payload: Boolean(row.run_config_json || row.rotation_json),
     notes: row.notes || "",
@@ -86,7 +102,7 @@ export async function onRequestGet(context) {
 
   const cols = includePayloads
     ? "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at"
-    : "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, (run_config_json IS NOT NULL) AS run_config_json, (rotation_json IS NOT NULL) AS rotation_json, notes, status, reviewed_by, created_at, updated_at";
+    : "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, (rotation_json IS NOT NULL) AS rotation_json, notes, status, reviewed_by, created_at, updated_at";
 
   const sql = `SELECT ${cols} FROM dps_leaderboard WHERE ${where.join(" AND ")} ORDER BY dps DESC LIMIT 250`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
