@@ -2115,7 +2115,9 @@ class Ability:
                 caster.break_stealth(sim)
 
         tracker = getattr(sim, "tracker", None)
-        if tracker is not None:
+        pre_runner = getattr(sim, "pre_combat_runner", None)
+        in_pre_combat = pre_runner is not None and bool(getattr(pre_runner, "active", False))
+        if tracker is not None and not in_pre_combat:
             tracker.log_cast(self.name or self.fqn, target)
 
         return True

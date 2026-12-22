@@ -51,7 +51,7 @@ function extractApm(runConfigJson) {
   try {
     const cfg = JSON.parse(runConfigJson);
     const val = Number(cfg && cfg.apm);
-    if (Number.isFinite(val) && val > 0 && val < 150) {
+    if (Number.isFinite(val) && val > 0 && val < 300) {
       return Math.round(val * 100) / 100;
     }
     return null;
