@@ -132,7 +132,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
             self.assertIn(marker, html)
         sim_html = (SWTORSIM_ROOT / "tools" / "simulator_ui.html").read_text(encoding="utf-8")
         for marker in (
-            'id="openLeaderboardHeaderBtn"',
+            'id="openLeaderboardMenuBtn"',
             'id="submitLeaderboardBtn"',
             "openLeaderboardSubmit",
             "getLeaderboardEligibility",
