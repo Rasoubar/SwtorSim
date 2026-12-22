@@ -881,7 +881,7 @@
             <th class="sortable" data-sort="discipline">Discipline<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="gear_rating">IR<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="tactical">Tactical<span class="sort-arrow"></span></th>
-            <th class="sortable" data-sort="rotation_rules" title="Rotation structure &amp; conditional rule count">Rotation<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="apm" title="Actions Per Minute">APM<span class="sort-arrow"></span></th>
             <th>&nbsp;</th>
           </tr>
         </thead>
@@ -1350,12 +1350,14 @@
     addRow("TTK", formatTtk(aTtk), formatTtk(bTtk), aTtk - bTtk, false);
     addRow("Discipline", (DISC_MAP[aSummary?.discipline]?.name) || aSummary?.discipline || "—", (DISC_MAP[bSummary?.discipline]?.name) || bSummary?.discipline || "—", null);
     addRow("Tactical", aSummary?.tactical || "—", bSummary?.tactical || "—", null);
+    const aApm = Number(aSummary?.apm);
+    const bApm = Number(bSummary?.apm);
     addRow(
-      "Rotation",
-      aSummary?.rotation_style ? `${aSummary.rotation_style} · ${aSummary.rotation_rules}` : "—",
-      bSummary?.rotation_style ? `${bSummary.rotation_style} · ${bSummary.rotation_rules}` : "—",
-      (Number(aSummary?.rotation_rules || 0) - Number(bSummary?.rotation_rules || 0)),
-      false
+      "APM",
+      (Number.isFinite(aApm) && aApm > 0) ? aApm.toFixed(2) : "—",
+      (Number.isFinite(bApm) && bApm > 0) ? bApm.toFixed(2) : "—",
+      (Number.isFinite(aApm) && aApm > 0 && Number.isFinite(bApm) && bApm > 0) ? (aApm - bApm) : null,
+      true
     );
     addRow("Runs", Number(aSummary?.iterations || 1).toLocaleString(), Number(bSummary?.iterations || 1).toLocaleString(), null);
 
@@ -1424,7 +1426,7 @@
     statBox.appendChild(skv);
     grid.appendChild(statBox);
 
-    // Box 2: Rotation Complexity Breakdown (Option A)
+    // Box 2: Rotation Breakdown (factual counts)
     const rotBox = document.createElement("div");
     rotBox.className = "inspect-box";
     const rh = document.createElement("h4");
@@ -1435,12 +1437,12 @@
     if (entry.rotation_summary) {
       const rs = entry.rotation_summary;
       [
-        ["Style", rs.style],
-        ["Rules", rs.rules],
+        ["Abilities", rs.unique_abilities],
+        ["Steps", rs.total_steps],
         ["Priority Blocks", rs.priority_blocks],
         ["Fixed Steps", rs.fixed_steps],
-        ["Optional", rs.optional_steps],
-        ["Abilities", rs.unique_abilities]
+        ["Weaves", rs.weaves || 0],
+        ["Rules", rs.rules]
       ].forEach(([k, v]) => {
         const sp = document.createElement("span");
         sp.append(`${k}: `);
@@ -1466,6 +1468,7 @@
     [
       ["Dummy", `${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M`],
       ["Runs", `${Number(entry.iterations || 1).toLocaleString()} BATCH`],
+      ["APM", (Number.isFinite(Number(entry.apm)) && Number(entry.apm) > 0) ? Number(entry.apm).toFixed(2) : "—"],
       ["Patch", entry.patch || "8.0"],
       ["Tactical", entry.tactical || "—"]
     ].forEach(([k, v]) => {
@@ -1547,7 +1550,7 @@
 
     const mult = sortDir === "asc" ? 1 : -1;
     filtered.sort((a, b) => {
-      if (["dps", "duration_sec", "iterations", "created_at", "gear_rating", "rotation_rules"].includes(sortKey)) {
+      if (["dps", "duration_sec", "iterations", "created_at", "gear_rating", "apm"].includes(sortKey)) {
         return ((Number(a[sortKey]) || 0) - (Number(b[sortKey]) || 0)) * mult;
       }
       return String(a[sortKey] || "").toLowerCase().localeCompare(String(b[sortKey] || "").toLowerCase()) * mult;
@@ -1626,7 +1629,9 @@
       const pct = Math.max(4, Math.min(100, (Number(entry.dps || 0) / topDps) * 100));
       const wrap = document.createElement("div");
       wrap.className = "dps-bar-wrap";
-      wrap.title = `Runs: ${Number(entry.iterations || 1).toLocaleString()} · Dummy: ${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M · ${pct.toFixed(1)}% of #1`;
+      const apmVal = Number(entry.apm);
+      const apmText = (Number.isFinite(apmVal) && apmVal > 0) ? apmVal.toFixed(2) : "—";
+      wrap.title = `${apmText !== "—" ? `APM: ${apmText} · ` : ""}Runs: ${Number(entry.iterations || 1).toLocaleString()} · Dummy: ${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M · ${pct.toFixed(1)}% of #1`;
       const fill = document.createElement("div");
       fill.className = "dps-bar-fill";
       fill.style.width = `${pct.toFixed(1)}%`;
@@ -1665,26 +1670,12 @@
       if (entry.tactical) tdTac.title = entry.tactical;
       tr.appendChild(tdTac);
 
-      // Option A Rotation Complexity (Style · Rules)
-      const tdRot = document.createElement("td");
-      tdRot.className = "rot-cell";
-      if (entry.rotation_style) {
-        const st = document.createElement("span");
-        const stLower = entry.rotation_style.toLowerCase();
-        st.className = `rot-style rot-style-${stLower}`;
-        st.textContent = entry.rotation_style;
-        const sep = document.createElement("span");
-        sep.className = "rot-sep";
-        sep.textContent = "·";
-        const rc = document.createElement("span");
-        rc.className = "rot-rules";
-        rc.textContent = String(entry.rotation_rules || 0);
-        tdRot.append(st, sep, rc);
-        tdRot.title = formatRotationTooltip(entry.rotation_summary);
-      } else {
-        tdRot.textContent = "—";
-      }
-      tr.appendChild(tdRot);
+      // APM (Parsely-style 2-decimal Actions Per Minute)
+      const tdApm = document.createElement("td");
+      tdApm.className = "col-num";
+      tdApm.textContent = apmText;
+      if (entry.rotation_summary) tdApm.title = formatRotationTooltip(entry.rotation_summary);
+      tr.appendChild(tdApm);
 
       // Parsely 3-icon action cluster: [⇄] [🔍] [▶]
       const tdAct = document.createElement("td");
@@ -1922,7 +1913,7 @@
         sortDir = sortDir === "desc" ? "asc" : "desc";
       } else {
         sortKey = key;
-        sortDir = (key === "dps" || key === "iterations" || key === "created_at" || key === "gear_rating") ? "desc" : "asc";
+        sortDir = (key === "dps" || key === "iterations" || key === "created_at" || key === "gear_rating" || key === "apm") ? "desc" : "asc";
       }
       renderTable();
     });

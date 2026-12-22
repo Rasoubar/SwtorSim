@@ -1758,6 +1758,7 @@ def _aggregate_batch_results(
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(avg_duration, 2),
+        "apm": round(sum(macro_cast_counts.values()) / (total_time / 60.0), 2) if total_time > 0 else 0.0,
         "total_damage": round(avg_total_damage, 0),
         "dps": round(avg_dps, 1),
         "avg_dps": round(avg_dps, 1),

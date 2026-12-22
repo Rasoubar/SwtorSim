@@ -46,26 +46,49 @@ function countRuleClauses(rules) {
   return count;
 }
 
+function extractApm(runConfigJson) {
+  if (!runConfigJson || typeof runConfigJson !== "string") return null;
+  try {
+    const cfg = JSON.parse(runConfigJson);
+    const val = Number(cfg && cfg.apm);
+    if (Number.isFinite(val) && val > 0 && val < 150) {
+      return Math.round(val * 100) / 100;
+    }
+    return null;
+  } catch (_e) {
+    return null;
+  }
+}
+
 function analyzeRotation(rotationJson) {
   if (!rotationJson || typeof rotationJson !== "string") return null;
   try {
     const parsed = JSON.parse(rotationJson);
     const steps = Array.isArray(parsed)
       ? parsed
-      : Array.isArray(parsed && parsed.steps)
-        ? parsed.steps
-        : Array.isArray(parsed && parsed.rotation)
-          ? parsed.rotation
-          : Array.isArray(parsed && parsed.entries)
-            ? parsed.entries
-            : null;
+      : Array.isArray(parsed && parsed.sequence)
+        ? parsed.sequence
+        : Array.isArray(parsed && parsed.steps)
+          ? parsed.steps
+          : Array.isArray(parsed && parsed.rotation)
+            ? parsed.rotation
+            : Array.isArray(parsed && parsed.entries)
+              ? parsed.entries
+              : null;
     if (!steps) return null;
 
+    const weaves = (parsed && !Array.isArray(parsed) && Array.isArray(parsed.weave)) ? parsed.weave : [];
     let fixedSteps = 0;
     let optionalSteps = 0;
     let priorityBlocks = 0;
     let rules = 0;
     const abilities = new Set();
+
+    for (const w of weaves) {
+      if (!w || typeof w !== "object") continue;
+      if (w.ability_id) abilities.add(String(w.ability_id));
+      rules += countRuleClauses(w.rules);
+    }
 
     for (const step of steps) {
       if (!step || typeof step !== "object") continue;
@@ -92,14 +115,9 @@ function analyzeRotation(rotationJson) {
     }
 
     const totalSteps = fixedSteps + optionalSteps + priorityBlocks;
-    let style = "Fixed";
-    if (priorityBlocks > 0) {
-      style = fixedSteps === 0 || priorityBlocks >= fixedSteps ? "Priority" : "Hybrid";
-    }
-
     return {
-      style,
       rules,
+      weaves: weaves.length,
       priority_blocks: priorityBlocks,
       fixed_steps: fixedSteps,
       optional_steps: optionalSteps,
@@ -137,8 +155,7 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
     player_name: row.player_name || "",
     tactical: extractTacticalName(row.run_config_json),
     gear_rating: extractGearRating(row.stats_json),
-    rotation_style: rotSummary ? rotSummary.style : "",
-    rotation_rules: rotSummary ? rotSummary.rules : 0,
+    apm: extractApm(row.run_config_json),
     rotation_summary: rotSummary,
     can_delete: Boolean(viewerIsMod || (viewerSession && viewerSession.sub === row.submitter_id)),
     has_sim_payload: Boolean(row.run_config_json || row.rotation_json),

@@ -3074,8 +3074,6 @@
     }
   }
 </style>
-  <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797912907"></script>
 </head>
 <body>
 
@@ -6128,6 +6126,7 @@
         enable_frame_timing: p.enable_frame_timing !== false,
         in_flashpoint_operation: Boolean(p.in_flashpoint_operation),
         combat_distance: Number(p.combat_distance) || 30.0,
+        apm: Number(res.apm) || 0,
       };
 
       const submitRes = await fetch("/api/leaderboard/entries", {
