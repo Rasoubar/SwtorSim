@@ -1,3 +1,4 @@
+import { validateLeaderboardLegality } from "../../_lib/legality.js";
 import { isLeaderboardMod } from "../../_lib/roles.js";
 import {
   VALID_DISCIPLINES,
@@ -156,12 +157,17 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "duration_sec must be between 1 and 7200 seconds." }, 400);
   }
 
+  let runConfigObj = null;
+  let rotationObj = null;
+  let statsObj = null;
   let runConfigJson = null;
   let rotationJson = null;
+  let statsJson = null;
+
   if (body.run_config !== undefined && body.run_config !== null) {
     runConfigJson = typeof body.run_config === "string" ? body.run_config : JSON.stringify(body.run_config);
     try {
-      JSON.parse(runConfigJson);
+      runConfigObj = JSON.parse(runConfigJson);
     } catch (_e) {
       return jsonResponse({ error: "run_config must be valid JSON." }, 400);
     }
@@ -169,22 +175,48 @@ export async function onRequestPost(context) {
   if (body.rotation !== undefined && body.rotation !== null) {
     rotationJson = typeof body.rotation === "string" ? body.rotation : JSON.stringify(body.rotation);
     try {
-      JSON.parse(rotationJson);
+      rotationObj = JSON.parse(rotationJson);
     } catch (_e) {
       return jsonResponse({ error: "rotation must be valid JSON." }, 400);
     }
   }
+  if (body.stats !== undefined && body.stats !== null) {
+    statsJson = typeof body.stats === "string" ? body.stats : JSON.stringify(body.stats);
+    try {
+      statsObj = JSON.parse(statsJson);
+    } catch (_e) {
+      return jsonResponse({ error: "stats must be valid JSON." }, 400);
+    }
+  }
 
-  if (!runConfigJson || !rotationJson) {
+  if (!runConfigJson || !rotationJson || !statsJson) {
     return jsonResponse(
-      { error: "Leaderboard entries must include both run_config and rotation JSON for verification." },
+      { error: "Leaderboard entries must include run_config, rotation, and stats JSON for verification." },
       400
     );
   }
 
-  const payloadBytes = new TextEncoder().encode((runConfigJson || "") + (rotationJson || "")).byteLength;
+  const payloadBytes = new TextEncoder().encode(runConfigJson + rotationJson + statsJson).byteLength;
   if (payloadBytes > MAX_ATTACHED_JSON_BYTES) {
-    return jsonResponse({ error: "Attached run_config + rotation JSON exceeds 64 KB limit." }, 413);
+    return jsonResponse({ error: "Attached run_config + rotation + stats JSON exceeds 64 KB limit." }, 413);
+  }
+
+  const legality = validateLeaderboardLegality({
+    discipline,
+    dummyHp,
+    iterations,
+    stats: statsObj,
+    runConfig: runConfigObj,
+    rotation: rotationObj,
+  });
+  if (!legality.ok) {
+    return jsonResponse(
+      {
+        error: legality.violations[0] || "Submission violates in-game gear or fight legality rules.",
+        violations: legality.violations,
+      },
+      400
+    );
   }
 
   const playerName = String(body.player_name || session.username || "Player").trim().slice(0, 64);
@@ -197,8 +229,8 @@ export async function onRequestPost(context) {
 
   await env.DB.prepare(
     `INSERT INTO dps_leaderboard
-     (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -214,6 +246,7 @@ export async function onRequestPost(context) {
       session.sub,
       runConfigJson,
       rotationJson,
+      statsJson,
       notes,
       status,
       reviewedBy,

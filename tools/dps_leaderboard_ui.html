@@ -283,6 +283,10 @@
         <input id="sPlayerName" type="text" maxlength="64" required>
       </div>
       <div class="field">
+        <label for="sStats">Character Stats JSON (validated against IR 380 + Aug 318 budget)</label>
+        <textarea id="sStats" placeholder='{"Mastery": 23362, "Power": 18607, "Force-Tech Power": 11740, "Critical Rating": 6292, "Alacrity Rating": 2322, "Accuracy Rating": 2916}' required></textarea>
+      </div>
+      <div class="field">
         <label for="sRunConfig">Run Config JSON</label>
         <textarea id="sRunConfig" placeholder='{"discipline": "hatred", ...}' required></textarea>
       </div>
@@ -290,6 +294,7 @@
         <label for="sRotation">Rotation JSON</label>
         <textarea id="sRotation" placeholder='{"steps": [...]}' required></textarea>
       </div>
+      <div id="legalityFeedback" style="font-size:12px;margin-top:8px;color:var(--muted);"></div>
       <div class="field">
         <label for="sNotes">Notes (optional)</label>
         <input id="sNotes" type="text" maxlength="1000" placeholder="Gear rating, tactical, alacrity...">
@@ -377,6 +382,11 @@
       const cfgPath = `data/run_config/custom/lb_${entry.discipline}_${safeTag}.json`;
       const cfgObj = JSON.parse(entry.run_config_json);
       cfgObj.rotation_path = rotPath;
+      if (entry.stats_json) {
+        const statsPath = `data/builds/custom/lb_${entry.discipline}_${safeTag}.json`;
+        existing[statsPath] = entry.stats_json;
+        cfgObj.stats_path = statsPath;
+      }
       existing[rotPath] = entry.rotation_json;
       existing[cfgPath] = JSON.stringify(cfgObj, null, 2);
       localStorage.setItem("swtor_custom_files", JSON.stringify(existing));
@@ -614,9 +624,12 @@
       duration_sec: Number(document.getElementById("sDuration").value),
       player_name: document.getElementById("sPlayerName").value.trim(),
       notes: document.getElementById("sNotes").value.trim(),
+      stats: document.getElementById("sStats").value.trim(),
       run_config: document.getElementById("sRunConfig").value.trim(),
       rotation: document.getElementById("sRotation").value.trim()
     };
+    const fb = document.getElementById("legalityFeedback");
+    fb.textContent = "";
     const res = await fetch("/api/leaderboard/entries", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -624,6 +637,10 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (Array.isArray(data.violations) && data.violations.length > 0) {
+        fb.style.color = "var(--red)";
+        fb.textContent = "Legality check failed: " + data.violations.join(" | ");
+      }
       showToast(data.error || `Submit failed (HTTP ${res.status})`);
       return;
     }

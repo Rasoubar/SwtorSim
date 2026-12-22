@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS dps_leaderboard (
   submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID (internal only)
   run_config_json TEXT NOT NULL,  -- Attached run_config JSON (enables "Load & Verify in Sim")
   rotation_json TEXT NOT NULL,    -- Attached rotation JSON (enables "Load & Verify in Sim")
+  stats_json TEXT NOT NULL,       -- Attached character stats JSON (validated against IR/Aug budget)
   notes TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'approved' | 'rejected'
   reviewed_by TEXT,               -- Moderator Discord ID (internal only)

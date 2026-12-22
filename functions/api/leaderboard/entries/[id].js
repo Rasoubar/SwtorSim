@@ -48,6 +48,7 @@ export async function onRequestGet(context) {
       can_delete: Boolean(isMod || (session && session.sub === row.submitter_id)),
       run_config_json: row.run_config_json || null,
       rotation_json: row.rotation_json || null,
+      stats_json: row.stats_json || null,
       notes: row.notes || "",
       status: row.status,
       created_at: Number(row.created_at) || 0,

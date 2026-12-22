@@ -70,6 +70,8 @@ class CloudSyncAssetsTests(unittest.TestCase):
         expected_handlers = {
             "functions/_lib/security.js": ["verifyOrigin", "validateCustomFilesMap", "detectImageFormat"],
             "functions/_lib/roles.js": ["isAxiomUploader", "isLeaderboardMod"],
+            "functions/_lib/legality.js": ["isStatCombinationFeasible", "validateLeaderboardLegality"],
+            "functions/_lib/leaderboard_rules.generated.js": ["LEADERBOARD_RULES"],
             "functions/_lib/session.js": ["createSessionToken", "verifySessionToken", "getSession"],
             "functions/api/auth/login.js": ["onRequestGet"],
             "functions/api/auth/callback.js": ["onRequestGet", "token/revoke", 'grantedScope !== "identify"'],
@@ -142,6 +144,62 @@ class CloudSyncAssetsTests(unittest.TestCase):
 
         lb_entries = (SWTORSIM_ROOT / "functions" / "api" / "leaderboard" / "entries.js").read_text(encoding="utf-8")
         self.assertIn("can_delete:", lb_entries)
+
+    def test_leaderboard_rules_and_exact_slot_feasibility(self):
+        import json
+        from tools.build_leaderboard_rules import build_leaderboard_rules
+
+        rules = build_leaderboard_rules(env="live", max_item_rating=380, max_augment_rating=318)
+        self.assertEqual(rules["max_item_rating"], 380)
+        self.assertEqual(rules["max_augment_rating"], 318)
+        self.assertEqual(rules["weapon_damage_caps"]["lightsaber"], {"min": 2634, "max": 3951})
+        self.assertGreaterEqual(len(rules["legal_relics"]), 16)
+        self.assertIn("hatred", rules["skill_trees"])
+
+        b = rules["stat_budget"]
+
+        def feasible(mst, pwr, tert):
+            tol = b["tolerance"]
+            base_m = b["gear_mastery"] + b["base_mastery"]
+            base_p = b["gear_power"] + b["base_power"]
+            base_t = b["gear_tertiary"]
+            m_aug = b["augments"]["mastery"]
+            t_aug = b["augments"]["tertiary"]
+            c_val = b["crystal_stat"]
+            for stim in b["stims"]:
+                for k in range(b["augment_slots"] + 1):
+                    kt = b["augment_slots"] - k
+                    am = k * m_aug["mastery"] + kt * t_aug["mastery"]
+                    ap = k * m_aug["power"] + kt * t_aug["power"]
+                    at = k * m_aug["tertiary"] + kt * t_aug["tertiary"]
+                    for ct in range(b["crystal_slots"] + 1):
+                        for cm in range(b["crystal_slots"] - ct + 1):
+                            cp = b["crystal_slots"] - ct - cm
+                            if (
+                                mst <= base_m + am + stim["mastery"] + cm * c_val + tol
+                                and pwr <= base_p + ap + stim["power"] + cp * c_val + tol
+                                and tert <= base_t + at + stim["tertiary"] + ct * c_val + tol
+                            ):
+                                return True
+            return False
+
+        # Real shipped L85 IR 380 + Aug 318 builds MUST pass
+        for name in ("L85_14gcd_red.json", "L85_13gcd_yellow.json"):
+            data = json.loads((SWTORSIM_ROOT / "data" / "builds" / name).read_text(encoding="utf-8"))
+            tert = data["Critical Rating"] + data["Alacrity Rating"] + data["Accuracy Rating"]
+            self.assertTrue(
+                feasible(data["Mastery"], data["Power"], tert),
+                f"Real shipped build {name} must pass IR 380 + Aug 318 feasibility",
+            )
+
+        # Mixed 7 Mastery augs + 7 Tertiary augs MUST pass
+        self.assertTrue(feasible(23362 + 7 * 162, 18607, 11530 - 7 * 162))
+
+        # Cheater wearing "28 augments" (max Mastery + max Tertiary simultaneously) MUST fail
+        self.assertFalse(feasible(23362 + 14 * 162, 18607, 11530))
+
+        # Cheater adding +200 extra Tertiary beyond max Proficient Stim MUST fail
+        self.assertFalse(feasible(23098, 18498, 11903 + 200))
 
     def test_gitignore_protects_dev_vars(self):
         gitignore = (SWTORSIM_ROOT / ".gitignore").read_text(encoding="utf-8")
