@@ -12,11 +12,14 @@
     --border-well: #e3e3e3;
     --bg-stripe: #f9f9f9;
     --bg-hover: #efefef;
+    --bg-drawer: #f4f7f9;
     --border-table: #dddddd;
     --text-main: #333333;
     --text-muted: #777777;
     --link: #008966;
     --link-hover: #00664b;
+    --dps-bar: rgba(0, 137, 102, 0.14);
+    --dps-bar-edge: #008966;
     --btn-primary: #337ab7;
     --btn-primary-hover: #286090;
     --btn-default-bg: #ffffff;
@@ -30,6 +33,7 @@
     --popover-border: #cccccc;
     --ok: #008966;
     --danger: #d9534f;
+    --warn: #d97706;
   }
 
   [data-theme="dark"] {
@@ -38,11 +42,14 @@
     --border-well: #3d3d3d;
     --bg-stripe: #3d3d3d;
     --bg-hover: #464545;
+    --bg-drawer: #282828;
     --border-table: #464545;
     --text-main: #ffffff;
     --text-muted: #999999;
     --link: #0ce3ac;
     --link-hover: #0ce3ac;
+    --dps-bar: rgba(12, 227, 172, 0.15);
+    --dps-bar-edge: rgba(12, 227, 172, 0.65);
     --btn-primary: #375a7f;
     --btn-primary-hover: #28415b;
     --btn-default-bg: #464545;
@@ -56,13 +63,11 @@
     --popover-border: #464545;
     --ok: #00bc8c;
     --danger: #e74c3c;
+    --warn: #f39c12;
   }
 
   * { box-sizing: border-box; }
-
-  html {
-    overflow-y: scroll;
-  }
+  html { overflow-y: scroll; }
 
   body {
     margin: 0;
@@ -73,16 +78,8 @@
     line-height: 1.42857143;
   }
 
-  a {
-    color: var(--link);
-    text-decoration: none;
-  }
-
-  a:hover, a:focus {
-    color: var(--link-hover);
-    text-decoration: underline;
-  }
-
+  a { color: var(--link); text-decoration: none; }
+  a:hover, a:focus { color: var(--link-hover); text-decoration: underline; }
   .hidden { display: none !important; }
 
   /* Parsely modern dark site-header (header_Q-6J.css) */
@@ -93,6 +90,8 @@
     --header-text: #e7edf4;
     --header-muted: #a2adba;
     --header-accent: #70c4f2;
+    --header-accent-soft: rgba(112, 196, 242, 0.13);
+    --header-accent-strong: #23547e;
     position: fixed;
     top: 0;
     left: 0;
@@ -150,32 +149,51 @@
     padding: 0;
   }
 
-  .nav-links a, .nav-links button {
+  .nav-links a {
     display: inline-flex;
     align-items: center;
     min-height: 34px;
     padding: 6px 10px;
-    border: 0;
     border-radius: 6px;
-    background: transparent;
     color: var(--header-muted);
-    font-family: inherit;
     font-size: 12px;
     font-weight: 600;
-    cursor: pointer;
     text-decoration: none;
     transition: color 120ms ease, background-color 120ms ease;
   }
 
-  .nav-links a:hover, .nav-links button:hover,
-  .nav-links a.active, .nav-links button.active {
+  .nav-links a:hover, .nav-links a.active {
     background: var(--header-raised);
     color: var(--header-text);
     text-decoration: none;
   }
 
-  .nav-links a.active {
+  .nav-links a.active { color: var(--header-accent); }
+
+  /* Parsely header version-switcher pill */
+  .version-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+    padding: 3px 8px;
+    border: 1px solid var(--header-accent-strong);
+    border-radius: 7px;
+    background: var(--header-accent-soft);
+  }
+
+  .version-switcher-label {
     color: var(--header-accent);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .version-switcher-val {
+    color: var(--header-text);
+    font-size: 11px;
+    font-weight: 700;
   }
 
   .site-header-right {
@@ -231,7 +249,7 @@
   .container.leaderboard-wide {
     max-width: 1400px;
     width: 100%;
-    margin: 72px auto 36px;
+    margin: 70px auto 64px;
     padding: 0 15px;
   }
 
@@ -268,7 +286,7 @@
     border: 1px solid var(--border-well);
     border-radius: 3px;
     padding: 9px 12px;
-    margin-bottom: 18px;
+    margin-bottom: 12px;
   }
 
   .form-inline {
@@ -296,13 +314,10 @@
     border-radius: 4px;
   }
 
-  #leaderboard-filter select.form-control {
-    min-width: 168px;
-  }
+  #leaderboard-filter select.form-control { min-width: 164px; }
+  #leaderboard-filter input#fPatch { width: 68px; }
 
-  #leaderboard-filter input#fPatch {
-    width: 72px;
-  }
+  .well-spacer { flex: 1 1 auto; }
 
   .btn {
     display: inline-block;
@@ -352,6 +367,20 @@
     border-radius: 3px;
   }
 
+  .btn-icon {
+    min-width: 24px;
+    padding: 1px 5px;
+    font-size: 12px;
+    line-height: 1.5;
+    border-radius: 3px;
+  }
+
+  .btn-icon.active-compare {
+    background-color: var(--btn-primary);
+    border-color: var(--btn-primary);
+    color: #ffffff;
+  }
+
   .btn-ok {
     color: #ffffff;
     background-color: var(--ok);
@@ -370,10 +399,8 @@
     border-color: var(--btn-primary);
   }
 
-  /* Parsely settings cog popover inside .well */
-  .leaderboard-settings-menu {
-    position: relative;
-  }
+  /* Parsely settings cog popover */
+  .leaderboard-settings-menu { position: relative; }
 
   .settings-cog-btn {
     height: 34px;
@@ -431,11 +458,57 @@
     align-items: center;
   }
 
-  /* Parsely striped tablesorter table */
-  .table-responsive {
-    width: 100%;
-    overflow-x: auto;
+  /* Sketch 2: Collapsible Spec Ceilings Strip */
+  .spec-summary-strip {
+    background-color: var(--bg-well);
+    border: 1px solid var(--border-well);
+    border-radius: 3px;
+    padding: 8px 10px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
   }
+
+  .spec-summary-empty {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .spec-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border-table);
+    background: var(--bg-body);
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 100ms ease, background-color 100ms ease;
+  }
+
+  .spec-chip:hover {
+    border-color: var(--link);
+    background: var(--bg-hover);
+  }
+
+  .spec-chip.active {
+    border-color: var(--link);
+    background: var(--dps-bar);
+  }
+
+  .spec-chip-dps {
+    color: var(--link);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Parsely striped tablesorter table */
+  .table-responsive { width: 100%; overflow-x: auto; }
 
   table.table {
     width: 100%;
@@ -464,13 +537,8 @@
     user-select: none;
   }
 
-  .table > thead > tr > th.sortable {
-    cursor: pointer;
-  }
-
-  .table > thead > tr > th.sortable:hover {
-    color: var(--link);
-  }
+  .table > thead > tr > th.sortable { cursor: pointer; }
+  .table > thead > tr > th.sortable:hover { color: var(--link); }
 
   .sort-arrow {
     display: inline-block;
@@ -479,60 +547,194 @@
     color: var(--text-muted);
   }
 
-  .table-striped > tbody > tr:nth-of-type(odd) {
-    background-color: var(--bg-stripe);
-  }
-
-  .table-striped > tbody > tr:hover {
-    background-color: var(--bg-hover);
-  }
+  .table-striped > tbody > tr.data-row.odd-stripe { background-color: var(--bg-stripe); }
+  .table-striped > tbody > tr.data-row:hover { background-color: var(--bg-hover); }
 
   .col-rank {
-    width: 36px;
+    width: 34px;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
 
-  .col-num {
-    font-variant-numeric: tabular-nums;
-  }
+  .col-num { font-variant-numeric: tabular-nums; }
 
   .player-link {
     color: var(--link);
-    font-weight: 400;
     cursor: pointer;
   }
 
-  .player-link:hover {
-    text-decoration: underline;
-  }
+  .player-link:hover { text-decoration: underline; }
 
   .note-indicator {
     display: inline-block;
     margin-left: 6px;
     font-size: 11px;
     color: var(--text-muted);
-    max-width: 160px;
+    max-width: 130px;
     overflow: hidden;
     text-overflow: ellipsis;
     vertical-align: bottom;
   }
 
+  /* Subtle Parsely-mint DPS bar */
+  .dps-cell { min-width: 132px; }
+
+  .dps-bar-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 1px 6px;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .dps-bar-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--dps-bar);
+    border-right: 2px solid var(--dps-bar-edge);
+    pointer-events: none;
+  }
+
+  .dps-bar-val {
+    position: relative;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+  }
+
   .tactical-cell {
-    max-width: 185px;
+    max-width: 160px;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--text-main);
   }
+
+  /* Option A: Rotation Style + Rule Count */
+  .rot-cell {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+  }
+
+  .rot-style { font-weight: 600; }
+  .rot-style-fixed { color: var(--ok); }
+  .rot-style-hybrid { color: #70c4f2; }
+  .rot-style-priority { color: var(--warn); }
+  .rot-sep { color: var(--text-muted); margin: 0 4px; }
+  .rot-rules { color: var(--text-muted); }
 
   .actions-cell {
     text-align: right !important;
     white-space: nowrap;
   }
 
-  .actions-cell .btn + .btn {
-    margin-left: 4px;
+  .actions-cell .btn + .btn { margin-left: 3px; }
+
+  /* Inline Inspect Drawer */
+  tr.inspect-row td {
+    background-color: var(--bg-drawer) !important;
+    border-top: 1px dashed var(--border-table);
+    border-bottom: 1px solid var(--border-table);
+    padding: 12px 16px;
+    white-space: normal;
   }
+
+  .inspect-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .inspect-box {
+    background: var(--bg-well);
+    border: 1px solid var(--border-table);
+    border-radius: 3px;
+    padding: 8px 10px;
+  }
+
+  .inspect-box h4 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+  }
+
+  .inspect-kv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12px;
+  }
+
+  .inspect-kv span b {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-main);
+  }
+
+  .inspect-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Compare sticky bar + modal */
+  .compare-bar {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1500;
+    background: #171d26;
+    color: #e7edf4;
+    border: 1px solid #303b49;
+    border-radius: 5px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 1800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-card {
+    background: var(--bg-body);
+    color: var(--text-main);
+    border: 1px solid var(--border-table);
+    border-radius: 4px;
+    width: min(760px, 100%);
+    max-height: 86vh;
+    overflow-y: auto;
+    padding: 16px 18px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  }
+
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-table);
+  }
+
+  .modal-head h3 { margin: 0; font-size: 18px; font-weight: 400; }
+
+  .delta-pos { color: var(--ok); font-weight: 700; }
+  .delta-neg { color: var(--danger); font-weight: 700; }
 
   .empty-row {
     text-align: center !important;
@@ -568,7 +770,7 @@
 
   @media (max-width: 767px) {
     .site-header-inner { width: calc(100% - 16px); }
-    .nav-links { display: none; }
+    .nav-links, .version-switcher { display: none; }
     #leaderboard-filter select.form-control { min-width: 140px; flex: 1 1 140px; }
     .leaderboard-settings { right: 0; left: auto; width: 280px; }
   }
@@ -585,6 +787,10 @@
         <li><a href="galactic_axiom.html">Galactic Axiom</a></li>
         <li><a class="active" href="dps_leaderboard.html">Leaderboard</a></li>
       </ul>
+      <div class="version-switcher" title="Active Leaderboard Patch">
+        <span class="version-switcher-label">Patch</span>
+        <span id="headerPatchVal" class="version-switcher-val">8.0</span>
+      </div>
     </div>
     <div class="site-header-right">
       <div id="lbAuthSlot" class="site-header-right"></div>
@@ -654,8 +860,12 @@
         </div>
       </div>
       <button id="displayBtn" type="button" class="btn btn-primary">Display</button>
+      <div class="well-spacer"></div>
+      <button id="toggleSummaryBtn" type="button" class="btn btn-default btn-xs" title="Toggle top DPS per discipline strip">&#9662; Spec Summary</button>
     </form>
   </div>
+
+  <div id="specSummaryBar" class="spec-summary-strip"></div>
 
   <div id="leaderboard-container">
     <div class="table-responsive">
@@ -665,25 +875,42 @@
             <th class="col-rank">#</th>
             <th class="sortable" data-sort="player_name">Player<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="duration_sec">TTK<span class="sort-arrow"></span></th>
-            <th class="sortable" data-sort="dps">DPS<span class="sort-arrow"></span></th>
+            <th class="sortable dps-cell" data-sort="dps">DPS<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="created_at">Date<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="combat_style">Class<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="discipline">Discipline<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="gear_rating">IR<span class="sort-arrow"></span></th>
             <th class="sortable" data-sort="tactical">Tactical<span class="sort-arrow"></span></th>
-            <th class="sortable" data-sort="iterations">Runs<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="rotation_rules" title="Rotation structure &amp; conditional rule count">Rotation<span class="sort-arrow"></span></th>
             <th>&nbsp;</th>
           </tr>
         </thead>
         <tbody id="lbBody">
-          <tr><td colspan="10" class="empty-row">Loading...</td></tr>
+          <tr><td colspan="11" class="empty-row">Loading...</td></tr>
         </tbody>
       </table>
     </div>
   </div>
 
   <div class="tribute-footer">
-    <span>SwtorSim DPS Leaderboard &mdash; inspired by Parsely.io</span>
-    <span>Submit directly from the Combat Simulator after a 1,000+ iteration BATCH run (IR 380 &middot; Aug 318 legal gear).</span>
+    <span>SwtorSim DPS Leaderboard &mdash; a tribute to Parsely.io</span>
+    <span>Actions: &#8644; Compare &middot; &#128269; Inspect Build &middot; &#9654; Load &amp; Verify in Sim &middot; Submit from Simulator after 1,000+ BATCH runs.</span>
+  </div>
+</div>
+
+<div id="compareBar" class="compare-bar hidden">
+  <span id="compareBarText"></span>
+  <button id="openCompareBtn" type="button" class="btn btn-primary btn-xs">Compare</button>
+  <button id="clearCompareBtn" type="button" class="btn btn-default btn-xs">Clear</button>
+</div>
+
+<div id="compareModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Compare Benchmarks</h3>
+      <button id="closeCompareModalBtn" type="button" class="btn btn-default btn-xs">Close</button>
+    </div>
+    <div id="compareModalBody"></div>
   </div>
 </div>
 
@@ -711,59 +938,58 @@
   ];
 
   const DISCIPLINES = [
-    { id: "advanced_prototype", name: "Advanced Prototype", cls: "powertech", mirror: "tactics", pair: "advanced_prototype", pairLabel: "Advanced Prototype / Tactics" },
-    { id: "tactics", name: "Tactics", cls: "vanguard", mirror: "advanced_prototype", pair: "advanced_prototype", pairLabel: "Advanced Prototype / Tactics" },
-    { id: "annihilation", name: "Annihilation", cls: "marauder", mirror: "watchman", pair: "annihilation", pairLabel: "Annihilation / Watchman" },
-    { id: "watchman", name: "Watchman", cls: "sentinel", mirror: "annihilation", pair: "annihilation", pairLabel: "Annihilation / Watchman" },
-    { id: "arsenal", name: "Arsenal", cls: "mercenary", mirror: "gunnery", pair: "arsenal", pairLabel: "Arsenal / Gunnery" },
-    { id: "gunnery", name: "Gunnery", cls: "commando", mirror: "arsenal", pair: "arsenal", pairLabel: "Arsenal / Gunnery" },
-    { id: "carnage", name: "Carnage", cls: "marauder", mirror: "combat", pair: "carnage", pairLabel: "Carnage / Combat" },
-    { id: "combat", name: "Combat", cls: "sentinel", mirror: "carnage", pair: "carnage", pairLabel: "Carnage / Combat" },
-    { id: "concealment", name: "Concealment", cls: "operative", mirror: "scrapper", pair: "concealment", pairLabel: "Concealment / Scrapper" },
-    { id: "scrapper", name: "Scrapper", cls: "scoundrel", mirror: "concealment", pair: "concealment", pairLabel: "Concealment / Scrapper" },
-    { id: "deception", name: "Deception", cls: "assassin", mirror: "infiltration", pair: "deception", pairLabel: "Deception / Infiltration" },
-    { id: "infiltration", name: "Infiltration", cls: "shadow", mirror: "deception", pair: "deception", pairLabel: "Deception / Infiltration" },
-    { id: "engineering", name: "Engineering", cls: "sniper", mirror: "saboteur", pair: "engineering", pairLabel: "Engineering / Saboteur" },
-    { id: "saboteur", name: "Saboteur", cls: "gunslinger", mirror: "engineering", pair: "engineering", pairLabel: "Engineering / Saboteur" },
-    { id: "fury", name: "Fury", cls: "marauder", mirror: "concentration", pair: "fury", pairLabel: "Fury / Concentration" },
-    { id: "concentration", name: "Concentration", cls: "sentinel", mirror: "fury", pair: "fury", pairLabel: "Fury / Concentration" },
-    { id: "hatred", name: "Hatred", cls: "assassin", mirror: "serenity", pair: "hatred", pairLabel: "Hatred / Serenity" },
-    { id: "serenity", name: "Serenity", cls: "shadow", mirror: "hatred", pair: "hatred", pairLabel: "Hatred / Serenity" },
-    { id: "innovative_ordnance", name: "Innovative Ordnance", cls: "mercenary", mirror: "assault_specialist", pair: "innovative_ordnance", pairLabel: "Innovative Ordnance / Assault Specialist" },
-    { id: "assault_specialist", name: "Assault Specialist", cls: "commando", mirror: "innovative_ordnance", pair: "innovative_ordnance", pairLabel: "Innovative Ordnance / Assault Specialist" },
-    { id: "lethality", name: "Lethality", cls: "operative", mirror: "ruffian", pair: "lethality", pairLabel: "Lethality / Ruffian" },
-    { id: "ruffian", name: "Ruffian", cls: "scoundrel", mirror: "lethality", pair: "lethality", pairLabel: "Lethality / Ruffian" },
-    { id: "lightning", name: "Lightning", cls: "sorcerer", mirror: "telekinetics", pair: "lightning", pairLabel: "Lightning / Telekinetics" },
-    { id: "telekinetics", name: "Telekinetics", cls: "sage", mirror: "lightning", pair: "lightning", pairLabel: "Lightning / Telekinetics" },
-    { id: "madness", name: "Madness", cls: "sorcerer", mirror: "balance", pair: "madness", pairLabel: "Madness / Balance" },
-    { id: "balance", name: "Balance", cls: "sage", mirror: "madness", pair: "madness", pairLabel: "Madness / Balance" },
-    { id: "marksmanship", name: "Marksmanship", cls: "sniper", mirror: "sharpshooter", pair: "marksmanship", pairLabel: "Marksmanship / Sharpshooter" },
-    { id: "sharpshooter", name: "Sharpshooter", cls: "gunslinger", mirror: "marksmanship", pair: "marksmanship", pairLabel: "Marksmanship / Sharpshooter" },
-    { id: "pyrotech", name: "Pyrotech", cls: "powertech", mirror: "plasmatech", pair: "pyrotech", pairLabel: "Pyrotech / Plasmatech" },
-    { id: "plasmatech", name: "Plasmatech", cls: "vanguard", mirror: "pyrotech", pair: "pyrotech", pairLabel: "Pyrotech / Plasmatech" },
-    { id: "rage", name: "Rage", cls: "juggernaut", mirror: "focus", pair: "rage", pairLabel: "Rage / Focus" },
-    { id: "focus", name: "Focus", cls: "guardian", mirror: "rage", pair: "rage", pairLabel: "Rage / Focus" },
-    { id: "vengeance", name: "Vengeance", cls: "juggernaut", mirror: "vigilance", pair: "vengeance", pairLabel: "Vengeance / Vigilance" },
-    { id: "vigilance", name: "Vigilance", cls: "guardian", mirror: "vengeance", pair: "vengeance", pairLabel: "Vengeance / Vigilance" },
-    { id: "virulence", name: "Virulence", cls: "sniper", mirror: "dirty_fighting", pair: "virulence", pairLabel: "Virulence / Dirty Fighting" },
-    { id: "dirty_fighting", name: "Dirty Fighting", cls: "gunslinger", mirror: "virulence", pair: "virulence", pairLabel: "Virulence / Dirty Fighting" },
-    { id: "darkness", name: "Darkness", cls: "assassin", mirror: "kinetic_combat", pair: "darkness", pairLabel: "Darkness / Kinetic Combat" },
-    { id: "kinetic_combat", name: "Kinetic Combat", cls: "shadow", mirror: "darkness", pair: "darkness", pairLabel: "Darkness / Kinetic Combat" },
-    { id: "immortal", name: "Immortal", cls: "juggernaut", mirror: "defense", pair: "immortal", pairLabel: "Immortal / Defense" },
-    { id: "defense", name: "Defense", cls: "guardian", mirror: "immortal", pair: "immortal", pairLabel: "Immortal / Defense" },
-    { id: "shield_tech", name: "Shield Tech", cls: "powertech", mirror: "shield_specialist", pair: "shield_tech", pairLabel: "Shield Tech / Shield Specialist" },
-    { id: "shield_specialist", name: "Shield Specialist", cls: "vanguard", mirror: "shield_tech", pair: "shield_tech", pairLabel: "Shield Tech / Shield Specialist" },
-    { id: "corruption", name: "Corruption", cls: "sorcerer", mirror: "seer", pair: "corruption", pairLabel: "Corruption / Seer" },
-    { id: "seer", name: "Seer", cls: "sage", mirror: "corruption", pair: "corruption", pairLabel: "Corruption / Seer" },
-    { id: "medicine", name: "Medicine", cls: "operative", mirror: "sawbones", pair: "medicine", pairLabel: "Medicine / Sawbones" },
-    { id: "sawbones", name: "Sawbones", cls: "scoundrel", mirror: "medicine", pair: "medicine", pairLabel: "Medicine / Sawbones" },
-    { id: "bodyguard", name: "Bodyguard", cls: "mercenary", mirror: "combat_medic", pair: "bodyguard", pairLabel: "Bodyguard / Combat Medic" },
-    { id: "combat_medic", name: "Combat Medic", cls: "commando", mirror: "bodyguard", pair: "bodyguard", pairLabel: "Bodyguard / Combat Medic" }
+    { id: "advanced_prototype", name: "Advanced Prototype", cls: "powertech", mirror: "tactics", pair: "advanced_prototype", pairLabel: "Advanced Prototype / Tactics", shortPair: "AP / Tactics" },
+    { id: "tactics", name: "Tactics", cls: "vanguard", mirror: "advanced_prototype", pair: "advanced_prototype", pairLabel: "Advanced Prototype / Tactics", shortPair: "AP / Tactics" },
+    { id: "annihilation", name: "Annihilation", cls: "marauder", mirror: "watchman", pair: "annihilation", pairLabel: "Annihilation / Watchman", shortPair: "Anni / Watch" },
+    { id: "watchman", name: "Watchman", cls: "sentinel", mirror: "annihilation", pair: "annihilation", pairLabel: "Annihilation / Watchman", shortPair: "Anni / Watch" },
+    { id: "arsenal", name: "Arsenal", cls: "mercenary", mirror: "gunnery", pair: "arsenal", pairLabel: "Arsenal / Gunnery", shortPair: "Ars / Gunnery" },
+    { id: "gunnery", name: "Gunnery", cls: "commando", mirror: "arsenal", pair: "arsenal", pairLabel: "Arsenal / Gunnery", shortPair: "Ars / Gunnery" },
+    { id: "carnage", name: "Carnage", cls: "marauder", mirror: "combat", pair: "carnage", pairLabel: "Carnage / Combat", shortPair: "Carn / Combat" },
+    { id: "combat", name: "Combat", cls: "sentinel", mirror: "carnage", pair: "carnage", pairLabel: "Carnage / Combat", shortPair: "Carn / Combat" },
+    { id: "concealment", name: "Concealment", cls: "operative", mirror: "scrapper", pair: "concealment", pairLabel: "Concealment / Scrapper", shortPair: "Conc / Scrap" },
+    { id: "scrapper", name: "Scrapper", cls: "scoundrel", mirror: "concealment", pair: "concealment", pairLabel: "Concealment / Scrapper", shortPair: "Conc / Scrap" },
+    { id: "deception", name: "Deception", cls: "assassin", mirror: "infiltration", pair: "deception", pairLabel: "Deception / Infiltration", shortPair: "Decep / Infil" },
+    { id: "infiltration", name: "Infiltration", cls: "shadow", mirror: "deception", pair: "deception", pairLabel: "Deception / Infiltration", shortPair: "Decep / Infil" },
+    { id: "engineering", name: "Engineering", cls: "sniper", mirror: "saboteur", pair: "engineering", pairLabel: "Engineering / Saboteur", shortPair: "Engi / Sabo" },
+    { id: "saboteur", name: "Saboteur", cls: "gunslinger", mirror: "engineering", pair: "engineering", pairLabel: "Engineering / Saboteur", shortPair: "Engi / Sabo" },
+    { id: "fury", name: "Fury", cls: "marauder", mirror: "concentration", pair: "fury", pairLabel: "Fury / Concentration", shortPair: "Fury / Conc" },
+    { id: "concentration", name: "Concentration", cls: "sentinel", mirror: "fury", pair: "fury", pairLabel: "Fury / Concentration", shortPair: "Fury / Conc" },
+    { id: "hatred", name: "Hatred", cls: "assassin", mirror: "serenity", pair: "hatred", pairLabel: "Hatred / Serenity", shortPair: "Hatred / Seren" },
+    { id: "serenity", name: "Serenity", cls: "shadow", mirror: "hatred", pair: "hatred", pairLabel: "Hatred / Serenity", shortPair: "Hatred / Seren" },
+    { id: "innovative_ordnance", name: "Innovative Ordnance", cls: "mercenary", mirror: "assault_specialist", pair: "innovative_ordnance", pairLabel: "Innovative Ordnance / Assault Specialist", shortPair: "IO / AS" },
+    { id: "assault_specialist", name: "Assault Specialist", cls: "commando", mirror: "innovative_ordnance", pair: "innovative_ordnance", pairLabel: "Innovative Ordnance / Assault Specialist", shortPair: "IO / AS" },
+    { id: "lethality", name: "Lethality", cls: "operative", mirror: "ruffian", pair: "lethality", pairLabel: "Lethality / Ruffian", shortPair: "Leth / Ruff" },
+    { id: "ruffian", name: "Ruffian", cls: "scoundrel", mirror: "lethality", pair: "lethality", pairLabel: "Lethality / Ruffian", shortPair: "Leth / Ruff" },
+    { id: "lightning", name: "Lightning", cls: "sorcerer", mirror: "telekinetics", pair: "lightning", pairLabel: "Lightning / Telekinetics", shortPair: "Light / TK" },
+    { id: "telekinetics", name: "Telekinetics", cls: "sage", mirror: "lightning", pair: "lightning", pairLabel: "Lightning / Telekinetics", shortPair: "Light / TK" },
+    { id: "madness", name: "Madness", cls: "sorcerer", mirror: "balance", pair: "madness", pairLabel: "Madness / Balance", shortPair: "Mad / Bal" },
+    { id: "balance", name: "Balance", cls: "sage", mirror: "madness", pair: "madness", pairLabel: "Madness / Balance", shortPair: "Mad / Bal" },
+    { id: "marksmanship", name: "Marksmanship", cls: "sniper", mirror: "sharpshooter", pair: "marksmanship", pairLabel: "Marksmanship / Sharpshooter", shortPair: "MM / Sharp" },
+    { id: "sharpshooter", name: "Sharpshooter", cls: "gunslinger", mirror: "marksmanship", pair: "marksmanship", pairLabel: "Marksmanship / Sharpshooter", shortPair: "MM / Sharp" },
+    { id: "pyrotech", name: "Pyrotech", cls: "powertech", mirror: "plasmatech", pair: "pyrotech", pairLabel: "Pyrotech / Plasmatech", shortPair: "Pyro / Plasma" },
+    { id: "plasmatech", name: "Plasmatech", cls: "vanguard", mirror: "pyrotech", pair: "pyrotech", pairLabel: "Pyrotech / Plasmatech", shortPair: "Pyro / Plasma" },
+    { id: "rage", name: "Rage", cls: "juggernaut", mirror: "focus", pair: "rage", pairLabel: "Rage / Focus", shortPair: "Rage / Focus" },
+    { id: "focus", name: "Focus", cls: "guardian", mirror: "rage", pair: "rage", pairLabel: "Rage / Focus", shortPair: "Rage / Focus" },
+    { id: "vengeance", name: "Vengeance", cls: "juggernaut", mirror: "vigilance", pair: "vengeance", pairLabel: "Vengeance / Vigilance", shortPair: "Veng / Vig" },
+    { id: "vigilance", name: "Vigilance", cls: "guardian", mirror: "vengeance", pair: "vengeance", pairLabel: "Vengeance / Vigilance", shortPair: "Veng / Vig" },
+    { id: "virulence", name: "Virulence", cls: "sniper", mirror: "dirty_fighting", pair: "virulence", pairLabel: "Virulence / Dirty Fighting", shortPair: "Viru / DF" },
+    { id: "dirty_fighting", name: "Dirty Fighting", cls: "gunslinger", mirror: "virulence", pair: "virulence", pairLabel: "Virulence / Dirty Fighting", shortPair: "Viru / DF" },
+    { id: "darkness", name: "Darkness", cls: "assassin", mirror: "kinetic_combat", pair: "darkness", pairLabel: "Darkness / Kinetic Combat", shortPair: "Dark / KC" },
+    { id: "kinetic_combat", name: "Kinetic Combat", cls: "shadow", mirror: "darkness", pair: "darkness", pairLabel: "Darkness / Kinetic Combat", shortPair: "Dark / KC" },
+    { id: "immortal", name: "Immortal", cls: "juggernaut", mirror: "defense", pair: "immortal", pairLabel: "Immortal / Defense", shortPair: "Imm / Def" },
+    { id: "defense", name: "Defense", cls: "guardian", mirror: "immortal", pair: "immortal", pairLabel: "Immortal / Defense", shortPair: "Imm / Def" },
+    { id: "shield_tech", name: "Shield Tech", cls: "powertech", mirror: "shield_specialist", pair: "shield_tech", pairLabel: "Shield Tech / Shield Specialist", shortPair: "ST / SS" },
+    { id: "shield_specialist", name: "Shield Specialist", cls: "vanguard", mirror: "shield_tech", pair: "shield_tech", pairLabel: "Shield Tech / Shield Specialist", shortPair: "ST / SS" },
+    { id: "corruption", name: "Corruption", cls: "sorcerer", mirror: "seer", pair: "corruption", pairLabel: "Corruption / Seer", shortPair: "Corr / Seer" },
+    { id: "seer", name: "Seer", cls: "sage", mirror: "corruption", pair: "corruption", pairLabel: "Corruption / Seer", shortPair: "Corr / Seer" },
+    { id: "medicine", name: "Medicine", cls: "operative", mirror: "sawbones", pair: "medicine", pairLabel: "Medicine / Sawbones", shortPair: "Med / Saw" },
+    { id: "sawbones", name: "Sawbones", cls: "scoundrel", mirror: "medicine", pair: "medicine", pairLabel: "Medicine / Sawbones", shortPair: "Med / Saw" },
+    { id: "bodyguard", name: "Bodyguard", cls: "mercenary", mirror: "combat_medic", pair: "bodyguard", pairLabel: "Bodyguard / Combat Medic", shortPair: "BG / CM" },
+    { id: "combat_medic", name: "Combat Medic", cls: "commando", mirror: "bodyguard", pair: "bodyguard", pairLabel: "Bodyguard / Combat Medic", shortPair: "BG / CM" }
   ];
 
   const CLASS_MAP = Object.create(null);
   CLASSES.forEach((c) => { CLASS_MAP[c.id] = c; });
-
   const DISC_MAP = Object.create(null);
   DISCIPLINES.forEach((d) => { DISC_MAP[d.id] = d; });
 
@@ -772,7 +998,7 @@
   DISCIPLINES.slice(0, 36).forEach((d) => {
     if (!seenPairs.has(d.pair)) {
       seenPairs.add(d.pair);
-      DPS_PAIRS.push({ pair: d.pair, label: d.pairLabel });
+      DPS_PAIRS.push({ pair: d.pair, label: d.pairLabel, shortPair: d.shortPair });
     }
   });
   DPS_PAIRS.sort((a, b) => a.label.localeCompare(b.label));
@@ -783,6 +1009,9 @@
   let hiddenPairs = new Set();
   let sortKey = "dps";
   let sortDir = "desc";
+  let expandedEntryId = null;
+  let compareIds = [];
+  const payloadCache = new Map();
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -802,9 +1031,8 @@
     const s = Number(sec);
     if (!Number.isFinite(s) || s <= 0) return "—";
     const mins = Math.floor(s / 60);
-    const rem = s - mins * 60;
-    const remStr = rem.toFixed(1);
-    return mins > 0 ? `${mins}m ${remStr}s` : `${remStr}s`;
+    const rem = (s - mins * 60).toFixed(1);
+    return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
   }
 
   function formatParselyDate(ts) {
@@ -818,10 +1046,34 @@
     return `${months[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}, ${hh}:${mm}`;
   }
 
+  function formatRotationTooltip(summary) {
+    if (!summary) return "No rotation breakdown available";
+    return `${summary.unique_abilities} abilities · ${summary.priority_blocks} priority blocks · ${summary.rules} conditional rules · ${summary.fixed_steps} fixed / ${summary.optional_steps} optional`;
+  }
+
+  async function fetchFullEntry(entryId) {
+    if (payloadCache.has(entryId)) return payloadCache.get(entryId);
+    const res = await fetch(`/api/leaderboard/entries/${encodeURIComponent(entryId)}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const entry = data && data.entry;
+    if (entry) payloadCache.set(entryId, entry);
+    return entry || null;
+  }
+
+  function parseStatsFromEntry(fullEntry) {
+    if (!fullEntry || !fullEntry.stats_json) return null;
+    try {
+      const s = JSON.parse(fullEntry.stats_json);
+      return (s && typeof s === "object") ? s : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function populateFilterSelects() {
     const fClass = document.getElementById("fClass");
-    const sortedClasses = [...CLASSES].sort((a, b) => a.name.localeCompare(b.name));
-    sortedClasses.forEach((c) => {
+    [...CLASSES].sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => {
       const opt = document.createElement("option");
       opt.value = c.id;
       opt.textContent = c.name;
@@ -842,6 +1094,7 @@
       cb.addEventListener("change", () => {
         if (cb.checked) hiddenPairs.add(p.pair);
         else hiddenPairs.delete(p.pair);
+        renderSpecSummary();
         renderTable();
       });
       const lbl = document.createElement("label");
@@ -877,15 +1130,65 @@
     fDisc.value = keepPrev ? prev : "";
   }
 
+  function renderSpecSummary() {
+    const bar = document.getElementById("specSummaryBar");
+    bar.textContent = "";
+
+    const bestByPair = new Map();
+    for (const e of loadedEntries) {
+      const dMeta = DISC_MAP[e.discipline];
+      if (!dMeta) continue;
+      if (hiddenPairs.has(dMeta.pair)) continue;
+      const prev = bestByPair.get(dMeta.pair);
+      if (!prev || Number(e.dps) > Number(prev.dps)) {
+        bestByPair.set(dMeta.pair, { pair: dMeta.pair, shortPair: dMeta.shortPair, discId: dMeta.id, dps: Number(e.dps) || 0 });
+      }
+    }
+
+    const items = Array.from(bestByPair.values()).sort((a, b) => b.dps - a.dps);
+    if (items.length === 0) {
+      const msg = document.createElement("span");
+      msg.className = "spec-summary-empty";
+      msg.textContent = "No discipline ceilings yet for the current filter.";
+      bar.appendChild(msg);
+      return;
+    }
+
+    const activeDisc = document.getElementById("fDiscipline").value;
+    const activePair = activeDisc && DISC_MAP[activeDisc] ? DISC_MAP[activeDisc].pair : "";
+
+    items.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "spec-chip" + (activePair === item.pair ? " active" : "");
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = item.shortPair;
+      const dpsSpan = document.createElement("span");
+      dpsSpan.className = "spec-chip-dps";
+      dpsSpan.textContent = `${(item.dps / 1000).toFixed(1)}k`;
+      btn.append(nameSpan, dpsSpan);
+      btn.addEventListener("click", () => {
+        const fClass = document.getElementById("fClass");
+        const fDisc = document.getElementById("fDiscipline");
+        if (activePair === item.pair) {
+          fClass.value = "";
+          populateDisciplineOptions();
+          fDisc.value = "";
+        } else {
+          fClass.value = "";
+          populateDisciplineOptions();
+          fDisc.value = item.discId;
+        }
+        renderSpecSummary();
+        renderTable();
+      });
+      bar.appendChild(btn);
+    });
+  }
+
   async function loadAndVerifyInSim(entryId) {
     try {
-      const res = await fetch(`/api/leaderboard/entries/${encodeURIComponent(entryId)}`, { cache: "no-store" });
-      if (!res.ok) {
-        showToast("Could not load simulation payload");
-        return;
-      }
-      const data = await res.json();
-      const entry = data && data.entry;
+      const entry = await fetchFullEntry(entryId);
       if (!entry || !entry.run_config_json || !entry.rotation_json) {
         showToast("No simulator payload attached to this entry");
         return;
@@ -939,19 +1242,268 @@
       showToast(d.error || "Delete failed");
       return;
     }
+    compareIds = compareIds.filter((id) => id !== entryId);
+    if (expandedEntryId === entryId) expandedEntryId = null;
+    updateCompareBar();
     showToast("Entry deleted");
     loadEntries();
+  }
+
+  function toggleCompare(entryId) {
+    const idx = compareIds.indexOf(entryId);
+    if (idx >= 0) {
+      compareIds.splice(idx, 1);
+    } else {
+      if (compareIds.length >= 2) compareIds.shift();
+      compareIds.push(entryId);
+    }
+    updateCompareBar();
+    renderTable();
+  }
+
+  function updateCompareBar() {
+    const bar = document.getElementById("compareBar");
+    const txt = document.getElementById("compareBarText");
+    const openBtn = document.getElementById("openCompareBtn");
+    if (compareIds.length === 0) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    const names = compareIds.map((id) => {
+      const e = loadedEntries.find((x) => x.id === id);
+      return e ? `${e.player_name} (${(DISC_MAP[e.discipline] && DISC_MAP[e.discipline].name) || e.discipline})` : id.slice(0, 6);
+    });
+    txt.textContent = compareIds.length === 1
+      ? `Compare (1/2): ${names[0]} — pick one more`
+      : `Compare (2/2): ${names[0]} vs ${names[1]}`;
+    openBtn.disabled = compareIds.length < 2;
+  }
+
+  async function openCompareModal() {
+    if (compareIds.length < 2) return;
+    const modal = document.getElementById("compareModal");
+    const body = document.getElementById("compareModalBody");
+    body.textContent = "Loading payloads...";
+    modal.classList.remove("hidden");
+
+    const [aSummary, bSummary] = compareIds.map((id) => loadedEntries.find((x) => x.id === id));
+    const [aFull, bFull] = await Promise.all([fetchFullEntry(compareIds[0]), fetchFullEntry(compareIds[1])]);
+    const aStats = parseStatsFromEntry(aFull) || {};
+    const bStats = parseStatsFromEntry(bFull) || {};
+
+    body.textContent = "";
+    const tbl = document.createElement("table");
+    tbl.className = "table table-striped";
+
+    const thead = document.createElement("thead");
+    const hr = document.createElement("tr");
+    ["Metric", (aSummary && aSummary.player_name) || "Build A", (bSummary && bSummary.player_name) || "Build B", "Delta (A - B)"].forEach((h) => {
+      const th = document.createElement("th");
+      th.textContent = h;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    const addRow = (label, va, vb, delta, higherBetter = true) => {
+      const tr = document.createElement("tr");
+      const tdL = document.createElement("td");
+      tdL.textContent = label;
+      const tdA = document.createElement("td");
+      tdA.className = "col-num";
+      tdA.textContent = va;
+      const tdB = document.createElement("td");
+      tdB.className = "col-num";
+      tdB.textContent = vb;
+      const tdD = document.createElement("td");
+      tdD.className = "col-num";
+      if (typeof delta === "number" && Number.isFinite(delta) && Math.abs(delta) > 0.005) {
+        const sign = delta > 0 ? "+" : "";
+        tdD.textContent = `${sign}${delta.toFixed(delta % 1 === 0 ? 0 : 2)}`;
+        const isGood = higherBetter ? delta > 0 : delta < 0;
+        tdD.classList.add(isGood ? "delta-pos" : "delta-neg");
+      } else {
+        tdD.textContent = "—";
+      }
+      tr.append(tdL, tdA, tdB, tdD);
+      tbody.appendChild(tr);
+    };
+
+    const aDps = Number(aSummary?.dps || 0);
+    const bDps = Number(bSummary?.dps || 0);
+    const aTtk = Number(aSummary?.duration_sec || 0);
+    const bTtk = Number(bSummary?.duration_sec || 0);
+    addRow("DPS", aDps.toFixed(2), bDps.toFixed(2), aDps - bDps, true);
+    addRow("TTK", formatTtk(aTtk), formatTtk(bTtk), aTtk - bTtk, false);
+    addRow("Discipline", (DISC_MAP[aSummary?.discipline]?.name) || aSummary?.discipline || "—", (DISC_MAP[bSummary?.discipline]?.name) || bSummary?.discipline || "—", null);
+    addRow("Tactical", aSummary?.tactical || "—", bSummary?.tactical || "—", null);
+    addRow(
+      "Rotation",
+      aSummary?.rotation_style ? `${aSummary.rotation_style} · ${aSummary.rotation_rules}` : "—",
+      bSummary?.rotation_style ? `${bSummary.rotation_style} · ${bSummary.rotation_rules}` : "—",
+      (Number(aSummary?.rotation_rules || 0) - Number(bSummary?.rotation_rules || 0)),
+      false
+    );
+    addRow("Runs", Number(aSummary?.iterations || 1).toLocaleString(), Number(bSummary?.iterations || 1).toLocaleString(), null);
+
+    const statKeys = [
+      ["Mastery", "mastery"],
+      ["Power", "power"],
+      ["Critical Rating", "critical_rating"],
+      ["Alacrity Rating", "alacrity_rating"],
+      ["Accuracy Rating", "accuracy_rating"]
+    ];
+    statKeys.forEach(([label, key]) => {
+      const va = Number(aStats[key]);
+      const vb = Number(bStats[key]);
+      if (Number.isFinite(va) || Number.isFinite(vb)) {
+        addRow(label, Number.isFinite(va) ? va.toLocaleString() : "—", Number.isFinite(vb) ? vb.toLocaleString() : "—", (Number.isFinite(va) && Number.isFinite(vb)) ? (va - vb) : null, true);
+      }
+    });
+
+    tbl.appendChild(tbody);
+    body.appendChild(tbl);
+  }
+
+  async function populateInspectDrawer(td, entry) {
+    td.textContent = "Loading build & stats...";
+    const full = await fetchFullEntry(entry.id);
+    const stats = parseStatsFromEntry(full);
+
+    td.textContent = "";
+    const grid = document.createElement("div");
+    grid.className = "inspect-grid";
+
+    // Box 1: Gear Stats
+    const statBox = document.createElement("div");
+    statBox.className = "inspect-box";
+    const sh = document.createElement("h4");
+    sh.textContent = `Gear Stats (IR ${entry.gear_rating || 380})`;
+    statBox.appendChild(sh);
+    const skv = document.createElement("div");
+    skv.className = "inspect-kv";
+    if (stats) {
+      const fields = [
+        ["Mastery", stats.mastery],
+        ["Power", stats.power],
+        ["Crit", stats.critical_rating ?? stats.crit_rating],
+        ["Alacrity", stats.alacrity_rating],
+        ["Accuracy", stats.accuracy_rating],
+        ["Endurance", stats.endurance]
+      ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+      if (fields.length > 0) {
+        fields.forEach(([k, v]) => {
+          const sp = document.createElement("span");
+          sp.append(`${k}: `);
+          const b = document.createElement("b");
+          b.textContent = Number(v).toLocaleString();
+          sp.appendChild(b);
+          skv.appendChild(sp);
+        });
+      } else {
+        skv.textContent = "Default legal IR 380 stat profile.";
+      }
+    } else {
+      skv.textContent = "No custom stats JSON attached.";
+    }
+    statBox.appendChild(skv);
+    grid.appendChild(statBox);
+
+    // Box 2: Rotation Complexity Breakdown (Option A)
+    const rotBox = document.createElement("div");
+    rotBox.className = "inspect-box";
+    const rh = document.createElement("h4");
+    rh.textContent = "Rotation Breakdown";
+    rotBox.appendChild(rh);
+    const rkv = document.createElement("div");
+    rkv.className = "inspect-kv";
+    if (entry.rotation_summary) {
+      const rs = entry.rotation_summary;
+      [
+        ["Style", rs.style],
+        ["Rules", rs.rules],
+        ["Priority Blocks", rs.priority_blocks],
+        ["Fixed Steps", rs.fixed_steps],
+        ["Optional", rs.optional_steps],
+        ["Abilities", rs.unique_abilities]
+      ].forEach(([k, v]) => {
+        const sp = document.createElement("span");
+        sp.append(`${k}: `);
+        const b = document.createElement("b");
+        b.textContent = String(v);
+        sp.appendChild(b);
+        rkv.appendChild(sp);
+      });
+    } else {
+      rkv.textContent = "No rotation payload attached.";
+    }
+    rotBox.appendChild(rkv);
+    grid.appendChild(rotBox);
+
+    // Box 3: Run Details
+    const runBox = document.createElement("div");
+    runBox.className = "inspect-box";
+    const runH = document.createElement("h4");
+    runH.textContent = "Run Metadata";
+    runBox.appendChild(runH);
+    const runKv = document.createElement("div");
+    runKv.className = "inspect-kv";
+    [
+      ["Dummy", `${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M`],
+      ["Runs", `${Number(entry.iterations || 1).toLocaleString()} BATCH`],
+      ["Patch", entry.patch || "8.0"],
+      ["Tactical", entry.tactical || "—"]
+    ].forEach(([k, v]) => {
+      const sp = document.createElement("span");
+      sp.append(`${k}: `);
+      const b = document.createElement("b");
+      b.textContent = String(v);
+      sp.appendChild(b);
+      runKv.appendChild(sp);
+    });
+    if (entry.notes) {
+      const noteEl = document.createElement("div");
+      noteEl.style.width = "100%";
+      noteEl.style.color = "var(--text-muted)";
+      noteEl.textContent = `Notes: ${entry.notes}`;
+      runKv.appendChild(noteEl);
+    }
+    runBox.appendChild(runKv);
+    grid.appendChild(runBox);
+
+    td.appendChild(grid);
+
+    const act = document.createElement("div");
+    act.className = "inspect-actions";
+    if (entry.has_sim_payload) {
+      const loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.className = "btn btn-primary btn-xs";
+      loadBtn.textContent = "▶ Load & Verify in Sim";
+      loadBtn.addEventListener("click", () => loadAndVerifyInSim(entry.id));
+      act.appendChild(loadBtn);
+
+      if (full && full.run_config_json && navigator.clipboard) {
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "btn btn-default btn-xs";
+        copyBtn.textContent = "Copy Run Config JSON";
+        copyBtn.addEventListener("click", () => {
+          navigator.clipboard.writeText(full.run_config_json).then(() => showToast("Copied run_config JSON"));
+        });
+        act.appendChild(copyBtn);
+      }
+    }
+    td.appendChild(act);
   }
 
   function updateSortArrows() {
     document.querySelectorAll("th.sortable").forEach((th) => {
       const arrow = th.querySelector(".sort-arrow");
       if (!arrow) return;
-      if (th.dataset.sort === sortKey) {
-        arrow.textContent = sortDir === "asc" ? "▲" : "▼";
-      } else {
-        arrow.textContent = "";
-      }
+      arrow.textContent = th.dataset.sort === sortKey ? (sortDir === "asc" ? "▲" : "▼") : "";
     });
   }
 
@@ -963,17 +1515,12 @@
     const allowedClasses = new Set();
     if (fClass) {
       allowedClasses.add(fClass);
-      if (includeMirror && CLASS_MAP[fClass] && CLASS_MAP[fClass].mirror) {
-        allowedClasses.add(CLASS_MAP[fClass].mirror);
-      }
+      if (includeMirror && CLASS_MAP[fClass]?.mirror) allowedClasses.add(CLASS_MAP[fClass].mirror);
     }
-
     const allowedDiscs = new Set();
     if (fDisc) {
       allowedDiscs.add(fDisc);
-      if (includeMirror && DISC_MAP[fDisc] && DISC_MAP[fDisc].mirror) {
-        allowedDiscs.add(DISC_MAP[fDisc].mirror);
-      }
+      if (includeMirror && DISC_MAP[fDisc]?.mirror) allowedDiscs.add(DISC_MAP[fDisc].mirror);
     }
 
     const filtered = loadedEntries.filter((e) => {
@@ -987,27 +1534,22 @@
 
     const mult = sortDir === "asc" ? 1 : -1;
     filtered.sort((a, b) => {
-      let va = a[sortKey];
-      let vb = b[sortKey];
-      if (sortKey === "dps" || sortKey === "duration_sec" || sortKey === "iterations" || sortKey === "created_at") {
-        return ((Number(va) || 0) - (Number(vb) || 0)) * mult;
+      if (["dps", "duration_sec", "iterations", "created_at", "gear_rating", "rotation_rules"].includes(sortKey)) {
+        return ((Number(a[sortKey]) || 0) - (Number(b[sortKey]) || 0)) * mult;
       }
-      va = String(va || "").toLowerCase();
-      vb = String(vb || "").toLowerCase();
-      return va.localeCompare(vb) * mult;
+      return String(a[sortKey] || "").toLowerCase().localeCompare(String(b[sortKey] || "").toLowerCase()) * mult;
     });
-
     return filtered;
   }
 
   function renderTable() {
     updateSortArrows();
     const rows = getFilteredRows();
-    const metaEl = document.getElementById("panelMeta");
     const hpVal = document.getElementById("fDummyHp").value;
     const hpLabel = hpVal ? `${(Number(hpVal) / 1_000_000).toFixed(1)}M Dummy` : "All Dummies";
-    const patchVal = document.getElementById("fPatch").value.trim() || "All Patches";
-    metaEl.textContent = `${rows.length} ${rows.length === 1 ? "parse" : "parses"} · ${hpLabel} · Patch ${patchVal}`;
+    const patchVal = document.getElementById("fPatch").value.trim() || "All";
+    document.getElementById("headerPatchVal").textContent = patchVal;
+    document.getElementById("panelMeta").textContent = `${rows.length} ${rows.length === 1 ? "parse" : "parses"} · ${hpLabel}`;
 
     const tbody = document.getElementById("lbBody");
     tbody.textContent = "";
@@ -1015,7 +1557,7 @@
     if (rows.length === 0) {
       const tr = document.createElement("tr");
       const td = document.createElement("td");
-      td.colSpan = 10;
+      td.colSpan = 11;
       td.className = "empty-row";
       td.textContent = activeStatusTab === "pending" ? "No pending submissions in moderation queue." : "No matching leaderboard entries.";
       tr.appendChild(td);
@@ -1023,10 +1565,13 @@
       return;
     }
 
+    const topDps = Math.max(1, ...rows.map((r) => Number(r.dps) || 0));
+
     rows.forEach((entry, idx) => {
       const dMeta = DISC_MAP[entry.discipline];
       const cMeta = dMeta ? CLASS_MAP[dMeta.cls] : CLASS_MAP[String(entry.combat_style || "").toLowerCase()];
       const tr = document.createElement("tr");
+      tr.className = "data-row" + (idx % 2 === 0 ? " odd-stripe" : "");
 
       // #
       const tdRank = document.createElement("td");
@@ -1034,25 +1579,19 @@
       tdRank.textContent = String(idx + 1);
       tr.appendChild(tdRank);
 
-      // Player (Parsely mint link)
+      // Player (Parsely mint link -> toggles inline inspect)
       const tdPlayer = document.createElement("td");
-      if (entry.has_sim_payload) {
-        const a = document.createElement("a");
-        a.className = "player-link";
-        a.href = "#";
-        a.textContent = entry.player_name || "Player";
-        a.title = entry.notes ? `${entry.notes} — Click to load in Simulator` : "Click to load & verify in Simulator";
-        a.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          loadAndVerifyInSim(entry.id);
-        });
-        tdPlayer.appendChild(a);
-      } else {
-        const span = document.createElement("span");
-        span.className = "player-link";
-        span.textContent = entry.player_name || "Player";
-        tdPlayer.appendChild(span);
-      }
+      const a = document.createElement("a");
+      a.className = "player-link";
+      a.href = "#";
+      a.textContent = entry.player_name || "Player";
+      a.title = entry.notes ? `${entry.notes} — Click to inspect build` : "Click to inspect build & stats";
+      a.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        expandedEntryId = expandedEntryId === entry.id ? null : entry.id;
+        renderTable();
+      });
+      tdPlayer.appendChild(a);
       if (entry.notes) {
         const note = document.createElement("span");
         note.className = "note-indicator";
@@ -1068,11 +1607,21 @@
       tdTtk.textContent = formatTtk(entry.duration_sec);
       tr.appendChild(tdTtk);
 
-      // DPS (Parsely 2-decimal style with hover metadata)
+      // DPS with subtle Parsely-mint bar
       const tdDps = document.createElement("td");
-      tdDps.className = "col-num";
-      tdDps.textContent = Number(entry.dps || 0).toFixed(2);
-      tdDps.title = `Dummy: ${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M · Runs: ${Number(entry.iterations || 1).toLocaleString()}`;
+      tdDps.className = "dps-cell";
+      const pct = Math.max(4, Math.min(100, (Number(entry.dps || 0) / topDps) * 100));
+      const wrap = document.createElement("div");
+      wrap.className = "dps-bar-wrap";
+      wrap.title = `Runs: ${Number(entry.iterations || 1).toLocaleString()} · Dummy: ${(Number(entry.dummy_hp || 0) / 1_000_000).toFixed(1)}M · ${pct.toFixed(1)}% of #1`;
+      const fill = document.createElement("div");
+      fill.className = "dps-bar-fill";
+      fill.style.width = `${pct.toFixed(1)}%`;
+      const val = document.createElement("span");
+      val.className = "dps-bar-val";
+      val.textContent = Number(entry.dps || 0).toFixed(2);
+      wrap.append(fill, val);
+      tdDps.appendChild(wrap);
       tr.appendChild(tdDps);
 
       // Date
@@ -1090,6 +1639,12 @@
       tdDisc.textContent = (dMeta && dMeta.name) || entry.discipline || "—";
       tr.appendChild(tdDisc);
 
+      // IR
+      const tdIr = document.createElement("td");
+      tdIr.className = "col-num";
+      tdIr.textContent = String(entry.gear_rating || 380);
+      tr.appendChild(tdIr);
+
       // Tactical
       const tdTac = document.createElement("td");
       tdTac.className = "tactical-cell";
@@ -1097,22 +1652,59 @@
       if (entry.tactical) tdTac.title = entry.tactical;
       tr.appendChild(tdTac);
 
-      // Runs
-      const tdRuns = document.createElement("td");
-      tdRuns.className = "col-num";
-      tdRuns.textContent = Number(entry.iterations || 1).toLocaleString();
-      tr.appendChild(tdRuns);
+      // Option A Rotation Complexity (Style · Rules)
+      const tdRot = document.createElement("td");
+      tdRot.className = "rot-cell";
+      if (entry.rotation_style) {
+        const st = document.createElement("span");
+        const stLower = entry.rotation_style.toLowerCase();
+        st.className = `rot-style rot-style-${stLower}`;
+        st.textContent = entry.rotation_style;
+        const sep = document.createElement("span");
+        sep.className = "rot-sep";
+        sep.textContent = "·";
+        const rc = document.createElement("span");
+        rc.className = "rot-rules";
+        rc.textContent = String(entry.rotation_rules || 0);
+        tdRot.append(st, sep, rc);
+        tdRot.title = formatRotationTooltip(entry.rotation_summary);
+      } else {
+        tdRot.textContent = "—";
+      }
+      tr.appendChild(tdRot);
 
-      // Actions (Parsely btn-default btn-xs)
+      // Parsely 3-icon action cluster: [⇄] [🔍] [▶]
       const tdAct = document.createElement("td");
       tdAct.className = "actions-cell";
+
+      const cmpBtn = document.createElement("button");
+      cmpBtn.type = "button";
+      cmpBtn.className = "btn btn-default btn-icon" + (compareIds.includes(entry.id) ? " active-compare" : "");
+      cmpBtn.textContent = "⇄";
+      cmpBtn.title = "Mark to compare";
+      cmpBtn.setAttribute("aria-label", "Mark to compare");
+      cmpBtn.addEventListener("click", () => toggleCompare(entry.id));
+      tdAct.appendChild(cmpBtn);
+
+      const insBtn = document.createElement("button");
+      insBtn.type = "button";
+      insBtn.className = "btn btn-default btn-icon";
+      insBtn.textContent = "🔍";
+      insBtn.title = "Inspect build & stats";
+      insBtn.setAttribute("aria-label", "Inspect build & stats");
+      insBtn.addEventListener("click", () => {
+        expandedEntryId = expandedEntryId === entry.id ? null : entry.id;
+        renderTable();
+      });
+      tdAct.appendChild(insBtn);
 
       if (entry.has_sim_payload) {
         const loadBtn = document.createElement("button");
         loadBtn.type = "button";
-        loadBtn.className = "btn btn-default btn-xs";
-        loadBtn.textContent = "Load & Verify in Sim";
+        loadBtn.className = "btn btn-default btn-icon";
+        loadBtn.textContent = "▶";
         loadBtn.title = "Load & Verify in Sim";
+        loadBtn.setAttribute("aria-label", "Load & Verify in Sim");
         loadBtn.addEventListener("click", () => loadAndVerifyInSim(entry.id));
         tdAct.appendChild(loadBtn);
       }
@@ -1136,14 +1728,27 @@
       if (entry.can_delete) {
         const delBtn = document.createElement("button");
         delBtn.type = "button";
-        delBtn.className = "btn btn-danger btn-xs";
-        delBtn.textContent = "Delete";
+        delBtn.className = "btn btn-danger btn-icon";
+        delBtn.textContent = "×";
+        delBtn.title = "Delete entry";
+        delBtn.setAttribute("aria-label", "Delete entry");
         delBtn.addEventListener("click", () => deleteEntry(entry.id));
         tdAct.appendChild(delBtn);
       }
 
       tr.appendChild(tdAct);
       tbody.appendChild(tr);
+
+      // Expanded inline Inspect Drawer
+      if (expandedEntryId === entry.id) {
+        const drawerTr = document.createElement("tr");
+        drawerTr.className = "inspect-row";
+        const drawerTd = document.createElement("td");
+        drawerTd.colSpan = 11;
+        drawerTr.appendChild(drawerTd);
+        tbody.appendChild(drawerTr);
+        populateInspectDrawer(drawerTd, entry);
+      }
     });
   }
 
@@ -1161,11 +1766,12 @@
       const res = await fetch(`/api/leaderboard/entries?${params.toString()}`, { cache: "no-store" });
       if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) {
         loadedEntries = [];
+        renderSpecSummary();
         const tbody = document.getElementById("lbBody");
         tbody.textContent = "";
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 10;
+        td.colSpan = 11;
         td.className = "empty-row";
         td.textContent = "Leaderboard API unavailable in local static mode.";
         tr.appendChild(td);
@@ -1174,6 +1780,7 @@
       }
       const data = await res.json();
       loadedEntries = Array.isArray(data.entries) ? data.entries : [];
+      renderSpecSummary();
       renderTable();
     } catch (_) {
       showToast("Failed to fetch leaderboard entries");
@@ -1203,9 +1810,7 @@
       }
 
       authUser = data.user || null;
-      if (authUser && authUser.is_leaderboard_mod) {
-        pendingTab.classList.remove("hidden");
-      }
+      if (authUser && authUser.is_leaderboard_mod) pendingTab.classList.remove("hidden");
 
       const chip = document.createElement("span");
       chip.className = "user-chip";
@@ -1252,15 +1857,26 @@
 
   document.getElementById("fClass").addEventListener("change", () => {
     populateDisciplineOptions();
+    renderSpecSummary();
     renderTable();
   });
 
-  document.getElementById("fDiscipline").addEventListener("change", renderTable);
+  document.getElementById("fDiscipline").addEventListener("change", () => {
+    renderSpecSummary();
+    renderTable();
+  });
+
   document.getElementById("fMirror").addEventListener("change", renderTable);
   document.getElementById("fDummyHp").addEventListener("change", loadEntries);
   document.getElementById("fBestOnly").addEventListener("change", loadEntries);
   document.getElementById("fPatch").addEventListener("change", loadEntries);
   document.getElementById("displayBtn").addEventListener("click", loadEntries);
+
+  document.getElementById("toggleSummaryBtn").addEventListener("click", () => {
+    const bar = document.getElementById("specSummaryBar");
+    const isHidden = bar.classList.toggle("hidden");
+    document.getElementById("toggleSummaryBtn").textContent = isHidden ? "▸ Spec Summary" : "▾ Spec Summary";
+  });
 
   document.getElementById("settingsCogBtn").addEventListener("click", (ev) => {
     ev.stopPropagation();
@@ -1274,9 +1890,8 @@
 
   document.getElementById("clearHiddenBtn").addEventListener("click", () => {
     hiddenPairs.clear();
-    document.querySelectorAll("#hideStylesList input[type='checkbox']").forEach((cb) => {
-      cb.checked = false;
-    });
+    document.querySelectorAll("#hideStylesList input[type='checkbox']").forEach((cb) => { cb.checked = false; });
+    renderSpecSummary();
     renderTable();
   });
 
@@ -1294,10 +1909,23 @@
         sortDir = sortDir === "desc" ? "asc" : "desc";
       } else {
         sortKey = key;
-        sortDir = (key === "dps" || key === "iterations" || key === "created_at") ? "desc" : "asc";
+        sortDir = (key === "dps" || key === "iterations" || key === "created_at" || key === "gear_rating") ? "desc" : "asc";
       }
       renderTable();
     });
+  });
+
+  document.getElementById("openCompareBtn").addEventListener("click", openCompareModal);
+  document.getElementById("clearCompareBtn").addEventListener("click", () => {
+    compareIds = [];
+    updateCompareBar();
+    renderTable();
+  });
+  document.getElementById("closeCompareModalBtn").addEventListener("click", () => {
+    document.getElementById("compareModal").classList.add("hidden");
+  });
+  document.getElementById("compareModal").addEventListener("click", (ev) => {
+    if (ev.target.id === "compareModal") ev.target.classList.add("hidden");
   });
 
   document.getElementById("tabApproved").addEventListener("click", () => {

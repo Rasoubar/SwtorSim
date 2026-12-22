@@ -26,7 +26,99 @@ function extractTacticalName(runConfigJson) {
   }
 }
 
+function countRuleClauses(rules) {
+  if (!rules || typeof rules !== "object") return 0;
+  if (Array.isArray(rules)) {
+    return rules.reduce((sum, item) => sum + Math.max(1, countRuleClauses(item)), 0);
+  }
+  let count = 0;
+  for (const [k, v] of Object.entries(rules)) {
+    if (v === null || v === undefined || v === "") continue;
+    if ((k === "and" || k === "or" || k === "all" || k === "any") && Array.isArray(v)) {
+      count += v.reduce((sum, item) => sum + Math.max(1, countRuleClauses(item)), 0);
+    } else {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function analyzeRotation(rotationJson) {
+  if (!rotationJson || typeof rotationJson !== "string") return null;
+  try {
+    const parsed = JSON.parse(rotationJson);
+    const steps = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed && parsed.rotation)
+        ? parsed.rotation
+        : Array.isArray(parsed && parsed.entries)
+          ? parsed.entries
+          : null;
+    if (!steps) return null;
+
+    let fixedSteps = 0;
+    let optionalSteps = 0;
+    let priorityBlocks = 0;
+    let rules = 0;
+    const abilities = new Set();
+
+    for (const step of steps) {
+      if (!step || typeof step !== "object") continue;
+      const t = String(step.type || "").toLowerCase();
+      if (t === "loop_anchor") continue;
+
+      if (step.ability_id) abilities.add(String(step.ability_id));
+      rules += countRuleClauses(step.rules);
+
+      if (t === "priority_block") {
+        priorityBlocks += 1;
+        if (Array.isArray(step.pool)) {
+          for (const item of step.pool) {
+            if (!item || typeof item !== "object") continue;
+            if (item.ability_id) abilities.add(String(item.ability_id));
+            rules += countRuleClauses(item.rules);
+          }
+        }
+      } else if (t === "optional") {
+        optionalSteps += 1;
+      } else {
+        fixedSteps += 1;
+      }
+    }
+
+    const totalSteps = fixedSteps + optionalSteps + priorityBlocks;
+    let style = "Fixed";
+    if (priorityBlocks > 0) {
+      style = fixedSteps === 0 || priorityBlocks >= fixedSteps ? "Priority" : "Hybrid";
+    }
+
+    return {
+      style,
+      rules,
+      priority_blocks: priorityBlocks,
+      fixed_steps: fixedSteps,
+      optional_steps: optionalSteps,
+      total_steps: totalSteps,
+      unique_abilities: abilities.size,
+    };
+  } catch (_e) {
+    return null;
+  }
+}
+
+function extractGearRating(statsJson) {
+  if (statsJson && typeof statsJson === "string") {
+    try {
+      const s = JSON.parse(statsJson);
+      const ir = Number((s && (s.item_rating || s.gear_rating)) || 0);
+      if (Number.isFinite(ir) && ir >= 100 && ir <= 500) return Math.round(ir);
+    } catch (_e) {}
+  }
+  return 380;
+}
+
 function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIsMod = false) {
+  const rotSummary = analyzeRotation(row.rotation_json);
   const out = {
     id: row.id,
     patch: row.patch,
@@ -39,6 +131,10 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
     iterations: Number(row.iterations) || 1,
     player_name: row.player_name || "",
     tactical: extractTacticalName(row.run_config_json),
+    gear_rating: extractGearRating(row.stats_json),
+    rotation_style: rotSummary ? rotSummary.style : "",
+    rotation_rules: rotSummary ? rotSummary.rules : 0,
+    rotation_summary: rotSummary,
     can_delete: Boolean(viewerIsMod || (viewerSession && viewerSession.sub === row.submitter_id)),
     has_sim_payload: Boolean(row.run_config_json || row.rotation_json),
     notes: row.notes || "",
@@ -49,6 +145,7 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
   if (includePayloads) {
     out.run_config_json = row.run_config_json || null;
     out.rotation_json = row.rotation_json || null;
+    out.stats_json = row.stats_json || null;
   }
   return out;
 }
@@ -100,9 +197,8 @@ export async function onRequestGet(context) {
     binds.push(Math.round(dummyHp));
   }
 
-  const cols = includePayloads
-    ? "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, notes, status, reviewed_by, created_at, updated_at"
-    : "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, (rotation_json IS NOT NULL) AS rotation_json, notes, status, reviewed_by, created_at, updated_at";
+  const cols =
+    "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at";
 
   const sql = `SELECT ${cols} FROM dps_leaderboard WHERE ${where.join(" AND ")} ORDER BY dps DESC LIMIT 250`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
