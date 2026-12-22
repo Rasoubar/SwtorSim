@@ -6414,7 +6414,7 @@
         banner.style.border = "1px solid var(--red)";
         banner.style.color = "var(--red)";
         const lastEv = (stalls.events && stalls.events.length > 0) ? stalls.events[stalls.events.length - 1] : null;
-        const detailStr = lastEv ? ` Stopped at ${lastEv.start.toFixed(2)}s on step #${lastEv.step_index} (<code>${lastEv.step_info}</code>).` : "";
+        const detailStr = lastEv ? ` Stopped at ${lastEv.start.toFixed(2)}s on step #${lastEv.step_index} (<code>${escapeHtmlAttr(lastEv.step_info)}</code>).` : "";
         textEl.innerHTML = `<b>[FAIL] Rotation Permanent Deadlock!</b> Rotation stopped casting and stalled for ${totalTime.toFixed(2)}s until fight conclusion.${detailStr}`;
         actionEl.innerHTML = `<span class="chip" style="border-color:var(--red);color:var(--red);">Seed: ${res.seed}</span>`;
       } else if (count > 0) {
@@ -6425,7 +6425,7 @@
         const longest = (stalls.events && stalls.events.length > 0)
           ? stalls.events.reduce((max, ev) => ev.duration > max.duration ? ev : max, stalls.events[0])
           : null;
-        const longestStr = longest ? ` Longest gap: ${longest.duration.toFixed(2)}s on step #${longest.step_index} (<code>${longest.step_info}</code>).` : "";
+        const longestStr = longest ? ` Longest gap: ${longest.duration.toFixed(2)}s on step #${longest.step_index} (<code>${escapeHtmlAttr(longest.step_info)}</code>).` : "";
         textEl.innerHTML = `<b>[WARN] Rotation Gaps Detected:</b> Rotation was idle waiting for ${totalTime.toFixed(2)}s across ${count} stall(s).${longestStr}`;
         actionEl.innerHTML = `<span class="chip" style="border-color:var(--amber);color:var(--amber);">Seed: ${res.seed}</span>`;
       } else {
@@ -6522,8 +6522,8 @@
         : "";
       html += `
         <tr>
-          <td style="font-weight:700;">${r.name}</td>
-          <td><span class="${getDamageTypeBadgeClass(r.type_desc)}">${r.type_desc}</span></td>
+          <td style="font-weight:700;">${escapeHtmlAttr(r.name)}</td>
+          <td><span class="${getDamageTypeBadgeClass(r.type_desc)}">${escapeHtmlAttr(r.type_desc)}</span></td>
           <td class="num-col" style="font-weight:700;color:var(--accent);">${dpsStr}</td>
           <td>
             <div class="share-cell">
@@ -6549,7 +6549,7 @@
         <details class="m-ab-card">
           <summary>
             <div class="m-ab-top">
-              <span class="m-ab-name">${r.name}</span>
+              <span class="m-ab-name">${escapeHtmlAttr(r.name)}</span>
               <span class="m-ab-nums">
                 <span class="m-ab-dps">${dpsStr}</span>
                 <span class="m-ab-share">${r.share_pct.toFixed(1)}%</span>
@@ -6557,7 +6557,7 @@
             </div>
             <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${barWidth}%;"></div></div>
             <div class="m-ab-sub">
-              <span class="${getDamageTypeBadgeClass(r.type_desc)}">${r.type_desc}</span>
+              <span class="${getDamageTypeBadgeClass(r.type_desc)}">${escapeHtmlAttr(r.type_desc)}</span>
               <span class="m-ab-sub-stats">
                 <span>Casts ${castsStr}</span>
                 <span>Hits ${r.hits.toLocaleString()}</span>
@@ -7084,8 +7084,8 @@
         <tr>
           <td style="color:var(--text-muted);">${ev.time.toFixed(2)}s${ev.time < 0 ? ' <span style="font-size:10px;opacity:0.8;">pre-pull</span>' : ''}</td>
           <td>${catBadge}</td>
-          <td style="font-weight:600;">${ev.ability}</td>
-          <td class="${ev.is_crit ? 'crit-tag' : ''}">${ev.text}</td>
+          <td style="font-weight:600;">${escapeHtmlAttr(ev.ability)}</td>
+          <td class="${ev.is_crit ? 'crit-tag' : ''}">${escapeHtmlAttr(ev.text)}</td>
           <td class="num-col" style="color:${hpColor};">${ev.target_hp_pct.toFixed(1)}%</td>
           <td class="num-col" style="color:var(--cyan);">${ev.resource.toFixed(1)}</td>
         </tr>
@@ -7096,12 +7096,12 @@
             <span class="m-row-left">
               <span style="color:var(--text-muted);font-size:11px;flex-shrink:0;">${ev.time.toFixed(2)}s</span>
               <span style="font-size:10.5px;flex-shrink:0;">${catBadge}</span>
-              <span class="m-row-title">${ev.ability}</span>
+              <span class="m-row-title">${escapeHtmlAttr(ev.ability)}</span>
             </span>
             <span class="m-row-right" style="color:${hpColor};font-size:10.5px;">HP ${ev.target_hp_pct.toFixed(1)}%</span>
           </div>
           <div class="m-row-sub">
-            <span class="${ev.is_crit ? 'crit-tag' : ''}">${ev.text}</span>
+            <span class="${ev.is_crit ? 'crit-tag' : ''}">${escapeHtmlAttr(ev.text)}</span>
             <span style="color:var(--cyan);flex-shrink:0;">Res ${ev.resource.toFixed(1)}</span>
           </div>
         </div>
@@ -7190,7 +7190,7 @@
           <tr style="${isCurrent ? 'background:rgba(255,120,24,0.10);' : ''}">
             <td>${run._timestamp}</td>
             <td><span class="tab-badge">${modeLabel}</span></td>
-            <td style="font-weight:600;">${run.class_name} / ${run.spec}</td>
+            <td style="font-weight:600;">${escapeHtmlAttr(run.class_name)} / ${escapeHtmlAttr(run.spec)}</td>
             <td style="color:var(--text-muted);">${run._rotationLabel}</td>
             <td class="num-col">${(run.dummy_hp / 1000000).toFixed(1)}M</td>
             <td class="num-col" style="font-weight:700;color:var(--accent);">${run.dps.toLocaleString()}</td>
@@ -7206,7 +7206,7 @@
           <div class="m-row-card ${isCurrent ? 'is-current' : ''}">
             <div class="m-row-top">
               <span class="m-row-left">
-                <span class="m-row-title">${run.class_name} / ${run.spec}</span>
+                <span class="m-row-title">${escapeHtmlAttr(run.class_name)} / ${escapeHtmlAttr(run.spec)}</span>
                 <span class="tab-badge" style="flex-shrink:0;">${modeLabel}</span>
               </span>
               <span class="m-row-right" style="font-weight:800;color:var(--accent);">${run.dps.toLocaleString()} DPS</span>
@@ -7265,7 +7265,7 @@
       const deltaHtml = formatDeltaBadge(cRow.dps, bRow.dps, "") || '<span style="color:var(--text-muted);">0.0</span>';
       cHtml += `
         <tr>
-          <td style="font-weight:700;">${name}</td>
+          <td style="font-weight:700;">${escapeHtmlAttr(name)}</td>
           <td class="num-col">${bDpsStr}</td>
           <td class="num-col" style="font-weight:700;color:var(--accent);">${cDpsStr}</td>
           <td class="num-col">${deltaHtml}</td>
@@ -7276,7 +7276,7 @@
       mobileCompHtml += `
         <div class="m-row-card">
           <div class="m-row-top">
-            <span class="m-row-title">${name}</span>
+            <span class="m-row-title">${escapeHtmlAttr(name)}</span>
             <span class="m-row-right">
               <span style="font-weight:700;color:var(--accent);">${cDpsStr}</span>
               ${deltaHtml}

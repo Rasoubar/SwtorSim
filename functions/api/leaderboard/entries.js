@@ -1,4 +1,11 @@
 import { validateLeaderboardLegality } from "../../_lib/legality.js";
+import {
+  PayloadError,
+  cleanRotation,
+  cleanRunConfig,
+  cleanStats,
+  cleanStoredPayloads,
+} from "../../_lib/payload_schema.js";
 import { isLeaderboardMod } from "../../_lib/roles.js";
 import {
   VALID_DISCIPLINES,
@@ -165,9 +172,7 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
     updated_at: Number(row.updated_at) || 0,
   };
   if (includePayloads) {
-    out.run_config_json = row.run_config_json || null;
-    out.rotation_json = row.rotation_json || null;
-    out.stats_json = row.stats_json || null;
+    Object.assign(out, cleanStoredPayloads(row));
   }
   return out;
 }
@@ -265,8 +270,12 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "Request body must be valid JSON." }, 400);
   }
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse({ error: "Request body must be a JSON object." }, 400);
+  }
+
   const discipline = normalizeDisciplineId(body.discipline);
-  const specInfo = VALID_DISCIPLINES[discipline];
+  const specInfo = Object.hasOwn(VALID_DISCIPLINES, discipline) ? VALID_DISCIPLINES[discipline] : null;
   if (!specInfo) {
     return jsonResponse({ error: "Invalid SWTOR discipline." }, 400);
   }
@@ -334,6 +343,19 @@ export async function onRequestPost(context) {
   if (payloadBytes > MAX_ATTACHED_JSON_BYTES) {
     return jsonResponse({ error: "Attached run_config + rotation + stats JSON exceeds 64 KB limit." }, 413);
   }
+
+  // Store a rebuilt copy, never the submitted text: other users open these files.
+  try {
+    runConfigObj = cleanRunConfig(runConfigObj);
+    rotationObj = cleanRotation(rotationObj);
+    statsObj = cleanStats(statsObj);
+  } catch (err) {
+    if (!(err instanceof PayloadError)) throw err;
+    return jsonResponse({ error: err.message, violations: [err.message] }, 400);
+  }
+  runConfigJson = JSON.stringify(runConfigObj);
+  rotationJson = JSON.stringify(rotationObj);
+  statsJson = JSON.stringify(statsObj);
 
   const legality = validateLeaderboardLegality({
     discipline,

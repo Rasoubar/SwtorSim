@@ -21,6 +21,7 @@ SWTORSIM_ROOT = Path(__file__).resolve().parents[1]
 if str(SWTORSIM_ROOT) not in sys.path:
     sys.path.insert(0, str(SWTORSIM_ROOT))
 
+from src.swtorsim.rotation_builder import CONDITION_METADATA
 from src.swtorsim.run_config import (
     CLASS_FQN_KEYWORDS,
     LEGENDARY_PREFIX,
@@ -194,6 +195,8 @@ def build_leaderboard_rules(
         "tacticals_by_class": tacticals_by_class,
         "legendaries_by_class": legendaries_by_class,
         "skill_trees": skill_trees,
+        # Rule name -> value type, for the rotation check in functions/_lib/payload_schema.js
+        "rotation_rules": {item["key"]: item["value_type"] for item in CONDITION_METADATA},
     }
 
 

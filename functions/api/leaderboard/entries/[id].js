@@ -1,3 +1,4 @@
+import { cleanStoredPayloads } from "../../../_lib/payload_schema.js";
 import { isLeaderboardMod } from "../../../_lib/roles.js";
 import { jsonResponse, verifyOrigin } from "../../../_lib/security.js";
 import { getSession } from "../../../_lib/session.js";
@@ -46,9 +47,7 @@ export async function onRequestGet(context) {
       iterations: Number(row.iterations) || 1,
       player_name: row.player_name || "",
       can_delete: Boolean(isMod || (session && session.sub === row.submitter_id)),
-      run_config_json: row.run_config_json || null,
-      rotation_json: row.rotation_json || null,
-      stats_json: row.stats_json || null,
+      ...cleanStoredPayloads(row),
       notes: row.notes || "",
       status: row.status,
       created_at: Number(row.created_at) || 0,
