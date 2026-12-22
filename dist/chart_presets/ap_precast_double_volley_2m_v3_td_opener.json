@@ -1,0 +1,112 @@
+{
+    "spec_name": "Advanced Prototype Powertech - Precast Double Volley TD Opener",
+    "faction": "imp",
+    "show_build": false,
+    "show_notes": true,
+    "build_info": {
+        "tactical": "",
+        "implants": [],
+        "tree_choices": []
+    },
+    "notes": [
+        "1: Before the pull: {Recharge and Reload} and {Personal Heavy Ordnance}, wait 20 s, {Flame Sweep}, wait 4 s. Pull at 0 heat with no Missile Loader.",
+        "2: Double volley — weave {Personal Heavy Ordnance Salvo} around {Magnetic Blast} and {Energy Burst} while {Explosive Fuel} is active.",
+        "3: Only at 4 Energy Lode.",
+        "4: Only below 15 heat.  5: Only below 5 heat.  6: Only below 20 heat.",
+        "In B3 and B4, ignore the heat limits if {Vent Heat} cooldown is under 1.5 s."
+    ],
+    "phases": [
+        {
+            "phase_name": "Opener:",
+            "display_mode": "vertical_list",
+            "grid_title": "",
+            "grid_data": [
+                [
+                    "Thermal_Detonator^1",
+                    "Rail_Shot",
+                    "Retractable_Blade",
+                    "Energy_Burst+Explosive_Fuel",
+                    "Magnetic_Blast+Personal_Heavy_Ordnance_Salvo+Power_Yield^2",
+                    "Energy_Burst+Personal_Heavy_Ordnance_Salvo"
+                ],
+                [
+                    "Rocket_Punch",
+                    "Rail_Shot",
+                    "Magnetic_Blast",
+                    "Rail_Shot",
+                    "Magnetic_Blast",
+                    "Thermal_Detonator"
+                ]
+            ],
+            "priority_sections": []
+        },
+        {
+            "phase_name": "4-Block Rotation:",
+            "display_mode": "grid_v",
+            "grid_title": "",
+            "grid_data": [
+                [
+                    "B1",
+                    "Rocket_Punch",
+                    "Magnetic_Blast"
+                ],
+                [
+                    "B2",
+                    "Energy_Burst^3",
+                    "Rail_Shot"
+                ],
+                [
+                    "B3",
+                    "Rocket_Punch^4",
+                    "Magnetic_Blast^5",
+                    "Rapid_Shots"
+                ],
+                [
+                    "B4",
+                    "Rail_Shot",
+                    "Thermal_Detonator",
+                    "Energy_Burst^3",
+                    "Magnetic_Blast^6",
+                    "Rapid_Shots"
+                ]
+            ],
+            "priority_sections": [
+                [
+                    "Off-GCD:",
+                    [
+                        [
+                            "",
+                            "Vent_Heat",
+                            "at > 60 heat"
+                        ],
+                        [
+                            "",
+                            "Power_Yield",
+                            "at 0 Energy Lode (no Energy Lode buff)"
+                        ],
+                        [
+                            "",
+                            "Personal_Heavy_Ordnance",
+                            "keep it up"
+                        ],
+                        [
+                            "",
+                            "Explosive_Fuel",
+                            "on cooldown"
+                        ],
+                        [
+                            "",
+                            "Energy_Shield",
+                            "on cooldown"
+                        ],
+                        [
+                            "",
+                            "Personal_Heavy_Ordnance_Salvo",
+                            "at >= 9 charges, in {Explosive Fuel}"
+                        ]
+                    ]
+                ]
+            ]
+        }
+    ]
+}

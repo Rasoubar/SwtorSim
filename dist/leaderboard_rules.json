@@ -1,0 +1,3042 @@
+{
+  "patch": "8.0",
+  "max_item_rating": 380,
+  "max_augment_rating": 318,
+  "stat_budget": {
+    "gear_mastery": 21948,
+    "gear_power": 15312,
+    "gear_tertiary": 9180,
+    "base_mastery": 1150,
+    "base_power": 218,
+    "max_force_tech_power": 11740,
+    "tolerance": 25,
+    "augment_slots": 14,
+    "augments": {
+      "tertiary": {
+        "mastery": 0,
+        "power": 212,
+        "tertiary": 162
+      },
+      "mastery": {
+        "mastery": 162,
+        "power": 212,
+        "tertiary": 0
+      }
+    },
+    "crystal_slots": 2,
+    "crystal_stat": 41,
+    "stims": [
+      {
+        "id": "versatile",
+        "mastery": 264,
+        "power": 109,
+        "tertiary": 0
+      },
+      {
+        "id": "proficient",
+        "mastery": 0,
+        "power": 0,
+        "tertiary": 373
+      }
+    ]
+  },
+  "fight_rules": {
+    "min_iterations": 1000,
+    "allowed_dummy_hps": [
+      1000000,
+      2500000,
+      6000000,
+      6500000,
+      10000000
+    ],
+    "require_start_hp_pct": 100,
+    "require_end_hp_pct": 0,
+    "require_empty_starting_buffs": true,
+    "require_empty_target_states": true,
+    "require_frame_timing": true,
+    "require_armor_debuff": true,
+    "max_rotation_steps": 250
+  },
+  "dual_wield_classes": [
+    "gunslinger",
+    "marauder",
+    "mercenary",
+    "sentinel"
+  ],
+  "class_weapon_types": {
+    "assassin": [
+      "polesaber"
+    ],
+    "shadow": [
+      "polesaber"
+    ],
+    "sorcerer": [
+      "lightsaber"
+    ],
+    "sage": [
+      "lightsaber"
+    ],
+    "juggernaut": [
+      "lightsaber"
+    ],
+    "guardian": [
+      "lightsaber"
+    ],
+    "marauder": [
+      "lightsaber"
+    ],
+    "sentinel": [
+      "lightsaber"
+    ],
+    "operative": [
+      "rifle",
+      "vibroknife"
+    ],
+    "scoundrel": [
+      "blaster",
+      "shotgun"
+    ],
+    "sniper": [
+      "rifle_sniper"
+    ],
+    "gunslinger": [
+      "blaster"
+    ],
+    "mercenary": [
+      "blaster"
+    ],
+    "commando": [
+      "cannon"
+    ],
+    "powertech": [
+      "blaster"
+    ],
+    "vanguard": [
+      "rifle"
+    ]
+  },
+  "weapon_damage_caps": {
+    "blaster": {
+      "min": 2305,
+      "max": 4280
+    },
+    "cannon": {
+      "min": 2766,
+      "max": 5137
+    },
+    "lightsaber": {
+      "min": 2634,
+      "max": 3951
+    },
+    "polesaber": {
+      "min": 3161,
+      "max": 4741
+    },
+    "rifle": {
+      "min": 2634,
+      "max": 3951
+    },
+    "rifle_sniper": {
+      "min": 3556,
+      "max": 4346
+    },
+    "shotgun": {
+      "min": 2963,
+      "max": 4939
+    },
+    "vibroknife": {
+      "min": 3161,
+      "max": 4741
+    }
+  },
+  "legal_relics": [
+    "abl.itm.relic.onhit.absorb_shield.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_damage_elemental.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_damage_energy.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_damage_internal.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_damage_kinetic.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_power.scales_with_item_rating",
+    "abl.itm.relic.onhit.heal_hot.scales_with_item_rating",
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+    "abl.itm.relic.onhit.tank_absorb.scales_with_item_rating",
+    "abl.itm.relic.onhit.tank_defense.scales_with_item_rating",
+    "abl.itm.relic.onuse.dps_alacrity.scales_with_item_rating",
+    "abl.itm.relic.onuse.dps_crit.scales_with_item_rating",
+    "abl.itm.relic.onuse.dps_power.scales_with_item_rating",
+    "abl.itm.relic.onuse.tank_defense.scales_with_item_rating",
+    "abl.itm.relic.onuse.tank_shield.scales_with_item_rating"
+  ],
+  "tacticals_by_class": {
+    "assassin": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_debuff_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_02",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_move_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_regen_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_sleep_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_cleanse_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_heal_01"
+    ],
+    "commando": [
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_sust_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_dps_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_move_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_root_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_stun_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_utl_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_dmg_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_grab_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_stun_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "guardian": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_sust_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
+    ],
+    "gunslinger": [
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_lifesteal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_move_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_def_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_02",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "juggernaut": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_sust_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
+    ],
+    "marauder": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_sust_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
+    ],
+    "mercenary": [
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_sust_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_dps_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_move_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_root_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_stun_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_utl_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_dmg_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_grab_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_stun_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "operative": [
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_lifesteal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_move_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_def_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_02",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "powertech": [
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_sust_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_dps_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_move_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_root_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_stun_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_utl_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_dmg_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_grab_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_stun_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "sage": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_debuff_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_02",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_move_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_regen_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_sleep_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_cleanse_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_heal_01"
+    ],
+    "scoundrel": [
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_lifesteal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_move_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_def_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_02",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "sentinel": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.imm_def.def_sust_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_burst_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.rag_foc.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_def_03",
+      "abl.itm.tactical.sow.war_kni.jug_guar.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.jug_guar.ven_vig.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.ani_watch.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_aoe_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_burst_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.car_comb.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_aoe_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_burst_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.fury_con.dmg_sust_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_debuff_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_def_02",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_dmg_01",
+      "abl.itm.tactical.sow.war_kni.mar_sen.utl_regen_01"
+    ],
+    "shadow": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_debuff_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_02",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_move_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_regen_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_sleep_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_cleanse_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_heal_01"
+    ],
+    "sniper": [
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.con_scr.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.let_ruf.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_aoe_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.med_saw.heal_burst_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_lifesteal_01",
+      "abl.itm.tactical.sow.age_smu.op_sco.utl_move_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.eng_sab.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_burst_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_def_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_dmg_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.utl_heal_02",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_aoe_01",
+      "abl.itm.tactical.sow.age_smu.sni_gun.vir_dir.dmg_burst_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ],
+    "sorcerer": [
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dark_combat.def_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.dec_inf.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_burst_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_debuff_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_def_02",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_move_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_regen_01",
+      "abl.itm.tactical.sow.inq_con.sin_shad.utl_sleep_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.cor_seer.heal_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.lig_tel.dmg_sust_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_aoe_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.mad_bal.dmg_burst_02",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_aoe_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_cleanse_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_def_01",
+      "abl.itm.tactical.sow.inq_con.sorc_sage.utl_heal_01"
+    ],
+    "vanguard": [
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_aoe_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.ars_gun.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.body_med.heal_sust_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.io_aspec.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_dps_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_move_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_root_01",
+      "abl.itm.tactical.sow.bou_tro.merc_com.utl_stun_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_burst_02",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.ap_tact.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.pyro_plas.dmg_sust_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_aoe_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.stech_sspec.def_utl_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_dmg_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_grab_01",
+      "abl.itm.tactical.sow.bou_tro.pow_vang.utl_stun_01",
+      "abl.itm.tactical.sow.generic.cycling_buff_01",
+      "abl.itm.tactical.sow.generic.defensive.shld_on_damage_taken_01",
+      "abl.itm.tactical.sow.generic.lifeward_01",
+      "abl.itm.tactical.sow.generic.mek_sha_cipher",
+      "abl.itm.tactical.sow.generic.offensive.basic_attack_resource_gen_01",
+      "abl.itm.tactical.sow.generic.offensive.crit_stacker_reset_on_crit",
+      "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+      "abl.itm.tactical.sow.generic.offensive.dmg_increase_on_heal_heal_increase_on_dmg",
+      "abl.itm.tactical.sow.generic.offensive.power_on_relic_proc",
+      "abl.itm.tactical.sow.generic.utility.relic_cooldown_reduction_01"
+    ]
+  },
+  "legendaries_by_class": {
+    "assassin": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.inq_con.dynamic_force",
+      "abl.itm.legendary.inq_con.sin_shad.ballast_point",
+      "abl.itm.legendary.inq_con.sin_shad.force_training",
+      "abl.itm.legendary.inq_con.sin_shad.shadowcraft",
+      "abl.itm.legendary.inq_con.sorc_sage.empowered_restorer",
+      "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
+      "abl.itm.legendary.inq_con.sorc_sage.revitalize",
+      "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
+    ],
+    "commando": [
+      "abl.itm.legendary.bh_tr.mer_com.advanced_scanning",
+      "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
+      "abl.itm.legendary.bh_tr.mer_com.random_charge",
+      "abl.itm.legendary.bh_tr.mer_com.target_eliminator",
+      "abl.itm.legendary.bh_tr.powertech.combat_tech",
+      "abl.itm.legendary.bh_tr.powertech.emergency_power",
+      "abl.itm.legendary.bh_tr.powertech.explosive_yield",
+      "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
+      "abl.itm.legendary.bh_tr.powertech.veteran_ranger",
+      "abl.itm.legendary.bh_tr.squad_leader",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "guardian": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.war_kni.fearless_victor",
+      "abl.itm.legendary.war_kni.jug_gua.champions_precision",
+      "abl.itm.legendary.war_kni.jug_gua.force_resistance",
+      "abl.itm.legendary.war_kni.jug_gua.retaliator",
+      "abl.itm.legendary.war_kni.mar_sen.berserkers_call",
+      "abl.itm.legendary.war_kni.mar_sen.dispatcher",
+      "abl.itm.legendary.war_kni.nimble_master",
+      "abl.itm.legendary.war_kni.vicious_thirst"
+    ],
+    "gunslinger": [
+      "abl.itm.legendary.age_smu.locked_and_loaded",
+      "abl.itm.legendary.age_smu.mini_shield",
+      "abl.itm.legendary.age_smu.ope_sco.aggressive_treatment",
+      "abl.itm.legendary.age_smu.ope_sco.field_medic",
+      "abl.itm.legendary.age_smu.ope_sco.tactician",
+      "abl.itm.legendary.age_smu.ope_sco.tacticians_focus",
+      "abl.itm.legendary.age_smu.ope_sco.trapper",
+      "abl.itm.legendary.age_smu.sni_gun.active_reload",
+      "abl.itm.legendary.age_smu.sni_gun.energy_regulators",
+      "abl.itm.legendary.age_smu.sni_gun.improved_targeting",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "juggernaut": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.war_kni.fearless_victor",
+      "abl.itm.legendary.war_kni.jug_gua.champions_precision",
+      "abl.itm.legendary.war_kni.jug_gua.force_resistance",
+      "abl.itm.legendary.war_kni.jug_gua.retaliator",
+      "abl.itm.legendary.war_kni.mar_sen.berserkers_call",
+      "abl.itm.legendary.war_kni.mar_sen.dispatcher",
+      "abl.itm.legendary.war_kni.nimble_master",
+      "abl.itm.legendary.war_kni.vicious_thirst"
+    ],
+    "marauder": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.war_kni.fearless_victor",
+      "abl.itm.legendary.war_kni.jug_gua.champions_precision",
+      "abl.itm.legendary.war_kni.jug_gua.force_resistance",
+      "abl.itm.legendary.war_kni.jug_gua.retaliator",
+      "abl.itm.legendary.war_kni.mar_sen.berserkers_call",
+      "abl.itm.legendary.war_kni.mar_sen.dispatcher",
+      "abl.itm.legendary.war_kni.nimble_master",
+      "abl.itm.legendary.war_kni.vicious_thirst"
+    ],
+    "mercenary": [
+      "abl.itm.legendary.bh_tr.mer_com.advanced_scanning",
+      "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
+      "abl.itm.legendary.bh_tr.mer_com.random_charge",
+      "abl.itm.legendary.bh_tr.mer_com.target_eliminator",
+      "abl.itm.legendary.bh_tr.powertech.combat_tech",
+      "abl.itm.legendary.bh_tr.powertech.emergency_power",
+      "abl.itm.legendary.bh_tr.powertech.explosive_yield",
+      "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
+      "abl.itm.legendary.bh_tr.powertech.veteran_ranger",
+      "abl.itm.legendary.bh_tr.squad_leader",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "operative": [
+      "abl.itm.legendary.age_smu.locked_and_loaded",
+      "abl.itm.legendary.age_smu.mini_shield",
+      "abl.itm.legendary.age_smu.ope_sco.aggressive_treatment",
+      "abl.itm.legendary.age_smu.ope_sco.field_medic",
+      "abl.itm.legendary.age_smu.ope_sco.tactician",
+      "abl.itm.legendary.age_smu.ope_sco.tacticians_focus",
+      "abl.itm.legendary.age_smu.ope_sco.trapper",
+      "abl.itm.legendary.age_smu.sni_gun.active_reload",
+      "abl.itm.legendary.age_smu.sni_gun.energy_regulators",
+      "abl.itm.legendary.age_smu.sni_gun.improved_targeting",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "powertech": [
+      "abl.itm.legendary.bh_tr.mer_com.advanced_scanning",
+      "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
+      "abl.itm.legendary.bh_tr.mer_com.random_charge",
+      "abl.itm.legendary.bh_tr.mer_com.target_eliminator",
+      "abl.itm.legendary.bh_tr.powertech.combat_tech",
+      "abl.itm.legendary.bh_tr.powertech.emergency_power",
+      "abl.itm.legendary.bh_tr.powertech.explosive_yield",
+      "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
+      "abl.itm.legendary.bh_tr.powertech.veteran_ranger",
+      "abl.itm.legendary.bh_tr.squad_leader",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "sage": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.inq_con.dynamic_force",
+      "abl.itm.legendary.inq_con.sin_shad.ballast_point",
+      "abl.itm.legendary.inq_con.sin_shad.force_training",
+      "abl.itm.legendary.inq_con.sin_shad.shadowcraft",
+      "abl.itm.legendary.inq_con.sorc_sage.empowered_restorer",
+      "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
+      "abl.itm.legendary.inq_con.sorc_sage.revitalize",
+      "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
+    ],
+    "scoundrel": [
+      "abl.itm.legendary.age_smu.locked_and_loaded",
+      "abl.itm.legendary.age_smu.mini_shield",
+      "abl.itm.legendary.age_smu.ope_sco.aggressive_treatment",
+      "abl.itm.legendary.age_smu.ope_sco.field_medic",
+      "abl.itm.legendary.age_smu.ope_sco.tactician",
+      "abl.itm.legendary.age_smu.ope_sco.tacticians_focus",
+      "abl.itm.legendary.age_smu.ope_sco.trapper",
+      "abl.itm.legendary.age_smu.sni_gun.active_reload",
+      "abl.itm.legendary.age_smu.sni_gun.energy_regulators",
+      "abl.itm.legendary.age_smu.sni_gun.improved_targeting",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "sentinel": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.war_kni.fearless_victor",
+      "abl.itm.legendary.war_kni.jug_gua.champions_precision",
+      "abl.itm.legendary.war_kni.jug_gua.force_resistance",
+      "abl.itm.legendary.war_kni.jug_gua.retaliator",
+      "abl.itm.legendary.war_kni.mar_sen.berserkers_call",
+      "abl.itm.legendary.war_kni.mar_sen.dispatcher",
+      "abl.itm.legendary.war_kni.nimble_master",
+      "abl.itm.legendary.war_kni.vicious_thirst"
+    ],
+    "shadow": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.inq_con.dynamic_force",
+      "abl.itm.legendary.inq_con.sin_shad.ballast_point",
+      "abl.itm.legendary.inq_con.sin_shad.force_training",
+      "abl.itm.legendary.inq_con.sin_shad.shadowcraft",
+      "abl.itm.legendary.inq_con.sorc_sage.empowered_restorer",
+      "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
+      "abl.itm.legendary.inq_con.sorc_sage.revitalize",
+      "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
+    ],
+    "sniper": [
+      "abl.itm.legendary.age_smu.locked_and_loaded",
+      "abl.itm.legendary.age_smu.mini_shield",
+      "abl.itm.legendary.age_smu.ope_sco.aggressive_treatment",
+      "abl.itm.legendary.age_smu.ope_sco.field_medic",
+      "abl.itm.legendary.age_smu.ope_sco.tactician",
+      "abl.itm.legendary.age_smu.ope_sco.tacticians_focus",
+      "abl.itm.legendary.age_smu.ope_sco.trapper",
+      "abl.itm.legendary.age_smu.sni_gun.active_reload",
+      "abl.itm.legendary.age_smu.sni_gun.energy_regulators",
+      "abl.itm.legendary.age_smu.sni_gun.improved_targeting",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ],
+    "sorcerer": [
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort",
+      "abl.itm.legendary.inq_con.dynamic_force",
+      "abl.itm.legendary.inq_con.sin_shad.ballast_point",
+      "abl.itm.legendary.inq_con.sin_shad.force_training",
+      "abl.itm.legendary.inq_con.sin_shad.shadowcraft",
+      "abl.itm.legendary.inq_con.sorc_sage.empowered_restorer",
+      "abl.itm.legendary.inq_con.sorc_sage.gathering_storm",
+      "abl.itm.legendary.inq_con.sorc_sage.revitalize",
+      "abl.itm.legendary.inq_con.sorc_sage.unmatched_haste"
+    ],
+    "vanguard": [
+      "abl.itm.legendary.bh_tr.mer_com.advanced_scanning",
+      "abl.itm.legendary.bh_tr.mer_com.concentrated_fire",
+      "abl.itm.legendary.bh_tr.mer_com.random_charge",
+      "abl.itm.legendary.bh_tr.mer_com.target_eliminator",
+      "abl.itm.legendary.bh_tr.powertech.combat_tech",
+      "abl.itm.legendary.bh_tr.powertech.emergency_power",
+      "abl.itm.legendary.bh_tr.powertech.explosive_yield",
+      "abl.itm.legendary.bh_tr.powertech.mandalorian_armaments",
+      "abl.itm.legendary.bh_tr.powertech.veteran_ranger",
+      "abl.itm.legendary.bh_tr.squad_leader",
+      "abl.itm.legendary.generic.dps.berserkers",
+      "abl.itm.legendary.generic.dps.dying_precision",
+      "abl.itm.legendary.generic.dps.second_wind",
+      "abl.itm.legendary.generic.healer.entertainer",
+      "abl.itm.legendary.generic.healer.preserver",
+      "abl.itm.legendary.generic.healer.stimulated",
+      "abl.itm.legendary.generic.tank.final_breath",
+      "abl.itm.legendary.generic.tank.stationary_grit",
+      "abl.itm.legendary.generic.tank.trishins_retort"
+    ]
+  },
+  "skill_trees": {
+    "darkness": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "deception": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "hatred": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "assault_specialist": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "combat_medic": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "gunnery": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "defense": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "focus": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "vigilance": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "dirty_fighting": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "saboteur": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "sharpshooter": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "immortal": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "rage": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "vengeance": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "annihilation": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "carnage": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "fury": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "arsenal": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "bodyguard": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "innovative_ordnance": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "concealment": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "lethality": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "medic": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "advanced_prototype": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "firebug": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "shield_tech": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "balance": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "seer": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "telekinetics": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "ruffian": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "sawbones": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "scrapper": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "combat": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "concentration": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "watchman": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "infiltration": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "serenity": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "engineering": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "marksmanship": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "virulence": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "corruption": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "lightning": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "madness": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "plasmatech": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "shield_specialist": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    },
+    "tactics": {
+      "23": [
+        1,
+        2,
+        3
+      ],
+      "27": [
+        1,
+        2,
+        3
+      ],
+      "39": [
+        1,
+        2,
+        3
+      ],
+      "43": [
+        1,
+        2,
+        3
+      ],
+      "51": [
+        1,
+        2,
+        3
+      ],
+      "64": [
+        1,
+        2,
+        3
+      ],
+      "68": [
+        1,
+        2,
+        3
+      ],
+      "73": [
+        1,
+        2,
+        3
+      ]
+    }
+  }
+}

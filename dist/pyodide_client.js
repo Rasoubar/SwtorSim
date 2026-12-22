@@ -130,12 +130,15 @@
   // Last value of the shared custom-files key this tab has seen or written (used by the focus check below).
   let lastStorageSnapshot = "";
 
-  function saveCustomFilesToStorage(filesMap) {
+  function saveCustomFilesToStorage(filesMap, opts) {
     try {
       const raw = JSON.stringify(filesMap);
       localStorage.setItem("swtor_custom_files", raw);
       lastStorageSnapshot = raw;
     } catch (_e) {}
+    if (!(opts && opts.skipCloudPush)) {
+      scheduleCloudPush();
+    }
   }
 
   const state = {
@@ -453,7 +456,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797811882" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797908932" });
     return wState;
   }
 
@@ -807,7 +810,13 @@
   window.fetch = async function (resource, options = {}) {
     const urlStr = typeof resource === "string" ? resource : (resource && resource.url) || "";
 
-    if (state.mode === "native" || !urlStr.startsWith("/api/")) {
+    const isCloudRoute =
+      urlStr.startsWith("/api/auth/") ||
+      urlStr.startsWith("/api/cloud/") ||
+      urlStr.startsWith("/api/galactic_axiom/") ||
+      urlStr.startsWith("/api/leaderboard/");
+
+    if (state.mode === "native" || !urlStr.startsWith("/api/") || isCloudRoute) {
       return originalFetch.apply(this, arguments);
     }
 
@@ -1211,6 +1220,446 @@
     }
   }
 
+  // --- Cloud Account & Cross-Device Sync (Discord OAuth + Cloudflare D1) ---
+  const CLOUD_LAST_SYNC_KEY = "swtor_cloud_last_sync_at";
+  const cloudState = {
+    checked: false,
+    available: false,
+    oauthConfigured: false,
+    signedIn: false,
+    user: null,
+    status: "idle", // idle | syncing | synced | offline | error
+    updatedAt: 0,
+    byteSize: 0,
+    maxBytes: 1024 * 1024,
+    saveTimer: null,
+    syncing: false,
+    lastError: ""
+  };
+
+  function getStoredLastSyncAt() {
+    try {
+      return Number(localStorage.getItem(CLOUD_LAST_SYNC_KEY) || "0") || 0;
+    } catch (_e) {
+      return 0;
+    }
+  }
+
+  function setStoredLastSyncAt(ts) {
+    try {
+      localStorage.setItem(CLOUD_LAST_SYNC_KEY, String(Number(ts) || 0));
+    } catch (_e) {}
+  }
+
+  function makeConflictPath(vPath, existingMap) {
+    const base = vPath.endsWith(".json") ? vPath.slice(0, -5) : vPath;
+    let candidate = `${base}_cloud.json`;
+    let n = 2;
+    while (existingMap[candidate]) {
+      candidate = `${base}_cloud_${n}.json`;
+      n += 1;
+    }
+    return candidate;
+  }
+
+  function mergeLocalAndCloudFiles(localMap, cloudMap, isFirstSync, cloudNewer) {
+    const merged = { ...localMap };
+    let changedLocal = false;
+    let changedCloud = false;
+
+    for (const [k, cloudVal] of Object.entries(cloudMap || {})) {
+      if (!(k in merged)) {
+        merged[k] = cloudVal;
+        changedLocal = true;
+      } else if (merged[k] !== cloudVal) {
+        if (isFirstSync) {
+          // Non-destructive first-login merge: keep local file and preserve cloud copy beside it
+          const conflictKey = makeConflictPath(k, merged);
+          merged[conflictKey] = cloudVal;
+          changedLocal = true;
+          changedCloud = true;
+        } else if (cloudNewer) {
+          merged[k] = cloudVal;
+          changedLocal = true;
+        } else {
+          changedCloud = true;
+        }
+      }
+    }
+
+    for (const k of Object.keys(localMap || {})) {
+      if (!(k in (cloudMap || {}))) {
+        changedCloud = true;
+      }
+    }
+
+    return { merged, changedLocal, changedCloud };
+  }
+
+  function formatKb(bytes) {
+    const kb = Math.max(0, Number(bytes) || 0) / 1024;
+    return kb < 10 ? `${kb.toFixed(1)} KB` : `${Math.round(kb)} KB`;
+  }
+
+  function updateCloudSyncUI() {
+    if (state.mode !== "pyodide") return;
+    if (!cloudState.available || (!cloudState.signedIn && !cloudState.oauthConfigured)) {
+      const existing = document.getElementById("swtor-cloud-auth-container");
+      if (existing) existing.remove();
+      return;
+    }
+
+    const headerControls = document.querySelector(".header-controls") || document.querySelector("header");
+    if (!headerControls) return;
+
+    let container = document.getElementById("swtor-cloud-auth-container");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "swtor-cloud-auth-container";
+      container.style.position = "relative";
+      container.style.display = "inline-flex";
+      container.style.alignItems = "center";
+      container.style.marginLeft = "4px";
+
+      const coreSel = document.getElementById("swtor-core-selector-container");
+      const badge = document.getElementById("swtor-backend-badge");
+      const anchor = coreSel || badge;
+      if (anchor && anchor.parentNode === headerControls) {
+        headerControls.insertBefore(container, anchor.nextSibling);
+      } else {
+        headerControls.appendChild(container);
+      }
+    }
+
+    container.textContent = "";
+
+    if (!cloudState.signedIn) {
+      const loginBtn = document.createElement("a");
+      const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
+      loginBtn.href = `/api/auth/login?return_to=${returnTo}`;
+      loginBtn.textContent = "Sign in with Discord";
+      loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud data anytime.";
+      loginBtn.style.fontSize = "11px";
+      loginBtn.style.fontWeight = "600";
+      loginBtn.style.padding = "3px 8px";
+      loginBtn.style.borderRadius = "4px";
+      loginBtn.style.border = "1px solid #5865F2";
+      loginBtn.style.background = "rgba(88, 101, 242, 0.18)";
+      loginBtn.style.color = "var(--text-main, #f1f5f9)";
+      loginBtn.style.textDecoration = "none";
+      loginBtn.style.display = "inline-flex";
+      loginBtn.style.alignItems = "center";
+      loginBtn.style.gap = "5px";
+      loginBtn.style.cursor = "pointer";
+      container.appendChild(loginBtn);
+      return;
+    }
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.style.fontSize = "11px";
+    trigger.style.fontWeight = "600";
+    trigger.style.padding = "2px 8px";
+    trigger.style.borderRadius = "4px";
+    trigger.style.border = "1px solid var(--border, #334155)";
+    trigger.style.background = "var(--bg-input, #1e293b)";
+    trigger.style.color = "var(--text-main, #f1f5f9)";
+    trigger.style.display = "inline-flex";
+    trigger.style.alignItems = "center";
+    trigger.style.gap = "6px";
+    trigger.style.cursor = "pointer";
+
+    if (cloudState.user && cloudState.user.avatar_url) {
+      const img = document.createElement("img");
+      img.src = cloudState.user.avatar_url;
+      img.alt = "";
+      img.width = 16;
+      img.height = 16;
+      img.style.borderRadius = "50%";
+      trigger.appendChild(img);
+    }
+
+    const nameSpan = document.createElement("span");
+    nameSpan.textContent = (cloudState.user && cloudState.user.username) || "Account";
+    trigger.appendChild(nameSpan);
+
+    const statusSpan = document.createElement("span");
+    statusSpan.style.fontSize = "10px";
+    statusSpan.style.padding = "1px 5px";
+    statusSpan.style.borderRadius = "3px";
+    if (cloudState.status === "syncing") {
+      statusSpan.textContent = "Syncing...";
+      statusSpan.style.color = "var(--amber, #f59e0b)";
+    } else if (cloudState.status === "offline") {
+      statusSpan.textContent = "Offline";
+      statusSpan.style.color = "var(--amber, #f59e0b)";
+    } else if (cloudState.status === "error") {
+      statusSpan.textContent = "Sync Error";
+      statusSpan.style.color = "var(--red, #ef4444)";
+      statusSpan.title = cloudState.lastError || "Cloud sync failed";
+    } else {
+      statusSpan.textContent = "Synced";
+      statusSpan.style.color = "var(--green, #22c55e)";
+    }
+    trigger.appendChild(statusSpan);
+
+    const menu = document.createElement("div");
+    menu.style.display = "none";
+    menu.style.position = "absolute";
+    menu.style.top = "calc(100% + 4px)";
+    menu.style.right = "0";
+    menu.style.minWidth = "190px";
+    menu.style.background = "var(--bg-panel, #0f172a)";
+    menu.style.border = "1px solid var(--border, #334155)";
+    menu.style.borderRadius = "6px";
+    menu.style.padding = "6px";
+    menu.style.boxShadow = "0 8px 24px rgba(0,0,0,0.45)";
+    menu.style.zIndex = "9999";
+    menu.style.flexDirection = "column";
+    menu.style.gap = "4px";
+
+    const usageLine = document.createElement("div");
+    usageLine.style.fontSize = "11px";
+    usageLine.style.color = "var(--text-muted, #94a3b8)";
+    usageLine.style.padding = "4px 6px";
+    usageLine.style.borderBottom = "1px solid var(--border, #334155)";
+    usageLine.textContent = `Cloud storage: ${formatKb(cloudState.byteSize)} / ${formatKb(cloudState.maxBytes)}`;
+    menu.appendChild(usageLine);
+
+    function makeMenuBtn(label, onClick, isDanger) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.style.width = "100%";
+      btn.style.textAlign = "left";
+      btn.style.fontSize = "11px";
+      btn.style.padding = "5px 8px";
+      btn.style.border = "none";
+      btn.style.borderRadius = "4px";
+      btn.style.background = "transparent";
+      btn.style.color = isDanger ? "var(--red, #f87171)" : "var(--text-main, #f1f5f9)";
+      btn.style.cursor = "pointer";
+      btn.addEventListener("mouseenter", () => { btn.style.background = "rgba(148,163,184,0.14)"; });
+      btn.addEventListener("mouseleave", () => { btn.style.background = "transparent"; });
+      btn.addEventListener("click", async () => {
+        menu.style.display = "none";
+        await onClick();
+      });
+      return btn;
+    }
+
+    menu.appendChild(makeMenuBtn("Sync Now", async () => {
+      await pullFromCloud();
+      await pushToCloud({ force: false });
+    }, false));
+
+    menu.appendChild(makeMenuBtn("Delete Cloud Data", async () => {
+      const ok = window.confirm(
+        "Delete all saved rotations and configs from your cloud account?\n\nYour local browser copy will remain untouched until you clear it."
+      );
+      if (!ok) return;
+      try {
+        const res = await originalFetch("/api/cloud/files", { method: "DELETE" });
+        if (res.ok) {
+          cloudState.updatedAt = 0;
+          cloudState.byteSize = 0;
+          setStoredLastSyncAt(0);
+          cloudState.status = "synced";
+          updateCloudSyncUI();
+        }
+      } catch (_e) {}
+    }, true));
+
+    menu.appendChild(makeMenuBtn("Sign Out", async () => {
+      try {
+        await originalFetch("/api/auth/logout", { method: "POST" });
+      } catch (_e) {}
+      cloudState.signedIn = false;
+      cloudState.user = null;
+      cloudState.status = "idle";
+      updateCloudSyncUI();
+    }, false));
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      menu.style.display = menu.style.display === "none" ? "flex" : "none";
+    });
+
+    document.addEventListener("click", () => {
+      menu.style.display = "none";
+    });
+
+    container.appendChild(trigger);
+    container.appendChild(menu);
+  }
+
+  async function applyMergedFilesLocally(mergedMap) {
+    state.customFiles = mergedMap;
+    saveCustomFilesToStorage(state.customFiles, { skipCloudPush: true });
+    const activeWorkers = state.workers.filter(w => w.isReady);
+    await Promise.all(activeWorkers.map(w => syncCustomFilesToWorker(w)));
+    if (typeof window.onSwtorCustomFilesChanged === "function") {
+      window.onSwtorCustomFilesChanged();
+    }
+  }
+
+  async function pullFromCloud() {
+    if (!cloudState.signedIn) return;
+    cloudState.status = "syncing";
+    updateCloudSyncUI();
+    try {
+      const res = await originalFetch("/api/cloud/files", { cache: "no-store" });
+      if (res.status === 401) {
+        cloudState.signedIn = false;
+        cloudState.user = null;
+        updateCloudSyncUI();
+        return;
+      }
+      if (!res.ok) {
+        cloudState.status = "error";
+        cloudState.lastError = `HTTP ${res.status}`;
+        updateCloudSyncUI();
+        return;
+      }
+      const data = await res.json();
+      const cloudFiles = (data && data.files && typeof data.files === "object") ? data.files : {};
+      const serverUpdatedAt = Number(data && data.updated_at) || 0;
+      cloudState.byteSize = Number(data && data.byte_size) || 0;
+      if (data && data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
+      cloudState.updatedAt = serverUpdatedAt;
+
+      const lastSyncAt = getStoredLastSyncAt();
+      const isFirstSync = lastSyncAt === 0 && serverUpdatedAt > 0 && Object.keys(state.customFiles).length > 0;
+      const cloudNewer = serverUpdatedAt > lastSyncAt;
+      const { merged, changedLocal, changedCloud } = mergeLocalAndCloudFiles(
+        state.customFiles,
+        cloudFiles,
+        isFirstSync,
+        cloudNewer
+      );
+
+      if (changedLocal) {
+        await applyMergedFilesLocally(merged);
+      }
+
+      if (changedCloud && Object.keys(merged).length > 0) {
+        await pushToCloud({ force: isFirstSync });
+      } else {
+        setStoredLastSyncAt(serverUpdatedAt || Date.now());
+        cloudState.status = "synced";
+        updateCloudSyncUI();
+      }
+    } catch (err) {
+      cloudState.status = navigator.onLine ? "error" : "offline";
+      cloudState.lastError = String(err && err.message || err);
+      updateCloudSyncUI();
+    }
+  }
+
+  async function pushToCloud({ force = false } = {}) {
+    if (!cloudState.signedIn || cloudState.syncing) return;
+    cloudState.syncing = true;
+    cloudState.status = "syncing";
+    updateCloudSyncUI();
+    try {
+      const res = await originalFetch("/api/cloud/files", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          files: state.customFiles,
+          base_updated_at: cloudState.updatedAt,
+          force: Boolean(force)
+        })
+      });
+
+      if (res.status === 401) {
+        cloudState.signedIn = false;
+        cloudState.user = null;
+        cloudState.status = "idle";
+        updateCloudSyncUI();
+        return;
+      }
+
+      if (res.status === 409) {
+        const conflictData = await res.json();
+        const serverFiles = (conflictData && conflictData.files) || {};
+        cloudState.updatedAt = Number(conflictData && conflictData.updated_at) || 0;
+        const { merged, changedLocal } = mergeLocalAndCloudFiles(state.customFiles, serverFiles, false, false);
+        if (changedLocal) {
+          await applyMergedFilesLocally(merged);
+        }
+        cloudState.syncing = false;
+        await pushToCloud({ force: true });
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        cloudState.status = "error";
+        cloudState.lastError = (data && data.error) || `HTTP ${res.status}`;
+        updateCloudSyncUI();
+        return;
+      }
+
+      cloudState.updatedAt = Number(data.updated_at) || Date.now();
+      cloudState.byteSize = Number(data.byte_size) || 0;
+      if (data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
+      setStoredLastSyncAt(cloudState.updatedAt);
+      cloudState.status = "synced";
+      cloudState.lastError = "";
+      updateCloudSyncUI();
+    } catch (err) {
+      cloudState.status = navigator.onLine ? "error" : "offline";
+      cloudState.lastError = String(err && err.message || err);
+      updateCloudSyncUI();
+    } finally {
+      cloudState.syncing = false;
+    }
+  }
+
+  function scheduleCloudPush() {
+    if (!cloudState.signedIn || state.mode !== "pyodide") return;
+    if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
+    cloudState.saveTimer = setTimeout(() => {
+      cloudState.saveTimer = null;
+      pushToCloud({ force: false });
+    }, 1500);
+  }
+
+  async function initCloudAuthAndSync() {
+    if (state.mode !== "pyodide" || cloudState.checked) return;
+    cloudState.checked = true;
+    try {
+      const res = await originalFetch("/api/auth/me", { cache: "no-store" });
+      if (!res.ok) {
+        cloudState.available = false;
+        return;
+      }
+      const contentType = res.headers.get("Content-Type") || "";
+      if (!contentType.includes("application/json")) {
+        cloudState.available = false;
+        return;
+      }
+      const data = await res.json();
+      cloudState.available = true;
+      cloudState.oauthConfigured = Boolean(data && data.oauth_configured);
+      cloudState.signedIn = Boolean(data && data.signed_in);
+      cloudState.user = (data && data.user) || null;
+      updateCloudSyncUI();
+      if (cloudState.signedIn) {
+        await pullFromCloud();
+      }
+    } catch (_e) {
+      cloudState.available = false;
+    }
+  }
+
+  window.addEventListener("online", () => {
+    if (cloudState.signedIn && cloudState.status === "offline") {
+      pushToCloud({ force: false });
+    }
+  });
+
   // Set header badge and core selector once DOM is ready
   window.addEventListener("DOMContentLoaded", () => {
     if (state.mode === "native") {
@@ -1221,6 +1670,7 @@
       if (!isBuilderPage) {
         updateCoreSelectorUI();
       }
+      initCloudAuthAndSync();
     }
   });
 
