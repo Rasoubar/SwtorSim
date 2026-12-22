@@ -3038,5 +3038,27 @@
         3
       ]
     }
+  },
+  "rotation_rules": {
+    "caster_has_buff": "buff_name",
+    "caster_does_not_have_buff": "buff_name",
+    "caster_buff_stacks": "buff_stacks",
+    "caster_buff_remaining": "buff_remaining",
+    "target_has_debuff": "debuff_name",
+    "target_doesnt_have_debuff": "debuff_name",
+    "target_debuff_stacks": "debuff_stacks",
+    "target_debuff_remaining": "debuff_remaining",
+    "target_hp_pct": "hp_compare",
+    "caster_energy": "resource_compare",
+    "proc_cooldown": "proc_cooldown",
+    "ability_cooldown": "ability_cooldown",
+    "ability_charges": "ability_charges",
+    "target_hp_below_pct": "hp_below",
+    "target_hp_above_pct": "hp_above",
+    "caster_energy_above": "resource_number",
+    "caster_energy_below": "resource_number",
+    "proc_cooldown_above": "proc_cooldown",
+    "ability_cooldown_under": "ability_cooldown",
+    "ability_cooldown_above": "ability_cooldown"
   }
 }

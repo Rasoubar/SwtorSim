@@ -1222,13 +1222,18 @@
 
   // --- Cloud Account & Cross-Device Sync (Discord OAuth + Cloudflare D1) ---
   const CLOUD_LAST_SYNC_KEY = "swtor_cloud_last_sync_at";
+  // Discord ID the files in "swtor_custom_files" belong to (absent: nobody's yet)
+  const CLOUD_OWNER_KEY = "swtor_cloud_owner_id";
+  // Files set aside while another account uses this browser: prefix + Discord ID, or prefix + "local"
+  const SHELF_PREFIX = "swtor_custom_files_shelf:";
   const cloudState = {
     checked: false,
     available: false,
     oauthConfigured: false,
     signedIn: false,
     user: null,
-    status: "idle", // idle | syncing | synced | offline | error
+    status: "idle", // idle | syncing | synced | offline | error | off
+    syncEnabled: true, // false after "Delete Cloud Saves", until the user turns sync on again
     updatedAt: 0,
     byteSize: 0,
     maxBytes: 1024 * 1024,
@@ -1249,6 +1254,183 @@
     try {
       localStorage.setItem(CLOUD_LAST_SYNC_KEY, String(Number(ts) || 0));
     } catch (_e) {}
+  }
+
+  function getFilesOwner() {
+    try {
+      return localStorage.getItem(CLOUD_OWNER_KEY) || "";
+    } catch (_e) {
+      return "";
+    }
+  }
+
+  function readShelf(owner) {
+    try {
+      const shelf = JSON.parse(localStorage.getItem(SHELF_PREFIX + owner) || "null");
+      if (shelf && shelf.files && typeof shelf.files === "object") return shelf;
+    } catch (_e) {}
+    return { files: {}, last_sync_at: 0 };
+  }
+
+  // A leaderboard build opened with "Load & Verify" is written before the account check: it goes with the reader.
+  function openedLeaderboardFiles(files) {
+    const config = new URLSearchParams(window.location.search).get("config") || "";
+    const match = /lb_(?:[a-z0-9_]+_)?([0-9a-f]{8})\.json$/.exec(config);
+    if (!match) return {};
+    return Object.fromEntries(
+      Object.entries(files).filter(([k]) => k.includes("/lb_") && k.endsWith(`_${match[1]}.json`))
+    );
+  }
+
+  /**
+   * Makes the files in this browser belong to the signed-in account before anything is synced. Files of
+   * another account are set aside, never uploaded. Returns false when the browser could not store that.
+   */
+  async function claimLocalFiles(userId) {
+    const owner = getFilesOwner();
+    if (owner === userId) return true;
+
+    const current = loadCustomFilesFromStorage();
+    const count = Object.keys(current).length;
+    const mine = readShelf(userId);
+    let files = mine.files;
+    let lastSyncAt = Number(mine.last_sync_at) || 0;
+    let shelveAs = owner || "local";
+
+    if (!owner && count > 0 && window.confirm(
+      `This browser has ${count} saved file(s) that are not linked to an account.\n\n` +
+      "OK: add them to your Discord account's cloud saves.\n" +
+      "Cancel: set them aside. They come back when you use \"Sign Out & Remove My Files\"."
+    )) {
+      files = mergeLocalAndCloudFiles(current, mine.files, true, false).merged;
+      lastSyncAt = 0;
+      shelveAs = "";
+    }
+
+    try {
+      if (shelveAs && count > 0) {
+        // Written before the current files are replaced, so a full browser storage cannot lose them.
+        const shelf = readShelf(shelveAs);
+        localStorage.setItem(SHELF_PREFIX + shelveAs, JSON.stringify({
+          files: { ...shelf.files, ...current },
+          last_sync_at: getStoredLastSyncAt()
+        }));
+        files = { ...files, ...openedLeaderboardFiles(current) };
+      }
+      localStorage.setItem("swtor_custom_files", JSON.stringify(files));
+      localStorage.setItem(CLOUD_OWNER_KEY, userId);
+      localStorage.removeItem(SHELF_PREFIX + userId);
+    } catch (_e) {
+      return false;
+    }
+    setStoredLastSyncAt(lastSyncAt);
+    await applyMergedFilesLocally(files);
+    return true;
+  }
+
+  // Another tab can sign in as someone else at any time: check right before reading or writing.
+  function ownsLocalFiles() {
+    return Boolean(cloudState.signedIn && cloudState.user && getFilesOwner() === cloudState.user.id);
+  }
+
+  async function handleAccountChange() {
+    cloudState.signedIn = false;
+    cloudState.user = null;
+    cloudState.checked = false;
+    if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
+    cloudState.saveTimer = null;
+    await initCloudAuthAndSync();
+  }
+
+  function setSyncOff() {
+    cloudState.syncEnabled = false;
+    cloudState.status = "off";
+    cloudState.byteSize = 0;
+    if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
+    cloudState.saveTimer = null;
+    setStoredLastSyncAt(0);
+    updateCloudSyncUI();
+  }
+
+  async function deleteCloudData(scope) {
+    const all = scope === "all";
+    const ok = window.confirm(
+      (all
+        ? "Delete your cloud saves AND all your DPS Leaderboard entries?"
+        : "Delete all saved rotations and configs from your cloud account?") +
+      "\n\nThis cannot be undone. Cloud sync is turned off on all your devices until you turn it on again. " +
+      "We keep only your Discord ID with that setting. Files in this browser are not touched." +
+      (all ? " Galactic Axiom images are not included." : "")
+    );
+    if (!ok || !cloudState.user) return;
+    try {
+      const query = new URLSearchParams({ user_id: cloudState.user.id, scope: all ? "all" : "saves" });
+      const res = await originalFetch(`/api/cloud/files?${query}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setSyncOff();
+      window.alert(all
+        ? `Deleted your cloud saves and ${data.deleted_leaderboard_entries} leaderboard entries.`
+        : "Deleted your cloud saves.");
+    } catch (err) {
+      window.alert(`Nothing was deleted: ${(err && err.message) || err}`);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const res = await originalFetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) return false;
+    } catch (_e) {
+      return false;
+    }
+    if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
+    cloudState.saveTimer = null;
+    cloudState.signedIn = false;
+    cloudState.user = null;
+    cloudState.status = "idle";
+    updateCloudSyncUI();
+    return true;
+  }
+
+  async function signOutAndRemoveFiles() {
+    if (!window.confirm(cloudState.syncEnabled
+      ? "Save your files to the cloud, sign out, and remove them from this browser?"
+      : "Cloud sync is off, so your files exist only in this browser.\n\nSign out and permanently delete them?")) return;
+    if (!ownsLocalFiles()) {
+      await handleAccountChange();
+      return;
+    }
+    const userId = cloudState.user.id;
+    if (cloudState.syncEnabled) {
+      for (let i = 0; cloudState.syncing && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
+      const saved = await pushToCloud();
+      if (!saved) {
+        window.alert("Your files could not be saved to the cloud, so nothing was removed and you are still signed in.");
+        return;
+      }
+    }
+    const savedFiles = JSON.stringify(state.customFiles);
+    if (!(await signOut())) {
+      window.alert("Signing out failed, so nothing was removed.");
+      return;
+    }
+    if (getFilesOwner() !== userId || JSON.stringify(state.customFiles) !== savedFiles) {
+      window.alert("You are signed out, but your files changed in the meantime and were kept in this browser.");
+      return;
+    }
+    const unowned = readShelf("local").files;
+    try {
+      localStorage.setItem("swtor_custom_files", JSON.stringify(unowned));
+      localStorage.removeItem(CLOUD_OWNER_KEY);
+      localStorage.removeItem(CLOUD_LAST_SYNC_KEY);
+      localStorage.removeItem(SHELF_PREFIX + userId);
+      localStorage.removeItem(SHELF_PREFIX + "local");
+    } catch (_e) {
+      window.alert("You are signed out, but your files could not be removed from this browser.");
+      return;
+    }
+    await applyMergedFilesLocally(unowned);
   }
 
   function makeConflictPath(vPath, existingMap) {
@@ -1338,7 +1520,7 @@
       const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
       loginBtn.href = `/api/auth/login?return_to=${returnTo}`;
       loginBtn.textContent = "Sign in with Discord";
-      loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud data anytime.";
+      loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud saves and leaderboard entries anytime.";
       loginBtn.style.fontSize = "11px";
       loginBtn.style.fontWeight = "600";
       loginBtn.style.padding = "3px 8px";
@@ -1397,6 +1579,10 @@
       statusSpan.textContent = "Sync Error";
       statusSpan.style.color = "var(--red, #ef4444)";
       statusSpan.title = cloudState.lastError || "Cloud sync failed";
+    } else if (cloudState.status === "off") {
+      statusSpan.textContent = "Sync Off";
+      statusSpan.style.color = "var(--text-muted, #94a3b8)";
+      statusSpan.title = "You deleted your cloud saves. Files stay in this browser only until you turn sync on.";
     } else {
       statusSpan.textContent = "Synced";
       statusSpan.style.color = "var(--green, #22c55e)";
@@ -1448,37 +1634,20 @@
       return btn;
     }
 
-    menu.appendChild(makeMenuBtn("Sync Now", async () => {
-      await pullFromCloud();
-      await pushToCloud({ force: false });
-    }, false));
-
-    menu.appendChild(makeMenuBtn("Delete Cloud Data", async () => {
-      const ok = window.confirm(
-        "Delete all saved rotations and configs from your cloud account?\n\nYour local browser copy will remain untouched until you clear it."
-      );
-      if (!ok) return;
-      try {
-        const res = await originalFetch("/api/cloud/files", { method: "DELETE" });
-        if (res.ok) {
-          cloudState.updatedAt = 0;
-          cloudState.byteSize = 0;
-          setStoredLastSyncAt(0);
-          cloudState.status = "synced";
-          updateCloudSyncUI();
-        }
-      } catch (_e) {}
-    }, true));
-
+    if (cloudState.syncEnabled) {
+      menu.appendChild(makeMenuBtn("Sync Now", async () => {
+        await pullFromCloud();
+        await pushToCloud();
+      }, false));
+    } else {
+      menu.appendChild(makeMenuBtn("Turn Cloud Sync On", () => pushToCloud({ enable: true }), false));
+    }
+    menu.appendChild(makeMenuBtn("Delete Cloud Saves", () => deleteCloudData("saves"), true));
+    menu.appendChild(makeMenuBtn("Delete All My Data", () => deleteCloudData("all"), true));
     menu.appendChild(makeMenuBtn("Sign Out", async () => {
-      try {
-        await originalFetch("/api/auth/logout", { method: "POST" });
-      } catch (_e) {}
-      cloudState.signedIn = false;
-      cloudState.user = null;
-      cloudState.status = "idle";
-      updateCloudSyncUI();
+      if (!(await signOut())) window.alert("Signing out failed. Please try again.");
     }, false));
+    menu.appendChild(makeMenuBtn("Sign Out & Remove My Files", signOutAndRemoveFiles, true));
 
     trigger.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1505,6 +1674,11 @@
 
   async function pullFromCloud() {
     if (!cloudState.signedIn) return;
+    if (!ownsLocalFiles()) {
+      await handleAccountChange();
+      return;
+    }
+    const userId = cloudState.user.id;
     cloudState.status = "syncing";
     updateCloudSyncUI();
     try {
@@ -1522,11 +1696,20 @@
         return;
       }
       const data = await res.json();
+      if (data.user_id !== userId || !ownsLocalFiles()) {
+        await handleAccountChange();
+        return;
+      }
       const cloudFiles = (data && data.files && typeof data.files === "object") ? data.files : {};
       const serverUpdatedAt = Number(data && data.updated_at) || 0;
       cloudState.byteSize = Number(data && data.byte_size) || 0;
       if (data && data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
       cloudState.updatedAt = serverUpdatedAt;
+      if (data.sync_enabled === false) {
+        setSyncOff();
+        return;
+      }
+      cloudState.syncEnabled = true;
 
       const lastSyncAt = getStoredLastSyncAt();
       const isFirstSync = lastSyncAt === 0 && serverUpdatedAt > 0 && Object.keys(state.customFiles).length > 0;
@@ -1556,8 +1739,14 @@
     }
   }
 
-  async function pushToCloud({ force = false } = {}) {
-    if (!cloudState.signedIn || cloudState.syncing) return;
+  // Resolves to true only when the server has stored this browser's files.
+  async function pushToCloud({ force = false, enable = false } = {}) {
+    if (!cloudState.signedIn || cloudState.syncing) return false;
+    if (!cloudState.syncEnabled && !enable) return false;
+    if (!ownsLocalFiles()) {
+      await handleAccountChange();
+      return false;
+    }
     cloudState.syncing = true;
     cloudState.status = "syncing";
     updateCloudSyncUI();
@@ -1566,9 +1755,11 @@
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          user_id: cloudState.user.id,
           files: state.customFiles,
           base_updated_at: cloudState.updatedAt,
-          force: Boolean(force)
+          force: Boolean(force),
+          enable_sync: Boolean(enable)
         })
       });
 
@@ -1577,11 +1768,20 @@
         cloudState.user = null;
         cloudState.status = "idle";
         updateCloudSyncUI();
-        return;
+        return false;
       }
 
       if (res.status === 409) {
         const conflictData = await res.json();
+        if (conflictData.account_mismatch) {
+          cloudState.syncing = false;
+          await handleAccountChange();
+          return false;
+        }
+        if (conflictData.sync_disabled) {
+          setSyncOff();
+          return false;
+        }
         const serverFiles = (conflictData && conflictData.files) || {};
         cloudState.updatedAt = Number(conflictData && conflictData.updated_at) || 0;
         const { merged, changedLocal } = mergeLocalAndCloudFiles(state.customFiles, serverFiles, false, false);
@@ -1589,8 +1789,7 @@
           await applyMergedFilesLocally(merged);
         }
         cloudState.syncing = false;
-        await pushToCloud({ force: true });
-        return;
+        return await pushToCloud({ force: true, enable });
       }
 
       const data = await res.json().catch(() => ({}));
@@ -1598,27 +1797,30 @@
         cloudState.status = "error";
         cloudState.lastError = (data && data.error) || `HTTP ${res.status}`;
         updateCloudSyncUI();
-        return;
+        return false;
       }
 
       cloudState.updatedAt = Number(data.updated_at) || Date.now();
       cloudState.byteSize = Number(data.byte_size) || 0;
       if (data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
       setStoredLastSyncAt(cloudState.updatedAt);
+      cloudState.syncEnabled = true;
       cloudState.status = "synced";
       cloudState.lastError = "";
       updateCloudSyncUI();
+      return true;
     } catch (err) {
       cloudState.status = navigator.onLine ? "error" : "offline";
       cloudState.lastError = String(err && err.message || err);
       updateCloudSyncUI();
+      return false;
     } finally {
       cloudState.syncing = false;
     }
   }
 
   function scheduleCloudPush() {
-    if (!cloudState.signedIn || state.mode !== "pyodide") return;
+    if (!cloudState.signedIn || !cloudState.syncEnabled || state.mode !== "pyodide") return;
     if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
     cloudState.saveTimer = setTimeout(() => {
       cloudState.saveTimer = null;
@@ -1645,8 +1847,16 @@
       cloudState.oauthConfigured = Boolean(data && data.oauth_configured);
       cloudState.signedIn = Boolean(data && data.signed_in);
       cloudState.user = (data && data.user) || null;
+      cloudState.syncEnabled = true;
       updateCloudSyncUI();
       if (cloudState.signedIn) {
+        if (!(await claimLocalFiles(cloudState.user.id))) {
+          cloudState.syncEnabled = false; // never upload files that may be someone else's
+          cloudState.status = "error";
+          cloudState.lastError = "This browser's storage is full, so your files could not be kept apart from another account's. Sync is paused.";
+          updateCloudSyncUI();
+          return;
+        }
         await pullFromCloud();
       }
     } catch (_e) {

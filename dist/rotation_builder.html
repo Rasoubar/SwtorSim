@@ -1695,7 +1695,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797912907"></script>
+  <script src="pyodide_client.js?v=1797965048"></script>
 </head>
 <body>
 
@@ -4137,9 +4137,9 @@ function formatRulePillText(key, val) {
         const pct = Math.round((val.pct ?? 0.3) * 100);
         return `<strong>Target HP &le; ${pct}%</strong> (or buff: ${escapeHtml(String(val.bypass_if_buff_active))})`;
       }
-      return `<strong>Target HP &le; ${Math.round(Number(val) * 100)}%</strong> (${val})`;
+      return `<strong>Target HP &le; ${Math.round(Number(val) * 100)}%</strong> (${escapeHtml(String(val))})`;
     case "target_hp_above_pct":
-      return `<strong>Target HP &gt; ${Math.round(Number(val) * 100)}%</strong> (${val})`;
+      return `<strong>Target HP &gt; ${Math.round(Number(val) * 100)}%</strong> (${escapeHtml(String(val))})`;
     case "caster_has_buff":
       return `<strong>Caster Buff:</strong> ${escapeHtml(Array.isArray(val) ? val.join(" OR ") : String(val))}`;
     case "caster_does_not_have_buff":
