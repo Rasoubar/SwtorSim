@@ -562,7 +562,8 @@ def prepare_simulation(
     player.recalculate_stats()
 
     # Set up dummy
-    target = Dummy("Target Dummy", hp=dummy_hp)
+    # The training dummy has the level of the fight.
+    target = Dummy("Target Dummy", hp=dummy_hp, level=player.level)
     if target_start_hp_pct is None:
         target_start_hp_pct = getattr(config, "target_start_hp_pct", 100.0) if config is not None else 100.0
     apply_target_start_hp(target, target_start_hp_pct)
