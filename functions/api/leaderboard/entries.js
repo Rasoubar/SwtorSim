@@ -7,6 +7,7 @@ import {
   verifyOrigin,
 } from "../../_lib/security.js";
 import { getSession } from "../../_lib/session.js";
+import { GEAR_FQN_TO_NAME } from "../../_lib/tacticals.generated.js";
 
 const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + rotation
 const VALID_STATUSES = new Set(["approved", "pending", "rejected"]);
@@ -17,6 +18,8 @@ function extractTacticalName(runConfigJson) {
     const cfg = JSON.parse(runConfigJson);
     const fqn = String((cfg && cfg.tactical_fqn) || "").trim();
     if (!fqn) return "";
+    const mapped = GEAR_FQN_TO_NAME[fqn.toLowerCase()];
+    if (mapped) return mapped;
     const tail = fqn.split(".").pop() || "";
     return tail
       .replace(/_/g, " ")
@@ -49,11 +52,13 @@ function analyzeRotation(rotationJson) {
     const parsed = JSON.parse(rotationJson);
     const steps = Array.isArray(parsed)
       ? parsed
-      : Array.isArray(parsed && parsed.rotation)
-        ? parsed.rotation
-        : Array.isArray(parsed && parsed.entries)
-          ? parsed.entries
-          : null;
+      : Array.isArray(parsed && parsed.steps)
+        ? parsed.steps
+        : Array.isArray(parsed && parsed.rotation)
+          ? parsed.rotation
+          : Array.isArray(parsed && parsed.entries)
+            ? parsed.entries
+            : null;
     if (!steps) return null;
 
     let fixedSteps = 0;

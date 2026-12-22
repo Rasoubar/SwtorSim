@@ -1071,6 +1071,17 @@
     }
   }
 
+  function readStatVal(stats, ...keys) {
+    if (!stats || typeof stats !== "object") return undefined;
+    for (const k of keys) {
+      if (stats[k] !== undefined && stats[k] !== null && stats[k] !== "") {
+        const n = Number(stats[k]);
+        if (Number.isFinite(n)) return n;
+      }
+    }
+    return undefined;
+  }
+
   function populateFilterSelects() {
     const fClass = document.getElementById("fClass");
     [...CLASSES].sort((a, b) => a.name.localeCompare(b.name)).forEach((c) => {
@@ -1349,17 +1360,18 @@
     addRow("Runs", Number(aSummary?.iterations || 1).toLocaleString(), Number(bSummary?.iterations || 1).toLocaleString(), null);
 
     const statKeys = [
-      ["Mastery", "mastery"],
-      ["Power", "power"],
-      ["Critical Rating", "critical_rating"],
-      ["Alacrity Rating", "alacrity_rating"],
-      ["Accuracy Rating", "accuracy_rating"]
+      ["Mastery", ["Mastery", "mastery"]],
+      ["Power", ["Power", "power"]],
+      ["Force/Tech Power", ["Force-Tech Power", "force_tech_power"]],
+      ["Critical Rating", ["Critical Rating", "critical_rating", "crit_rating"]],
+      ["Alacrity Rating", ["Alacrity Rating", "alacrity_rating"]],
+      ["Accuracy Rating", ["Accuracy Rating", "accuracy_rating"]]
     ];
-    statKeys.forEach(([label, key]) => {
-      const va = Number(aStats[key]);
-      const vb = Number(bStats[key]);
-      if (Number.isFinite(va) || Number.isFinite(vb)) {
-        addRow(label, Number.isFinite(va) ? va.toLocaleString() : "—", Number.isFinite(vb) ? vb.toLocaleString() : "—", (Number.isFinite(va) && Number.isFinite(vb)) ? (va - vb) : null, true);
+    statKeys.forEach(([label, keys]) => {
+      const va = readStatVal(aStats, ...keys);
+      const vb = readStatVal(bStats, ...keys);
+      if (va !== undefined || vb !== undefined) {
+        addRow(label, va !== undefined ? va.toLocaleString() : "—", vb !== undefined ? vb.toLocaleString() : "—", (va !== undefined && vb !== undefined) ? (va - vb) : null, true);
       }
     });
 
@@ -1386,13 +1398,14 @@
     skv.className = "inspect-kv";
     if (stats) {
       const fields = [
-        ["Mastery", stats.mastery],
-        ["Power", stats.power],
-        ["Crit", stats.critical_rating ?? stats.crit_rating],
-        ["Alacrity", stats.alacrity_rating],
-        ["Accuracy", stats.accuracy_rating],
-        ["Endurance", stats.endurance]
-      ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+        ["Mastery", readStatVal(stats, "Mastery", "mastery")],
+        ["Power", readStatVal(stats, "Power", "power")],
+        ["F/T Power", readStatVal(stats, "Force-Tech Power", "force_tech_power")],
+        ["Crit", readStatVal(stats, "Critical Rating", "critical_rating", "crit_rating")],
+        ["Alacrity", readStatVal(stats, "Alacrity Rating", "alacrity_rating")],
+        ["Accuracy", readStatVal(stats, "Accuracy Rating", "accuracy_rating")],
+        ["Endurance", readStatVal(stats, "Endurance", "endurance")]
+      ].filter(([, v]) => v !== undefined);
       if (fields.length > 0) {
         fields.forEach(([k, v]) => {
           const sp = document.createElement("span");
