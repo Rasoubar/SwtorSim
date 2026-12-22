@@ -4906,6 +4906,16 @@
         updateChoicesBadge();
         renderSkillTreeDrawer();
         updateSimulateButtonState();
+
+        // Deep-link auto-load (used by DPS Leaderboard "Load & Verify in Sim")
+        const urlConfig = new URLSearchParams(window.location.search).get("config");
+        if (urlConfig) {
+          const matchedOpt = Array.from(rcSel.options).find(o => o.value === urlConfig);
+          if (matchedOpt) {
+            rcSel.value = urlConfig;
+            await applyPresetRunConfig(urlConfig);
+          }
+        }
       } else {
         if (prevRc) {
           rcSel.value = prevRc;

@@ -3075,7 +3075,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797911060"></script>
+  <script src="pyodide_client.js?v=1797911752"></script>
 </head>
 <body>
 
@@ -4908,6 +4908,16 @@
         updateChoicesBadge();
         renderSkillTreeDrawer();
         updateSimulateButtonState();
+
+        // Deep-link auto-load (used by DPS Leaderboard "Load & Verify in Sim")
+        const urlConfig = new URLSearchParams(window.location.search).get("config");
+        if (urlConfig) {
+          const matchedOpt = Array.from(rcSel.options).find(o => o.value === urlConfig);
+          if (matchedOpt) {
+            rcSel.value = urlConfig;
+            await applyPresetRunConfig(urlConfig);
+          }
+        }
       } else {
         if (prevRc) {
           rcSel.value = prevRc;

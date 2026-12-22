@@ -314,6 +314,7 @@
       const rotPath = `data/rotations/custom/${entry.combat_style}/${entry.discipline}/lb_${safeTag}.json`;
       const cfgPath = `data/run_config/custom/lb_${entry.discipline}_${safeTag}.json`;
       const cfgObj = JSON.parse(entry.run_config_json);
+      cfgObj.mode = "BATCH";
       cfgObj.rotation_path = rotPath;
       if (entry.stats_json) {
         const statsPath = `data/builds/custom/lb_${entry.discipline}_${safeTag}.json`;
@@ -323,8 +324,12 @@
       existing[rotPath] = entry.rotation_json;
       existing[cfgPath] = JSON.stringify(cfgObj, null, 2);
       localStorage.setItem("swtor_custom_files", JSON.stringify(existing));
-      showToast("Saved leaderboard build to custom configs — opening Simulator...");
-      window.open("index.html", "_blank");
+      const targetUrl = `index.html?config=${encodeURIComponent(cfgPath)}`;
+      showToast("Loaded leaderboard build — opening Simulator...");
+      const win = window.open(targetUrl, "_blank");
+      if (!win) {
+        window.location.href = targetUrl;
+      }
     } catch (_) {
       showToast("Failed to load build into Simulator");
     }
