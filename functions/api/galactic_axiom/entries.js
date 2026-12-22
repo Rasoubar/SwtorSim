@@ -1,4 +1,4 @@
-import { isAxiomUploader } from "../../_lib/roles.js";
+import { canManageAxiomEntry, isAxiomAdmin, isAxiomUploader } from "../../_lib/roles.js";
 import {
   MAX_AXIOM_IMAGE_BYTES,
   VALID_DISCIPLINES,
@@ -14,7 +14,18 @@ function formatDateLabel(epochMs) {
   return d.toISOString().slice(0, 10);
 }
 
-function rowToPublicEntry(row) {
+/** Statements that permanently remove entries deleted more than 30 days ago, with their images. */
+export function purgeStatements(env, now = Date.now()) {
+  const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+  return [
+    env.DB.prepare(
+      "DELETE FROM axiom_images WHERE image_key IN (SELECT image_key FROM axiom_entries WHERE deleted_at < ?)"
+    ).bind(cutoff),
+    env.DB.prepare("DELETE FROM axiom_entries WHERE deleted_at < ?").bind(cutoff),
+  ];
+}
+
+function rowToPublicEntry(row, canManage = false) {
   let loadout = null;
   if (row.loadout_json) {
     try {
@@ -37,23 +48,45 @@ function rowToPublicEntry(row) {
     loadout,
     notes: row.notes || "",
     source: "cloud",
+    can_manage: canManage,
+    ...(row.deleted_at ? { deleted: formatDateLabel(row.deleted_at) } : {}),
   };
 }
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   if (!env.DB) {
     return jsonResponse({ entries: [], cloud_available: false });
   }
+  const session = await getSession(request, env);
+  const userId = session ? session.sub : "";
+  const showDeleted = new URL(request.url).searchParams.get("deleted") === "true";
+  if (showDeleted && !isAxiomUploader(userId, env)) {
+    return jsonResponse({ error: "Not authorized to view deleted entries." }, 403);
+  }
+
+  // Deleted entries are listed only to those who can restore them: the uploader, or an admin.
+  const binds = [];
+  let where = "deleted_at IS NULL";
+  if (showDeleted) {
+    where = "deleted_at IS NOT NULL";
+    if (!isAxiomAdmin(userId, env)) {
+      where += " AND uploaded_by = ?";
+      binds.push(userId);
+    }
+  }
 
   const { results } = await env.DB.prepare(
-    `SELECT id, title, discipline, combat_style, faction, image_key, author, loadout_json, notes, updated_at
+    `SELECT id, title, discipline, combat_style, faction, image_key, author, loadout_json, notes, uploaded_by, updated_at, deleted_at
      FROM axiom_entries
+     WHERE ${where}
      ORDER BY updated_at DESC`
-  ).all();
+  )
+    .bind(...binds)
+    .all();
 
   return jsonResponse({
-    entries: (results || []).map(rowToPublicEntry),
+    entries: (results || []).map((row) => rowToPublicEntry(row, canManageAxiomEntry(userId, row, env))),
     cloud_available: true,
   });
 }
@@ -162,6 +195,7 @@ export async function onRequestPost(context) {
         now,
         now
       ),
+      ...purgeStatements(env, now),
     ]);
   } catch (_err) {
     return jsonResponse({ error: "Failed to save image and entry metadata." }, 500);

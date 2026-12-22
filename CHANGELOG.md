@@ -5087,3 +5087,11 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Database:** an existing D1 database needs `cloudflare/migrations/0001_submitter_username.sql` and `0002_sync_enabled.sql` BEFORE this code is deployed.
 - **Tests:** `tests/test_cloud_payloads.mjs` (9), `tests/test_cloud_identity.mjs` (5), `tests/test_cloud_accounts.mjs` (13, runs the real `pyodide_client.js` in simulated browsers) and `tests/test_cloud_functions.mjs`; run each with Node 22.5 or newer (`node tests/<file>`). Python suite: 880 tests, the same 22 failures as before the change (most need the untracked `tests/fixtures/`).
 - No combat-math change. Web pages in `dist/` rebuilt; the asset bundle is unchanged.
+
+## 2026-12-22 - Leaderboard limits, Galactic Axiom ownership and undo
+- **Submission limits:** each account can have 5 entries waiting for review and send 20 a day (moderators included in the daily limit). Both are enforced inside the insert in `functions/api/leaderboard/entries.js`, so simultaneous submissions cannot get around them.
+- **Public list:** 100 entries per page (`page`, `has_more`, "Load More" button). `include_payloads` is gone; builds are only served one at a time. Class / discipline filters and "best only" now run on the server, and the spec summary (`best`) covers every entry, not only the loaded page.
+- **Axiom ownership:** uploaders can change, delete and restore only images they uploaded. New optional `AXIOM_ADMINS` secret: accounts that manage every image.
+- **Axiom undo:** deleting hides an image for 30 days ("Recently Deleted" > "Restore"). Older ones are removed at the next upload or delete. Replacing an entry's image still discards the old image at once.
+- **Database:** an existing D1 database also needs `cloudflare/migrations/0003_axiom_deleted_at.sql` BEFORE this code is deployed.
+- **Tests:** `tests/test_cloud_limits.mjs` (7) and `tests/test_cloud_axiom.mjs` (6).

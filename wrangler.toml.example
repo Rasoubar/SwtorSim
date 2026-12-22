@@ -1,5 +1,5 @@
 # Cloudflare Pages + Functions local/production binding configuration (D1-only, no R2 / no card required).
-# Secrets (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_SECRET, AXIOM_UPLOADERS, LEADERBOARD_MODS)
+# Secrets (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, SESSION_SECRET, AXIOM_UPLOADERS, AXIOM_ADMINS, LEADERBOARD_MODS)
 # MUST NOT be placed here — configure them in Cloudflare Pages Dashboard (Encrypted)
 # or in local `.dev.vars` (git-ignored) when running `wrangler pages dev dist`.
 

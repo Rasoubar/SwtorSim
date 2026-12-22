@@ -1,4 +1,4 @@
-import { isAxiomUploader } from "../../../_lib/roles.js";
+import { canManageAxiomEntry, isAxiomUploader } from "../../../_lib/roles.js";
 import {
   MAX_AXIOM_IMAGE_BYTES,
   VALID_DISCIPLINES,
@@ -8,6 +8,7 @@ import {
   verifyOrigin,
 } from "../../../_lib/security.js";
 import { getSession } from "../../../_lib/session.js";
+import { purgeStatements } from "../entries.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,6 +39,30 @@ export async function onRequestPatch(context) {
   if (!existing) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
+  if (!canManageAxiomEntry(session.sub, existing, env)) {
+    return jsonResponse({ error: "You can only change images you uploaded." }, 403);
+  }
+
+  const reqContentType = request.headers.get("Content-Type") || "";
+  const isForm = reqContentType.includes("multipart/form-data");
+  let body = null;
+  if (!isForm) {
+    try {
+      body = await request.json();
+    } catch (_e) {
+      return jsonResponse({ error: "Invalid JSON body." }, 400);
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Request body must be a JSON object." }, 400);
+    }
+    if (body.restore === true) {
+      await env.DB.prepare("UPDATE axiom_entries SET deleted_at = NULL WHERE id = ?").bind(id).run();
+      return jsonResponse({ ok: true, id });
+    }
+  }
+  if (existing.deleted_at) {
+    return jsonResponse({ error: "This entry is deleted. Restore it first." }, 409);
+  }
 
   let title = existing.title;
   let discipline = existing.discipline;
@@ -52,8 +77,7 @@ export async function onRequestPatch(context) {
   let newImageBytes = null;
   let oldImageKeyToDelete = null;
 
-  const reqContentType = request.headers.get("Content-Type") || "";
-  if (reqContentType.includes("multipart/form-data")) {
+  if (isForm) {
     const formData = await request.formData();
     if (formData.has("title")) {
       const t = String(formData.get("title") || "").trim().slice(0, 120);
@@ -106,12 +130,6 @@ export async function onRequestPatch(context) {
       newImageBytes = bytes;
     }
   } else {
-    let body;
-    try {
-      body = await request.json();
-    } catch (_e) {
-      return jsonResponse({ error: "Invalid JSON body." }, 400);
-    }
     if (body.title !== undefined) {
       const t = String(body.title || "").trim().slice(0, 120);
       if (!t) return jsonResponse({ error: "Title cannot be empty." }, 400);
@@ -198,18 +216,23 @@ export async function onRequestDelete(context) {
     return jsonResponse({ error: "Invalid entry ID." }, 400);
   }
 
-  const existing = await env.DB.prepare("SELECT image_key FROM axiom_entries WHERE id = ?")
+  const existing = await env.DB.prepare("SELECT uploaded_by FROM axiom_entries WHERE id = ? AND deleted_at IS NULL")
     .bind(id)
     .first();
   if (!existing) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
 
-  const stmts = [env.DB.prepare("DELETE FROM axiom_entries WHERE id = ?").bind(id)];
-  if (existing.image_key) {
-    stmts.push(env.DB.prepare("DELETE FROM axiom_images WHERE image_key = ?").bind(existing.image_key));
+  if (!canManageAxiomEntry(session.sub, existing, env)) {
+    return jsonResponse({ error: "You can only delete images you uploaded." }, 403);
   }
-  await env.DB.batch(stmts);
+
+  // Hidden now, restorable for 30 days.
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE axiom_entries SET deleted_at = ? WHERE id = ?").bind(now, id),
+    ...purgeStatements(env, now),
+  ]);
 
   return jsonResponse({ ok: true, id });
 }

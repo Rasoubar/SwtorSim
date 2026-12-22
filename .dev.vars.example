@@ -5,8 +5,10 @@ DISCORD_CLIENT_ID=your_discord_client_id
 DISCORD_CLIENT_SECRET=your_discord_client_secret
 # Generate with: python -c "import secrets; print(secrets.token_urlsafe(32))"
 SESSION_SECRET=replace_with_random_32_plus_byte_secret
-# Comma-separated Discord numeric user IDs allowed to upload/manage Galactic Axiom images
+# Comma-separated Discord numeric user IDs allowed to upload Galactic Axiom images and manage their own
 AXIOM_UPLOADERS=
+# Optional: comma-separated Discord numeric user IDs allowed to upload, and to manage everyone's Galactic Axiom images
+AXIOM_ADMINS=
 # Optional: comma-separated Discord numeric user IDs allowed to moderate DPS leaderboard (defaults to AXIOM_UPLOADERS too)
 LEADERBOARD_MODS=
 # Optional: comma-separated extra allowed Origins for local dev (e.g. http://localhost:8788)

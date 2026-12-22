@@ -19,7 +19,9 @@ export async function onRequestGet(context) {
   }
 
   const row = await env.DB.prepare(
-    "SELECT data, content_type FROM axiom_images WHERE image_key = ?"
+    `SELECT i.data, i.content_type FROM axiom_images i
+     JOIN axiom_entries e ON e.image_key = i.image_key
+     WHERE i.image_key = ? AND e.deleted_at IS NULL`
   )
     .bind(key)
     .first();

@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS axiom_entries (
   notes TEXT NOT NULL DEFAULT '',
   uploaded_by TEXT NOT NULL,      -- Uploader's Discord numeric ID (internal only)
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER              -- Set when deleted: hidden, restorable for 30 days, then removed
 );
 
 CREATE INDEX IF NOT EXISTS idx_axiom_discipline ON axiom_entries (discipline);

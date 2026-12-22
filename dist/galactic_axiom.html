@@ -907,6 +907,7 @@
   </div>
 
   <div class="header-controls">
+    <button id="openDeletedBtn" class="btn hidden" type="button">Recently Deleted</button>
     <button id="openUploadBtn" class="btn btn-gold hidden" type="button">+ Upload Rotation</button>
     <div id="gaAuthSlot" class="ga-auth-slot"></div>
     <button id="themeToggleBtn" class="btn" type="button" title="Toggle Dark / Light Theme">Light Mode</button>
@@ -995,6 +996,17 @@
 <div id="toast" class="toast hidden"></div>
 
 <!-- Contributor Upload / Edit Modal -->
+<div id="deletedModalBackdrop" class="ga-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deletedModalTitle">
+  <div class="ga-modal">
+    <div class="ga-modal-head">
+      <h2 id="deletedModalTitle">Recently Deleted</h2>
+      <button id="closeDeletedModalBtn" class="btn" type="button" title="Close">&times;</button>
+    </div>
+    <p>Deleted images can be restored for 30 days.</p>
+    <div id="deletedList"></div>
+  </div>
+</div>
+
 <div id="uploadModalBackdrop" class="ga-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
   <div class="ga-modal">
     <div class="ga-modal-head">
@@ -1533,7 +1545,8 @@
       updated: raw.updated ? String(raw.updated) : "",
       loadout: raw.loadout && typeof raw.loadout === "object" ? raw.loadout : null,
       notes: raw.notes ? String(raw.notes) : "",
-      source: raw.source === "cloud" ? "cloud" : "static"
+      source: raw.source === "cloud" ? "cloud" : "static",
+      canManage: raw.source === "cloud" && raw.can_manage === true
     };
   }
 
@@ -1695,7 +1708,7 @@
     const editBtn = document.getElementById("editEntryBtn");
     const delBtn = document.getElementById("deleteEntryBtn");
     const active = activeIndex >= 0 && currentList[activeIndex] ? currentList[activeIndex].entry : null;
-    const canManage = Boolean(authUser && authUser.is_axiom_uploader && active && active.source === "cloud");
+    const canManage = Boolean(authUser && active && active.canManage);
     editBtn.classList.toggle("hidden", !canManage);
     delBtn.classList.toggle("hidden", !canManage);
   }
@@ -1801,7 +1814,9 @@
     const slot = document.getElementById("gaAuthSlot");
     const uploadBtn = document.getElementById("openUploadBtn");
     slot.textContent = "";
+    const deletedBtn = document.getElementById("openDeletedBtn");
     uploadBtn.classList.add("hidden");
+    deletedBtn.classList.add("hidden");
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) return;
@@ -1846,6 +1861,7 @@
 
       if (authUser && authUser.is_axiom_uploader) {
         uploadBtn.classList.remove("hidden");
+        deletedBtn.classList.remove("hidden");
       }
       updateLightboxContributorButtons();
     } catch (_) {}
@@ -1853,6 +1869,52 @@
 
   document.getElementById("openUploadBtn").addEventListener("click", () => openUploadModal(null));
   document.getElementById("closeUploadModalBtn").addEventListener("click", closeUploadModal);
+
+  async function openDeletedModal() {
+    const list = document.getElementById("deletedList");
+    list.textContent = "Loading...";
+    document.getElementById("deletedModalBackdrop").classList.remove("hidden");
+    try {
+      const res = await fetch("/api/galactic_axiom/entries?deleted=true", { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      list.textContent = data.entries.length ? "" : "Nothing has been deleted recently.";
+      for (const entry of data.entries) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px;";
+        const label = document.createElement("span");
+        label.textContent = `${entry.title} (deleted ${entry.deleted})`;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn";
+        btn.textContent = "Restore";
+        btn.addEventListener("click", async () => {
+          btn.disabled = true;
+          const restored = await fetch(`/api/galactic_axiom/entries/${encodeURIComponent(entry.id)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ restore: true })
+          }).catch(() => null);
+          if (!restored || !restored.ok) {
+            btn.disabled = false;
+            showToast("Restore failed");
+            return;
+          }
+          row.remove();
+          showToast("Image restored");
+          await loadManifest({ preserveSelection: true });
+        });
+        row.append(label, btn);
+        list.appendChild(row);
+      }
+    } catch (err) {
+      list.textContent = `Could not load deleted images: ${err.message}`;
+    }
+  }
+  document.getElementById("openDeletedBtn").addEventListener("click", openDeletedModal);
+  document.getElementById("closeDeletedModalBtn").addEventListener("click", () => {
+    document.getElementById("deletedModalBackdrop").classList.add("hidden");
+  });
   document.getElementById("cancelUploadBtn").addEventListener("click", closeUploadModal);
   document.getElementById("uploadFile").addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1921,7 +1983,7 @@
   document.getElementById("deleteEntryBtn").addEventListener("click", async () => {
     if (activeIndex < 0 || !currentList[activeIndex]) return;
     const entry = currentList[activeIndex].entry;
-    if (!window.confirm(`Delete "${entry.title}" from Galactic Axiom?`)) return;
+    if (!window.confirm(`Delete "${entry.title}" from Galactic Axiom? It can be restored for 30 days.`)) return;
     try {
       const res = await fetch(`/api/galactic_axiom/entries/${encodeURIComponent(entry.id)}`, {
         method: "DELETE"

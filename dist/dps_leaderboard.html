@@ -885,6 +885,10 @@
     </div>
   </div>
 
+  <div style="text-align:center; margin:10px 0;">
+    <button id="loadMoreBtn" class="header-btn hidden" type="button">Load More</button>
+  </div>
+
   <div class="tribute-footer">
     <span>SwtorSim DPS Leaderboard &mdash; a tribute to Parsely.io</span>
     <span>Actions: &#8644; Compare &middot; &#128269; Inspect Build &middot; &#9654; Load &amp; Verify in Sim &middot; Submit from Simulator after 1,000+ BATCH runs.</span>
@@ -1005,6 +1009,10 @@
   let expandedEntryId = null;
   let compareIds = [];
   const payloadCache = new Map();
+  let bestByDiscipline = [];
+  let nextPage = 0;
+  let loadToken = 0;
+  const seenEntries = new Map(); // Entries picked for Compare can be outside the current filter
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -1139,7 +1147,7 @@
     bar.textContent = "";
 
     const bestByPair = new Map();
-    for (const e of loadedEntries) {
+    for (const e of bestByDiscipline) {
       const dMeta = DISC_MAP[e.discipline];
       if (!dMeta) continue;
       if (hiddenPairs.has(dMeta.pair)) continue;
@@ -1183,8 +1191,7 @@
           populateDisciplineOptions();
           fDisc.value = item.discId;
         }
-        renderSpecSummary();
-        renderTable();
+        loadEntries();
       });
       bar.appendChild(btn);
     });
@@ -1275,7 +1282,7 @@
     }
     bar.classList.remove("hidden");
     const names = compareIds.map((id) => {
-      const e = loadedEntries.find((x) => x.id === id);
+      const e = seenEntries.get(id);
       return e ? `${e.player_name} (${(DISC_MAP[e.discipline] && DISC_MAP[e.discipline].name) || e.discipline})` : id.slice(0, 6);
     });
     txt.textContent = compareIds.length === 1
@@ -1291,7 +1298,7 @@
     body.textContent = "Loading payloads...";
     modal.classList.remove("hidden");
 
-    const [aSummary, bSummary] = compareIds.map((id) => loadedEntries.find((x) => x.id === id));
+    const [aSummary, bSummary] = compareIds.map((id) => seenEntries.get(id));
     const [aFull, bFull] = await Promise.all([fetchFullEntry(compareIds[0]), fetchFullEntry(compareIds[1])]);
     const aStats = parseStatsFromEntry(aFull) || {};
     const bStats = parseStatsFromEntry(bFull) || {};
@@ -1516,7 +1523,7 @@
     });
   }
 
-  function getFilteredRows() {
+  function getAllowedFilters() {
     const fClass = document.getElementById("fClass").value;
     const fDisc = document.getElementById("fDiscipline").value;
     const includeMirror = document.getElementById("fMirror").checked;
@@ -1532,6 +1539,11 @@
       if (includeMirror && DISC_MAP[fDisc]?.mirror) allowedDiscs.add(DISC_MAP[fDisc].mirror);
     }
 
+    return { allowedClasses, allowedDiscs };
+  }
+
+  function getFilteredRows() {
+    const { allowedClasses, allowedDiscs } = getAllowedFilters();
     const filtered = loadedEntries.filter((e) => {
       const dMeta = DISC_MAP[e.discipline];
       const cId = (dMeta && dMeta.cls) || String(e.combat_style || "").toLowerCase();
@@ -1754,7 +1766,11 @@
     });
   }
 
-  async function loadEntries() {
+  async function loadEntries({ more = false } = {}) {
+    const token = ++loadToken;
+    const moreBtn = document.getElementById("loadMoreBtn");
+    if (!more) nextPage = 0;
+    moreBtn.disabled = true;
     const params = new URLSearchParams();
     params.set("status", activeStatusTab);
     const patch = document.getElementById("fPatch").value.trim();
@@ -1763,11 +1779,22 @@
     if (patch) params.set("patch", patch);
     if (hp) params.set("dummy_hp", hp);
     if (bestOnly && activeStatusTab === "approved") params.set("best_only", "true");
+    const { allowedClasses, allowedDiscs } = getAllowedFilters();
+    if (allowedDiscs.size > 0 || allowedClasses.size > 0) {
+      const wanted = Object.values(DISC_MAP)
+        .filter((d) => (allowedDiscs.size > 0 ? allowedDiscs.has(d.id) : allowedClasses.has(d.cls)))
+        .map((d) => d.id);
+      params.set("discipline", wanted.join(","));
+    }
+    if (nextPage > 0) params.set("page", String(nextPage));
 
     try {
       const res = await fetch(`/api/leaderboard/entries?${params.toString()}`, { cache: "no-store" });
+      if (token !== loadToken) return;
       if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) {
         loadedEntries = [];
+        bestByDiscipline = [];
+        moreBtn.classList.add("hidden");
         renderSpecSummary();
         const tbody = document.getElementById("lbBody");
         tbody.textContent = "";
@@ -1781,11 +1808,20 @@
         return;
       }
       const data = await res.json();
-      loadedEntries = Array.isArray(data.entries) ? data.entries : [];
+      if (token !== loadToken) return;
+      const fresh = Array.isArray(data.entries) ? data.entries : [];
+      const known = new Set(more ? loadedEntries.map((e) => e.id) : []);
+      loadedEntries = more ? loadedEntries.concat(fresh.filter((e) => !known.has(e.id))) : fresh;
+      fresh.forEach((e) => seenEntries.set(e.id, e));
+      if (Array.isArray(data.best)) bestByDiscipline = data.best;
+      nextPage += 1;
+      moreBtn.classList.toggle("hidden", !data.has_more);
       renderSpecSummary();
       renderTable();
     } catch (_) {
       showToast("Failed to fetch leaderboard entries");
+    } finally {
+      if (token === loadToken) moreBtn.disabled = false;
     }
   }
 
@@ -1860,20 +1896,14 @@
 
   document.getElementById("fClass").addEventListener("change", () => {
     populateDisciplineOptions();
-    renderSpecSummary();
-    renderTable();
+    loadEntries();
   });
 
-  document.getElementById("fDiscipline").addEventListener("change", () => {
-    renderSpecSummary();
-    renderTable();
-  });
-
-  document.getElementById("fMirror").addEventListener("change", renderTable);
-  document.getElementById("fDummyHp").addEventListener("change", loadEntries);
-  document.getElementById("fBestOnly").addEventListener("change", loadEntries);
-  document.getElementById("fPatch").addEventListener("change", loadEntries);
-  document.getElementById("displayBtn").addEventListener("click", loadEntries);
+  for (const id of ["fDiscipline", "fMirror", "fDummyHp", "fBestOnly", "fPatch"]) {
+    document.getElementById(id).addEventListener("change", () => loadEntries());
+  }
+  document.getElementById("displayBtn").addEventListener("click", () => loadEntries());
+  document.getElementById("loadMoreBtn").addEventListener("click", () => loadEntries({ more: true }));
 
   document.getElementById("toggleSummaryBtn").addEventListener("click", () => {
     const bar = document.getElementById("specSummaryBar");
