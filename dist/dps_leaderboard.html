@@ -6,271 +6,718 @@
 <title>SwtorSim — DPS Leaderboard</title>
 <style>
   :root {
-    --bg: #070b14;
-    --panel: #0d1424;
-    --card: #121c30;
-    --input: #0a101d;
-    --border: #233252;
-    --text: #f1f5f9;
-    --muted: #8fa3c0;
-    --gold: #e8be56;
-    --gold-strong: #f6d57a;
-    --imp: #f87171;
-    --pub: #60a5fa;
-    --green: #22c55e;
-    --red: #f87171;
+    --lb-bg: #070b14;
+    --lb-panel: #0d1424;
+    --lb-card: #121c30;
+    --lb-card-hover: #182540;
+    --lb-input: #0a101d;
+    --lb-border: #233252;
+    --lb-border-subtle: #18233a;
+    --lb-text: #f1f5f9;
+    --lb-muted: #8fa3c0;
+    --lb-gold: #e8be56;
+    --lb-gold-strong: #f6d57a;
+    --lb-gold-soft: rgba(232, 190, 86, 0.14);
+    --lb-gold-border: rgba(232, 190, 86, 0.38);
+    --lb-imp: #f87171;
+    --lb-imp-bg: rgba(248, 113, 113, 0.14);
+    --lb-pub: #60a5fa;
+    --lb-pub-bg: rgba(96, 165, 250, 0.14);
+    --lb-green: #22c55e;
+    --lb-green-bg: rgba(34, 197, 94, 0.14);
+    --lb-red: #f87171;
+    --lb-red-bg: rgba(248, 113, 113, 0.14);
+    --lb-shadow: rgba(0, 0, 0, 0.36);
   }
+
   [data-theme="light"] {
-    --bg: #eef4fa;
-    --panel: #ffffff;
-    --card: #ffffff;
-    --input: #f1f5f9;
-    --border: #cbd8e8;
-    --text: #0f1f38;
-    --muted: #526885;
-    --gold: #b88416;
-    --gold-strong: #8f630a;
-    --imp: #dc2626;
-    --pub: #2563eb;
-    --green: #16a34a;
-    --red: #dc2626;
+    --lb-bg: #eef4fa;
+    --lb-panel: #ffffff;
+    --lb-card: #ffffff;
+    --lb-card-hover: #f6f9fd;
+    --lb-input: #f1f5f9;
+    --lb-border: #cbd8e8;
+    --lb-border-subtle: #e2eaf4;
+    --lb-text: #0f1f38;
+    --lb-muted: #526885;
+    --lb-gold: #b88416;
+    --lb-gold-strong: #8f630a;
+    --lb-gold-soft: rgba(184, 132, 22, 0.11);
+    --lb-gold-border: rgba(184, 132, 22, 0.38);
+    --lb-imp: #dc2626;
+    --lb-imp-bg: rgba(220, 38, 38, 0.10);
+    --lb-pub: #2563eb;
+    --lb-pub-bg: rgba(37, 99, 235, 0.10);
+    --lb-green: #16a34a;
+    --lb-green-bg: rgba(22, 163, 74, 0.10);
+    --lb-red: #dc2626;
+    --lb-red-bg: rgba(220, 38, 38, 0.10);
+    --lb-shadow: rgba(15, 31, 56, 0.12);
   }
+
   * { box-sizing: border-box; }
+
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    padding: 0;
+    background: var(--lb-bg);
+    color: var(--lb-text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 13px;
-    min-height: 100vh;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
+
+  /* Header (matches Galactic Axiom & Simulator) */
   header {
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-    padding: 12px 20px;
+    background: linear-gradient(90deg, var(--lb-panel) 0%, color-mix(in srgb, var(--lb-panel) 88%, #162a52) 50%, var(--lb-panel) 100%);
+    border-bottom: 1px solid var(--lb-border);
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .brand-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand-name {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    color: var(--lb-gold-strong);
+    text-transform: uppercase;
+  }
+
+  .brand-pill {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--lb-gold-soft);
+    color: var(--lb-gold-strong);
+    border: 1px solid var(--lb-gold-border);
+  }
+
+  .brand-sub {
+    font-size: 12px;
+    color: var(--lb-muted);
+    margin-top: 2px;
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--lb-border);
+    background: var(--lb-input);
+    color: var(--lb-text);
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.14s, border-color 0.14s, color 0.14s;
+  }
+
+  .btn:hover {
+    background: var(--lb-card-hover);
+    border-color: var(--lb-gold-border);
+  }
+
+  .btn-sm {
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+
+  .btn-gold {
+    background: var(--lb-gold-soft);
+    border-color: var(--lb-gold-border);
+    color: var(--lb-gold-strong);
+  }
+
+  .btn-gold:hover {
+    background: color-mix(in srgb, var(--lb-gold-soft) 150%, transparent);
+    border-color: var(--lb-gold);
+  }
+
+  .btn-discord {
+    border-color: #5865F2;
+    background: rgba(88, 101, 242, 0.2);
+  }
+
+  .btn-ok {
+    background: var(--lb-green-bg);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: var(--lb-green);
+  }
+
+  .btn-danger {
+    background: var(--lb-red-bg);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: var(--lb-red);
+  }
+
+  .user-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--lb-border);
+    background: var(--lb-card);
+    color: var(--lb-text);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .user-chip img {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Workspace (Sidebar + Main Panel) */
+  .workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .sidebar {
+    width: 268px;
+    flex-shrink: 0;
+    background: var(--lb-panel);
+    border-right: 1px solid var(--lb-border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+    overflow: hidden;
+  }
+
+  .faction-switch {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--lb-input);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--lb-border);
+  }
+
+  .faction-btn {
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 6px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--lb-muted);
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s;
+  }
+
+  .faction-btn.active-all {
+    background: var(--lb-gold-soft);
+    color: var(--lb-gold-strong);
+  }
+
+  .faction-btn.active-imp {
+    background: var(--lb-imp-bg);
+    color: var(--lb-imp);
+  }
+
+  .faction-btn.active-pub {
+    background: var(--lb-pub-bg);
+    color: var(--lb-pub);
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--lb-border);
+    background: var(--lb-input);
+    color: var(--lb-text);
+    font: inherit;
+    font-size: 12px;
+  }
+
+  .search-input:focus {
+    outline: none;
+    border-color: var(--lb-gold-border);
+  }
+
+  .spec-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+  }
+
+  .style-group-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--lb-muted);
+    padding: 4px 6px 2px;
+  }
+
+  .spec-item {
+    width: 100%;
+    text-align: left;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--lb-text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+
+  .spec-item:hover {
+    background: var(--lb-card-hover);
+  }
+
+  .spec-item.active {
+    background: var(--lb-gold-soft);
+    border-color: var(--lb-gold-border);
+    color: var(--lb-gold-strong);
+  }
+
+  .spec-count {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--lb-input);
+    color: var(--lb-muted);
+    border: 1px solid var(--lb-border-subtle);
+  }
+
+  .spec-item.active .spec-count {
+    background: var(--lb-panel);
+    color: var(--lb-gold-strong);
+    border-color: var(--lb-gold-border);
+  }
+
+  /* Main Panel */
+  .main-panel {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 22px 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--lb-border-subtle);
+    padding-bottom: 12px;
+  }
+
+  .panel-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--lb-gold);
+  }
+
+  .panel-title {
+    margin: 2px 0 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .panel-meta {
+    font-size: 12px;
+    color: var(--lb-muted);
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 6px;
+  }
+
+  .tab-btn.active {
+    background: var(--lb-gold-soft);
+    border-color: var(--lb-gold-border);
+    color: var(--lb-gold-strong);
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--lb-panel);
+    border: 1px solid var(--lb-border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12px;
+    color: var(--lb-muted);
+  }
+
+  .filter-chip select,
+  .filter-chip input[type="text"] {
+    background: transparent;
+    border: none;
+    color: var(--lb-text);
+    font: inherit;
+    font-weight: 600;
+    padding: 0;
+    outline: none;
+  }
+
+  .filter-chip select option {
+    background: var(--lb-panel);
+    color: var(--lb-text);
+  }
+
+  .info-banner {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--lb-border);
+    background: var(--lb-card);
+    color: var(--lb-muted);
+    font-size: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
   }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-title { font-size: 17px; font-weight: 700; color: var(--gold-strong); }
-  .brand-sub { font-size: 12px; color: var(--muted); }
-  .header-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .btn {
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--text);
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+
+  .info-banner strong {
+    color: var(--lb-text);
   }
-  .btn:hover { border-color: var(--gold); }
-  .btn-gold { border-color: var(--gold); color: var(--gold-strong); }
-  .btn-discord { border-color: #5865F2; background: rgba(88, 101, 242, 0.2); }
-  .btn-danger { border-color: rgba(248, 113, 113, 0.55); color: var(--red); }
-  .btn-ok { border-color: rgba(34, 197, 94, 0.55); color: var(--green); }
-  .hidden { display: none !important; }
-  main { max-width: 1220px; margin: 0 auto; padding: 18px 20px 40px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
-  .tab-btn.active { border-color: var(--gold); color: var(--gold-strong); background: rgba(232, 190, 86, 0.14); }
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: end;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 14px;
-    margin-bottom: 16px;
-  }
-  .filter-group { display: flex; flex-direction: column; gap: 4px; }
-  .filter-group label { font-size: 11px; font-weight: 600; color: var(--muted); }
-  select, input[type="text"], input[type="number"], textarea {
-    padding: 6px 9px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    background: var(--input);
-    color: var(--text);
-    font: inherit;
-  }
-  .table-wrap {
-    background: var(--panel);
-    border: 1px solid var(--border);
+
+  /* Table Card */
+  .table-card {
+    background: var(--lb-card);
+    border: 1px solid var(--lb-border);
     border-radius: 10px;
     overflow-x: auto;
+    box-shadow: 0 6px 20px var(--lb-shadow);
   }
-  table { width: 100%; border-collapse: collapse; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
   th, td {
-    padding: 10px 12px;
+    padding: 11px 14px;
     text-align: left;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--lb-border-subtle);
     white-space: nowrap;
   }
-  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
-  .dps-cell { font-weight: 700; color: var(--gold-strong); font-variant-numeric: tabular-nums; }
-  .fac-imp { color: var(--imp); font-weight: 600; }
-  .fac-pub { color: var(--pub); font-weight: 600; }
-  .empty-row { text-align: center; color: var(--muted); padding: 28px !important; }
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(5, 8, 17, 0.78);
-    display: flex;
+
+  th {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    color: var(--lb-muted);
+    background: var(--lb-panel);
+  }
+
+  tbody tr:hover {
+    background: var(--lb-card-hover);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .rank-pill {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    z-index: 100;
-    padding: 16px;
+    min-width: 26px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--lb-input);
+    border: 1px solid var(--lb-border);
+    color: var(--lb-muted);
   }
-  .modal {
-    width: min(560px, 100%);
-    max-height: 92vh;
-    overflow-y: auto;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 18px 20px;
+
+  .rank-1 { background: rgba(232, 190, 86, 0.22); border-color: var(--lb-gold); color: var(--lb-gold-strong); }
+  .rank-2 { background: rgba(148, 163, 184, 0.20); border-color: #94a3b8; color: #e2e8f0; }
+  .rank-3 { background: rgba(217, 119, 6, 0.20); border-color: #d97706; color: #fbbf24; }
+
+  .player-cell {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 2px;
   }
-  .modal-head { display: flex; justify-content: space-between; align-items: center; }
-  .modal-head h2 { margin: 0; font-size: 16px; color: var(--gold-strong); }
-  .field { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-  .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .field textarea { min-height: 76px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+  .player-name {
+    font-weight: 700;
+    color: var(--lb-text);
+  }
+
+  .player-notes {
+    font-size: 11px;
+    color: var(--lb-muted);
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .fac-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .fac-badge.imp { background: var(--lb-imp-bg); color: var(--lb-imp); }
+  .fac-badge.pub { background: var(--lb-pub-bg); color: var(--lb-pub); }
+
+  .dps-cell {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--lb-gold-strong);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sub-meta {
+    font-size: 11px;
+    color: var(--lb-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .empty-row {
+    text-align: center;
+    color: var(--lb-muted);
+    padding: 36px 16px !important;
+  }
+
   .toast {
     position: fixed;
     bottom: 20px;
     right: 20px;
-    background: var(--card);
-    border: 1px solid var(--gold);
-    color: var(--text);
+    background: var(--lb-card);
+    border: 1px solid var(--lb-gold-border);
+    color: var(--lb-text);
     padding: 10px 14px;
     border-radius: 8px;
+    box-shadow: 0 10px 28px var(--lb-shadow);
     z-index: 200;
+    font-weight: 600;
+  }
+
+  @media (max-width: 860px) {
+    body { height: auto; overflow: auto; }
+    .workspace { flex-direction: column; overflow: visible; }
+    .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--lb-border); max-height: 260px; }
+    .main-panel { padding: 14px; }
   }
 </style>
 </head>
 <body>
+
 <header>
   <div class="brand">
     <div>
-      <div class="brand-title">SwtorSim DPS Leaderboard</div>
+      <div class="brand-title-row">
+        <span class="brand-name">SwtorSim</span>
+        <span class="brand-pill">DPS Leaderboard</span>
+      </div>
       <div class="brand-sub">Verified simulation benchmarks &amp; reproducible rotations</div>
     </div>
   </div>
   <div class="header-controls">
-    <a class="btn btn-gold" href="index.html" title="Run a qualifying 1,000+ iteration BATCH simulation in the Combat Simulator to submit">Run &amp; Submit in Simulator</a>
     <div id="lbAuthSlot" class="header-controls"></div>
-    <button id="themeToggleBtn" class="btn" type="button">Light Mode</button>
-    <a class="btn" href="galactic_axiom.html">Galactic Axiom</a>
-    <a class="btn" href="index.html">&larr; Combat Simulator</a>
+    <button id="themeToggleBtn" class="btn" type="button" title="Toggle Dark / Light Theme">Light Mode</button>
+    <a class="btn" href="galactic_axiom.html" title="Open Galactic Axiom Rotation Showcase">Galactic Axiom</a>
+    <a class="btn btn-gold" href="index.html" title="Return to SwtorSim Combat Simulator">&larr; Combat Simulator</a>
   </div>
 </header>
 
-<main>
-  <div style="margin-bottom:12px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--muted);font-size:12px;">
-    Entries are submitted directly from the <strong style="color:var(--text);">Combat Simulator</strong> after completing a qualifying <strong style="color:var(--text);">1,000+ iteration BATCH</strong> run with in-game legal gear (IR 380 + Aug 318).
-  </div>
-  <div class="tabs">
-    <button id="tabApproved" class="btn tab-btn active" type="button">Leaderboard</button>
-    <button id="tabPending" class="btn tab-btn hidden" type="button">Moderation Queue</button>
-  </div>
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="faction-switch">
+      <button id="facAllBtn" class="faction-btn active-all" type="button">All</button>
+      <button id="facImpBtn" class="faction-btn" type="button">Imperial</button>
+      <button id="facPubBtn" class="faction-btn" type="button">Republic</button>
+    </div>
+    <input id="specSearch" class="search-input" type="text" placeholder="Filter discipline or class..." autocomplete="off">
+    <div id="specList" class="spec-list"></div>
+  </aside>
 
-  <section class="filters">
-    <div class="filter-group">
-      <label for="fPatch">Patch</label>
-      <input id="fPatch" type="text" value="8.0" style="width:84px;">
+  <main class="main-panel">
+    <div class="panel-header">
+      <div>
+        <div id="panelKicker" class="panel-kicker">All Combat Styles</div>
+        <h1 id="panelTitle" class="panel-title">All Disciplines</h1>
+      </div>
+      <div id="panelMeta" class="panel-meta">Loading...</div>
     </div>
-    <div class="filter-group">
-      <label for="fFaction">Faction</label>
-      <select id="fFaction">
-        <option value="">All</option>
-        <option value="imp">Imperial</option>
-        <option value="pub">Republic</option>
-      </select>
-    </div>
-    <div class="filter-group">
-      <label for="fDiscipline">Discipline</label>
-      <select id="fDiscipline"><option value="">All Disciplines</option></select>
-    </div>
-    <div class="filter-group">
-      <label for="fDummyHp">Dummy HP</label>
-      <select id="fDummyHp">
-        <option value="">All Dummies</option>
-        <option value="1000000">1.0M</option>
-        <option value="2500000">2.5M</option>
-        <option value="6000000">6.0M</option>
-        <option value="6500000" selected>6.5M</option>
-        <option value="10000000">10.0M</option>
-      </select>
-    </div>
-    <label style="display:inline-flex;align-items:center;gap:6px;padding-bottom:6px;color:var(--muted);">
-      <input id="fBestOnly" type="checkbox" checked>
-      <span>Personal Best Only</span>
-    </label>
-    <button id="refreshBtn" class="btn" type="button">Refresh</button>
-  </section>
 
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Player</th>
-          <th>Discipline</th>
-          <th>Faction</th>
-          <th>Dummy</th>
-          <th>DPS</th>
-          <th>Duration</th>
-          <th>Patch</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody id="lbBody">
-        <tr><td colspan="9" class="empty-row">Loading leaderboard...</td></tr>
-      </tbody>
-    </table>
-  </div>
-</main>
+    <div class="toolbar">
+      <div class="tabs">
+        <button id="tabApproved" class="btn tab-btn active" type="button">Leaderboard</button>
+        <button id="tabPending" class="btn tab-btn hidden" type="button">Moderation Queue</button>
+      </div>
+
+      <div class="filters">
+        <label class="filter-chip">
+          <span>Dummy</span>
+          <select id="fDummyHp">
+            <option value="">All</option>
+            <option value="1000000">1.0M</option>
+            <option value="2500000">2.5M</option>
+            <option value="6000000">6.0M</option>
+            <option value="6500000" selected>6.5M</option>
+            <option value="10000000">10.0M</option>
+          </select>
+        </label>
+        <label class="filter-chip">
+          <span>Patch</span>
+          <input id="fPatch" type="text" value="8.0" style="width:46px;">
+        </label>
+        <label class="filter-chip" style="cursor:pointer;">
+          <input id="fBestOnly" type="checkbox" checked>
+          <span>Personal Best</span>
+        </label>
+        <button id="refreshBtn" class="btn" type="button">Refresh</button>
+      </div>
+    </div>
+
+    <div class="info-banner">
+      <span>Submit directly from the <strong>Combat Simulator</strong> after completing a qualifying <strong>1,000+ iteration BATCH</strong> run with in-game legal gear (IR 380 + Aug 318).</span>
+      <a class="btn btn-sm btn-gold" href="index.html">Open Simulator &rarr;</a>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Player</th>
+            <th>Discipline</th>
+            <th>Dummy</th>
+            <th>Mean DPS</th>
+            <th>Duration</th>
+            <th>Patch</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="lbBody">
+          <tr><td colspan="8" class="empty-row">Loading leaderboard...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
 
 <div id="toast" class="toast hidden"></div>
 
 <script>
 (() => {
-  const DISCIPLINES = [
-    ["hatred", "Hatred Assassin", "imp"], ["deception", "Deception Assassin", "imp"], ["darkness", "Darkness Assassin", "imp"],
-    ["serenity", "Serenity Shadow", "pub"], ["infiltration", "Infiltration Shadow", "pub"], ["kinetic_combat", "Kinetic Combat Shadow", "pub"],
-    ["madness", "Madness Sorcerer", "imp"], ["lightning", "Lightning Sorcerer", "imp"], ["corruption", "Corruption Sorcerer", "imp"],
-    ["balance", "Balance Sage", "pub"], ["telekinetics", "Telekinetics Sage", "pub"], ["seer", "Seer Sage", "pub"],
-    ["vengeance", "Vengeance Juggernaut", "imp"], ["rage", "Rage Juggernaut", "imp"], ["immortal", "Immortal Juggernaut", "imp"],
-    ["vigilance", "Vigilance Guardian", "pub"], ["focus", "Focus Guardian", "pub"], ["defense", "Defense Guardian", "pub"],
-    ["annihilation", "Annihilation Marauder", "imp"], ["carnage", "Carnage Marauder", "imp"], ["fury", "Fury Marauder", "imp"],
-    ["watchman", "Watchman Sentinel", "pub"], ["combat", "Combat Sentinel", "pub"], ["concentration", "Concentration Sentinel", "pub"],
-    ["lethality", "Lethality Operative", "imp"], ["concealment", "Concealment Operative", "imp"], ["medicine", "Medicine Operative", "imp"],
-    ["ruffian", "Ruffian Scoundrel", "pub"], ["scrapper", "Scrapper Scoundrel", "pub"], ["sawbones", "Sawbones Scoundrel", "pub"],
-    ["virulence", "Virulence Sniper", "imp"], ["engineering", "Engineering Sniper", "imp"], ["marksmanship", "Marksmanship Sniper", "imp"],
-    ["dirty_fighting", "Dirty Fighting Gunslinger", "pub"], ["saboteur", "Saboteur Gunslinger", "pub"], ["sharpshooter", "Sharpshooter Gunslinger", "pub"],
-    ["innovative_ordnance", "Innovative Ordnance Mercenary", "imp"], ["arsenal", "Arsenal Mercenary", "imp"], ["bodyguard", "Bodyguard Mercenary", "imp"],
-    ["assault_specialist", "Assault Specialist Commando", "pub"], ["gunnery", "Gunnery Commando", "pub"], ["combat_medic", "Combat Medic Commando", "pub"],
-    ["pyrotech", "Pyrotech Powertech", "imp"], ["advanced_prototype", "Advanced Prototype Powertech", "imp"], ["shield_tech", "Shield Tech Powertech", "imp"],
-    ["plasmatech", "Plasmatech Vanguard", "pub"], ["tactics", "Tactics Vanguard", "pub"], ["shield_specialist", "Shield Specialist Vanguard", "pub"]
+  const STYLES = [
+    { style: "Assassin", faction: "imp", specs: [["hatred", "Hatred"], ["deception", "Deception"], ["darkness", "Darkness"]] },
+    { style: "Shadow", faction: "pub", specs: [["serenity", "Serenity"], ["infiltration", "Infiltration"], ["kinetic_combat", "Kinetic Combat"]] },
+    { style: "Sorcerer", faction: "imp", specs: [["madness", "Madness"], ["lightning", "Lightning"], ["corruption", "Corruption"]] },
+    { style: "Sage", faction: "pub", specs: [["balance", "Balance"], ["telekinetics", "Telekinetics"], ["seer", "Seer"]] },
+    { style: "Juggernaut", faction: "imp", specs: [["vengeance", "Vengeance"], ["rage", "Rage"], ["immortal", "Immortal"]] },
+    { style: "Guardian", faction: "pub", specs: [["vigilance", "Vigilance"], ["focus", "Focus"], ["defense", "Defense"]] },
+    { style: "Marauder", faction: "imp", specs: [["annihilation", "Annihilation"], ["carnage", "Carnage"], ["fury", "Fury"]] },
+    { style: "Sentinel", faction: "pub", specs: [["watchman", "Watchman"], ["combat", "Combat"], ["concentration", "Concentration"]] },
+    { style: "Operative", faction: "imp", specs: [["lethality", "Lethality"], ["concealment", "Concealment"], ["medicine", "Medicine"]] },
+    { style: "Scoundrel", faction: "pub", specs: [["ruffian", "Ruffian"], ["scrapper", "Scrapper"], ["sawbones", "Sawbones"]] },
+    { style: "Sniper", faction: "imp", specs: [["virulence", "Virulence"], ["engineering", "Engineering"], ["marksmanship", "Marksmanship"]] },
+    { style: "Gunslinger", faction: "pub", specs: [["dirty_fighting", "Dirty Fighting"], ["saboteur", "Saboteur"], ["sharpshooter", "Sharpshooter"]] },
+    { style: "Mercenary", faction: "imp", specs: [["innovative_ordnance", "Innovative Ordnance"], ["arsenal", "Arsenal"], ["bodyguard", "Bodyguard"]] },
+    { style: "Commando", faction: "pub", specs: [["assault_specialist", "Assault Specialist"], ["gunnery", "Gunnery"], ["combat_medic", "Combat Medic"]] },
+    { style: "Powertech", faction: "imp", specs: [["pyrotech", "Pyrotech"], ["advanced_prototype", "Advanced Prototype"], ["shield_tech", "Shield Tech"]] },
+    { style: "Vanguard", faction: "pub", specs: [["plasmatech", "Plasmatech"], ["tactics", "Tactics"], ["shield_specialist", "Shield Specialist"]] }
   ];
-  const DISC_LABEL = Object.fromEntries(DISCIPLINES.map(([id, label]) => [id, label]));
+
+  const SPEC_META = Object.create(null);
+  for (const grp of STYLES) {
+    for (const [id, name] of grp.specs) {
+      SPEC_META[id] = { id, name, style: grp.style, faction: grp.faction, full: `${name} ${grp.style}` };
+    }
+  }
 
   let authUser = null;
   let activeStatusTab = "approved";
+  let selectedFaction = "";
+  let selectedDiscipline = "";
+  let searchQuery = "";
+  let loadedEntries = [];
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -286,13 +733,71 @@
     document.getElementById("themeToggleBtn").textContent = isLight ? "Dark Mode" : "Light Mode";
   }
 
-  function initDisciplines() {
-    const fSel = document.getElementById("fDiscipline");
-    for (const [id, label] of DISCIPLINES) {
-      const o1 = document.createElement("option");
-      o1.value = id;
-      o1.textContent = label;
-      fSel.appendChild(o1);
+  function updateFactionButtons() {
+    document.getElementById("facAllBtn").className = "faction-btn" + (selectedFaction === "" ? " active-all" : "");
+    document.getElementById("facImpBtn").className = "faction-btn" + (selectedFaction === "imp" ? " active-imp" : "");
+    document.getElementById("facPubBtn").className = "faction-btn" + (selectedFaction === "pub" ? " active-pub" : "");
+  }
+
+  function renderSidebar() {
+    const list = document.getElementById("specList");
+    list.textContent = "";
+    const q = searchQuery.trim().toLowerCase();
+
+    const counts = Object.create(null);
+    let totalCount = 0;
+    for (const e of loadedEntries) {
+      if (selectedFaction && e.faction !== selectedFaction) continue;
+      counts[e.discipline] = (counts[e.discipline] || 0) + 1;
+      totalCount += 1;
+    }
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = "spec-item" + (selectedDiscipline === "" ? " active" : "");
+    const allLabel = document.createElement("span");
+    allLabel.textContent = "All Disciplines";
+    const allCnt = document.createElement("span");
+    allCnt.className = "spec-count";
+    allCnt.textContent = String(totalCount);
+    allBtn.append(allLabel, allCnt);
+    allBtn.addEventListener("click", () => {
+      selectedDiscipline = "";
+      renderSidebar();
+      renderTable();
+    });
+    list.appendChild(allBtn);
+
+    for (const grp of STYLES) {
+      if (selectedFaction && grp.faction !== selectedFaction) continue;
+      const matchingSpecs = grp.specs.filter(([id, name]) => {
+        if (!q) return true;
+        return name.toLowerCase().includes(q) || grp.style.toLowerCase().includes(q) || id.includes(q);
+      });
+      if (matchingSpecs.length === 0) continue;
+
+      const title = document.createElement("div");
+      title.className = "style-group-title";
+      title.textContent = grp.style;
+      list.appendChild(title);
+
+      for (const [id, name] of matchingSpecs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "spec-item" + (selectedDiscipline === id ? " active" : "");
+        const lbl = document.createElement("span");
+        lbl.textContent = name;
+        const cnt = document.createElement("span");
+        cnt.className = "spec-count";
+        cnt.textContent = String(counts[id] || 0);
+        btn.append(lbl, cnt);
+        btn.addEventListener("click", () => {
+          selectedDiscipline = id;
+          renderSidebar();
+          renderTable();
+        });
+        list.appendChild(btn);
+      }
     }
   }
 
@@ -362,28 +867,172 @@
     loadEntries();
   }
 
-  async function loadEntries() {
+  function renderTable() {
+    const meta = SPEC_META[selectedDiscipline];
+    document.getElementById("panelKicker").textContent = meta
+      ? `${meta.style} · ${meta.faction === "pub" ? "Republic" : "Imperial"}`
+      : (selectedFaction === "imp" ? "Imperial Combat Styles" : (selectedFaction === "pub" ? "Republic Combat Styles" : "All Combat Styles"));
+    document.getElementById("panelTitle").textContent = meta ? meta.full : "All Disciplines";
+
+    const rows = loadedEntries.filter((e) => {
+      if (selectedFaction && e.faction !== selectedFaction) return false;
+      if (selectedDiscipline && e.discipline !== selectedDiscipline) return false;
+      return true;
+    });
+
+    document.getElementById("panelMeta").textContent =
+      `${rows.length} ${activeStatusTab === "pending" ? "pending" : "verified"} entr${rows.length === 1 ? "y" : "ies"}`;
+
     const tbody = document.getElementById("lbBody");
     tbody.textContent = "";
+
+    if (rows.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 8;
+      td.className = "empty-row";
+      td.textContent = activeStatusTab === "pending" ? "No pending submissions in the moderation queue." : "No matching DPS entries yet.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    rows.forEach((entry, idx) => {
+      const tr = document.createElement("tr");
+
+      // Rank
+      const tdRank = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = "rank-pill" + (idx === 0 ? " rank-1" : (idx === 1 ? " rank-2" : (idx === 2 ? " rank-3" : "")));
+      pill.textContent = String(idx + 1);
+      tdRank.appendChild(pill);
+      tr.appendChild(tdRank);
+
+      // Player + Notes
+      const tdPlayer = document.createElement("td");
+      const pWrap = document.createElement("div");
+      pWrap.className = "player-cell";
+      const pName = document.createElement("span");
+      pName.className = "player-name";
+      pName.textContent = entry.player_name || "Player";
+      pWrap.appendChild(pName);
+      if (entry.notes) {
+        const pNotes = document.createElement("span");
+        pNotes.className = "player-notes";
+        pNotes.textContent = entry.notes;
+        pNotes.title = entry.notes;
+        pWrap.appendChild(pNotes);
+      }
+      tdPlayer.appendChild(pWrap);
+      tr.appendChild(tdPlayer);
+
+      // Discipline + Faction badge
+      const tdDisc = document.createElement("td");
+      const dWrap = document.createElement("div");
+      dWrap.style.display = "flex";
+      dWrap.style.alignItems = "center";
+      dWrap.style.gap = "8px";
+      const dName = document.createElement("span");
+      dName.textContent = (SPEC_META[entry.discipline] && SPEC_META[entry.discipline].full) || entry.discipline;
+      const fBadge = document.createElement("span");
+      fBadge.className = "fac-badge " + (entry.faction === "pub" ? "pub" : "imp");
+      fBadge.textContent = entry.faction === "pub" ? "Pub" : "Imp";
+      dWrap.append(dName, fBadge);
+      tdDisc.appendChild(dWrap);
+      tr.appendChild(tdDisc);
+
+      // Dummy HP
+      const tdDummy = document.createElement("td");
+      tdDummy.textContent = `${(entry.dummy_hp / 1_000_000).toFixed(1)}M`;
+      tr.appendChild(tdDummy);
+
+      // DPS
+      const tdDps = document.createElement("td");
+      tdDps.className = "dps-cell";
+      tdDps.textContent = Number(entry.dps).toLocaleString(undefined, { maximumFractionDigits: 1 });
+      tr.appendChild(tdDps);
+
+      // Duration + Iterations
+      const tdDur = document.createElement("td");
+      const durMain = document.createElement("div");
+      durMain.textContent = `${Number(entry.duration_sec).toFixed(1)}s`;
+      const durSub = document.createElement("div");
+      durSub.className = "sub-meta";
+      durSub.textContent = `${Number(entry.iterations || 1).toLocaleString()} runs`;
+      tdDur.append(durMain, durSub);
+      tr.appendChild(tdDur);
+
+      // Patch
+      const tdPatch = document.createElement("td");
+      tdPatch.textContent = entry.patch;
+      tr.appendChild(tdPatch);
+
+      // Actions
+      const actTd = document.createElement("td");
+      const actWrap = document.createElement("div");
+      actWrap.style.display = "flex";
+      actWrap.style.gap = "6px";
+
+      if (entry.has_sim_payload) {
+        const loadBtn = document.createElement("button");
+        loadBtn.type = "button";
+        loadBtn.className = "btn btn-sm btn-gold";
+        loadBtn.textContent = "Load & Verify in Sim";
+        loadBtn.addEventListener("click", () => loadAndVerifyInSim(entry.id));
+        actWrap.appendChild(loadBtn);
+      }
+
+      if (activeStatusTab === "pending" && authUser && authUser.is_leaderboard_mod) {
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "btn btn-sm btn-ok";
+        okBtn.textContent = "Approve";
+        okBtn.addEventListener("click", () => reviewEntry(entry.id, "approved"));
+        actWrap.appendChild(okBtn);
+
+        const rejBtn = document.createElement("button");
+        rejBtn.type = "button";
+        rejBtn.className = "btn btn-sm btn-danger";
+        rejBtn.textContent = "Reject";
+        rejBtn.addEventListener("click", () => reviewEntry(entry.id, "rejected"));
+        actWrap.appendChild(rejBtn);
+      }
+
+      if (entry.can_delete) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn btn-sm btn-danger";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteEntry(entry.id));
+        actWrap.appendChild(delBtn);
+      }
+
+      actTd.appendChild(actWrap);
+      tr.appendChild(actTd);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function loadEntries() {
     const params = new URLSearchParams();
     params.set("status", activeStatusTab);
     const patch = document.getElementById("fPatch").value.trim();
-    const fac = document.getElementById("fFaction").value;
-    const disc = document.getElementById("fDiscipline").value;
     const hp = document.getElementById("fDummyHp").value;
     const bestOnly = document.getElementById("fBestOnly").checked;
     if (patch) params.set("patch", patch);
-    if (fac) params.set("faction", fac);
-    if (disc) params.set("discipline", disc);
     if (hp) params.set("dummy_hp", hp);
     if (bestOnly && activeStatusTab === "approved") params.set("best_only", "true");
 
     try {
       const res = await fetch(`/api/leaderboard/entries?${params.toString()}`, { cache: "no-store" });
       if (!res.ok || !(res.headers.get("Content-Type") || "").includes("application/json")) {
+        loadedEntries = [];
+        renderSidebar();
+        const tbody = document.getElementById("lbBody");
+        tbody.textContent = "";
         const tr = document.createElement("tr");
         const td = document.createElement("td");
-        td.colSpan = 9;
+        td.colSpan = 8;
         td.className = "empty-row";
         td.textContent = "Leaderboard backend unavailable in local static mode.";
         tr.appendChild(td);
@@ -391,79 +1040,9 @@
         return;
       }
       const data = await res.json();
-      const rows = Array.isArray(data.entries) ? data.entries : [];
-      if (rows.length === 0) {
-        const tr = document.createElement("tr");
-        const td = document.createElement("td");
-        td.colSpan = 9;
-        td.className = "empty-row";
-        td.textContent = activeStatusTab === "pending" ? "No pending submissions." : "No matching DPS entries yet.";
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-        return;
-      }
-
-      rows.forEach((entry, idx) => {
-        const tr = document.createElement("tr");
-        const cells = [
-          String(idx + 1),
-          entry.player_name || "Player",
-          DISC_LABEL[entry.discipline] || entry.discipline,
-          entry.faction === "pub" ? "Republic" : "Imperial",
-          `${(entry.dummy_hp / 1_000_000).toFixed(1)}M`,
-          Number(entry.dps).toLocaleString(undefined, { maximumFractionDigits: 1 }),
-          `${Number(entry.duration_sec).toFixed(1)}s`,
-          entry.patch
-        ];
-        cells.forEach((txt, cIdx) => {
-          const td = document.createElement("td");
-          td.textContent = txt;
-          if (cIdx === 3) td.className = entry.faction === "pub" ? "fac-pub" : "fac-imp";
-          if (cIdx === 5) td.className = "dps-cell";
-          tr.appendChild(td);
-        });
-
-        const actTd = document.createElement("td");
-        actTd.style.display = "flex";
-        actTd.style.gap = "6px";
-
-        if (entry.has_sim_payload) {
-          const loadBtn = document.createElement("button");
-          loadBtn.type = "button";
-          loadBtn.className = "btn btn-gold";
-          loadBtn.textContent = "Load & Verify in Sim";
-          loadBtn.addEventListener("click", () => loadAndVerifyInSim(entry.id));
-          actTd.appendChild(loadBtn);
-        }
-
-        if (activeStatusTab === "pending" && authUser && authUser.is_leaderboard_mod) {
-          const okBtn = document.createElement("button");
-          okBtn.type = "button";
-          okBtn.className = "btn btn-ok";
-          okBtn.textContent = "Approve";
-          okBtn.addEventListener("click", () => reviewEntry(entry.id, "approved"));
-          actTd.appendChild(okBtn);
-
-          const rejBtn = document.createElement("button");
-          rejBtn.type = "button";
-          rejBtn.className = "btn btn-danger";
-          rejBtn.textContent = "Reject";
-          rejBtn.addEventListener("click", () => reviewEntry(entry.id, "rejected"));
-          actTd.appendChild(rejBtn);
-        }
-
-        if (entry.can_delete) {
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "btn btn-danger";
-          delBtn.textContent = "Delete";
-          delBtn.addEventListener("click", () => deleteEntry(entry.id));
-          actTd.appendChild(delBtn);
-        }
-
-        tr.appendChild(actTd);
-        tbody.appendChild(tr);
-      });
+      loadedEntries = Array.isArray(data.entries) ? data.entries : [];
+      renderSidebar();
+      renderTable();
     } catch (_) {
       showToast("Failed to fetch leaderboard entries");
     }
@@ -496,10 +1075,18 @@
         pendingTab.classList.remove("hidden");
       }
 
-      const name = document.createElement("span");
-      name.textContent = (authUser && authUser.username) || "Signed In";
-      name.style.fontWeight = "600";
-      slot.appendChild(name);
+      const chip = document.createElement("span");
+      chip.className = "user-chip";
+      if (authUser && authUser.avatar_url) {
+        const img = document.createElement("img");
+        img.src = authUser.avatar_url;
+        img.alt = "";
+        chip.appendChild(img);
+      }
+      const nameEl = document.createElement("span");
+      nameEl.textContent = (authUser && authUser.username) || "Signed In";
+      chip.appendChild(nameEl);
+      slot.appendChild(chip);
 
       const outBtn = document.createElement("button");
       outBtn.type = "button";
@@ -522,6 +1109,32 @@
     applyTheme(next);
   });
 
+  document.getElementById("facAllBtn").addEventListener("click", () => {
+    selectedFaction = "";
+    updateFactionButtons();
+    renderSidebar();
+    renderTable();
+  });
+  document.getElementById("facImpBtn").addEventListener("click", () => {
+    selectedFaction = "imp";
+    if (selectedDiscipline && SPEC_META[selectedDiscipline]?.faction !== "imp") selectedDiscipline = "";
+    updateFactionButtons();
+    renderSidebar();
+    renderTable();
+  });
+  document.getElementById("facPubBtn").addEventListener("click", () => {
+    selectedFaction = "pub";
+    if (selectedDiscipline && SPEC_META[selectedDiscipline]?.faction !== "pub") selectedDiscipline = "";
+    updateFactionButtons();
+    renderSidebar();
+    renderTable();
+  });
+
+  document.getElementById("specSearch").addEventListener("input", (e) => {
+    searchQuery = e.target.value;
+    renderSidebar();
+  });
+
   document.getElementById("tabApproved").addEventListener("click", () => {
     activeStatusTab = "approved";
     document.getElementById("tabApproved").classList.add("active");
@@ -536,13 +1149,18 @@
     loadEntries();
   });
 
-  ["fFaction", "fDiscipline", "fDummyHp", "fBestOnly"].forEach((id) => {
+  ["fDummyHp", "fBestOnly"].forEach((id) => {
     document.getElementById(id).addEventListener("change", loadEntries);
   });
+  document.getElementById("fPatch").addEventListener("change", loadEntries);
   document.getElementById("refreshBtn").addEventListener("click", loadEntries);
 
+  window.addEventListener("storage", (e) => {
+    if (e.key === "swtorsim_theme" && e.newValue) applyTheme(e.newValue);
+  });
+
   try { applyTheme(localStorage.getItem("swtorsim_theme") || "dark"); } catch (_) { applyTheme("dark"); }
-  initDisciplines();
+  updateFactionButtons();
   initAuth().then(loadEntries);
 })();
 </script>
