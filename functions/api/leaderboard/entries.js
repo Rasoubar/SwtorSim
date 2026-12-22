@@ -4,7 +4,6 @@ import {
   cleanRotation,
   cleanRunConfig,
   cleanStats,
-  cleanStoredPayloads,
 } from "../../_lib/payload_schema.js";
 import { isLeaderboardMod } from "../../_lib/roles.js";
 import {
@@ -16,6 +15,10 @@ import {
 import { cleanDisplayName, getSession } from "../../_lib/session.js";
 import { GEAR_FQN_TO_NAME } from "../../_lib/tacticals.generated.js";
 
+const MAX_PENDING_PER_USER = 5;
+const MAX_SUBMISSIONS_PER_DAY = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PAGE_SIZE = 100;
 const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + rotation
 const VALID_STATUSES = new Set(["approved", "pending", "rejected"]);
 
@@ -147,7 +150,7 @@ function extractGearRating(statsJson) {
   return 380;
 }
 
-function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIsMod = false) {
+function rowToEntry(row, viewerSession = null, viewerIsMod = false) {
   const rotSummary = analyzeRotation(row.rotation_json);
   const out = {
     id: row.id,
@@ -174,9 +177,6 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
   if (viewerIsMod) {
     out.submitter = { id: row.submitter_id, username: row.submitter_username || "" };
   }
-  if (includePayloads) {
-    Object.assign(out, cleanStoredPayloads(row));
-  }
   return out;
 }
 
@@ -188,11 +188,13 @@ export async function onRequestGet(context) {
 
   const url = new URL(request.url);
   const patch = (url.searchParams.get("patch") || "").trim();
-  const discipline = normalizeDisciplineId(url.searchParams.get("discipline"));
+  const disciplines = [...new Set((url.searchParams.get("discipline") || "").slice(0, 2000).split(",").map(normalizeDisciplineId))].filter((d) =>
+    Object.hasOwn(VALID_DISCIPLINES, d)
+  );
   const faction = (url.searchParams.get("faction") || "").trim().toLowerCase();
   const dummyHp = Number(url.searchParams.get("dummy_hp") || 0);
   const bestOnly = url.searchParams.get("best_only") === "true";
-  const includePayloads = url.searchParams.get("include_payloads") === "true";
+  const page = Math.min(1000, Math.max(0, Math.floor(Number(url.searchParams.get("page")) || 0)));
   let requestedStatus = (url.searchParams.get("status") || "approved").trim().toLowerCase();
 
   if (!VALID_STATUSES.has(requestedStatus)) {
@@ -214,10 +216,6 @@ export async function onRequestGet(context) {
     where.push("patch = ?");
     binds.push(patch);
   }
-  if (discipline && VALID_DISCIPLINES[discipline]) {
-    where.push("discipline = ?");
-    binds.push(discipline);
-  }
   if (faction === "imp" || faction === "pub") {
     where.push("faction = ?");
     binds.push(faction);
@@ -227,28 +225,41 @@ export async function onRequestGet(context) {
     binds.push(Math.round(dummyHp));
   }
 
-  const cols =
-    "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, submitter_username, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at";
-
-  const sql = `SELECT ${cols} FROM dps_leaderboard WHERE ${where.join(" AND ")} ORDER BY dps DESC LIMIT 250`;
-  const { results } = await env.DB.prepare(sql).bind(...binds).all();
-
-  let rows = results || [];
-  if (bestOnly) {
-    const seen = new Set();
-    const deduped = [];
-    for (const r of rows) {
-      const k = `${r.submitter_id}|${r.discipline}|${r.patch}|${r.dummy_hp}`;
-      if (!seen.has(k)) {
-        seen.add(k);
-        deduped.push(r);
-      }
-    }
-    rows = deduped;
+  // Highest DPS per discipline under the same filters, so the summary does not depend on the page loaded.
+  let best = null;
+  if (page === 0) {
+    const top = await env.DB.prepare(
+      `SELECT discipline, MAX(dps) AS dps FROM dps_leaderboard WHERE ${where.join(" AND ")} GROUP BY discipline`
+    )
+      .bind(...binds)
+      .all();
+    best = (top.results || []).map((r) => ({ discipline: r.discipline, dps: Number(r.dps) || 0 }));
   }
 
+  if (disciplines.length > 0) {
+    where.push(`discipline IN (${disciplines.map(() => "?").join(", ")})`);
+    binds.push(...disciplines);
+  }
+  const filter = where.join(" AND ");
+  const source = bestOnly
+    ? `(SELECT *, ROW_NUMBER() OVER (
+         PARTITION BY submitter_id, discipline, patch, dummy_hp ORDER BY dps DESC, id
+       ) AS place FROM dps_leaderboard WHERE ${filter}) WHERE place = 1`
+    : `dps_leaderboard WHERE ${filter}`;
+  const cols =
+    "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, submitter_username, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at";
+  // One extra row tells the page whether there is more to load.
+  const { results } = await env.DB.prepare(
+    `SELECT ${cols} FROM ${source} ORDER BY dps DESC, id LIMIT ${PAGE_SIZE + 1} OFFSET ${page * PAGE_SIZE}`
+  )
+    .bind(...binds)
+    .all();
+  const rows = results || [];
+
   return jsonResponse({
-    entries: rows.map((r) => rowToEntry(r, includePayloads, viewerSession, viewerIsMod)),
+    entries: rows.slice(0, PAGE_SIZE).map((r) => rowToEntry(r, viewerSession, viewerIsMod)),
+    has_more: rows.length > PAGE_SIZE,
+    ...(best ? { best } : {}),
     cloud_available: true,
   });
 }
@@ -394,10 +405,13 @@ export async function onRequestPost(context) {
   const id = crypto.randomUUID();
   const now = Date.now();
 
-  await env.DB.prepare(
+  // The limits are part of the insert, so sending many submissions at once cannot get around them.
+  const saved = await env.DB.prepare(
     `INSERT INTO dps_leaderboard
      (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, submitter_username, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE (SELECT COUNT(*) FROM dps_leaderboard WHERE submitter_id = ? AND created_at > ?) < ?
+       AND (? = 'approved' OR (SELECT COUNT(*) FROM dps_leaderboard WHERE submitter_id = ? AND status = 'pending') < ?)`
   )
     .bind(
       id,
@@ -419,9 +433,23 @@ export async function onRequestPost(context) {
       status,
       reviewedBy,
       now,
-      now
+      now,
+      session.sub,
+      now - DAY_MS,
+      MAX_SUBMISSIONS_PER_DAY,
+      status,
+      session.sub,
+      MAX_PENDING_PER_USER
     )
     .run();
+  if (!saved.meta.changes) {
+    return jsonResponse(
+      {
+        error: `Submission limit reached: up to ${MAX_PENDING_PER_USER} entries waiting for review and ${MAX_SUBMISSIONS_PER_DAY} per day. Please try again later.`,
+      },
+      429
+    );
+  }
 
   return jsonResponse({ ok: true, id, status }, 201);
 }
