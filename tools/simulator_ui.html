@@ -6126,7 +6126,14 @@
         enable_frame_timing: p.enable_frame_timing !== false,
         in_flashpoint_operation: Boolean(p.in_flashpoint_operation),
         combat_distance: Number(p.combat_distance) || 30.0,
-        apm: Number(res.apm) || 0,
+        apm: (() => {
+          const exact = Number(res.apm);
+          if (Number.isFinite(exact) && exact > 0) return exact;
+          const dur = Number(res.duration);
+          if (!Number.isFinite(dur) || dur <= 0) return 0;
+          const casts = (res.breakdown || []).reduce((acc, r) => acc + (Number(r && r.casts) || 0), 0);
+          return casts > 0 ? Math.round((casts / (dur / 60)) * 100) / 100 : 0;
+        })(),
       };
 
       const submitRes = await fetch("/api/leaderboard/entries", {

@@ -23,7 +23,7 @@ async function initPyodideWorker(assetsUrl = "swtorsim_assets.zip") {
     });
 
     self.postMessage({ type: "STATUS", text: "Fetching game data & blueprints (~4.8 MB)..." });
-    const resp = await fetch(assetsUrl);
+    const resp = await fetch(assetsUrl, { cache: "no-cache" });
     if (!resp.ok) {
       throw new Error(`Failed to load ${assetsUrl}: HTTP ${resp.status}`);
     }
