@@ -350,9 +350,9 @@ class SimulationIntegrationTests(unittest.TestCase):
 
     def test_07_full_hatred_rotation_simulation_run(self):
         """[End-to-End] Runs a 30-second Hatred Assassin simulation and validates rotational execution."""
-        # The saved Hatred rotation is written for PTS: on live, Bloodletting adds a 15 s buff that keeps its
-        # "caster_does_not_have_buff: Bloodletting" rule from passing, so Phantom Stride never fires. Run it on PTS.
-        self.config = load_run_config(str(RUN_CONFIG_PATH), environment="pts")
+        # Pinned copy of the live Hatred preset and rotation. On the PTS data Bloodletting adds a 15 s buff that keeps
+        # the rotation's "caster_does_not_have_buff: Bloodletting" rule from passing, so Phantom Stride never fires.
+        self.config = load_run_config(str(ROOT / "tests/fixtures/run_config/Hatred.json"), environment="live")
         self.inputs = load_from_run_config(self.config)
         self.sim, self.player, self.target = prepare_simulation(
             self.inputs.rotation_config,
@@ -555,14 +555,14 @@ class SimulationIntegrationTests(unittest.TestCase):
         self.assertIn("STAT_unmapped_mystery_stat", str(ctx.exception))
 
     def test_12_agitating_energies_refreshes_dot_and_triggers_damage(self):
-        """Verifies Agitating Energies tactical refreshes Corrosive Dart duration and ticks extra damage on Followthrough."""
+        """Verifies Corrosive Followthrough (once the Agitating Energies tactical, now a passive) refreshes Corrosive Dart duration and ticks extra damage on Followthrough."""
         from src.swtorsim.config_load import load_complete_loadout
         from src.swtorsim.effects import ActiveEffect
 
         loadout = load_complete_loadout([
             "abl.agent.corrosive_dart",
             "abl.agent.skill.marksmanship.followthrough",
-            "abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_sust_01",
+            "abl.agent.skill.marksmanship.corrosive_followthrough",
         ])
         stats_config = {"class_name": "sniper", "level": 80, "stats": {}}
         sim, player, target = prepare_simulation([], stats_config, loadout, 1000000, {}, verbose=False)

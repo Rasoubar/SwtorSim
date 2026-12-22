@@ -209,7 +209,7 @@ A rotation file contains a `"name"`, a boolean `"loop"`, and an ordered `"steps"
           "priority": 1,
           "ability_id": "assassinate+",
           "rules": {
-            "target_hp_below": {
+            "target_hp_below_pct": {
               "pct": 0.3,
               "bypass_if_buff_active": ["Reaper's Rush", "reapers_rush"]
             }
@@ -226,7 +226,7 @@ A rotation file contains a `"name"`, a boolean `"loop"`, and an ordered `"steps"
           "priority": 3,
           "ability_id": "creeping_terror",
           "rules": {
-            "target_missing_debuff": ["Creeping Terror"]
+            "target_doesnt_have_debuff": ["Creeping Terror"]
           }
         }
       ]
@@ -255,7 +255,7 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 | `caster_buff_stacks` | `{"name": "Voltage", "comparison": "gte", "value": 2}` | Compares the stack count of a caster buff (`eq`, `lt`, `lte`, `gt`, `gte`). |
 | `caster_buff_remaining` | `{"name": "Recklessness", "comparison": "lt", "value": 3}` | Compares seconds left on a caster buff (`lt`, `lte`, `eq`, `gt`, `gte`). Not active counts as 0. A permanent buff has infinite time left. `eq` is an exact second match. |
 | `target_has_debuff` | `["Discharge", "Creeping Terror"]` | True if the target has any of the listed debuffs/DoTs active. |
-| `target_missing_debuff` | `["Creeping Terror"]` | True if the target is missing the listed debuff/DoT. |
+| `target_doesnt_have_debuff` | `["Creeping Terror"]` | True if the target is missing the listed debuff/DoT. |
 | `target_debuff_stacks` | `{"name": "Sundered", "comparison": "gte", "value": 5}` | Compares the stack count of a target debuff/DoT. |
 | `target_debuff_remaining` | `{"name": "Creeping Terror", "comparison": "lt", "value": 3}` | Compares seconds left on a target debuff or DoT. Not active counts as 0. `eq` is an exact second match. |
 | `target_hp_pct` | `{"pct": 0.3, "comparison": "lte"}` | Compares the target HP ratio to `pct` (`lt`, `lte`, `eq`, `gt`, `gte`). `eq` is an exact ratio. Optional `bypass_if_buff_active` makes the rule true on its own. |

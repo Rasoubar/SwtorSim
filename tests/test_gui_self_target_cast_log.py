@@ -13,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_CONFIG = ROOT / "data" / "run_config" / "Marksmanship.json"
+# Marksmanship's version of Laze Target (named Double Tap Target in the live data)
+LAZE_FQN = "abl.agent.skill.marksmanship.laze_plus"
 
 
 @unittest.skipUnless(RUN_CONFIG.is_file(), "Marksmanship run config missing")
@@ -33,7 +35,8 @@ class GuiSelfTargetCastLogTests(unittest.TestCase):
             cfg.duration = 20
             inputs = load_from_run_config(cfg)
             rotation = dict(inputs.rotation_config)
-            rotation["pre_combat"] = [{"ability": "laze_target", "target": "self"}]
+            rotation["pre_combat"] = [{"ability": LAZE_FQN, "target": "self"}]
+            cls.laze_name = inputs.loadout_blueprints[LAZE_FQN].name
             with contextlib.redirect_stdout(io.StringIO()):
                 cls.result = _run_single_test_detailed(
                     cfg,
@@ -52,7 +55,7 @@ class GuiSelfTargetCastLogTests(unittest.TestCase):
         casts = [ev for ev in self.result["combat_log"] if ev["category"] == "cast"]
         self.assertTrue(casts)
         first = casts[0]
-        self.assertEqual(first["ability"], "Laze Target")
+        self.assertEqual(first["ability"], self.laze_name)
         self.assertEqual(first["target_hp_pct"], 100.0)
         self.assertGreater(first["target_hp"], 0)
 

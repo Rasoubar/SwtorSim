@@ -14,9 +14,9 @@ from src.swtorsim.rotation_builder import (
 from src.swtorsim.run_config import load_run_config
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN_CONFIG_PATH = ROOT / "data" / "run_config" / "Hatred.json"
-# Must differ from the run config's own tactical (Hatred.json starts on the generic damage tactical).
-NEW_TACTICAL = "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dmg_sust_01"
+RUN_CONFIG_PATH = ROOT / "tests" / "fixtures" / "run_config" / "Hatred.json"
+# Must differ from the run config's own tactical (the pinned Hatred preset wears hat_sen.dps_burst_01).
+NEW_TACTICAL = "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01"
 ROTATION = [{"type": "fixed", "ability_id": "thrash"}]
 
 

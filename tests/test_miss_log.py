@@ -12,7 +12,7 @@ from src.swtorsim.miss_log import ability_name, log_misses
 
 ROOT = Path(__file__).resolve().parents[1]
 # Any dual-wield config works; Carnage (Marauder) is used because its files are all present.
-CONFIG = ROOT / "data" / "run_config" / "Carnage.json"
+CONFIG = ROOT / "tests" / "fixtures" / "run_config" / "Carnage.json"
 needs_config = unittest.skipUnless(CONFIG.is_file(), "Carnage run config not present")
 
 
@@ -74,12 +74,12 @@ class FightTests(unittest.TestCase):
                 "in_flashpoint_operation", "combat_distance", "gcd_stall",
                 "incoming_attack_interval")
         setup = {k: cfg[k] for k in keys if k in cfg}
-        # PTS, the data the saved Carnage rotation is written for: on live it stalls after a few hits (no misses).
-        setup.update(choices=cfg["choices"], choices_override=cfg["choices"], duration=120, environment="pts")
+        # Live, the data the pinned Carnage rotation is written for: on PTS it stalls before its first hit.
+        setup.update(choices=cfg["choices"], choices_override=cfg["choices"], duration=120, environment="live")
         with contextlib.redirect_stdout(io.StringIO()):
             config, inputs = web_gui._resolve_simulation_inputs_from_payload(dict(setup, mode="TEST"))
             cls.simulator = web_gui._run_single_test_detailed(config, inputs)
-        cls.debugger = debug_api.run_trace(setup=setup, environment="pts")
+        cls.debugger = debug_api.run_trace(setup=setup, environment="live")
 
     def test_the_simulator_logs_its_misses(self):
         misses = self.simulator["misses"]

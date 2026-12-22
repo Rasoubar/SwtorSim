@@ -223,7 +223,7 @@ class CastTimelineRecorder:
 
     # -- results ------------------------------------------------------------------------------
     def finalize(self, time_origin: float) -> list[dict[str, Any]]:
-        """Closes the last activation and adds fight-relative times (0.00 = first damage)."""
+        """Closes the last activation and adds fight-relative times (0.00 = combat start)."""
         self._close_pending(None)
         for row in self.rows:
             row["combat_time"] = round(row["time"] - time_origin, 2)

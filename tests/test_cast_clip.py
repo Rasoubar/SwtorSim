@@ -18,7 +18,8 @@ from src.swtorsim.rotation_builder import normalize_rotation_steps, normalize_we
 from src.swtorsim.run_config import load_run_config
 from src.swtorsim.setup import prepare_simulation
 
-RUN_CONFIG_PATH = ROOT / "data" / "run_config" / "Hatred.json"
+# Pinned preset with Whirlwind picked in the skill tree (level 68, choice 2); it is no longer a baseline ability.
+RUN_CONFIG_PATH = ROOT / "tests" / "fixtures" / "run_config" / "Hatred_Whirlwind.json"
 
 
 class ClipPolicyUnitTests(unittest.TestCase):
@@ -165,7 +166,8 @@ class ClipIntegrationTests(unittest.TestCase):
         os.chdir(ROOT)
         cls.runs = {}
         for name in ("Hatred", "Lethality"):
-            config = load_run_config(str(ROOT / "data" / "run_config" / f"{name}.json"))
+            path = RUN_CONFIG_PATH if name == "Hatred" else ROOT / "data" / "run_config" / f"{name}.json"
+            config = load_run_config(str(path))
             cls.runs[name] = (config, load_from_run_config(config))
 
     @classmethod

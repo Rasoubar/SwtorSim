@@ -262,7 +262,11 @@ class DryRunActivationTimingTests(unittest.TestCase):
                 self.assertGreater(c["ticks_total"], 0)
                 self.assertGreater(c["tick_interval"], 0.0)
                 # frame timing (on by default): the channel lasts until its length's 0.1 s frame
-                self.assertAlmostEqual(frame_ceil(c["ticks_total"] * c["tick_interval"]), c["busy"], delta=0.02)
+                # The row rounds tick_interval to 0.001 s, which can move the product across a frame, so compare
+                # with the frames of the smallest and largest interval that round to it.
+                low, high = (frame_ceil(c["ticks_total"] * (c["tick_interval"] + d)) for d in (-0.0005, 0.0005))
+                self.assertGreaterEqual(c["busy"], low - 0.001)
+                self.assertLessEqual(c["busy"], high + 0.001)
                 self.assertLessEqual(c["ticks"], c["ticks_total"])
 
     def test_next_gcd_cast_never_starts_before_previous_activation_ends(self):

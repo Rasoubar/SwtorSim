@@ -172,16 +172,20 @@ class RunConfigStatsOverrideTests(unittest.TestCase):
         self.assertNotIn("stats_override", out)
 
 
+# Pinned preset with no ``environment`` field and a ``spec_path`` under pts/ (the shipped configs are live now).
+PTS_CONFIG = "tests/fixtures/run_config/Dirty_Fighting.json"
+
+
 class RunConfigEnvironmentTests(unittest.TestCase):
-    """Shipped configs omit ``environment`` and keep ``spec_path`` under pts/."""
+    """A config without ``environment`` takes it from ``spec_path``."""
 
     def test_infer_pts_from_spec_path(self):
         from src.swtorsim.run_config import infer_run_config_environment, load_run_config
 
-        raw = json.loads((ROOT / "data/run_config/Vengeance.json").read_text(encoding="utf-8"))
+        raw = json.loads((ROOT / PTS_CONFIG).read_text(encoding="utf-8"))
         self.assertNotIn("environment", raw)
         self.assertEqual(infer_run_config_environment(raw), "pts")
-        cfg = load_run_config(str(ROOT / "data/run_config/Vengeance.json"))
+        cfg = load_run_config(str(ROOT / PTS_CONFIG))
         self.assertEqual(cfg.environment, "pts")
         self.assertIn("/pts/", cfg.spec_path.replace("\\", "/"))
 
@@ -197,7 +201,7 @@ class RunConfigEnvironmentTests(unittest.TestCase):
         )
 
     def test_bundle_reports_file_environment_even_when_query_is_live(self):
-        bundle = load_run_config_bundle("data/run_config/Vengeance.json", env="live")
+        bundle = load_run_config_bundle(PTS_CONFIG, env="live")
         self.assertEqual(bundle["environment"], "pts")
         self.assertIn("/live/", bundle["run_config"]["spec_path"].replace("\\", "/"))
 

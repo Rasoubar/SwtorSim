@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.swtorsim.abilities import Ability, AbilityBlueprint
-from src.swtorsim.config_load import load_from_run_config, selected_fqns_from_config
+from src.swtorsim.config_load import _referenced_ability_fqns, load_from_run_config, selected_fqns_from_config
 from src.swtorsim.run_config import (
     DISCIPLINES_DIR,
     GEAR_PATH,
@@ -288,7 +288,12 @@ class ExtractedLoadTests(unittest.TestCase):
         # PARSED_DIR is the live data; Hatred.json itself is a PTS preset.
         config = load_run_config(str(RUN_CONFIG_PATH), environment="live")
         inputs = load_from_run_config(config)
-        self.assertEqual(set(inputs.loadout_blueprints), set(selected_fqns_from_config(config)))
+        loaded = set(inputs.loadout_blueprints)
+        selected = set(selected_fqns_from_config(config))
+        self.assertEqual(selected - loaded, set())
+        # Anything loaded beyond the selection must be an ability that a loaded one triggers by name.
+        referenced = {ref for fqn in loaded for ref in _referenced_ability_fqns(_load_json(_parsed_path(fqn)))}
+        self.assertEqual(loaded - selected - referenced, set())
 
         for fqn, blueprint in inputs.loadout_blueprints.items():
             if fqn.startswith("tal."):

@@ -11,7 +11,8 @@ from src.swtorsim.events import CastFinishEvent
 from src.swtorsim.run_config import load_run_config
 from src.swtorsim.setup import prepare_simulation
 
-RUN_CONFIG_PATH = ROOT / "data" / "run_config" / "Hatred.json"
+# Pinned preset with Whirlwind picked in the skill tree (level 68, choice 2); it is no longer a baseline ability.
+RUN_CONFIG_PATH = ROOT / "tests" / "fixtures" / "run_config" / "Hatred_Whirlwind.json"
 
 
 class CastResourceTimingTests(unittest.TestCase):

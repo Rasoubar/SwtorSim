@@ -17,8 +17,10 @@ ABL = ROOT / "data" / "extractor" / "live" / "parsed" / "abl"
 
 
 def _sim(config, **kw):
+    pinned = ROOT / "tests/fixtures/run_config" / config
+    path = pinned if pinned.is_file() else ROOT / "data/run_config" / config
     with contextlib.redirect_stdout(io.StringIO()):
-        cfg = rc.load_run_config(str(ROOT / "data/run_config" / config), environment="live")
+        cfg = rc.load_run_config(str(path), environment="live")
         _rot, stats, bps, debuffs = cl.load_from_run_config(cfg)
         return su.prepare_simulation([], stats, bps, 1000000, debuffs, seed=1, **kw)
 
@@ -64,7 +66,8 @@ class ChargeCapRecoveryTests(unittest.TestCase):
             dl = Ability(AbilityBlueprint.from_file(ABL / "agent/skill/marksmanship/double_laze.json"))
             dl.effects[1].execute(sim, p, p, ability=dl)
             p.recalculate_stats()
-            laze = p.ability_db["abl.agent.laze_target"]
+            # Marksmanship replaces Laze Target with Double Tap Target (laze_plus); Double Laze raises both.
+            laze = p.ability_db["abl.agent.skill.marksmanship.laze_plus"]
             laze.cast(p, d, sim)  # 2 -> 1 charge, recharge running
         return sim, p, d, laze
 

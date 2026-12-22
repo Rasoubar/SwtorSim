@@ -98,9 +98,10 @@ class RefreshKeepsTriggerCooldownsTests(unittest.TestCase):
         return [s["next_allowed_time"] for s in sim.triggers._listeners.get("on_damage_taken", []) if "corrosive_dart" in s["owner_id"]]
 
     def _setup(self):
-        # Pinned to the Marksmanship damage-sustain tactical these tests were written with; the saved config now
-        # wears the generic damage tactical, under which no Corrosive Dart trigger cooldown is still running at 1 s.
-        sim, p, d = _sim("Marksmanship.json", tactical_fqn="abl.itm.tactical.sow.age_smu.sni_gun.mark_sharp.dmg_sust_01")
+        # Corrosive Dart's 0.25 s Followthrough cooldown needs Corrosive Followthrough. It was a tactical when these
+        # tests were written; the game has since made it a Marksmanship passive.
+        sim, p, d = _sim("Marksmanship.json")
+        self.assertTrue(p.has_effect("abl.agent.skill.marksmanship.corrosive_followthrough"))
         for key in ("Ranged Accuracy", "Main Accuracy", "Tech Accuracy", "Melee Accuracy", "Force Accuracy"):
             p.stats[key] = 1.10  # every dart lands
         p.resource.current = p.resource.max_value
