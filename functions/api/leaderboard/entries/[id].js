@@ -46,6 +46,7 @@ export async function onRequestGet(context) {
       duration_sec: Number(row.duration_sec) || 0,
       iterations: Number(row.iterations) || 1,
       player_name: row.player_name || "",
+      ...(isMod ? { submitter: { id: row.submitter_id, username: row.submitter_username || "" } } : {}),
       can_delete: Boolean(isMod || (session && session.sub === row.submitter_id)),
       ...cleanStoredPayloads(row),
       notes: row.notes || "",

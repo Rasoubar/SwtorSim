@@ -53,11 +53,18 @@ export function parseCookies(request) {
   return out;
 }
 
+/** Display names are the user's own text: drop invisible and direction-changing characters used to fake a name. */
+export function cleanDisplayName(raw) {
+  return String(raw || "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 64);
+}
+
 export async function createSessionToken(user, secret, nowMs = Date.now()) {
   const iat = Math.floor(nowMs / 1000);
   const payload = {
     sub: String(user.id),
-    username: String(user.global_name || user.username || "Discord User").slice(0, 64),
+    username: cleanDisplayName(user.global_name) || cleanDisplayName(user.username) || "Discord User",
+    // Unique Discord username (global_name is a free-form display name that anyone can copy)
+    handle: String(user.username || "").slice(0, 64),
     avatar: user.avatar ? String(user.avatar).slice(0, 64) : null,
     iat,
     exp: iat + SESSION_TTL_SECONDS,

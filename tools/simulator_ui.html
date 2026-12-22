@@ -6080,12 +6080,11 @@
 
     const res = ACTIVE_RESULT;
     const p = res._simPayload;
-    const defaultName = (me.user && me.user.username) || "Player";
-    const playerName = window.prompt(
-      `Submit ${res.spec || p.spec} — ${Number(res.dps).toFixed(1)} Mean DPS (${res.iterations} runs, ${(Number(p.dummy_hp) / 1e6).toFixed(1)}M dummy)\n\nEnter display name for the leaderboard:`,
-      defaultName
+    const playerName = (me.user && me.user.username) || "your Discord name";
+    const confirmed = window.confirm(
+      `Submit ${res.spec || p.spec} — ${Number(res.dps).toFixed(1)} Mean DPS (${res.iterations} runs, ${(Number(p.dummy_hp) / 1e6).toFixed(1)}M dummy)\n\nIt will be listed under your Discord display name: ${playerName}\nModerators can also see your Discord username and ID.`
     );
-    if (playerName === null || !playerName.trim()) return;
+    if (!confirmed) return;
     const notes = window.prompt("Optional short note (gear/opener notes, or leave blank):", "") || "";
 
     const btn = document.getElementById("submitLeaderboardBtn");
@@ -6146,7 +6145,6 @@
           dps: Number(res.dps),
           duration_sec: Number(res.duration),
           iterations: Number(res.iterations),
-          player_name: playerName.trim(),
           notes: notes.trim(),
           stats: p.stats_override || {},
           run_config: runConfig,

@@ -1598,6 +1598,14 @@
         renderTable();
       });
       tdPlayer.appendChild(a);
+      if (entry.submitter) {
+        // Only sent to moderators: the account behind the (non-unique) display name
+        const who = document.createElement("span");
+        who.className = "note-indicator";
+        who.textContent = entry.submitter.username ? `@${entry.submitter.username}` : `ID ${entry.submitter.id}`;
+        who.title = `Discord ID ${entry.submitter.id}`;
+        tdPlayer.appendChild(who);
+      }
       if (entry.notes) {
         const note = document.createElement("span");
         note.className = "note-indicator";

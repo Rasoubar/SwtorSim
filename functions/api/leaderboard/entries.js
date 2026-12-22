@@ -13,7 +13,7 @@ import {
   normalizeDisciplineId,
   verifyOrigin,
 } from "../../_lib/security.js";
-import { getSession } from "../../_lib/session.js";
+import { cleanDisplayName, getSession } from "../../_lib/session.js";
 import { GEAR_FQN_TO_NAME } from "../../_lib/tacticals.generated.js";
 
 const MAX_ATTACHED_JSON_BYTES = 64 * 1024; // 64 KB combined for run_config + rotation
@@ -171,6 +171,9 @@ function rowToEntry(row, includePayloads = false, viewerSession = null, viewerIs
     created_at: Number(row.created_at) || 0,
     updated_at: Number(row.updated_at) || 0,
   };
+  if (viewerIsMod) {
+    out.submitter = { id: row.submitter_id, username: row.submitter_username || "" };
+  }
   if (includePayloads) {
     Object.assign(out, cleanStoredPayloads(row));
   }
@@ -225,7 +228,7 @@ export async function onRequestGet(context) {
   }
 
   const cols =
-    "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at";
+    "id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, submitter_username, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at";
 
   const sql = `SELECT ${cols} FROM dps_leaderboard WHERE ${where.join(" AND ")} ORDER BY dps DESC LIMIT 250`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all();
@@ -258,6 +261,13 @@ export async function onRequestPost(context) {
   const session = await getSession(request, env);
   if (!session) {
     return jsonResponse({ error: "Authentication required." }, 401);
+  }
+  if (!session.handle) {
+    // Sessions from before the unique username was recorded
+    return jsonResponse(
+      { error: "Please sign out and sign in with Discord again before submitting.", reauth_required: true },
+      401
+    );
   }
   if (!env.DB) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
@@ -375,7 +385,8 @@ export async function onRequestPost(context) {
     );
   }
 
-  const playerName = String(body.player_name || session.username || "Player").trim().slice(0, 64);
+  // Always the signed-in Discord account's name: a name typed by the submitter could impersonate someone.
+  const playerName = cleanDisplayName(session.username) || session.handle;
   const notes = String(body.notes || "").trim().slice(0, 1000);
   const isMod = isLeaderboardMod(session.sub, env);
   const status = isMod ? "approved" : "pending";
@@ -385,8 +396,8 @@ export async function onRequestPost(context) {
 
   await env.DB.prepare(
     `INSERT INTO dps_leaderboard
-     (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+     (id, patch, discipline, combat_style, faction, dummy_hp, dps, duration_sec, iterations, player_name, submitter_id, submitter_username, run_config_json, rotation_json, stats_json, notes, status, reviewed_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -400,6 +411,7 @@ export async function onRequestPost(context) {
       iterations,
       playerName,
       session.sub,
+      session.handle,
       runConfigJson,
       rotationJson,
       statsJson,

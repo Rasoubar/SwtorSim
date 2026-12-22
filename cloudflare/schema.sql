@@ -1,6 +1,7 @@
 -- SwtorSim Cloudflare D1 Schema (100% D1-only, no R2 / no credit card required)
 -- Run via: wrangler d1 execute swtorsim-sync --remote --file=cloudflare/schema.sql
 -- Or locally: wrangler d1 execute swtorsim-sync --local --file=cloudflare/schema.sql
+-- A database created before 2026-12-22 also needs cloudflare/migrations/, BEFORE the new code is deployed.
 
 -- 1. Cross-device custom user files (rotations, run configs, builds, choices)
 CREATE TABLE IF NOT EXISTS user_files (
@@ -51,8 +52,9 @@ CREATE TABLE IF NOT EXISTS dps_leaderboard (
   dps REAL NOT NULL,              -- Mean simulated DPS
   duration_sec REAL NOT NULL,     -- Mean fight duration in seconds
   iterations INTEGER NOT NULL DEFAULT 1, -- Monte Carlo batch count
-  player_name TEXT NOT NULL,      -- Display name (defaults to Discord username)
-  submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID (internal only)
+  player_name TEXT NOT NULL,      -- Discord display name of the submitter (never typed by hand)
+  submitter_id TEXT NOT NULL,     -- Discord numeric snowflake ID (shown to moderators only)
+  submitter_username TEXT NOT NULL DEFAULT '', -- Unique Discord username (shown to moderators only)
   run_config_json TEXT NOT NULL,  -- Attached run_config JSON (enables "Load & Verify in Sim")
   rotation_json TEXT NOT NULL,    -- Attached rotation JSON (enables "Load & Verify in Sim")
   stats_json TEXT NOT NULL,       -- Attached character stats JSON (validated against IR/Aug budget)
