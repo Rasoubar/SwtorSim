@@ -18,7 +18,8 @@ With the switch on:
 3. **Same-moment tick on a clip / cancel / interrupt lands [log].** A tick due at the same time as the cancel
    (within 0.0001 s) lands first. Every later tick is dropped, as without steps.
 4. **Proc rate limits stay on exact time [log].** `(interval_61 + stat 229) / (1 + Alacrity)`, never rounded.
-5. **Same-time order [log].** A DoT tick or effect expiry due at the same time as another event resolves first.
+5. **Same-time order [log].** Events on one step resolve in the order they were exactly due (since 2026-12-22; before, DoT
+   ticks and effect expiries always went first). Counts: `engine_mechanics.md` section 2.
 6. **Early end [log]** (added 2026-12-09, 8.2). A press from one step before a channel's last tick's step ends
    the channel and fires that tick at once (the "early pull", 4.7, 8.1); rotations press at that moment.
 
@@ -27,7 +28,7 @@ With the switch on:
 8. **Cast bars end on their step [log]** (added 2026-12-10, 8.3). A cast bar ends on the first step at or after its
    exact cast time, counted from its start.
 
-What it does **not** claim: DoT ticks on steps, the late start of a cast bar that cuts a channel short, an early end
+What it does **not** claim: DoT ticks on steps (added 2026-12-22, `docs/engine_mechanics.md` 7.5), the late start of a cast bar that cuts a channel short, an early end
 of two steps (all open in `TODO.md`).
 
 ## 2. Data

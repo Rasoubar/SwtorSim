@@ -25,7 +25,7 @@ With the switch on (now the default):
 | After an early end, an instant's GCD counts from the later of the press and the last tick's exact due time, and ends on the first step at or after that time plus the exact (unrounded) GCD | [log] | `abilities.py :: early_end_gcd_start`, `Ability.apply_cooldown_locks` |
 | A cast bar ends on the first step at or after its exact cast time, counted from its start | [log] | `events.py :: cast_finish_time` |
 | Proc rate limits stay on exact time, never rounded | [log] | section 11.2, step 8 |
-| A DoT tick or effect expiry due at the same time as another event resolves first | [log] | `engine.py :: Simulation._queue_order` |
+| Events on one step resolve in the order they were exactly due; at the same moment ticks go first and effect ends last. Presses count as due on the step [choice] | [log] | `engine.py :: Simulation._queue_order` |
 
 Nothing else moves: channel length, tick interval, tick count, cast time and GCD come from the same frozen formulas
 (the GCD formula only also hands out its value before its round-up). Only where ticks, ends and GCD ends land changes. The switch can still turn all of it off.

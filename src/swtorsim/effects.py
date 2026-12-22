@@ -435,6 +435,10 @@ class ActiveEffect:
     # Unscaled ticks inside an Alacrity-scaled duration (entities.py :: apply_effect, Supercharged Burn): the effect
     # ends on its own timer after the last whole tick, not on that tick (events.py :: DotTick).
     ends_on_timer: bool = False
+    # Frame timing (events.py :: frame_effect_end): exact end before rounding to a server frame, and the time frames
+    # are counted from. None = expires_at is exact.
+    due_at: Optional[float] = None
+    frame_anchor: Optional[float] = None
     owner_id: Optional[str] = None
     effect_blueprint: Any = field(default=None, repr=False, compare=False)
     ability_ref: Any = field(default=None, repr=False, compare=False)

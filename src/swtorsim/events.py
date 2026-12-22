@@ -17,6 +17,11 @@ if TYPE_CHECKING:
 
 class Event:
     """Purpose is mostly for tiebreaking in case of similar occurrence time."""
+    # Frame timing (engine.py :: Simulation._queue_order): when the event is exactly due, before rounding up to its
+    # frame (None = on the frame itself), and its place among events due at that same moment.
+    exact_due = None
+    same_due_rank = 1
+
     def __init__(self, name="EventName"):
         self.name = name
 
@@ -712,14 +717,15 @@ class PlayerReady(Event):
 
 class EffectExpire(Event):
     """Handles the expiration of player buffs."""
-    # Frame timing: at the same time as a press, the expiry runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
-    runs_first_at_same_time = True
+    # Frame timing: things due at the very moment the effect ends still count [log] (engine.py :: _queue_order).
+    same_due_rank = 2
 
     def __init__(self, entity: "Entity", effect_name: str, instance_ref: "ActiveEffect"):
         super().__init__(f"{effect_name} Expired")
         self.entity = entity
         self.effect_name = effect_name
         self.instance_ref = instance_ref
+        self.exact_due = getattr(instance_ref, "due_at", None)
 
     def resolve(self, sim):
         """Removes the buff if it's instance is the one for the scheduled event (wasn't refreshed/removed already)."""
@@ -769,16 +775,30 @@ class EffectExpire(Event):
 
 class DotTick(Event):
     """Represents a Dot Tick. Handles action execution, tick's value decrease and following tick scheduling."""
-    # Frame timing: at the same time as a press, the tick runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
-    runs_first_at_same_time = True
+    # Frame timing: a tick due at the same moment as a press runs first [log] (engine.py :: _queue_order).
+    same_due_rank = 0
 
-    def __init__(self, source: "Player", target: "Dummy", instance_ref, effect_key: str = None):
+    def __init__(
+        self, source: "Player", target: "Dummy", instance_ref, effect_key: str = None, frame_anchor: float = None
+    ):
         super().__init__(f"DoT Tick: {instance_ref.name}")
+        self.frame_anchor = frame_anchor  # frame timing: ticks count from here; None = exact times
+        self.ticks_done = 0  # since frame_anchor
         self.source = source
         self.target = target
         self.instance_ref = instance_ref
         self.effect_key = effect_key or instance_ref.name
         self.tick_generation = getattr(instance_ref, "tick_generation", 0)
+
+    def next_tick_time(self, now: float) -> float:
+        """Time of the next tick: one interval after ``now``, or with frame timing the frame of the next exact due
+        time, counted from the application so the rounding never adds up."""
+        interval = self.instance_ref.tick_interval
+        if self.frame_anchor is None:
+            return now + interval
+        offset = (self.ticks_done + 1) * interval
+        self.exact_due = self.frame_anchor + offset
+        return frame_time(self.frame_anchor, offset)
 
     def resolve(self, sim):
         """If it's instance's DoT has not been overlapped:
@@ -816,42 +836,50 @@ class DotTick(Event):
                 tick_number=current_tick,
                 context=context,
             )
+            self.ticks_done += 1
             if getattr(self.instance_ref, "passive_tick_base", None) is not None:
                 # Passive ticking effect: no duration, never expires; the tick length was fixed when it was applied.
-                sim.schedule_absolute(sim.current_time + self.instance_ref.tick_interval, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
                 return
+
+            # This tick's time and the effect's end; the exact ones with frame timing, so rounding to frames cannot
+            # change how many ticks fit.
+            now = sim.current_time
+            ends_at = getattr(self.instance_ref, "expires_at", None)
+            if self.frame_anchor is not None:
+                now = self.frame_anchor + self.ticks_done * (self.instance_ref.tick_interval or 0.0)
+                if ends_at is not None and getattr(self.instance_ref, "due_at", None) is not None:
+                    ends_at = self.instance_ref.due_at
 
             self.instance_ref.ticks_remaining -= 1
             if self.instance_ref.ticks_remaining > 0 and self.instance_ref.tick_interval:
-                next_tick_time = sim.current_time + self.instance_ref.tick_interval
-                sim.schedule_absolute(next_tick_time, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
             elif (
                 getattr(self.instance_ref, "ends_on_timer", False)
-                and getattr(self.instance_ref, "expires_at", None) is not None
-                and sim.current_time < self.instance_ref.expires_at - 1e-6
+                and ends_at is not None
+                and now < ends_at - 1e-6
             ):
                 # Unscaled ticks inside a scaled duration (entities.py :: apply_effect): only whole ticks that fit
                 # before the end run; then the effect ends on its timer with no extra tick [log] (Supercharged Burn).
-                rem_time = self.instance_ref.expires_at - sim.current_time
+                rem_time = ends_at - now
                 more = int(math.floor(rem_time / self.instance_ref.tick_interval + 1e-6))
                 if more >= 1:
                     self.instance_ref.ticks_remaining = more
-                    sim.schedule_absolute(sim.current_time + self.instance_ref.tick_interval, self)
+                    sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
                 else:
                     sim.schedule_absolute(
                         self.instance_ref.expires_at,
                         EffectExpire(self.target, dot_name, self.instance_ref),
                     )
             elif (
-                getattr(self.instance_ref, "expires_at", None) is not None
-                and sim.current_time < self.instance_ref.expires_at - 1e-6
+                ends_at is not None
+                and now < ends_at - 1e-6
                 and self.instance_ref.tick_interval
                 and self.instance_ref.tick_interval > 0
             ):
-                rem_time = self.instance_ref.expires_at - sim.current_time
+                rem_time = ends_at - now
                 self.instance_ref.ticks_remaining = max(1, int(round(rem_time / self.instance_ref.tick_interval)))
-                next_tick_time = sim.current_time + self.instance_ref.tick_interval
-                sim.schedule_absolute(next_tick_time, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
             else:
                 run_timer_expired_branches(sim, self.target, self.instance_ref)  # same order as EffectExpire
                 if (
@@ -925,6 +953,22 @@ SERVER_FRAME = 0.1
 def frame_ceil(seconds: float) -> float:
     """``seconds`` rounded up to a whole number of server frames (a time within 1e-6 frame of a frame stays on it)."""
     return math.ceil(seconds / SERVER_FRAME - 1e-6) * SERVER_FRAME
+
+
+def frame_time(anchor: float, offset: float) -> float:
+    """Frame on which something due ``offset`` seconds after ``anchor`` lands, frames counted from ``anchor``.
+
+    Rounded to 9 decimals only to clean float noise, so the same frame reached another way compares equal.
+    """
+    return round(anchor + frame_ceil(offset), 9)
+
+
+def frame_effect_end(instance, anchor: float, exact_end: float | None) -> float | None:
+    """Puts an effect's end on its frame: keeps the exact end in ``due_at``, sets and returns ``expires_at``."""
+    instance.frame_anchor = anchor
+    instance.due_at = exact_end
+    instance.expires_at = None if exact_end is None else frame_time(anchor, exact_end - anchor)
+    return instance.expires_at
 
 
 def channel_frame_time(channel, offset: float) -> float:
@@ -1013,6 +1057,7 @@ class ChannelEffectTick(Event):
     and the channel is active. It never removes itself: the channel's end does (finish_channel). Its branches hit the
     channel's target, so ground / self channels whose effect sits on the caster still hit the enemy.
     """
+    same_due_rank = 0  # as DotTick
 
     def __init__(self, channel, holder, effect_key, instance, interval: float, counts_for_channel: bool = True):
         super().__init__(f"Channel Tick: {getattr(channel, 'name', 'Channel')}")
@@ -1028,6 +1073,8 @@ class ChannelEffectTick(Event):
 
     def schedule(self, sim, at: float) -> None:
         self.due_at = at
+        if getattr(self.channel, "on_frames", False):
+            self.exact_due = self.channel.started_at + (self.ticks_done + 1) * self.interval
         sim.schedule_absolute(at, self)
 
     def is_live(self) -> bool:
@@ -1325,6 +1372,7 @@ class ChargeRestoreEvent(Event):
 
 class DelayedBranchEvent(Event):
     """Executes an ability branch after a delay (e.g. on_timer_expired secondary strikes)."""
+    same_due_rank = 2  # an effect timer running out, as EffectExpire
 
     def __init__(self, branch, caster, target, ability=None, context=None):
         super().__init__(f"Delayed Branch: {getattr(ability, 'name', 'Ability')}")

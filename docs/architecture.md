@@ -114,7 +114,7 @@ flowchart TD
 - `tracker: Metrics`
 - `triggers: TriggerManager`
 
-Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With `enable_frame_timing` on (the default), `_queue_order` resolves `DotTick` and `EffectExpire` before other events at the same timestamp; ties preserve scheduling order.
+Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With `enable_frame_timing` on (the default), `_queue_order` orders events at the same timestamp by their exact due time (`Event.exact_due`, before rounding up to the 0.1 s step), then `Event.same_due_rank` (ticks, other events, expiries and timers); ties preserve scheduling order.
 
 `run_timed(duration, target)` loops while `event_queue` is non-empty (measuring fight duration from `time_origin()`, i.e. `T0` = combat start (first damage or first lasting debuff-slot effect on the dummy), so pre-combat steps have negative `relative_time()` and do not count against `duration`):
 1. Pops `(timestamp, event)`.

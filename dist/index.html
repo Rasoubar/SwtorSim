@@ -3075,7 +3075,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797914264"></script>
+  <script src="pyodide_client.js?v=1797958673"></script>
 </head>
 <body>
 
@@ -6733,7 +6733,7 @@
       const selCls = BUFF_SELECTED === rowKey ? " is-selected" : "";
       let segs = gridlinesHtml;
       for (const w of (b.windows || [])) {
-        // Times are fight-relative (0 = first damage); clip pre-pull parts of windows to the fight
+        // Times are fight-relative (0 = combat start); clip pre-pull parts of windows to the fight
         const visStart = Math.max(0, w.start);
         const visEnd = Math.min(dur, w.end);
         if (visEnd <= visStart) continue;

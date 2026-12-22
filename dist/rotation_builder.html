@@ -1695,7 +1695,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797914264"></script>
+  <script src="pyodide_client.js?v=1797958673"></script>
 </head>
 <body>
 
@@ -3422,7 +3422,7 @@ function renderPreCombat() {
         <button class="btn-sm" onclick="addPreCombatStep('until')">+ Wait Until</button>
       </div>
     </div>
-    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage.</div>'}
+    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage or lasting debuff on the target. Attacks here can hit and start it, except area attacks around you.</div>'}
     ${rows}
     ${preCombatSteps.some(s => s.swap_tactical) ? `<div class="pc-footer">Tactical at pull: <strong>${escapeHtml(tacticalDisplayName(pullTac))}</strong></div>` : ""}
     <div class="pull-gate-box">

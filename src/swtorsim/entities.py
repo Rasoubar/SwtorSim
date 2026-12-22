@@ -121,6 +121,7 @@ class Entity:
 
     def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None, initial_stacks_override: Optional[int] = None): #can be improved on the refresh
         """Applies or refreshes an extracted ActiveEffect, calculates expiration, and triggers stat updates if needed."""
+        from src.swtorsim.events import frame_effect_end
         current_time = sim.current_time if sim is not None else 0.0
         raw_duration = float(getattr(effect, "duration", 0.0) or 0.0)
         if caster is not None and hasattr(caster, "calculate_effect_duration"):
@@ -287,6 +288,19 @@ class Entity:
             # A refresh does not re-run on_apply, so what that first application granted stays with the effect.
             effect_instance.immunities |= set(getattr(existing, "immunities", ()) or ())
 
+        if getattr(sim, "frame_timing", False):
+            existing_due = None
+            if existing is not None and not getattr(existing, "is_expired", False):
+                existing_due = getattr(existing, "due_at", None)
+            if existing_due is not None and expires_at is not None and existing_due > expires_at:
+                # The refresh does not outlast the running application: its end (already on a frame) stays.
+                effect_instance.frame_anchor = current_time
+                effect_instance.due_at = existing_due
+                effect_instance.expires_at = existing.expires_at
+            else:
+                exact_end = expires_at if existing_due is not None else effect_instance.expires_at
+                frame_effect_end(effect_instance, current_time, exact_end)
+
         owner_id = f"{id(self)}:{effect_key}"
         effect_instance.owner_id = owner_id
         is_same_effect_refresh = (
@@ -380,10 +394,10 @@ class Entity:
 
             if (total_ticks > 0 or getattr(effect_instance, "passive_tick_base", None) is not None) and scaled_tick is not None:
                 from src.swtorsim.events import DotTick
-                sim.schedule_absolute(
-                    current_time + scaled_tick,
-                    DotTick(caster, self, effect_instance, effect_key=effect_key),
+                tick = DotTick(
+                    caster, self, effect_instance, effect_key=effect_key, frame_anchor=effect_instance.frame_anchor
                 )
+                sim.schedule_absolute(tick.next_tick_time(current_time), tick)
             elif effect_instance.expires_at is not None:
                 from src.swtorsim.events import EffectExpire
                 sim.schedule_absolute(
@@ -1337,10 +1351,24 @@ def _effect_has_stat(effect, stats: frozenset) -> bool:
     return not stats.isdisjoint(getter())
 
 
+# Operations Training Dummy base armor by level: (minimum level, armor), highest first. Not in the extracted data.
+# 85: measured in live logs 2026-12-22, 19,051 to 19,058 fits (CHANGELOG). 80: calibrated against logs.
+# Only 80 and 85 are measured; other levels use the nearest entry at or below them (80 for anything lower).
+DUMMY_ARMOR_BY_LEVEL = ((85, 19054), (80, 17225))
+
+
+def dummy_base_armor(level: int) -> int:
+    """Base armor of the Operations Training Dummy at ``level``, before armor debuffs."""
+    for min_level, armor in DUMMY_ARMOR_BY_LEVEL:
+        if level >= min_level:
+            return armor
+    return DUMMY_ARMOR_BY_LEVEL[-1][1]
+
+
 class Dummy(Entity):
-    """Represents a dummy and all it entails."""
+    """Represents a dummy and all it entails. ``level`` picks its base armor."""
     RECALCULATE_STATS = {"Armor Rating"}
-    def __init__(self, name: str, hp: int):
+    def __init__(self, name: str, hp: int, level: int = 80):
         super().__init__(name)
         self.max_hp = hp
         self.hp = hp
@@ -1362,7 +1390,7 @@ class Dummy(Entity):
         self.is_in_portable_cover = False
         self.is_stealthed = False
         self.base_stats = {
-            "Armor" : 17225
+            "Armor" : dummy_base_armor(level)
         }
         self.stats = self.base_stats.copy()
 

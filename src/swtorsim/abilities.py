@@ -403,18 +403,19 @@ class Effect:
                         else 0.0
                     ) or float(t.get("delay", 0.0) or 0.0)
                     if delay > 0.0:
-                        from src.swtorsim.events import DelayedBranchEvent
+                        from src.swtorsim.events import DelayedBranchEvent, frame_ceil
 
-                        sim.schedule_relative(
-                            delay,
-                            DelayedBranchEvent(
-                                branch,
-                                caster,
-                                target,
-                                ability=ability,
-                                context=branch_context,
-                            ),
+                        timer = DelayedBranchEvent(
+                            branch,
+                            caster,
+                            target,
+                            ability=ability,
+                            context=branch_context,
                         )
+                        if getattr(sim, "frame_timing", False):
+                            timer.exact_due = sim.current_time + delay
+                            delay = frame_ceil(delay)  # an effect timer lands on its frame, like EffectExpire
+                        sim.schedule_relative(delay, timer)
                     break
 
     def execute(self, sim, caster, target, context=None, ability=None):
@@ -2302,8 +2303,11 @@ def handle_reset_timer(sim, caster, target, action, ability=None, context=None):
     ticking = total_ticks > 0 and bool(tick_interval) and tick_interval > 0.0
 
     if duration > 0.0:
+        from src.swtorsim.events import frame_effect_end
         new_expires_at = current_time + duration
         active_effect.expires_at = new_expires_at
+        if getattr(sim, "frame_timing", False):
+            new_expires_at = frame_effect_end(active_effect, current_time, new_expires_at)
         # A ticking effect expires through its own final DotTick, exactly like a fresh application.
         # An EffectExpire at the same timestamp would be resolved first and swallow that last tick.
         if sim is not None and not ticking:
@@ -2318,10 +2322,14 @@ def handle_reset_timer(sim, caster, target, action, ability=None, context=None):
             from src.swtorsim.events import DotTick
             active_effect.tick_generation = getattr(active_effect, "tick_generation", 0) + 1
             source = getattr(active_effect, "caster_ref", None) or caster
-            sim.schedule_absolute(
-                current_time + tick_interval,
-                DotTick(source, owner_entity, active_effect, effect_key=effect_key),
+            tick = DotTick(
+                source,
+                owner_entity,
+                active_effect,
+                effect_key=effect_key,
+                frame_anchor=getattr(active_effect, "frame_anchor", None),
             )
+            sim.schedule_absolute(tick.next_tick_time(current_time), tick)
 
     # A reset is a refresh in the game: the effect's on_refresh branches run, as on a reapply [log] (a Vengeance parse
     # shows Bleeding (Shatter), whose tick branch also triggers on_refresh, dealing 2 instant ticks on every
@@ -2382,8 +2390,16 @@ def handle_modify_active_duration(sim, caster, target, action, ability=None, con
 
     for eff_key, active_eff in matching_effects:
         if active_eff.expires_at is not None:
-            new_expires_at = max(current_time, active_eff.expires_at + duration_delta)
-            active_eff.expires_at = new_expires_at
+            due_at = getattr(active_eff, "due_at", None)
+            if due_at is not None:
+                # Frame timing: move the exact end, then put it on its frame.
+                from src.swtorsim.events import frame_effect_end
+                new_expires_at = frame_effect_end(
+                    active_eff, active_eff.frame_anchor, max(current_time, due_at + duration_delta)
+                )
+            else:
+                new_expires_at = max(current_time, active_eff.expires_at + duration_delta)
+                active_eff.expires_at = new_expires_at
             if sim is not None:
                 from src.swtorsim.events import EffectExpire
                 sim.schedule_absolute(new_expires_at, EffectExpire(actor, eff_key, active_eff))

@@ -4,10 +4,11 @@ import heapq
 from src.swtorsim.metrics import Metrics
 from src.swtorsim.triggers import TriggerManager
 
-# Frame timing: an event whose class sets ``runs_first_at_same_time`` (DoT tick, effect expiry) sorts before every
-# other event due at the same time; among themselves events keep scheduling order. Subtracting this offset from the
-# queue counter does it without changing the queue entries' (time, counter, event) shape.
-_SAME_TIME_FIRST_OFFSET = 1 << 62
+# Frame timing: events that land on the same frame run in the order they were exactly due [log]. A tick, expiry or
+# timer carries that time in ``Event.exact_due``; anything else (a press, a projectile hit) counts as due on the frame
+# itself. Ties go by ``Event.same_due_rank``: ticks, then other events, then expiries and timers (an effect lasts up to
+# and including the moment it ends), then scheduling order.
+_DUE_DECIMALS = 6  # exact due times closer than this are the same (float noise)
 
 def sim_log(sim, message: str, timestamp: float | None = None) -> None:
     """Verbose console line stamped with fight-relative time (works with lightweight test sims)."""
@@ -61,24 +62,34 @@ class Simulation:
             else is_in_flashpoint_operation()
         )
         # 0.1 s server frames (run config enable_frame_timing): channel ticks and ends on frames (abilities.py ::
-        # Ability._start_channel, events.py :: ChannelEffectTick), DoT ticks / expiries first at the same time.
+        # Ability._start_channel, events.py :: ChannelEffectTick), DoT ticks, expiries and effect timers on frames
+        # (events.py :: frame_time), and events on one frame run in the order they were due (_queue_order).
         from src.swtorsim.settings import is_frame_timing_enabled
         self.frame_timing = bool(frame_timing) if frame_timing is not None else is_frame_timing_enabled()
 
-    def _queue_order(self, event) -> int:
-        """Tie-break counter of a new queue entry: scheduling order, same-time-first events ahead with frame timing."""
+    def _queue_order(self, event, absolute_time: float) -> tuple:
+        """Order of a new queue entry among those at the same time: with frame timing (exact due time, rank on a tie,
+        scheduling order), else scheduling order only."""
         self.event_counter += 1
-        if self.frame_timing and getattr(event, "runs_first_at_same_time", False):
-            return self.event_counter - _SAME_TIME_FIRST_OFFSET
-        return self.event_counter
+        if not self.frame_timing:
+            return 0.0, 0, self.event_counter
+        exact_due = getattr(event, "exact_due", None)
+        due = absolute_time if exact_due is None else min(exact_due, absolute_time)
+        return round(due, _DUE_DECIMALS), getattr(event, "same_due_rank", 1), self.event_counter
 
     def schedule_relative(self, delay, event):
         """Schedules an event to resolve at ``current_time + delay`` seconds."""
-        heapq.heappush(self.queue, (self.current_time + delay, self._queue_order(event), event))
+        self.schedule_absolute(self.current_time + delay, event)
 
     def schedule_absolute(self, absolute_time, event):
         """Schedules an event to resolve at ``absolute_time`` seconds on the simulation clock."""
-        heapq.heappush(self.queue, (absolute_time, self._queue_order(event), event))
+        if self.frame_timing:
+            # Clean float noise, so two events on the same frame compare equal and the same-time order applies
+            # (a DoT's last tick against the projectile that refreshes it).
+            rounded = round(absolute_time, 9)
+            # Never before the clock: an event due now stays at now.
+            absolute_time = max(rounded, self.current_time) if absolute_time >= self.current_time else rounded
+        heapq.heappush(self.queue, (absolute_time, self._queue_order(event, absolute_time), event))
 
     def time_origin(self) -> float:
         """Raw sim time shown as 0.00: combat start, else pre-combat end, else 0."""
