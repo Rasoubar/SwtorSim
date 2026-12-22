@@ -126,11 +126,18 @@ class CloudSyncAssetsTests(unittest.TestCase):
             "/api/leaderboard/entries",
             "loadAndVerifyInSim",
             "Load & Verify in Sim",
-            'id="submitModal"',
             'id="tabPending"',
             "is_leaderboard_mod",
         ):
             self.assertIn(marker, html)
+        sim_html = (SWTORSIM_ROOT / "tools" / "simulator_ui.html").read_text(encoding="utf-8")
+        for marker in (
+            'id="openLeaderboardHeaderBtn"',
+            'id="submitLeaderboardBtn"',
+            "openLeaderboardSubmit",
+            "getLeaderboardEligibility",
+        ):
+            self.assertIn(marker, sim_html)
 
     def test_security_headers_and_no_r2_binding(self):
         headers = (SWTORSIM_ROOT / "tools" / "web" / "_headers").read_text(encoding="utf-8")

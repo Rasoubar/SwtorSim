@@ -3075,7 +3075,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797908932"></script>
+  <script src="pyodide_client.js?v=1797911060"></script>
 </head>
 <body>
 
@@ -3105,6 +3105,7 @@
       <button id="envPtsBtn" type="button" class="btn" disabled aria-disabled="true" title="PTS is unavailable" style="padding:4px 9px;font-size:11px;border:none;border-radius:0;background:transparent;color:var(--text-muted);">PTS</button>
     </div>
     <button class="btn btn-purple btn-sm" id="openRotationBuilderBtn" title="Launch or switch to the Web Rotation Builder">Rotation Builder</button>
+    <a class="btn btn-sm" id="openLeaderboardHeaderBtn" href="dps_leaderboard.html" target="_blank" rel="noopener" title="Open the SwtorSim DPS Leaderboard" style="text-decoration:none;">DPS Leaderboard</a>
     <a class="header-social-link" href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener" title="Join SwtorSim Discord" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></a>
     <a class="header-social-link" href="https://github.com/Rasoubar/SwtorSim" target="_blank" rel="noopener" title="SwtorSim on GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <details class="header-menu" id="settingsMenu">
@@ -3117,6 +3118,7 @@
         <button class="btn btn-sm mobile-only-menu-btn" id="openRotationBuilderMobileBtn" type="button" onclick="document.getElementById('settingsMenu').open = false; document.getElementById('openRotationBuilderBtn')?.click();" title="Launch or switch to the Web Rotation Builder">Rotation Builder &#8599;</button>
         <button class="btn btn-sm" id="openChartBuilderBtn" type="button" onclick="window.open('rotation_chart.html', '_blank')" title="Open Rotation Renderer (export shareable rotation chart PNGs)">Rotation Renderer &#8599;</button>
         <button class="btn btn-sm" id="openGalacticAxiomBtn" type="button" onclick="window.open('galactic_axiom.html', '_blank')" title="Open Galactic Axiom Rotation Showcase">Galactic Axiom &#8599;</button>
+        <button class="btn btn-sm" id="openLeaderboardMenuBtn" type="button" onclick="window.open('dps_leaderboard.html', '_blank')" title="Open SwtorSim DPS Leaderboard">DPS Leaderboard &#8599;</button>
         <button class="btn btn-sm" id="openDebuggerBtn" type="button" title="Open this setup in the Debugger: a traced fight with a timeline, proc and damage details">Debugger &#8599;</button>
         <button class="btn btn-sm" id="replayWelcome80Btn" type="button" title="Show the Welcome to 8.0 splash screen">Replay 8.0 welcome</button>
         <button class="btn btn-sm" id="tutorialBtn" type="button" title="Open the Interactive Guided Tour">Tutorial</button>
@@ -3713,6 +3715,8 @@
         </button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="btn btn-sm" id="submitLeaderboardBtn" onclick="openLeaderboardSubmit()" disabled
+                title="Run a qualifying 1,000+ iteration BATCH simulation (100% to 0% HP, standard dummy) to submit to the DPS Leaderboard">Submit to Leaderboard</button>
         <button type="button" class="btn btn-sm" id="shareImageBtn" onclick="openShareImage()" disabled
                 title="Make a PNG summary of the shown run (setup, stats, ability breakdown, rotation) to copy or download">Share Image</button>
         <button type="button" class="btn btn-sm" id="castTimelineBtn" onclick="openCastTimeline()" disabled
@@ -5741,6 +5745,7 @@
       ACTIVE_RESULT._timestamp = new Date().toLocaleTimeString();
       ACTIVE_RESULT._rotationLabel = document.getElementById("rotationSelect").selectedOptions[0]?.textContent || "";
       ACTIVE_RESULT._shareContext = captureShareContext(payload);
+      ACTIVE_RESULT._simPayload = payload;
       RUN_HISTORY.unshift(ACTIVE_RESULT);
 
       document.getElementById("pinCurrentRunBtn").disabled = false;
@@ -6006,6 +6011,153 @@
     castTimelineSync();
     const shareBtn = document.getElementById("shareImageBtn");
     if (shareBtn) shareBtn.disabled = !ACTIVE_RESULT;
+    updateLeaderboardSubmitButton();
+  }
+
+  // -------------------------------------------------------------------------
+  // Direct DPS Leaderboard Submission (only enabled after a qualifying BATCH run)
+  // -------------------------------------------------------------------------
+  const LB_ALLOWED_DUMMY_HPS = new Set([1000000, 2500000, 6000000, 6500000, 10000000]);
+
+  function getLeaderboardEligibility(res) {
+    if (!res || !res._simPayload) return { ok: false, reason: "Run a BATCH simulation first." };
+    const p = res._simPayload;
+    if (res.mode !== "BATCH") return { ok: false, reason: "Only BATCH simulations qualify for the DPS Leaderboard." };
+    if ((Number(res.iterations) || 0) < 1000) return { ok: false, reason: "Requires at least 1,000 BATCH iterations." };
+    if (!LB_ALLOWED_DUMMY_HPS.has(Number(p.dummy_hp))) return { ok: false, reason: "Requires a standard dummy HP preset (1M, 2.5M, 6M, 6.5M, or 10M)." };
+    if (Number(p.target_start_hp_pct ?? 100) !== 100) return { ok: false, reason: "Target Start HP % must be 100%." };
+    if (Number(p.target_end_hp_pct ?? 0) !== 0) return { ok: false, reason: "Target End HP % must be 0%." };
+    if (p.starting_buffs && Object.keys(p.starting_buffs).length > 0) return { ok: false, reason: "Starting Caster Buffs must be empty." };
+    if (Array.isArray(p.target_states) && p.target_states.length > 0) return { ok: false, reason: "Target States must be empty." };
+    if (p.enable_frame_timing === false) return { ok: false, reason: "Frame Timing must be enabled." };
+    if (p.training_dummy_armor_debuff === false) return { ok: false, reason: "Training Dummy Raid Debuffs must be enabled." };
+    return { ok: true, reason: "Submit this qualifying BATCH run to the SwtorSim DPS Leaderboard" };
+  }
+
+  function updateLeaderboardSubmitButton() {
+    const btn = document.getElementById("submitLeaderboardBtn");
+    if (!btn) return;
+    const elig = getLeaderboardEligibility(ACTIVE_RESULT);
+    btn.disabled = !elig.ok;
+    btn.title = elig.reason;
+    btn.style.borderColor = elig.ok ? "var(--amber, #e8be56)" : "";
+    btn.style.color = elig.ok ? "var(--amber, #f6d57a)" : "";
+  }
+
+  async function openLeaderboardSubmit() {
+    const elig = getLeaderboardEligibility(ACTIVE_RESULT);
+    if (!elig.ok) {
+      alert(elig.reason);
+      return;
+    }
+
+    let me = null;
+    try {
+      const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+      if (meRes.ok && (meRes.headers.get("Content-Type") || "").includes("application/json")) {
+        me = await meRes.json();
+      }
+    } catch (_e) {}
+
+    if (!me || (!me.signed_in && !me.oauth_configured)) {
+      alert("DPS Leaderboard submission is only available on the hosted web app.");
+      return;
+    }
+    if (!me.signed_in) {
+      const go = window.confirm("Sign in with Discord first to submit this run to the DPS Leaderboard?");
+      if (go) {
+        window.location.href = `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      }
+      return;
+    }
+
+    const res = ACTIVE_RESULT;
+    const p = res._simPayload;
+    const defaultName = (me.user && me.user.username) || "Player";
+    const playerName = window.prompt(
+      `Submit ${res.spec || p.spec} — ${Number(res.dps).toFixed(1)} Mean DPS (${res.iterations} runs, ${(Number(p.dummy_hp) / 1e6).toFixed(1)}M dummy)\n\nEnter display name for the leaderboard:`,
+      defaultName
+    );
+    if (playerName === null || !playerName.trim()) return;
+    const notes = window.prompt("Optional short note (gear/opener notes, or leave blank):", "") || "";
+
+    const btn = document.getElementById("submitLeaderboardBtn");
+    const prevText = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+
+    try {
+      const rotRes = await fetch(`/api/rotation?path=${encodeURIComponent(p.rotation_path || "")}`, { cache: "no-store" });
+      const rotData = rotRes.ok ? await rotRes.json() : null;
+      const rotationObj = (rotData && (rotData.rotation || rotData)) || null;
+      if (!rotationObj || !Array.isArray(rotationObj.steps)) {
+        throw new Error("Could not load rotation JSON for this run.");
+      }
+
+      const discId = String(res.spec || p.spec || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const patchText = (document.querySelector(".game-patch-label")?.textContent || "8.0").replace(/[^0-9a-zA-Z._-]/g, "") || "8.0";
+
+      const runConfig = {
+        spec_path: p.spec_path,
+        class_name: p.class || res.class_name || "",
+        spec: p.spec || res.spec || "",
+        tactical_fqn: p.tactical_fqn || "",
+        legendary_fqns: Array.isArray(p.legendary_fqns) ? p.legendary_fqns : [],
+        relic_fqns: Array.isArray(p.relic_fqns) ? p.relic_fqns : [],
+        choices: p.choices || {},
+        main_hand_min: Number(p.main_hand_min) || 0,
+        main_hand_max: Number(p.main_hand_max) || 0,
+        off_hand_min: Number(p.off_hand_min) || 0,
+        off_hand_max: Number(p.off_hand_max) || 0,
+        dummy_hp: Number(p.dummy_hp) || 6500000,
+        iterations: Number(res.iterations) || Number(p.iterations) || 1000,
+        target_start_hp_pct: Number(p.target_start_hp_pct ?? 100),
+        target_end_hp_pct: Number(p.target_end_hp_pct ?? 0),
+        training_dummy_armor_debuff: Boolean(p.training_dummy_armor_debuff),
+        training_dummy_debuffs: p.training_dummy_debuffs ?? null,
+        target_states: Array.isArray(p.target_states) ? p.target_states : [],
+        starting_buffs: p.starting_buffs || {},
+        enable_frame_timing: p.enable_frame_timing !== false,
+        in_flashpoint_operation: Boolean(p.in_flashpoint_operation),
+        combat_distance: Number(p.combat_distance) || 30.0,
+      };
+
+      const submitRes = await fetch("/api/leaderboard/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patch: patchText,
+          discipline: discId,
+          dummy_hp: Number(p.dummy_hp),
+          dps: Number(res.dps),
+          duration_sec: Number(res.duration),
+          iterations: Number(res.iterations),
+          player_name: playerName.trim(),
+          notes: notes.trim(),
+          stats: p.stats_override || {},
+          run_config: runConfig,
+          rotation: rotationObj,
+        }),
+      });
+      const submitData = await submitRes.json().catch(() => ({}));
+      if (!submitRes.ok) {
+        const details = Array.isArray(submitData.violations) && submitData.violations.length
+          ? "\n\n- " + submitData.violations.join("\n- ")
+          : "";
+        throw new Error((submitData.error || `HTTP ${submitRes.status}`) + details);
+      }
+
+      const statusMsg = submitData.status === "approved"
+        ? "Submitted and live on the DPS Leaderboard!"
+        : "Submitted to the DPS Leaderboard moderation queue for verification!";
+      if (window.confirm(statusMsg + "\n\nOpen the DPS Leaderboard now?")) {
+        window.open("dps_leaderboard.html", "_blank");
+      }
+    } catch (err) {
+      alert("Leaderboard submission failed:\n" + (err && err.message ? err.message : String(err)));
+    } finally {
+      if (btn) btn.textContent = prevText || "Submit to Leaderboard";
+      updateLeaderboardSubmitButton();
+    }
   }
 
   // -------------------------------------------------------------------------

@@ -171,14 +171,18 @@
     </div>
   </div>
   <div class="header-controls">
-    <button id="openSubmitBtn" class="btn btn-gold hidden" type="button">+ Submit DPS</button>
+    <a class="btn btn-gold" href="index.html" title="Run a qualifying 1,000+ iteration BATCH simulation in the Combat Simulator to submit">Run &amp; Submit in Simulator</a>
     <div id="lbAuthSlot" class="header-controls"></div>
     <button id="themeToggleBtn" class="btn" type="button">Light Mode</button>
+    <a class="btn" href="galactic_axiom.html">Galactic Axiom</a>
     <a class="btn" href="index.html">&larr; Combat Simulator</a>
   </div>
 </header>
 
 <main>
+  <div style="margin-bottom:12px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--muted);font-size:12px;">
+    Entries are submitted directly from the <strong style="color:var(--text);">Combat Simulator</strong> after completing a qualifying <strong style="color:var(--text);">1,000+ iteration BATCH</strong> run with in-game legal gear (IR 380 + Aug 318).
+  </div>
   <div class="tabs">
     <button id="tabApproved" class="btn tab-btn active" type="button">Leaderboard</button>
     <button id="tabPending" class="btn tab-btn hidden" type="button">Moderation Queue</button>
@@ -187,7 +191,7 @@
   <section class="filters">
     <div class="filter-group">
       <label for="fPatch">Patch</label>
-      <input id="fPatch" type="text" value="7.6" style="width:84px;">
+      <input id="fPatch" type="text" value="8.0" style="width:84px;">
     </div>
     <div class="filter-group">
       <label for="fFaction">Faction</label>
@@ -241,72 +245,6 @@
   </div>
 </main>
 
-<div id="submitModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-  <div class="modal">
-    <div class="modal-head">
-      <h2>Submit DPS Entry</h2>
-      <button id="closeSubmitBtn" class="btn" type="button">&times;</button>
-    </div>
-    <form id="submitForm">
-      <div class="grid-2">
-        <div class="field">
-          <label for="sPatch">Patch</label>
-          <input id="sPatch" type="text" value="7.6" maxlength="24" required>
-        </div>
-        <div class="field">
-          <label for="sIterations">Batch Iterations</label>
-          <input id="sIterations" type="number" value="1000" min="1" max="100000" required>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="sDiscipline">Discipline</label>
-          <select id="sDiscipline" required></select>
-        </div>
-        <div class="field">
-          <label for="sDummyHp">Dummy HP</label>
-          <input id="sDummyHp" type="number" value="6500000" min="100000" max="50000000" required>
-        </div>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="sDps">DPS</label>
-          <input id="sDps" type="number" step="0.01" min="1" max="250000" required>
-        </div>
-        <div class="field">
-          <label for="sDuration">Duration (seconds)</label>
-          <input id="sDuration" type="number" step="0.01" min="1" max="7200" required>
-        </div>
-      </div>
-      <div class="field">
-        <label for="sPlayerName">Player Display Name</label>
-        <input id="sPlayerName" type="text" maxlength="64" required>
-      </div>
-      <div class="field">
-        <label for="sStats">Character Stats JSON (validated against IR 380 + Aug 318 budget)</label>
-        <textarea id="sStats" placeholder='{"Mastery": 23362, "Power": 18607, "Force-Tech Power": 11740, "Critical Rating": 6292, "Alacrity Rating": 2322, "Accuracy Rating": 2916}' required></textarea>
-      </div>
-      <div class="field">
-        <label for="sRunConfig">Run Config JSON</label>
-        <textarea id="sRunConfig" placeholder='{"discipline": "hatred", ...}' required></textarea>
-      </div>
-      <div class="field">
-        <label for="sRotation">Rotation JSON</label>
-        <textarea id="sRotation" placeholder='{"steps": [...]}' required></textarea>
-      </div>
-      <div id="legalityFeedback" style="font-size:12px;margin-top:8px;color:var(--muted);"></div>
-      <div class="field">
-        <label for="sNotes">Notes (optional)</label>
-        <input id="sNotes" type="text" maxlength="1000" placeholder="Gear rating, tactical, alacrity...">
-      </div>
-      <div class="modal-foot">
-        <button id="cancelSubmitBtn" class="btn" type="button">Cancel</button>
-        <button id="confirmSubmitBtn" class="btn btn-gold" type="submit">Submit</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <div id="toast" class="toast hidden"></div>
 
 <script>
@@ -350,16 +288,11 @@
 
   function initDisciplines() {
     const fSel = document.getElementById("fDiscipline");
-    const sSel = document.getElementById("sDiscipline");
     for (const [id, label] of DISCIPLINES) {
       const o1 = document.createElement("option");
       o1.value = id;
       o1.textContent = label;
       fSel.appendChild(o1);
-      const o2 = document.createElement("option");
-      o2.value = id;
-      o2.textContent = label;
-      sSel.appendChild(o2);
     }
   }
 
@@ -533,10 +466,8 @@
 
   async function initAuth() {
     const slot = document.getElementById("lbAuthSlot");
-    const submitBtn = document.getElementById("openSubmitBtn");
     const pendingTab = document.getElementById("tabPending");
     slot.textContent = "";
-    submitBtn.classList.add("hidden");
     pendingTab.classList.add("hidden");
 
     try {
@@ -556,7 +487,6 @@
       }
 
       authUser = data.user || null;
-      submitBtn.classList.remove("hidden");
       if (authUser && authUser.is_leaderboard_mod) {
         pendingTab.classList.remove("hidden");
       }
@@ -605,49 +535,6 @@
     document.getElementById(id).addEventListener("change", loadEntries);
   });
   document.getElementById("refreshBtn").addEventListener("click", loadEntries);
-
-  document.getElementById("openSubmitBtn").addEventListener("click", () => {
-    document.getElementById("sPlayerName").value = (authUser && authUser.username) || "";
-    document.getElementById("submitModal").classList.remove("hidden");
-  });
-  document.getElementById("closeSubmitBtn").addEventListener("click", () => document.getElementById("submitModal").classList.add("hidden"));
-  document.getElementById("cancelSubmitBtn").addEventListener("click", () => document.getElementById("submitModal").classList.add("hidden"));
-
-  document.getElementById("submitForm").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const payload = {
-      patch: document.getElementById("sPatch").value.trim(),
-      iterations: Number(document.getElementById("sIterations").value) || 1000,
-      discipline: document.getElementById("sDiscipline").value,
-      dummy_hp: Number(document.getElementById("sDummyHp").value),
-      dps: Number(document.getElementById("sDps").value),
-      duration_sec: Number(document.getElementById("sDuration").value),
-      player_name: document.getElementById("sPlayerName").value.trim(),
-      notes: document.getElementById("sNotes").value.trim(),
-      stats: document.getElementById("sStats").value.trim(),
-      run_config: document.getElementById("sRunConfig").value.trim(),
-      rotation: document.getElementById("sRotation").value.trim()
-    };
-    const fb = document.getElementById("legalityFeedback");
-    fb.textContent = "";
-    const res = await fetch("/api/leaderboard/entries", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (Array.isArray(data.violations) && data.violations.length > 0) {
-        fb.style.color = "var(--red)";
-        fb.textContent = "Legality check failed: " + data.violations.join(" | ");
-      }
-      showToast(data.error || `Submit failed (HTTP ${res.status})`);
-      return;
-    }
-    document.getElementById("submitModal").classList.add("hidden");
-    showToast(data.status === "approved" ? "Submitted & approved!" : "Submitted for moderator verification!");
-    loadEntries();
-  });
 
   try { applyTheme(localStorage.getItem("swtorsim_theme") || "dark"); } catch (_) { applyTheme("dark"); }
   initDisciplines();
