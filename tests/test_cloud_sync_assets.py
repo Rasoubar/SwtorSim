@@ -138,7 +138,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
         self.assertIn("X-Frame-Options: DENY", headers)
         self.assertIn("Referrer-Policy: strict-origin-when-cross-origin", headers)
 
-        wrangler = (SWTORSIM_ROOT / "wrangler.toml").read_text(encoding="utf-8")
+        wrangler = (SWTORSIM_ROOT / "wrangler.toml.example").read_text(encoding="utf-8")
         self.assertNotIn("r2_buckets", wrangler)
         self.assertNotIn("AXIOM_BUCKET", wrangler)
 
