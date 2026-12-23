@@ -60,7 +60,7 @@ class WasmSaveRouteTests(unittest.TestCase):
 
     def test_save_persists_and_syncs_workers(self):
         # tests/test_cloud_sync.mjs checks that storeCustomFile does both.
-        self.assertIn("await storeCustomFile(vPath, contentStr);", self.block)
+        self.assertIn("await storeCustomFile(path, contentStr);", self.block)
 
 
 class WasmCustomFileDeleteTests(unittest.TestCase):

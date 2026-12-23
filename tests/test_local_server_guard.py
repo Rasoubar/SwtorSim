@@ -137,6 +137,12 @@ class FileAccessTest(ServerTestCase):
             self.assertTrue(json.loads(text)["path"].startswith("data/Choices/custom/"), text)
         self.assertEqual(self.read(".claude/settings.json"), {"mine": True})
 
+    def test_the_pages_get_the_script_that_asks(self):
+        for name in ("simulator", "rotation builder"):
+            status, text = self.request(self.serve(name), "GET", "/save_file.js", {})
+            self.assertEqual(status, 200)
+            self.assertIn("saveFile", text)
+
     def test_an_import_never_replaces_a_file_without_asking(self):
         port = self.serve("simulator")
 
