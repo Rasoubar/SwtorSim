@@ -3075,7 +3075,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1797989912"></script>
+  <script src="pyodide_client.js?v=1797995001"></script>
 </head>
 <body>
 
@@ -3861,6 +3861,7 @@
 
 <script src="tutorial_showcase.js"></script>
 <script src="credits_modal.js"></script>
+<script src="save_file.js"></script>
 <script src="share_image.js"></script>
 <script>
   function applyTheme(theme) {
@@ -7360,12 +7361,9 @@
     const filename = document.getElementById("saveConfigFilenameInput").value.trim() || "custom_config.json";
     const rcObj = await buildExportRunConfigObject();
 
-    const res = await fetch("/api/run_config/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, run_config: rcObj }),
-    });
-    const data = await res.json();
+    const saved = await saveFile("/api/run_config/save", { filename, run_config: rcObj });
+    if (!saved) return;
+    const { res, data } = saved;
     if (!res.ok) {
       alert("Error saving run config: " + (data.error || "Unknown error"));
       return;
@@ -7450,12 +7448,9 @@
   async function confirmSaveBuildStats() {
     const filename = document.getElementById("saveBuildFilenameInput").value.trim() || "custom_build.json";
     const stats = getStatsOverrideFromInputs();
-    const res = await fetch("/api/build_stats/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, stats }),
-    });
-    const data = await res.json();
+    const saved = await saveFile("/api/build_stats/save", { filename, stats });
+    if (!saved) return;
+    const { res, data } = saved;
     if (!res.ok) {
       alert("Error saving build stats: " + (data.error || "Unknown error"));
       return;
@@ -7708,19 +7703,15 @@
         const itemSpec = (parsed && !isUnsetClassSpecLabel(parsed.spec) && parsed.spec)
           || (parsed && !isUnsetClassSpecLabel(parsed.spec_name) && parsed.spec_name)
           || specSlug;
-        const res = await fetch("/api/custom_file/import", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            category: importCategory,
-            filename: file.name,
-            content: parsed,
-            class_folder: itemClass,
-            spec_folder: itemSpec
-          })
+        const saved = await saveFile("/api/custom_file/import", {
+          category: importCategory,
+          filename: file.name,
+          content: parsed,
+          class_folder: itemClass,
+          spec_folder: itemSpec
         });
-
-        const data = await res.json();
+        if (!saved) return;
+        const { res, data } = saved;
         if (!res.ok) throw new Error(data.error || "Import failed");
         if (data.warnings?.length) alert(`Imported ${file.name} with changes:\n${data.warnings.join("\n")}`);
 

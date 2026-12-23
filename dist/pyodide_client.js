@@ -73,6 +73,58 @@
     rejectReady = reject;
   });
 
+  // Names the cloud accepts (functions/_lib/security.js :: CUSTOM_FILE_KEY_RE): one other name and it refuses all files.
+  const MAX_STEM_LENGTH = 100;
+  const UNNAMED = { rotations: "Rotation 1", run_config: "Config 1", builds: "Build 1", choices: "Choices 1" };
+
+  // Accented letters become plain ones, other characters the cloud does not accept are left out.
+  function cleanName(name, maxLength) {
+    if (/^[a-zA-Z0-9 _\-.]+$/.test(name) && !name.includes("..") && name.length <= maxLength) return name;
+    const clean = name.normalize("NFKD").replace(/[^a-zA-Z0-9 _\-.]+/g, "").replace(/\.{2,}/g, ".").replace(/ {2,}/g, " ");
+    const short = clean.slice(0, maxLength).trim();
+    return /[a-zA-Z0-9]/.test(short) ? short : "";
+  }
+
+  // The name (without folders) a file gets here. category: a key of UNNAMED.
+  function cleanFileName(name, category) {
+    const stem = String(name).replace(/^.*[\\/]/, "").trim().replace(/\.json$/i, "");
+    return `${cleanName(stem, MAX_STEM_LENGTH) || UNNAMED[category] || "File 1"}.json`;
+  }
+
+  // The same for a whole path (data/<category>/custom/...).
+  function cleanPath(path) {
+    const parts = path.split("/");
+    const name = cleanFileName(parts.pop(), parts[1]?.toLowerCase());
+    return [...parts.map((folder) => cleanName(folder, 40)).filter(Boolean), name].join("/");
+  }
+
+  // Files of leaderboard builds opened with "Load & Verify" (dps_leaderboard_ui.html); the group is the entry's tag.
+  // They stay in this browser, only the last few are kept, and the pages never save under these names (ownFileName).
+  const OPENED_BUILD_RE = /^data\/(?:(?:run_config|builds)\/custom\/lb_[a-z0-9_]+|rotations\/custom\/[^/]+\/[^/]+\/lb)_([0-9a-f]{8})\.json$/;
+  const OPENED_BUILDS_KEPT = 5;
+
+  // The paths of such files, without those that one of the user's own run configs needs.
+  function openedBuildPaths(files) {
+    const paths = Object.keys(files).filter((path) => OPENED_BUILD_RE.test(path));
+    if (!paths.length) return paths;
+    const configs = Object.keys(files).filter((path) => path.startsWith("data/run_config/") && !OPENED_BUILD_RE.test(path));
+    return paths.filter((path) => !configs.some((config) => String(files[config]).includes(path)));
+  }
+
+  // The user's files without the opened leaderboard builds: what belongs to the account and goes to the cloud.
+  function ownFiles(files) {
+    const opened = new Set(openedBuildPaths(files));
+    return Object.fromEntries(Object.entries(files).filter(([path]) => !opened.has(path)));
+  }
+
+  // The name a page's save or import gets: never that of an opened leaderboard build.
+  function ownFileName(name, category) {
+    return cleanFileName(name, category).replace(/^lb_(?=(?:[a-z0-9_]+_)?[0-9a-f]{8}\.json$)/, "leaderboard_");
+  }
+
+  // [old name, new name] of files renamed since the user was last told (see reportRenamed).
+  const renamedFiles = [];
+
   function loadCustomFilesFromStorage() {
     try {
       const raw = localStorage.getItem("swtor_custom_files");
@@ -82,7 +134,8 @@
       let changed = false;
       // Everything stored here is user-made, so it belongs under a custom folder. Rotations saved
       // before the pre-set / custom split (data/rotations/<class>/<spec>/) move to data/rotations/custom/.
-      const movedRotations = {};
+      const moved = {};
+      const renames = [];
       for (const [k, content] of Object.entries(files)) {
         if (!k.includes("/custom/")) {
           let newKey = k;
@@ -94,7 +147,7 @@
             newKey = k.replace("data/run_config/", "data/run_config/custom/");
           } else if (k.startsWith("data/rotations/")) {
             newKey = k.replace("data/rotations/", "data/rotations/custom/");
-            if (!files[newKey]) movedRotations[k] = newKey;
+            if (!files[newKey]) moved[k] = newKey;
           }
           if (newKey !== k) changed = true;
           if (newKey === k || !files[newKey]) {
@@ -104,22 +157,49 @@
           sanitized[k] = content;
         }
       }
-      // Saved run configs that pointed at a moved rotation follow it.
-      if (Object.keys(movedRotations).length > 0) {
+      // Names the cloud refuses. A file whose new name is taken by a different one gets a number.
+      for (const [path, content] of Object.entries(sanitized)) {
+        const clean = cleanPath(path);
+        if (clean === path) continue;
+        const free = sanitized[clean] === undefined || sanitized[clean] === content ? clean : numberedPath(clean, content, sanitized);
+        delete sanitized[path];
+        sanitized[free] = content;
+        for (const old of Object.keys(moved)) if (moved[old] === path) moved[old] = free;
+        moved[path] = free;
+        renames.push([baseName(path), baseName(free)]);
+        changed = true;
+      }
+      // Saved run configs that pointed at a moved file follow it.
+      if (Object.keys(moved).length > 0) {
         for (const [k, content] of Object.entries(sanitized)) {
           if (!k.startsWith("data/run_config/")) continue;
           try {
             const rc = JSON.parse(content);
-            const target = rc && typeof rc.rotation_path === "string" ? movedRotations[rc.rotation_path.replace(/\\/g, "/")] : null;
-            if (target) {
-              rc.rotation_path = target;
-              sanitized[k] = JSON.stringify(rc, null, 2);
+            let followed = false;
+            for (const field of ["rotation_path", "stats_path"]) {
+              const target = rc && typeof rc[field] === "string" ? moved[rc[field].replace(/\\/g, "/")] : null;
+              if (!target) continue;
+              rc[field] = target;
+              followed = true;
             }
+            if (followed) sanitized[k] = JSON.stringify(rc, null, 2);
           } catch (_e) {}
         }
       }
+      const opened = openedBuildPaths(sanitized);
+      const tag = (path) => OPENED_BUILD_RE.exec(path)[1];
+      const kept = [...new Set(opened.map(tag).reverse())].slice(0, OPENED_BUILDS_KEPT); // the last opened come last
+      for (const path of opened) {
+        if (kept.includes(tag(path))) continue;
+        delete sanitized[path];
+        changed = true;
+      }
       if (changed) {
-        localStorage.setItem("swtor_custom_files", JSON.stringify(sanitized));
+        try {
+          localStorage.setItem("swtor_custom_files", JSON.stringify(sanitized));
+          renamedFiles.push(...renames);
+          if (renames.length) setTimeout(reportRenamed, 0);
+        } catch (_e) {} // no room: done again on the next load
       }
       return sanitized;
     } catch (_e) {
@@ -131,6 +211,8 @@
   let lastStorageSnapshot = "";
   // The browser's storage could not take the files: this tab works from memory (the cloud still gets them).
   let storageFull = false;
+  // The kind of notice the user closed (see updateNotice).
+  let hiddenNotice = "";
 
   function storageSnapshot() {
     try {
@@ -155,7 +237,18 @@
       storageFull = false;
     } catch (_e) {
       storageFull = true;
+      hiddenNotice = "";
+      // Deletions are stored all the same, so that they can make room.
+      const stored = loadCustomFilesFromStorage();
+      const left = Object.entries(stored).filter(([path]) => filesMap[path] !== undefined);
+      if (left.length < Object.keys(stored).length) {
+        try {
+          localStorage.setItem("swtor_custom_files", JSON.stringify(Object.fromEntries(left)));
+          lastStorageSnapshot = storageSnapshot();
+        } catch (_e2) {}
+      }
     }
+    updateNotice();
   }
 
   const state = {
@@ -474,7 +567,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797989912" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797995001" });
     return wState;
   }
 
@@ -572,9 +665,51 @@
     }
   }
 
+  function jsonAnswer(body, status = 200) {
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  }
+
+  function baseName(path) {
+    return path.split("/").pop();
+  }
+
+  // The name for a page's save. Saving your own file again replaces it; when the name had to be changed, the file that
+  // has the new one may be another, so the user is asked.
+  function saveName(payload, fallback, category) {
+    const asked = String(payload.filename || fallback).trim().replace(/^.*[\\/]/, "").replace(/(\.json)?$/, ".json");
+    const filename = ownFileName(asked, category);
+    return { filename, onConflict: payload.on_conflict || (filename === asked ? "replace" : "ask") };
+  }
+
+  // path with the first free number, or the name of a numbered copy that already holds this content.
+  function numberedPath(path, content, ...maps) {
+    for (let n = 2; ; n++) {
+      const free = path.replace(/(\.json)?$/, `_${n}.json`);
+      if (maps.every((files) => files[free] === undefined || files[free] === content)) return free;
+    }
+  }
+
+  // Where to save a file when a different one may have its name (same rules as data_access.py :: place_file):
+  // { path }, or { question } to answer with when the user has to be asked first.
+  function placeFile(path, content, onConflict) {
+    const files = currentFiles();
+    if (onConflict === "replace" || files[path] === undefined || files[path] === content) return { path };
+    const free = numberedPath(path, content, files);
+    if (onConflict === "keep") return { path: free };
+    const filename = baseName(path);
+    return { question: jsonAnswer({ exists: true, error: `You already have a file named ${filename}.`, filename, free_filename: baseName(free) }, 409) };
+  }
+
+  function reportRenamed() {
+    const names = renamedFiles.splice(0);
+    if (!names.length) return;
+    const lines = names.slice(0, 10).map(([old, name]) => `${old} is now ${name}`);
+    if (names.length > lines.length) lines.push(`... and ${names.length - lines.length} more`);
+    window.alert(`Some of your files had characters in their names that stop cloud saves from working, so they were renamed:\n\n${lines.join("\n")}`);
+  }
+
   function reportCopies(copies) {
-    const name = (path) => path.split("/").pop();
-    const lines = copies.slice(0, 10).map(([path, copy]) => `${name(path)}: the other version is now ${name(copy)}`);
+    const lines = copies.slice(0, 10).map(([path, copy]) => `${baseName(path)}: the other version is now ${baseName(copy)}`);
     if (copies.length > lines.length) lines.push(`... and ${copies.length - lines.length} more`);
     window.alert(`Changed here and in another tab or on another device. Both versions were kept:\n\n${lines.join("\n")}`);
   }
@@ -1013,9 +1148,7 @@
         const payload = JSON.parse(options.body || "{}");
         const classFolder = String(payload.class_folder || "assassin").trim().toLowerCase();
         const specFolder = String(payload.spec_folder || "hatred").trim().toLowerCase();
-        let filename = String(payload.filename || "CustomRotation.json").trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\/]/, "");
+        const { filename, onConflict } = saveName(payload, "CustomRotation.json", "rotations");
 
         // Same normalization as the native server (the bridge calls build_rotation_file_data).
         const formatted = await callPrimaryWorker("FORMAT_ROTATION", {
@@ -1037,16 +1170,15 @@
         // Saves go to the custom folder (same as the native server), never over a pre-set.
         const customPath = `data/rotations/custom/${classFolder}/${specFolder}/${filename}`;
 
-        await storeCustomFile(customPath, contentStr);
-
-        return new Response(JSON.stringify({ ok: true, path: customPath, filename: filename }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        const { path, question } = placeFile(customPath, contentStr, onConflict);
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
+        return jsonAnswer({ ok: true, path, filename: baseName(path), storage_full: storageFull });
       }
 
       if (pathname === "/api/rotation/mirror") {
         const payload = JSON.parse(options.body || "{}");
+        if (payload.target_filename) payload.target_filename = ownFileName(payload.target_filename, "rotations");
         const result = await callPrimaryWorker("MIRROR_ROTATION", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror rotation failed." }), {
@@ -1133,12 +1265,10 @@
       if (pathname === "/api/custom_file/import") {
         const payload = JSON.parse(options.body || "{}");
         const category = String(payload.category || "rotations").trim().toLowerCase();
-        let filename = String(payload.filename || "custom.json").trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\\/]/, "");
+        const filename = ownFileName(payload.filename || "custom.json", category);
 
         // These come from the imported file: a plain folder name, never a path.
-        const folderName = (value) => String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, "");
+        const folderName = (value) => cleanName(String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, ""), 40);
         const classFolder = folderName(payload.class_folder);
         const specFolder = folderName(payload.spec_folder);
 
@@ -1169,12 +1299,10 @@
           ({ content: contentStr, warnings } = checked);
         }
 
-        await storeCustomFile(vPath, contentStr);
-
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename, warnings }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        const { path, question } = placeFile(vPath, contentStr, payload.on_conflict);
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
+        return jsonAnswer({ ok: true, path, filename: baseName(path), warnings });
       }
 
       if (pathname === "/api/custom_file/delete") {
@@ -1199,6 +1327,11 @@
 
       if (pathname === "/api/run_config/mirror") {
         const payload = JSON.parse(options.body || "{}");
+        if (payload.filename) payload.filename = ownFileName(payload.filename, "run_config");
+        if (!payload.suggest_only && !payload.rotation_filename) {
+          const names = await callPrimaryWorker("MIRROR_RUN_CONFIG", { ...payload, suggest_only: true });
+          if (names?.suggested_rotation_filename) payload.rotation_filename = ownFileName(names.suggested_rotation_filename, "rotations");
+        }
         const result = await callPrimaryWorker("MIRROR_RUN_CONFIG", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror run config failed." }), {
@@ -1224,9 +1357,7 @@
       if (pathname === "/api/run_config/save" || pathname === "/api/build_stats/save") {
         const payload = JSON.parse(options.body || "{}");
         const isBuild = pathname === "/api/build_stats/save";
-        let filename = String(payload.filename || (isBuild ? "custom_build.json" : "custom_config.json")).trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\\/]/, "");
+        const { filename, onConflict } = saveName(payload, isBuild ? "custom_build.json" : "custom_config.json", isBuild ? "builds" : "run_config");
 
         let content = isBuild ? payload.stats : (payload.run_config || payload.config);
         if (!content || typeof content !== "object" || Array.isArray(content)) {
@@ -1249,23 +1380,16 @@
         }
 
         // Stored as a custom file (same folders the catalog and the storage loader use), so it shows up in the lists.
-        const vPath = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
+        const wanted = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
         const contentStr = JSON.stringify(content, null, 2);
-        await storeCustomFile(vPath, contentStr);
+        const { path, question } = placeFile(wanted, contentStr, onConflict);
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
 
         // Also offer a download copy as a backup.
-        const blob = new Blob([contentStr], { type: "application/json" });
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = downloadUrl;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(downloadUrl);
+        downloadFile(baseName(path), contentStr);
 
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename, downloaded: true }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        return jsonAnswer({ ok: true, path, filename: baseName(path), downloaded: true });
       }
 
       return new Response(JSON.stringify({ error: `Unhandled WASM route: ${pathname}` }), {
@@ -1305,8 +1429,11 @@
   const CLOUD_OWNER_KEY = "swtor_cloud_owner_id";
   // Files set aside while another account uses this browser: prefix + Discord ID, or prefix + "local"
   const SHELF_PREFIX = "swtor_custom_files_shelf:";
+  // Set while the user is signed out on purpose (also by the leaderboard and Galactic Axiom pages).
+  const SIGNED_OUT_KEY = "swtor_cloud_signed_out";
   const cloudState = {
     checked: false,
+    expired: false, // the sign-in ended without the user signing out
     available: false,
     oauthConfigured: false,
     signedIn: false,
@@ -1369,10 +1496,26 @@
     }
   }
 
+  function rememberSignedOut(signedOut) {
+    try {
+      if (signedOut) localStorage.setItem(SIGNED_OUT_KEY, "1");
+      else localStorage.removeItem(SIGNED_OUT_KEY);
+    } catch (_e) {}
+  }
+
+  // To call when the server says nobody is signed in: did a sign-in run out, or did the user sign out?
+  function noteSignInEnded() {
+    let signedOut = null;
+    try {
+      signedOut = localStorage.getItem(SIGNED_OUT_KEY);
+    } catch (_e) {}
+    cloudState.expired = Boolean(getFilesOwner()) && !signedOut;
+  }
+
   function readShelf(owner) {
     try {
       const shelf = JSON.parse(localStorage.getItem(SHELF_PREFIX + owner) || "null");
-      if (shelf && shelf.files && typeof shelf.files === "object") return shelf;
+      if (shelf && shelf.files && typeof shelf.files === "object") return shelf; // names are cleaned once they are back
     } catch (_e) {}
     return { files: {}, synced: null };
   }
@@ -1396,7 +1539,8 @@
     if (owner === userId) return true;
 
     const current = currentFiles();
-    const count = Object.keys(current).length;
+    const own = ownFiles(current);
+    const count = Object.keys(own).length;
     const synced = readSynced();
     const mine = readShelf(userId);
     let files = mine.files;
@@ -1407,7 +1551,7 @@
       "OK: add them to your Discord account's cloud saves.\n" +
       "Cancel: set them aside. They come back when you use \"Sign Out & Remove My Files\"."
     )) {
-      files = mergeFiles(current, mine.files, { files: {}, deleted: [] }).files;
+      files = mergeFiles(own, mine.files, { files: {}, deleted: [] }).files;
       shelveAs = "";
     }
 
@@ -1416,11 +1560,11 @@
         // Written before the current files are replaced, so a full browser storage cannot lose them.
         const shelf = readShelf(shelveAs);
         localStorage.setItem(SHELF_PREFIX + shelveAs, JSON.stringify({
-          files: { ...shelf.files, ...current },
+          files: { ...shelf.files, ...own },
           synced: owner ? synced : null
         }));
-        files = { ...files, ...openedLeaderboardFiles(current) };
       }
+      files = { ...files, ...openedLeaderboardFiles(current) };
       writeSynced(null);
       localStorage.setItem("swtor_custom_files", JSON.stringify(files));
       localStorage.setItem(CLOUD_OWNER_KEY, userId);
@@ -1430,7 +1574,7 @@
     }
     storageFull = false;
     writeSynced(mine.synced);
-    await replaceFiles(files);
+    await replaceFiles(currentFiles());
     return true;
   }
 
@@ -1489,6 +1633,7 @@
     } catch (_e) {
       return false;
     }
+    rememberSignedOut(true);
     if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
     cloudState.saveTimer = null;
     cloudState.signedIn = false;
@@ -1531,7 +1676,7 @@
       window.alert("You are signed out, but your files could not be removed from this browser.");
       return;
     }
-    await replaceFiles(unowned);
+    await replaceFiles(currentFiles());
   }
 
   /**
@@ -1574,8 +1719,115 @@
     updateCloudSyncUI();
   }
 
+  function loginUrl() {
+    return `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  }
+
+  function downloadFile(name, content) {
+    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Files, or versions of them, that exist only in this open tab.
+  function hasUnstoredWork() {
+    return storageFull && !(cloudState.signedIn && cloudState.status === "synced");
+  }
+
+  // The warning to show, if any: { kind, text, button, act } (act: what the button does, or the address it opens).
+  function currentNotice() {
+    if (hasUnstoredWork()) {
+      return {
+        kind: "unstored",
+        text: "Not saved: this browser's storage is full. Your latest changes exist only in this open tab and are lost when you close it. Download them, or delete files you no longer need.",
+        button: "Download unsaved files",
+        act: () => {
+          const stored = loadCustomFilesFromStorage();
+          for (const [path, content] of Object.entries(state.customFiles)) {
+            if (stored[path] !== content) downloadFile(baseName(path), content);
+          }
+        }
+      };
+    }
+    if (storageFull) {
+      return { kind: "full", text: "This browser's storage is full. Your latest changes are saved in the cloud, but not in this browser. Delete files you no longer need." };
+    }
+    if (cloudState.expired) {
+      return {
+        kind: "expired",
+        text: "Your Discord sign-in has expired. New changes are saved in this browser only, not in the cloud or on your other devices.",
+        button: "Sign in again",
+        act: loginUrl()
+      };
+    }
+    return null;
+  }
+
+  let noticeBox = null;
+  function updateNotice() {
+    if (state.mode !== "pyodide" || !document.body || (window.top && window.top !== window)) return;
+    let notice = currentNotice();
+    if (notice && notice.kind === hiddenNotice) notice = null;
+    if (!noticeBox) {
+      if (!notice) return;
+      noticeBox = document.createElement("div");
+      noticeBox.setAttribute("role", "alert");
+      noticeBox.style.cssText = "position:fixed; left:50%; bottom:70px; transform:translateX(-50%); z-index:10000; box-sizing:border-box;"
+        + "width:min(620px, calc(100vw - 24px)); padding:10px 14px; gap:10px; align-items:center; flex-wrap:wrap; border-radius:6px;"
+        + "border:1px solid var(--amber, #f59e0b); background:var(--bg-panel, #0f172a); color:var(--text-main, #f1f5f9);"
+        + "font-size:13px; line-height:1.4; box-shadow:0 8px 24px rgba(0,0,0,0.45);";
+      document.body.appendChild(noticeBox);
+    }
+    const kind = notice ? notice.kind : "";
+    if (noticeBox.shownKind === kind) return;
+    noticeBox.shownKind = kind;
+    noticeBox.textContent = "";
+    noticeBox.style.display = notice ? "flex" : "none";
+    if (!notice) return;
+    const text = document.createElement("span");
+    text.textContent = notice.text;
+    text.style.flex = "1 1 300px";
+    noticeBox.appendChild(text);
+    const buttonStyle = "padding:5px 10px; border-radius:4px; border:1px solid var(--border, #334155); font-size:12px;"
+      + "background:var(--bg-input, #1e293b); color:inherit; cursor:pointer; text-decoration:none;";
+    if (notice.button) {
+      const isLink = typeof notice.act === "string";
+      const button = document.createElement(isLink ? "a" : "button");
+      button.textContent = notice.button;
+      button.style.cssText = buttonStyle;
+      if (isLink) button.href = notice.act;
+      else button.addEventListener("click", notice.act);
+      noticeBox.appendChild(button);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.style.cssText = buttonStyle;
+    close.addEventListener("click", () => {
+      if (kind === "expired") {
+        // The user knows: from now on this is the same as having signed out.
+        rememberSignedOut(true);
+        cloudState.expired = false;
+      } else {
+        hiddenNotice = kind; // until the next save that does not fit
+      }
+      updateNotice();
+    });
+    noticeBox.appendChild(close);
+  }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (!hasUnstoredWork()) return;
+    e.preventDefault();
+    e.returnValue = ""; // older browsers need it set to show the leave-page prompt
+  });
+
   function updateCloudSyncUI() {
     if (state.mode !== "pyodide") return;
+    updateNotice();
     if (!cloudState.available || (!cloudState.signedIn && !cloudState.oauthConfigured)) {
       const existing = document.getElementById("swtor-cloud-auth-container");
       if (existing) existing.remove();
@@ -1612,8 +1864,7 @@
 
     if (!cloudState.signedIn) {
       const loginBtn = document.createElement("a");
-      const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
-      loginBtn.href = `/api/auth/login?return_to=${returnTo}`;
+      loginBtn.href = loginUrl();
       loginBtn.textContent = "Sign in with Discord";
       loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud saves and leaderboard entries anytime.";
       loginBtn.style.fontSize = "11px";
@@ -1771,7 +2022,9 @@
     // The cloud saves were deleted and started again: a file missing there says nothing about the one here.
     if (synced.started_at !== data.sync_started_at) synced = { files: {}, deleted: [] };
     const local = currentFiles();
-    const { files, copies } = mergeFiles(local, data.files, synced);
+    const merged = mergeFiles(ownFiles(local), data.files, synced);
+    const copies = merged.copies;
+    const files = { ...Object.fromEntries(openedBuildPaths(local).map((path) => [path, local[path]])), ...merged.files };
     const paths = Object.keys(files);
     const changed = paths.length !== Object.keys(local).length || paths.some((path) => files[path] !== local[path]);
     if (changed) saveCustomFilesToStorage(files);
@@ -1792,14 +2045,15 @@
         if (!ownsLocalFiles()) return ACCOUNT_CHANGED;
         cloudState.checkedAt = Date.now();
         const userId = cloudState.user.id;
-        const files = currentFiles();
+        const files = ownFiles(currentFiles());
         const synced = readSynced();
-        const isGone = (path) => path in synced.files && !(path in files);
+        const gone = Object.keys(synced.files).filter((path) => !(path in files));
+        const isRemoved = (path) => synced.deleted.includes(path) || OPENED_BUILD_RE.test(path);
         // Files that are gone without having been deleted (damaged storage) come back from the cloud first.
-        const lost = Object.keys(synced.files).some((path) => isGone(path) && !synced.deleted.includes(path));
+        const lost = !gone.every(isRemoved);
         const upload = !lost && !refused && (
           enable ||
-          synced.deleted.some(isGone) ||
+          gone.length > 0 ||
           Object.entries(files).some(([path, content]) => contentHash(content) !== synced.files[path])
         );
         if (checked && !lost && !upload) {
@@ -1819,6 +2073,7 @@
         if (res.status === 401) {
           cloudState.signedIn = false;
           cloudState.user = null;
+          noteSignInEnded();
           setCloudStatus("idle");
           return false;
         }
@@ -1898,6 +2153,9 @@
       cloudState.signedIn = Boolean(data && data.signed_in);
       cloudState.user = (data && data.user) || null;
       cloudState.syncEnabled = true;
+      cloudState.expired = false;
+      if (cloudState.signedIn) rememberSignedOut(false);
+      else if (cloudState.oauthConfigured) noteSignInEnded();
       setCloudStatus(cloudState.signedIn ? "syncing" : "idle");
       if (cloudState.signedIn) {
         if (!(await claimLocalFiles(cloudState.user.id))) {
