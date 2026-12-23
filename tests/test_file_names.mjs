@@ -1,5 +1,6 @@
 /**
- * Files people import or save: nothing is replaced without asking, and every name is one the cloud accepts.
+ * Files people import or save: nothing is replaced without asking, every name is one the cloud accepts, and
+ * leaderboard builds opened to look at never fill up the cloud saves.
  * Runs the real tools/web/pyodide_client.js in simulated browsers against the real Pages Functions.
  */
 import assert from "node:assert/strict";
@@ -100,6 +101,68 @@ await runTests({
     assert.equal(told(tab).length, 1);
     assert.match(told(tab)[0], /My \(1\)\.json is now My 1_2\.json/);
     assert.deepEqual(told(await pc.open()), []);
+  },
+
+  async "opened leaderboard builds stay in the browser, and only the last five are kept"() {
+    const pc = new Browser(makeEnv());
+    const laptop = new Browser(pc.env);
+    await pc.signIn(USER_A);
+    await laptop.signIn(USER_A);
+    const own = `${BUILDS}mine.json`;
+    pc.files = { [own]: "{}" };
+    const tab = await pc.open();
+    const build = (n) => {
+      const tag = String(n).padStart(8, "0");
+      const rotation = `data/rotations/custom/assassin/hatred/lb_${tag}.json`;
+      return { [rotation]: "[]", [`${BUILDS}lb_hatred_${tag}.json`]: "{}", [`data/run_config/custom/lb_hatred_${tag}.json`]: JSON.stringify({ rotation_path: rotation }) };
+    };
+    const openBuilds = async (...numbers) => {
+      for (const n of numbers) pc.files = { ...pc.files, ...build(n) };
+      await tab.fire("focus");
+      await tab.click("Sync Now");
+    };
+    await openBuilds(1, 2, 3);
+    assert.deepEqual(pc.files, { [own]: "{}", ...build(1), ...build(2), ...build(3) });
+    assert.deepEqual(cloudFiles(pc.env, USER_A), { [own]: "{}" });
+
+    // A config of the user's own that uses an opened rotation takes that rotation along, and keeps it.
+    const mine = "data/run_config/custom/mine.json";
+    const [rotation] = Object.keys(build(1));
+    pc.files = { ...pc.files, [mine]: JSON.stringify({ rotation_path: rotation }) };
+    await openBuilds(4, 5, 6, 7);
+    const shared = { [own]: "{}", [mine]: pc.files[mine], [rotation]: "[]" };
+    assert.deepEqual(cloudFiles(pc.env, USER_A), shared);
+    assert.deepEqual(pc.files, { ...shared, ...build(3), ...build(4), ...build(5), ...build(6), ...build(7) });
+    assert.match(tab.header.textContent, /Synced/);
+
+    // Changes from another device leave them alone.
+    const laptopTab = await laptop.open();
+    assert.deepEqual(laptop.files, shared);
+    await laptopTab.save("new.json", {});
+    await laptopTab.settle();
+    pc.clock += 60000;
+    await tab.fire("focus");
+    assert.deepEqual(pc.files, { ...shared, [`${BUILDS}new.json`]: "{}", ...build(3), ...build(4), ...build(5), ...build(6), ...build(7) });
+  },
+
+  async "leaderboard builds that were uploaded before leave the cloud"() {
+    const pc = new Browser(makeEnv());
+    await pc.signIn(USER_A);
+    const lb = `${BUILDS}lb_hatred_0123abcd.json`;
+    pc.files = { [`${BUILDS}mine.json`]: "{}" };
+    const tab = await pc.open();
+    pc.env.sqlite.prepare("UPDATE user_files SET files_json = ?, updated_at = updated_at + 1").run(JSON.stringify({ ...pc.files, [lb]: "{}" }));
+    await tab.click("Sync Now");
+    assert.deepEqual(cloudFiles(pc.env, USER_A), { [`${BUILDS}mine.json`]: "{}" });
+    assert.match(tab.header.textContent, /Synced/);
+  },
+
+  async "work saved under an opened build's name becomes the user's own file"() {
+    const { pc, tab } = await openPage();
+    const { filename } = await tab.request("/api/build_stats/save", { filename: "lb_hatred_0123abcd.json", stats: { Power: 1 } });
+    assert.equal(filename, "leaderboard_hatred_0123abcd.json");
+    assert.deepEqual(Object.keys(pc.files), [BUILDS + filename]);
+    assert.equal((await tab.importFile({ filename: "lb_notes.json", content: {} })).filename, "lb_notes.json");
   },
 
   async "the page sends the user's answer, and nothing after Cancel"() {

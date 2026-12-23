@@ -98,6 +98,30 @@
     return [...parts.map((folder) => cleanName(folder, 40)).filter(Boolean), name].join("/");
   }
 
+  // Files of leaderboard builds opened with "Load & Verify" (dps_leaderboard_ui.html); the group is the entry's tag.
+  // They stay in this browser, only the last few are kept, and the pages never save under these names (ownFileName).
+  const OPENED_BUILD_RE = /^data\/(?:(?:run_config|builds)\/custom\/lb_[a-z0-9_]+|rotations\/custom\/[^/]+\/[^/]+\/lb)_([0-9a-f]{8})\.json$/;
+  const OPENED_BUILDS_KEPT = 5;
+
+  // The paths of such files, without those that one of the user's own run configs needs.
+  function openedBuildPaths(files) {
+    const paths = Object.keys(files).filter((path) => OPENED_BUILD_RE.test(path));
+    if (!paths.length) return paths;
+    const configs = Object.keys(files).filter((path) => path.startsWith("data/run_config/") && !OPENED_BUILD_RE.test(path));
+    return paths.filter((path) => !configs.some((config) => String(files[config]).includes(path)));
+  }
+
+  // The user's files without the opened leaderboard builds: what belongs to the account and goes to the cloud.
+  function ownFiles(files) {
+    const opened = new Set(openedBuildPaths(files));
+    return Object.fromEntries(Object.entries(files).filter(([path]) => !opened.has(path)));
+  }
+
+  // The name a page's save or import gets: never that of an opened leaderboard build.
+  function ownFileName(name, category) {
+    return cleanFileName(name, category).replace(/^lb_(?=(?:[a-z0-9_]+_)?[0-9a-f]{8}\.json$)/, "leaderboard_");
+  }
+
   // [old name, new name] of files renamed since the user was last told (see reportRenamed).
   const renamedFiles = [];
 
@@ -161,6 +185,14 @@
             if (followed) sanitized[k] = JSON.stringify(rc, null, 2);
           } catch (_e) {}
         }
+      }
+      const opened = openedBuildPaths(sanitized);
+      const tag = (path) => OPENED_BUILD_RE.exec(path)[1];
+      const kept = [...new Set(opened.map(tag).reverse())].slice(0, OPENED_BUILDS_KEPT); // the last opened come last
+      for (const path of opened) {
+        if (kept.includes(tag(path))) continue;
+        delete sanitized[path];
+        changed = true;
       }
       if (changed) {
         try {
@@ -632,7 +664,7 @@
   // has the new one may be another, so the user is asked.
   function saveName(payload, fallback, category) {
     const asked = String(payload.filename || fallback).trim().replace(/^.*[\\/]/, "").replace(/(\.json)?$/, ".json");
-    const filename = cleanFileName(asked, category);
+    const filename = ownFileName(asked, category);
     return { filename, onConflict: payload.on_conflict || (filename === asked ? "replace" : "ask") };
   }
 
@@ -1133,7 +1165,7 @@
 
       if (pathname === "/api/rotation/mirror") {
         const payload = JSON.parse(options.body || "{}");
-        if (payload.target_filename) payload.target_filename = cleanFileName(payload.target_filename, "rotations");
+        if (payload.target_filename) payload.target_filename = ownFileName(payload.target_filename, "rotations");
         const result = await callPrimaryWorker("MIRROR_ROTATION", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror rotation failed." }), {
@@ -1220,7 +1252,7 @@
       if (pathname === "/api/custom_file/import") {
         const payload = JSON.parse(options.body || "{}");
         const category = String(payload.category || "rotations").trim().toLowerCase();
-        const filename = cleanFileName(payload.filename || "custom.json", category);
+        const filename = ownFileName(payload.filename || "custom.json", category);
 
         // These come from the imported file: a plain folder name, never a path.
         const folderName = (value) => cleanName(String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, ""), 40);
@@ -1282,7 +1314,11 @@
 
       if (pathname === "/api/run_config/mirror") {
         const payload = JSON.parse(options.body || "{}");
-        if (payload.filename) payload.filename = cleanFileName(payload.filename, "run_config");
+        if (payload.filename) payload.filename = ownFileName(payload.filename, "run_config");
+        if (!payload.suggest_only && !payload.rotation_filename) {
+          const names = await callPrimaryWorker("MIRROR_RUN_CONFIG", { ...payload, suggest_only: true });
+          if (names?.suggested_rotation_filename) payload.rotation_filename = ownFileName(names.suggested_rotation_filename, "rotations");
+        }
         const result = await callPrimaryWorker("MIRROR_RUN_CONFIG", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror run config failed." }), {
@@ -1477,7 +1513,8 @@
     if (owner === userId) return true;
 
     const current = currentFiles();
-    const count = Object.keys(current).length;
+    const own = ownFiles(current);
+    const count = Object.keys(own).length;
     const synced = readSynced();
     const mine = readShelf(userId);
     let files = mine.files;
@@ -1488,7 +1525,7 @@
       "OK: add them to your Discord account's cloud saves.\n" +
       "Cancel: set them aside. They come back when you use \"Sign Out & Remove My Files\"."
     )) {
-      files = mergeFiles(current, mine.files, { files: {}, deleted: [] }).files;
+      files = mergeFiles(own, mine.files, { files: {}, deleted: [] }).files;
       shelveAs = "";
     }
 
@@ -1497,11 +1534,11 @@
         // Written before the current files are replaced, so a full browser storage cannot lose them.
         const shelf = readShelf(shelveAs);
         localStorage.setItem(SHELF_PREFIX + shelveAs, JSON.stringify({
-          files: { ...shelf.files, ...current },
+          files: { ...shelf.files, ...own },
           synced: owner ? synced : null
         }));
-        files = { ...files, ...openedLeaderboardFiles(current) };
       }
+      files = { ...files, ...openedLeaderboardFiles(current) };
       writeSynced(null);
       localStorage.setItem("swtor_custom_files", JSON.stringify(files));
       localStorage.setItem(CLOUD_OWNER_KEY, userId);
@@ -1852,7 +1889,9 @@
     // The cloud saves were deleted and started again: a file missing there says nothing about the one here.
     if (synced.started_at !== data.sync_started_at) synced = { files: {}, deleted: [] };
     const local = currentFiles();
-    const { files, copies } = mergeFiles(local, data.files, synced);
+    const merged = mergeFiles(ownFiles(local), data.files, synced);
+    const copies = merged.copies;
+    const files = { ...Object.fromEntries(openedBuildPaths(local).map((path) => [path, local[path]])), ...merged.files };
     const paths = Object.keys(files);
     const changed = paths.length !== Object.keys(local).length || paths.some((path) => files[path] !== local[path]);
     if (changed) saveCustomFilesToStorage(files);
@@ -1873,14 +1912,15 @@
         if (!ownsLocalFiles()) return ACCOUNT_CHANGED;
         cloudState.checkedAt = Date.now();
         const userId = cloudState.user.id;
-        const files = currentFiles();
+        const files = ownFiles(currentFiles());
         const synced = readSynced();
-        const isGone = (path) => path in synced.files && !(path in files);
+        const gone = Object.keys(synced.files).filter((path) => !(path in files));
+        const isRemoved = (path) => synced.deleted.includes(path) || OPENED_BUILD_RE.test(path);
         // Files that are gone without having been deleted (damaged storage) come back from the cloud first.
-        const lost = Object.keys(synced.files).some((path) => isGone(path) && !synced.deleted.includes(path));
+        const lost = !gone.every(isRemoved);
         const upload = !lost && !refused && (
           enable ||
-          synced.deleted.some(isGone) ||
+          gone.length > 0 ||
           Object.entries(files).some(([path, content]) => contentHash(content) !== synced.files[path])
         );
         if (checked && !lost && !upload) {

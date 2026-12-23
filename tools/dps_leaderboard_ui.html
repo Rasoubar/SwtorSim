@@ -1208,11 +1208,13 @@
       const safeTag = String(entry.id).slice(0, 8);
       const rotPath = `data/rotations/custom/${entry.combat_style}/${entry.discipline}/lb_${safeTag}.json`;
       const cfgPath = `data/run_config/custom/lb_${entry.discipline}_${safeTag}.json`;
+      const statsPath = `data/builds/custom/lb_${entry.discipline}_${safeTag}.json`;
+      // The simulator keeps the last few opened builds, in this order, and never uploads them (pyodide_client.js).
+      for (const path of [rotPath, cfgPath, statsPath]) delete existing[path];
       const cfgObj = JSON.parse(entry.run_config_json);
       cfgObj.mode = "BATCH";
       cfgObj.rotation_path = rotPath;
       if (entry.stats_json) {
-        const statsPath = `data/builds/custom/lb_${entry.discipline}_${safeTag}.json`;
         existing[statsPath] = entry.stats_json;
         cfgObj.stats_path = statsPath;
       }
