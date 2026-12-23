@@ -28,6 +28,7 @@ SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
 SAVE_FILE_JS_PATH = SWTORSIM_ROOT / "tools" / "save_file.js"
+PRIVACY_PAGE_PATH = SWTORSIM_ROOT / "tools" / "privacy.html"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
 CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
@@ -223,6 +224,9 @@ def build_web_release(
 
     shutil.copy2(SAVE_FILE_JS_PATH, DIST_DIR / "save_file.js")
     print("[OK] Copied dist/save_file.js (asks before an import replaces a file)")
+
+    shutil.copy2(PRIVACY_PAGE_PATH, DIST_DIR / "privacy.html")
+    print("[OK] Copied dist/privacy.html (privacy page)")
 
     if CREDITS_MD_PATH.is_file():
         shutil.copy2(CREDITS_MD_PATH, DIST_DIR / "CREDITS.md")

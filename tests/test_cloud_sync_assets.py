@@ -227,6 +227,33 @@ class CloudSyncAssetsTests(unittest.TestCase):
         self.assertIn(".dev.vars", gitignore)
         self.assertIn(".wrangler/", gitignore)
 
+    def test_privacy_page_matches_the_code(self):
+        """The page states these facts to users: change the page (and its date) together with the code."""
+        read = lambda path: (SWTORSIM_ROOT / path).read_text(encoding="utf-8")
+        page = read("tools/privacy.html")
+        self.assertEqual(page, read("dist/privacy.html"))
+        session = read("functions/_lib/session.js")
+        self.assertIn("SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;", session)
+        self.assertIn("up to 14 days", page)
+        self.assertIn("OAUTH_STATE_TTL_SECONDS = 60 * 10;", session)
+        self.assertIn("up to 10 minutes", page)
+        for cookie in ("swtor_session", "swtor_oauth_state"):
+            self.assertIn(f'"{cookie}"', session)
+            self.assertIn(cookie, page)
+        self.assertIn('searchParams.set("scope", "identify")', read("functions/api/auth/login.js"))
+        self.assertIn("now - 30 * 24 * 60 * 60 * 1000", read("functions/api/galactic_axiom/entries.js"))
+        self.assertIn("restored for 30 days", page)
+        client = read("tools/web/pyodide_client.js")
+        for button in ("Delete Cloud Saves", "Delete All My Data", "Sign Out & Remove My Files"):
+            self.assertIn(f'makeMenuBtn("{button}"', client)
+            self.assertIn(button.replace("&", "&amp;"), page)
+
+    def test_every_page_with_a_sign_in_links_the_privacy_page(self):
+        for name in ("pyodide_client.js", "dps_leaderboard.html", "galactic_axiom.html"):
+            text = (SWTORSIM_ROOT / "dist" / name).read_text(encoding="utf-8")
+            self.assertIn("Sign in with Discord", text)
+            self.assertIn("privacy.html", text, name)
+
 
 if __name__ == "__main__":
     unittest.main()

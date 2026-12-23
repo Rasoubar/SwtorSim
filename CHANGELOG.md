@@ -5118,3 +5118,9 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Silent failures (8):** a notice says when the browser's storage is full (with a download of what is not stored, and a prompt before the tab closes) and when the Discord sign-in expired (`updateNotice`). While storage is full, deletions are stored, so they make room.
 - **Tests:** `tests/test_file_names.mjs` (11), three more in `tests/test_local_server_guard.py`. Checked in a real browser with fake accounts. Full Python suite: no new failures.
 - No combat-math change and no database change. `dist/` rebuilt.
+
+## 2026-12-23 - Privacy page (security audit, 9)
+- **Page:** `tools/privacy.html`, served as `privacy.html`: what the Discord sign-in returns, what the server and the browser store, who sees it, outside services (Cloudflare, Discord, jsDelivr), retention and deletion. Written from the code; contact is the Discord server the site already links.
+- **Links:** next to the sign-in button and in the account menu (`tools/web/pyodide_client.js :: privacyLink`), and at the bottom of the leaderboard and Galactic Axiom pages. The desktop app has no sign-in and does not show it.
+- **Tests:** two in `tests/test_cloud_sync_assets.py`: cookie names and lifetimes, sign-in scope, the 30-day image restore and the delete buttons must match the code, and every page with a sign-in links the page. Checked in a real browser with fake accounts.
+- No combat-math change and no database change. `dist/` rebuilt.

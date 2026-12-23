@@ -1825,6 +1825,18 @@
     e.returnValue = ""; // older browsers need it set to show the leave-page prompt
   });
 
+  function privacyLink(text) {
+    const a = document.createElement("a");
+    a.href = "privacy.html";
+    a.target = "_blank"; // keeps unsaved work on this page
+    a.rel = "noopener";
+    a.textContent = text;
+    a.style.fontSize = "11px";
+    a.style.padding = "5px 8px";
+    a.style.color = "var(--text-muted, #94a3b8)";
+    return a;
+  }
+
   function updateCloudSyncUI() {
     if (state.mode !== "pyodide") return;
     updateNotice();
@@ -1880,6 +1892,7 @@
       loginBtn.style.gap = "5px";
       loginBtn.style.cursor = "pointer";
       container.appendChild(loginBtn);
+      container.appendChild(privacyLink("Privacy"));
       return;
     }
 
@@ -1994,6 +2007,7 @@
       if (!(await signOut())) window.alert("Signing out failed. Please try again.");
     }, false));
     menu.appendChild(makeMenuBtn("Sign Out & Remove My Files", signOutAndRemoveFiles, true));
+    menu.appendChild(privacyLink("What we store (Privacy)"));
 
     trigger.addEventListener("click", (e) => {
       e.stopPropagation();

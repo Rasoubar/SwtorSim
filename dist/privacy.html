@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwtorSim - Privacy</title>
+<style>
+  :root { --bg: #f8fafc; --panel: #ffffff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #0369a1; }
+  [data-theme="dark"] { --bg: #0b1120; --panel: #111a2e; --border: #2b3a55; --text: #e7edf4; --muted: #a2adba; --accent: #70c4f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 800px; margin: 0 auto; padding: 28px 18px 56px; }
+  h1 { font-size: 26px; line-height: 1.25; margin: 14px 0 4px; }
+  h2 { font-size: 18px; margin: 32px 0 6px; }
+  p, ul { margin: 8px 0; }
+  ul { padding-left: 22px; }
+  li { margin: 5px 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .short { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 6px 18px; margin-top: 18px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 13px; }
+</style>
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem("swtorsim_theme") === "light" ? "light" : "dark"; } catch (_) {}
+</script>
+</head>
+<body>
+<main>
+  <a href="index.html">&larr; Back to SwtorSim</a>
+  <h1>Privacy</h1>
+  <p class="muted">Last updated: 23 December 2026</p>
+
+  <div class="short">
+    <ul>
+      <li>You can use the simulator and the Rotation Builder without signing in. Your files then stay in your browser.</li>
+      <li>If you sign in with Discord, we store your Discord ID and the files you sync, so that you can use them on your other devices.</li>
+      <li>We never receive your Discord password, email address, messages or server list.</li>
+      <li>We show no ads and never sell your data.</li>
+      <li>You can delete your cloud saves and leaderboard entries yourself, at any time.</li>
+    </ul>
+  </div>
+
+  <p>SwtorSim is an unofficial, non-commercial fan project. This page is about the SwtorSim website. "We" means the people who run it.</p>
+
+  <h2>What we get from Discord</h2>
+  <p>We ask Discord only for your basic profile, and we use your Discord ID, username, display name and avatar. We use them to recognize your account and show you as signed in. We don't keep access to your Discord account: we ask Discord to cancel that access as soon as we have read your profile.</p>
+
+  <h2>What we store on our server</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>What</th><th>When</th><th>Who can see it</th></tr>
+    <tr>
+      <td><strong>Cloud saves:</strong> your Discord ID, the rotations, setups and builds you saved or imported, and when they were last synced</td>
+      <td>While you are signed in and sync is on. Syncing starts when you sign in.</td>
+      <td>You. The people who run the site have technical access to the database.</td>
+    </tr>
+    <tr>
+      <td><strong>Leaderboard entries:</strong> your Discord ID, username and display name, the result, your notes, and the setup, stats and rotation you used</td>
+      <td>When you submit a run</td>
+      <td>Everyone, once approved, except your Discord ID and username. Moderators see those too, and also entries that are waiting or rejected. We also record which moderator reviewed an entry.</td>
+    </tr>
+    <tr>
+      <td><strong>Galactic Axiom images:</strong> the image, its title, author name, loadout and notes, and the uploader's Discord ID</td>
+      <td>When an approved uploader adds one</td>
+      <td>Everyone, except the uploader's Discord ID</td>
+    </tr>
+  </table>
+  </div>
+
+  <h2>What stays in your browser</h2>
+  <ul>
+    <li><strong>Two cookies, only if you sign in.</strong> <code>swtor_session</code> keeps you signed in for up to 14 days. It holds your Discord ID, username, display name and avatar reference. <code>swtor_oauth_state</code> protects the sign-in itself and lasts up to 10 minutes. We use no advertising or tracking cookies.</li>
+    <li><strong>Browser storage.</strong> Your files, charts, and settings such as the theme. If you are signed in, it also holds your Discord ID and a copy of what was last synced. If several people sign in on the same browser, their files are kept apart, but someone who uses that browser could still find them. On a shared computer, use "Sign Out &amp; Remove My Files". It leaves saved charts and settings behind: to remove those too, clear this site's data in your browser.</li>
+  </ul>
+
+  <h2>Other services</h2>
+  <p>These services receive your IP address and basic browser details when your browser contacts them. Their own privacy policies apply.</p>
+  <ul>
+    <li><strong>Cloudflare</strong> hosts the site and the database, and processes every visit (<a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer">privacy policy</a>).</li>
+    <li><strong>Discord</strong> handles the sign-in and delivers your avatar image (<a href="https://discord.com/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>).</li>
+    <li><strong>jsDelivr</strong> delivers Pyodide, the engine that runs simulations in your browser (<a href="https://www.jsdelivr.com/terms/privacy-policy-jsdelivr-net" target="_blank" rel="noopener noreferrer">privacy policy</a>). Your simulations run on your own device and are not sent there.</li>
+  </ul>
+  <p>We don't share your data with anyone else, unless the law requires it.</p>
+
+  <h2>How long we keep it, and how to delete it</h2>
+  <p>We keep your data until you delete it. Your account menu is on the simulator and Rotation Builder pages, under your name:</p>
+  <ul>
+    <li><strong>Delete Cloud Saves</strong> removes your synced files and turns sync off.</li>
+    <li><strong>Delete All My Data</strong> does the same and also removes your leaderboard entries.</li>
+  </ul>
+  <p>Some things are left after that:</p>
+  <ul>
+    <li>Your Discord ID, with a note that sync is off. Without it, your other devices would upload your files again. Ask us if you want this removed too.</li>
+    <li>Files in your own browsers. "Sign Out &amp; Remove My Files" removes them from the browser you are using, but saves them to the cloud first if sync is on.</li>
+    <li>Galactic Axiom images. The uploader can delete them on that page. A deleted image is hidden and can be restored for 30 days. It is permanently removed when someone next uploads or deletes an image after that.</li>
+    <li>Database recovery copies at Cloudflare, which expire on their own within 30 days.</li>
+  </ul>
+
+  <h2>Questions and requests</h2>
+  <p>You can ask us what we hold about you, or ask us to correct or delete it. Contact the SwtorSim team on <a href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener noreferrer">our Discord server</a>. Please send personal details in a private message, not in a public channel. Depending on where you live, you may also have the right to complain to your data protection authority.</p>
+
+  <h2>Changes</h2>
+  <p>If we change what we collect or how we use it, we will update this page and the date at the top.</p>
+</main>
+</body>
+</html>
