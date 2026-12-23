@@ -99,10 +99,9 @@ class CloudSyncAssetsTests(unittest.TestCase):
             'urlStr.startsWith("/api/galactic_axiom/")',
             'urlStr.startsWith("/api/leaderboard/")',
             "initCloudAuthAndSync",
-            "pullFromCloud",
-            "pushToCloud",
-            "scheduleCloudPush",
-            "mergeLocalAndCloudFiles",
+            "syncWithCloud",
+            "scheduleSync",
+            "mergeFiles",
         ):
             self.assertIn(marker, js)
 

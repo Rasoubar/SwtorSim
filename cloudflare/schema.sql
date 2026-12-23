@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS user_files (
   files_json TEXT NOT NULL,       -- Serialized swtor_custom_files JSON map
   byte_size INTEGER NOT NULL,     -- UTF-8 byte length (enforced <= 1 MB)
   updated_at INTEGER NOT NULL,    -- Unix epoch ms (optimistic concurrency)
-  sync_enabled INTEGER NOT NULL DEFAULT 1 -- 0 after the user deleted their cloud data: uploads are refused until they turn sync on
+  sync_enabled INTEGER NOT NULL DEFAULT 1 -- 0 after the user deleted their cloud data: uploads are refused until they turn
+                                          -- sync on. Otherwise when it was turned on (1: before that was recorded)
 );
 
 -- 2a. Galactic Axiom image binaries (compressed WebP/PNG/JPEG <= 850 KB, cached at Cloudflare edge)

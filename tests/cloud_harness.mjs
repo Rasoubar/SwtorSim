@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { createSessionToken } from "../functions/_lib/session.js";
 
+export { runTests } from "./page_harness.mjs";
+
 export const ORIGIN = "https://swtorsim.test";
 export const ROOT = new URL("../", import.meta.url);
 export const readText = (rel) => fs.readFileSync(new URL(rel, ROOT), "utf8");
@@ -101,19 +103,4 @@ export function submission(overrides = {}) {
     rotation: { path: "data/rotations/custom/x.json", steps: [{ type: "fixed", ability_id: "thrash" }], warnings: [] },
     ...overrides,
   };
-}
-
-export async function runTests(tests) {
-  let failed = 0;
-  for (const [name, fn] of Object.entries(tests)) {
-    try {
-      await fn();
-      console.log(`[OK] ${name}`);
-    } catch (err) {
-      failed += 1;
-      console.error(`[FAIL] ${name}\n`, err);
-    }
-  }
-  console.log(`${Object.keys(tests).length - failed}/${Object.keys(tests).length} passed`);
-  if (failed) process.exit(1);
 }

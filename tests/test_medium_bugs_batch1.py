@@ -59,9 +59,8 @@ class WasmSaveRouteTests(unittest.TestCase):
         self.assertIn("data/run_config/custom/", self.block)
 
     def test_save_persists_and_syncs_workers(self):
-        self.assertIn("state.customFiles[", self.block)
-        self.assertIn("saveCustomFilesToStorage(", self.block)
-        self.assertIn("pushFileToWorkers(", self.block)
+        # tests/test_cloud_sync.mjs checks that storeCustomFile does both.
+        self.assertIn("await storeCustomFile(vPath, contentStr);", self.block)
 
 
 class WasmCustomFileDeleteTests(unittest.TestCase):
@@ -73,18 +72,13 @@ class WasmCustomFileDeleteTests(unittest.TestCase):
     def test_delete_does_not_match_by_basename(self):
         block = _route_block(self.js, 'pathname === "/api/custom_file/delete"', 1200)
         self.assertNotIn('endsWith("/" + filename)', block)
-        self.assertIn("delete state.customFiles[vPath]", block)
+        self.assertIn("await storeCustomFile(vPath, null);", block)
 
     def test_sync_removes_files_no_longer_stored(self):
+        # tests/test_cloud_sync.mjs checks that a worker always ends up with exactly the stored files.
         start = self.js.index("async function syncCustomFilesToWorker")
         end = self.js.index("function callSpecificWorker")
-        body = self.js[start:end]
-        self.assertIn("DELETE_VIRTUAL_FILE", body)
-        self.assertIn("syncedPaths", body)
-
-    def test_each_worker_tracks_synced_paths(self):
-        start = self.js.index("const wState = {")
-        self.assertIn("syncedPaths: new Set()", self.js[start : start + 600])
+        self.assertIn("DELETE_VIRTUAL_FILE", self.js[start:end])
 
     def test_storage_snapshot_updated_on_local_save(self):
         start = self.js.index("function saveCustomFilesToStorage")

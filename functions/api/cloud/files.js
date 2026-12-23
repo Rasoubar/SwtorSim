@@ -23,6 +23,26 @@ function parseFiles(row) {
   return {};
 }
 
+function readCloud(env, session) {
+  return env.DB.prepare("SELECT files_json, byte_size, updated_at, sync_enabled FROM user_files WHERE user_id = ?")
+    .bind(session.sub)
+    .first();
+}
+
+/**
+ * Which version of the files the cloud has. The page bases its next save on `updated_at`; a new `sync_started_at`
+ * tells it that the cloud saves were deleted and started again, so files missing here were not deleted one by one.
+ */
+function cloudVersion(row) {
+  return {
+    sync_enabled: !row || row.sync_enabled !== 0,
+    sync_started_at: row ? row.sync_enabled : 0,
+    byte_size: row ? row.byte_size : 0,
+    max_bytes: MAX_USER_FILES_BYTES,
+    updated_at: row ? row.updated_at : 0,
+  };
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const session = await getSession(request, env);
@@ -33,31 +53,13 @@ export async function onRequestGet(context) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
   }
 
-  const row = await env.DB.prepare(
-    "SELECT files_json, byte_size, updated_at, sync_enabled FROM user_files WHERE user_id = ?"
-  )
-    .bind(session.sub)
-    .first();
-
-  if (!row) {
-    return jsonResponse({
-      user_id: session.sub,
-      sync_enabled: true,
-      files: {},
-      byte_size: 0,
-      max_bytes: MAX_USER_FILES_BYTES,
-      updated_at: 0,
-    });
+  const row = await readCloud(env, session);
+  const answer = { user_id: session.sub, ...cloudVersion(row) };
+  // ?since=<updated_at>: the page already has that version, so there is no need to send the files again.
+  if (row && Number(new URL(request.url).searchParams.get("since")) === row.updated_at) {
+    return jsonResponse({ ...answer, unchanged: true });
   }
-
-  return jsonResponse({
-    user_id: session.sub,
-    sync_enabled: Boolean(row.sync_enabled),
-    files: parseFiles(row),
-    byte_size: Number(row.byte_size) || 0,
-    max_bytes: MAX_USER_FILES_BYTES,
-    updated_at: Number(row.updated_at) || 0,
-  });
+  return jsonResponse({ ...answer, files: row ? parseFiles(row) : {} });
 }
 
 export async function onRequestPut(context) {
@@ -95,56 +97,43 @@ export async function onRequestPut(context) {
   }
 
   const baseUpdatedAt = Number(body && body.base_updated_at) || 0;
-  const force = Boolean(body && body.force);
   const enableSync = Boolean(body && body.enable_sync);
 
-  // One conditional statement, so a delete or a newer save on another device cannot slip in between
-  // a check and the write.
+  // Accepted only when it is based on the version stored now. One conditional statement, so a delete or a newer save
+  // on another device cannot slip in between a check and the write. updated_at always grows, even if clocks disagree.
   const now = Date.now();
-  const result = await env.DB.prepare(
+  const saved = await env.DB.prepare(
     `INSERT INTO user_files (user_id, files_json, byte_size, updated_at, sync_enabled)
-     VALUES (?, ?, ?, ?, 1)
+     VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        files_json = excluded.files_json,
        byte_size = excluded.byte_size,
-       updated_at = excluded.updated_at,
-       sync_enabled = 1
-     WHERE (user_files.sync_enabled = 1 OR ? = 1)
-       AND (? = 1 OR user_files.updated_at <= ?)`
+       updated_at = MAX(excluded.updated_at, user_files.updated_at + 1),
+       sync_enabled = CASE user_files.sync_enabled WHEN 0 THEN excluded.sync_enabled ELSE user_files.sync_enabled END
+     WHERE (user_files.sync_enabled <> 0 OR ? = 1)
+       AND user_files.updated_at = ?
+     RETURNING byte_size, updated_at, sync_enabled`
   )
-    .bind(session.sub, validation.serialized, validation.byteSize, now, enableSync ? 1 : 0, force ? 1 : 0, baseUpdatedAt)
-    .run();
+    .bind(session.sub, validation.serialized, validation.byteSize, now, now, enableSync ? 1 : 0, baseUpdatedAt)
+    .first();
+  if (saved) return jsonResponse({ ok: true, ...cloudVersion(saved) });
 
-  if (!result.meta.changes) {
-    const existing = await env.DB.prepare(
-      "SELECT files_json, byte_size, updated_at, sync_enabled FROM user_files WHERE user_id = ?"
-    )
-      .bind(session.sub)
-      .first();
-    if (existing && !existing.sync_enabled && !enableSync) {
-      return jsonResponse(
-        { sync_disabled: true, error: "Cloud sync is off because you deleted your cloud data." },
-        409
-      );
-    }
+  const existing = await readCloud(env, session);
+  if (existing && existing.sync_enabled === 0 && !enableSync) {
     return jsonResponse(
-      {
-        conflict: true,
-        error: "Cloud files were updated on another device.",
-        files: existing ? parseFiles(existing) : {},
-        byte_size: Number(existing && existing.byte_size) || 0,
-        updated_at: Number(existing && existing.updated_at) || 0,
-      },
+      { sync_disabled: true, error: "Cloud sync is off because you deleted your cloud data." },
       409
     );
   }
-
-  return jsonResponse({
-    ok: true,
-    byte_size: validation.byteSize,
-    max_bytes: MAX_USER_FILES_BYTES,
-    updated_at: now,
-  });
+  return jsonResponse(
+    {
+      conflict: true,
+      error: "Cloud files were updated on another device.",
+      ...cloudVersion(existing),
+      files: existing ? parseFiles(existing) : {},
+    },
+    409
+  );
 }
 
 export async function onRequestDelete(context) {
@@ -171,7 +160,7 @@ export async function onRequestDelete(context) {
       `INSERT INTO user_files (user_id, files_json, byte_size, updated_at, sync_enabled)
        VALUES (?, '{}', 0, ?, 0)
        ON CONFLICT(user_id) DO UPDATE SET
-         files_json = '{}', byte_size = 0, updated_at = excluded.updated_at, sync_enabled = 0`
+         files_json = '{}', byte_size = 0, updated_at = MAX(excluded.updated_at, user_files.updated_at + 1), sync_enabled = 0`
     ).bind(session.sub, now),
   ];
   const deleteAll = params.get("scope") === "all";
@@ -186,7 +175,6 @@ export async function onRequestDelete(context) {
   return jsonResponse({
     ok: true,
     sync_enabled: false,
-    updated_at: now,
     deleted_leaderboard_entries: deleteAll ? results[1].meta.changes : 0,
   });
 }
