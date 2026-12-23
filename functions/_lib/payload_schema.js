@@ -260,21 +260,25 @@ export function cleanRotation(raw) {
   return out;
 }
 
-const RUN_CONFIG_NAMES = ["spec_path", "class_name", "spec", "tactical_fqn"];
+// Everything that shapes a run, under the names load_run_config in src/swtorsim/run_config.py reads: a moderator's re-run
+// then gives exactly the submitted DPS. (apm is a result; the leaderboard shows it.)
+const RUN_CONFIG_NAMES = ["environment", "spec_path", "class_name", "spec", "tactical_fqn"];
 const RUN_CONFIG_NAME_LISTS = ["legendary_fqns", "relic_fqns", "target_states"];
+const RUN_CONFIG_WEAPONS = ["main_hand", "off_hand"];
 const RUN_CONFIG_NUMBERS = [
-  "main_hand_min",
-  "main_hand_max",
-  "off_hand_min",
-  "off_hand_max",
-  "dummy_hp",
+  "level",
+  "seed",
   "iterations",
+  "duration",
+  "dummy_hp",
   "target_start_hp_pct",
   "target_end_hp_pct",
   "combat_distance",
+  "gcd_stall",
+  "incoming_attack_interval",
   "apm",
 ];
-const RUN_CONFIG_FLAGS = ["training_dummy_armor_debuff", "enable_frame_timing", "in_flashpoint_operation"];
+const RUN_CONFIG_FLAGS = ["training_dummy_armor_debuff", "enable_frame_timing", "enable_stem_matching", "in_flashpoint_operation"];
 
 function cleanNameList(value, label) {
   if (!Array.isArray(value) || value.length > 20) fail(`${label} must be a list of at most 20 names.`);
@@ -288,6 +292,11 @@ export function cleanRunConfig(raw) {
   const out = {};
   for (const key of RUN_CONFIG_NAMES) if (has(key)) out[key] = raw[key] === "" ? "" : cleanName(raw[key], key);
   for (const key of RUN_CONFIG_NAME_LISTS) if (has(key)) out[key] = cleanNameList(raw[key], key);
+  for (const key of RUN_CONFIG_WEAPONS) {
+    if (!has(key)) continue;
+    const { min, max } = raw[key];
+    out[key] = { min: cleanNonNegative(min, `${key} min`), max: cleanNonNegative(max, `${key} max`) };
+  }
   for (const key of RUN_CONFIG_NUMBERS) if (has(key)) out[key] = cleanNumber(raw[key], key);
   for (const key of RUN_CONFIG_FLAGS) {
     if (!has(key)) continue;

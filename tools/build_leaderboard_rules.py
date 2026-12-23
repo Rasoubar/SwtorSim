@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -21,11 +23,14 @@ SWTORSIM_ROOT = Path(__file__).resolve().parents[1]
 if str(SWTORSIM_ROOT) not in sys.path:
     sys.path.insert(0, str(SWTORSIM_ROOT))
 
+from src.swtorsim.cast_timeline import ability_name_to_slug
+from src.swtorsim.config_load import fqn_to_relative_path
 from src.swtorsim.rotation_builder import CONDITION_METADATA
 from src.swtorsim.run_config import (
     CLASS_FQN_KEYWORDS,
     LEGENDARY_PREFIX,
     TACTICAL_PREFIX,
+    TRAINING_DUMMY_DEBUFF_IDS,
     filter_gear_for_class,
 )
 from src.swtorsim.settings import get_game_patch
@@ -66,6 +71,59 @@ CLASS_WEAPON_TYPES: dict[str, list[str]] = {
     "powertech": ["blaster"],
     "vanguard": ["rifle"],
 }
+
+# The settings of the shipped presets, so that scores compare. The simulator page (LB_SETTINGS) asks for the same ones.
+REQUIRED_SETTINGS = {
+    "environment": "live",
+    "level": 85,
+    "target_start_hp_pct": 100,
+    "target_end_hp_pct": 0,
+    "training_dummy_armor_debuff": True,
+    "enable_frame_timing": True,
+    "enable_stem_matching": False,
+    "in_flashpoint_operation": True,
+    "gcd_stall": 0.15,
+    "incoming_attack_interval": 0,  # a training dummy does not attack (the tank presets have this on)
+}
+
+
+def castable_abilities(ext_dir: Path, fqns: list[str]) -> list[str]:
+    """The ids that rotations use for the active abilities among ``fqns``."""
+    slugs = set()
+    for fqn in fqns:
+        path = ext_dir / "parsed" / fqn_to_relative_path(fqn)
+        doc = _load_ability(path) if not fqn.startswith("tal.") and path.is_file() else {}
+        if doc.get("type") == "active":
+            slugs.add(ability_name_to_slug(doc.get("name") or fqn, fqn))
+    return sorted(slugs)
+
+
+@cache
+def _load_ability(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def build_discipline_rules(ext_dir: Path, swtorsim_root: Path) -> dict[str, dict[str, Any]]:
+    """What a run of each discipline must name, keyed by the id the website uses.
+
+    That id comes from the discipline's name, not from its file: Medicine is stored in medic.json, and both Kinetic
+    Combat and Combat in a combat.json.
+    """
+    rules: dict[str, dict[str, Any]] = {}
+    for path in sorted((ext_dir / "disciplines").rglob("*.json")):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        disc_id = re.sub(r"[^a-z0-9]+", "_", doc["package_name"].lower()).strip("_")
+        tree = {str(tier): slots for tier, slots in doc["skill_tree"].items()}
+        picks = [pick for slots in tree.values() for pick in slots.values()]
+        fqns = [*doc["active_abilities"], *(fqn for pick in picks for fqn in (pick if isinstance(pick, list) else [pick]))]
+        rules[disc_id] = {
+            "spec_path": path.relative_to(swtorsim_root).as_posix(),
+            "class_name": doc["tab_name"],
+            "spec": doc["package_name"],
+            "skill_tree": {tier: sorted(int(slot) for slot in slots) for tier, slots in tree.items()},
+            "abilities": castable_abilities(ext_dir, fqns),
+        }
+    return rules
 
 
 def build_leaderboard_rules(
@@ -140,21 +198,6 @@ def build_leaderboard_rules(
             tacticals_by_class[cls] = sorted(set(tacs.values()))
             legendaries_by_class[cls] = sorted(set(legs.values()))
 
-    # 5. Legal skill-tree level tiers & choice indices per discipline
-    skill_trees: dict[str, dict[str, list[int]]] = {}
-    disc_dir = ext_dir / "disciplines"
-    if disc_dir.is_dir():
-        for df in sorted(disc_dir.rglob("*.json")):
-            d = json.loads(df.read_text(encoding="utf-8"))
-            st = d.get("skill_tree")
-            if isinstance(st, dict):
-                spec_id = df.stem.lower()
-                skill_trees[spec_id] = {
-                    str(tier): sorted(int(choice) for choice in choices.keys())
-                    for tier, choices in st.items()
-                    if isinstance(choices, dict)
-                }
-
     return {
         "patch": active_patch,
         "max_item_rating": max_item_rating,
@@ -178,14 +221,13 @@ def build_leaderboard_rules(
             ],
         },
         "fight_rules": {
-            "min_iterations": 1000,
             "allowed_dummy_hps": [1000000, 2500000, 6000000, 6500000, 10000000],
-            "require_start_hp_pct": 100,
-            "require_end_hp_pct": 0,
-            "require_empty_starting_buffs": True,
-            "require_empty_target_states": True,
-            "require_frame_timing": True,
-            "require_armor_debuff": True,
+            # The last hits deal more than the dummy has left: up to about 250,000 on average in the shipped setups
+            "max_overkill": 300000,
+            "settings": REQUIRED_SETTINGS,
+            # Lowest and highest value of the settings that may differ (duration is the time limit of a fight)
+            "limits": {"iterations": [1000, 10000], "duration": [1000, 7200], "combat_distance": [0, 35], "apm": [1, 150]},
+            "dummy_debuffs": list(TRAINING_DUMMY_DEBUFF_IDS),
             "max_rotation_steps": 250,
         },
         "dual_wield_classes": DUAL_WIELD_CLASSES,
@@ -194,7 +236,8 @@ def build_leaderboard_rules(
         "legal_relics": legal_relics,
         "tacticals_by_class": tacticals_by_class,
         "legendaries_by_class": legendaries_by_class,
-        "skill_trees": skill_trees,
+        "relic_abilities": castable_abilities(ext_dir, legal_relics),
+        "disciplines": build_discipline_rules(ext_dir, swtorsim_root),
         # Rule name -> value type, for the rotation check in functions/_lib/payload_schema.js
         "rotation_rules": {item["key"]: item["value_type"] for item in CONDITION_METADATA},
     }
@@ -251,5 +294,5 @@ if __name__ == "__main__":
     print(
         f"[OK] Generated leaderboard rules (Patch {rules['patch']}, IR {rules['max_item_rating']} + "
         f"Aug {rules['max_augment_rating']}): {len(rules['legal_relics'])} relics, "
-        f"{len(rules['tacticals_by_class'])} classes, {len(rules['skill_trees'])} disciplines"
+        f"{len(rules['tacticals_by_class'])} classes, {len(rules['disciplines'])} disciplines"
     )

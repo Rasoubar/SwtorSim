@@ -160,7 +160,22 @@ class CloudSyncAssetsTests(unittest.TestCase):
         self.assertEqual(rules["max_augment_rating"], 318)
         self.assertEqual(rules["weapon_damage_caps"]["lightsaber"], {"min": 2634, "max": 3951})
         self.assertGreaterEqual(len(rules["legal_relics"]), 16)
-        self.assertIn("hatred", rules["skill_trees"])
+
+        # The website checks entries against the committed file, so it has to match the game data and this generator.
+        committed = (SWTORSIM_ROOT / "functions" / "_lib" / "leaderboard_rules.generated.js").read_text(encoding="utf-8")
+        self.assertEqual(
+            json.loads(committed.split("LEADERBOARD_RULES = ", 1)[1].rstrip().rstrip(";")),
+            json.loads(json.dumps(rules)),
+            "Run tools/build_leaderboard_rules.py",
+        )
+
+        # Named after the discipline, not after its file: Medicine is medic.json, Kinetic Combat is shadow/combat.json
+        self.assertEqual(len(rules["disciplines"]), 48)
+        self.assertEqual(rules["disciplines"]["medicine"]["spec_path"], "data/extractor/live/disciplines/operative/medic.json")
+        self.assertEqual(rules["disciplines"]["combat"]["class_name"], "Sentinel")
+        self.assertEqual(rules["disciplines"]["kinetic_combat"]["class_name"], "Shadow")
+        self.assertIn("thrash", rules["disciplines"]["hatred"]["abilities"])
+        self.assertNotIn("ambush", rules["disciplines"]["hatred"]["abilities"])
 
         b = rules["stat_budget"]
 

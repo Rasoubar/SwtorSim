@@ -42,7 +42,6 @@ export const LEADERBOARD_RULES = {
     ]
   },
   "fight_rules": {
-    "min_iterations": 1000,
     "allowed_dummy_hps": [
       1000000,
       2500000,
@@ -50,12 +49,46 @@ export const LEADERBOARD_RULES = {
       6500000,
       10000000
     ],
-    "require_start_hp_pct": 100,
-    "require_end_hp_pct": 0,
-    "require_empty_starting_buffs": true,
-    "require_empty_target_states": true,
-    "require_frame_timing": true,
-    "require_armor_debuff": true,
+    "max_overkill": 300000,
+    "settings": {
+      "environment": "live",
+      "level": 85,
+      "target_start_hp_pct": 100,
+      "target_end_hp_pct": 0,
+      "training_dummy_armor_debuff": true,
+      "enable_frame_timing": true,
+      "enable_stem_matching": false,
+      "in_flashpoint_operation": true,
+      "gcd_stall": 0.15,
+      "incoming_attack_interval": 0
+    },
+    "limits": {
+      "iterations": [
+        1000,
+        10000
+      ],
+      "duration": [
+        1000,
+        7200
+      ],
+      "combat_distance": [
+        0,
+        35
+      ],
+      "apm": [
+        1,
+        150
+      ]
+    },
+    "dummy_debuffs": [
+      "sundered",
+      "beat_down",
+      "marked",
+      "vulnerable",
+      "susceptible",
+      "assailable",
+      "overwhelmed"
+    ],
     "max_rotation_steps": 250
   },
   "dual_wield_classes": [
@@ -1064,1979 +1097,3853 @@ export const LEADERBOARD_RULES = {
       "abl.itm.legendary.generic.tank.trishins_retort"
     ]
   },
-  "skill_trees": {
+  "relic_abilities": [
+    "alacrity_boost",
+    "critical_boost",
+    "defense_boost",
+    "power_boost",
+    "shield_boost"
+  ],
+  "disciplines": {
     "darkness": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/assassin/darkness.json",
+      "class_name": "Assassin",
+      "spec": "Darkness",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "dark_ward",
+        "deflection",
+        "depredating_volts",
+        "discharge",
+        "electrocute",
+        "execution",
+        "force_cloak",
+        "force_pull",
+        "force_shroud",
+        "force_slow",
+        "force_speed",
+        "guard",
+        "jolt",
+        "lacerate",
+        "mass_mind_control",
+        "maul",
+        "mind_control",
+        "mind_trap",
+        "overcharge_saber",
+        "overload",
+        "phantom_stride",
+        "recklessness",
+        "saber_strike",
+        "seethe",
+        "severing_slash",
+        "shock",
+        "spike",
+        "stealth",
+        "thrash",
+        "unbreakable_will",
+        "whirlwind",
+        "wither"
       ]
     },
     "deception": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/assassin/deception.json",
+      "class_name": "Assassin",
+      "spec": "Deception",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "ball_lightning",
+        "deflection",
+        "discharge",
+        "electrocute",
+        "execution",
+        "force_cloak",
+        "force_shroud",
+        "force_slow",
+        "force_speed",
+        "jolt",
+        "lacerate",
+        "low_slash",
+        "mass_mind_control",
+        "maul",
+        "mind_control",
+        "mind_trap",
+        "overcharge_saber",
+        "overload",
+        "phantom_stride",
+        "reaping_strike",
+        "recklessness",
+        "saber_strike",
+        "seethe",
+        "severing_slash",
+        "stealth",
+        "unbreakable_will",
+        "voltaic_slash",
+        "whirlwind"
       ]
     },
     "hatred": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/assassin/hatred.json",
+      "class_name": "Assassin",
+      "spec": "Hatred",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "creeping_terror",
+        "death_field",
+        "deflection",
+        "discharge",
+        "electrocute",
+        "eradicate",
+        "execution",
+        "force_cloak",
+        "force_shroud",
+        "force_slow",
+        "force_speed",
+        "jolt",
+        "lacerate",
+        "leeching_strike",
+        "mass_mind_control",
+        "mind_control",
+        "mind_trap",
+        "overcharge_saber",
+        "overload",
+        "phantom_stride",
+        "recklessness",
+        "saber_strike",
+        "seethe",
+        "severing_slash",
+        "stealth",
+        "thrash",
+        "unbreakable_will",
+        "whirlwind"
       ]
     },
     "assault_specialist": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/commando/assault_specialist.json",
+      "class_name": "Commando",
+      "spec": "Assault Specialist",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "assault_plastique",
+        "bacta_infusion",
+        "charged_bolts",
+        "concussion_charge",
+        "concussive_round",
+        "cryo_grenade",
+        "disabling_shot",
+        "diversion",
+        "echoing_deterrence",
+        "electro_net",
+        "explosive_round",
+        "field_aid",
+        "full_auto",
+        "hail_of_bolts",
+        "hammer_shot",
+        "hold_the_line",
+        "incendiary_round",
+        "mag_bolt",
+        "med_shot",
+        "medical_probe",
+        "mortar_volley",
+        "plasma_grenade",
+        "propulsion_round",
+        "reactive_shield",
+        "recharge_and_reload",
+        "serrated_bolt",
+        "sticky_grenade",
+        "supercharged_celerity",
+        "supercharged_cell",
+        "suppression_droid",
+        "tech_override",
+        "tenacity",
+        "unthrottled_recharge"
       ]
     },
     "combat_medic": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/commando/combat_medic.json",
+      "class_name": "Commando",
+      "spec": "Combat Medic",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "advanced_medical_probe",
+        "bacta_infusion",
+        "charged_bolts",
+        "concussion_charge",
+        "concussive_round",
+        "cryo_grenade",
+        "disabling_shot",
+        "diversion",
+        "echoing_deterrence",
+        "electro_net",
+        "emergency_medical_probe",
+        "explosive_round",
+        "field_aid",
+        "full_auto",
+        "hail_of_bolts",
+        "hammer_shot",
+        "high_impact_bolt",
+        "hold_the_line",
+        "kolto_bomb",
+        "med_shot",
+        "medical_probe",
+        "mortar_volley",
+        "plasma_grenade",
+        "propulsion_round",
+        "reactive_shield",
+        "recharge_and_reload",
+        "sticky_grenade",
+        "successive_treatment",
+        "supercharged_celerity",
+        "supercharged_kolto_cell",
+        "suppression_droid",
+        "tech_override",
+        "tenacity",
+        "trauma_probe",
+        "unthrottled_recharge"
       ]
     },
     "gunnery": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/commando/gunnery.json",
+      "class_name": "Commando",
+      "spec": "Gunnery",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "bacta_infusion",
+        "boltstorm",
+        "concussion_charge",
+        "concussive_round",
+        "cryo_grenade",
+        "demolition_round",
+        "disabling_shot",
+        "diversion",
+        "echoing_deterrence",
+        "electro_net",
+        "explosive_round",
+        "field_aid",
+        "grav_round",
+        "hail_of_bolts",
+        "hammer_shot",
+        "high_impact_bolt",
+        "high_velocity_supercharged_cell",
+        "hold_the_line",
+        "med_shot",
+        "medical_probe",
+        "mortar_volley",
+        "plasma_grenade",
+        "propulsion_round",
+        "reactive_shield",
+        "recharge_and_reload",
+        "sticky_grenade",
+        "supercharged_celerity",
+        "suppression_droid",
+        "tech_override",
+        "tenacity",
+        "unthrottled_recharge",
+        "vortex_bolt"
       ]
     },
     "defense": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/guardian/defense.json",
+      "class_name": "Guardian",
+      "spec": "Defense",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "awe",
+        "blade_barrage",
+        "blade_blitz",
+        "blade_storm",
+        "challenging_call",
+        "combat_focus",
+        "cyclone_slash",
+        "dispatch",
+        "enure",
+        "force_kick",
+        "force_leap",
+        "force_push",
+        "force_stasis",
+        "force_sweep",
+        "guard",
+        "guardian_leap",
+        "guardian_slash",
+        "hilt_bash",
+        "introspection",
+        "resolute",
+        "riposte",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "slash",
+        "strike",
+        "taunt",
+        "tranquil_endurance",
+        "warding_call",
+        "warding_strike"
       ]
     },
     "focus": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/guardian/focus.json",
+      "class_name": "Guardian",
+      "spec": "Focus",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "awe",
+        "blade_barrage",
+        "blade_blitz",
+        "blade_storm",
+        "challenging_call",
+        "combat_focus",
+        "concentrated_slice",
+        "cyclone_slash",
+        "dispatch",
+        "enure",
+        "focused_burst",
+        "force_clarity",
+        "force_exhaustion",
+        "force_kick",
+        "force_leap",
+        "force_push",
+        "force_stasis",
+        "force_sweep",
+        "guardian_leap",
+        "introspection",
+        "resolute",
+        "riposte",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "slash",
+        "strike",
+        "sundering_strike",
+        "taunt",
+        "tranquil_endurance",
+        "zealous_leap"
       ]
     },
     "vigilance": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/guardian/vigilance.json",
+      "class_name": "Guardian",
+      "spec": "Vigilance",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "awe",
+        "blade_barrage",
+        "blade_blitz",
+        "blade_storm",
+        "challenging_call",
+        "combat_focus",
+        "cyclone_slash",
+        "enure",
+        "force_clarity",
+        "force_kick",
+        "force_leap",
+        "force_push",
+        "force_stasis",
+        "guardian_leap",
+        "introspection",
+        "leaping_strike",
+        "overhead_slash",
+        "plasma_brand",
+        "resolute",
+        "riposte",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "slash",
+        "strike",
+        "sundering_strike",
+        "taunt",
+        "tranquil_endurance",
+        "vigilant_thrust",
+        "whirling_blade"
       ]
     },
     "dirty_fighting": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/gunslinger/dirty_fighting.json",
+      "class_name": "Gunslinger",
+      "spec": "Dirty Fighting",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "bag_of_tricks",
+        "below_the_belt",
+        "bombing_run",
+        "cool_head",
+        "crouch",
+        "defense_screen",
+        "dirty_blast",
+        "distraction",
+        "diversion",
+        "escape",
+        "flurry_of_bolts",
+        "heart_beat_acquired",
+        "hemorrhaging_blast",
+        "hideout",
+        "hightail_it",
+        "hunker_down",
+        "illegal_mods",
+        "leg_shot",
+        "pulse_detonator",
+        "quickdraw",
+        "recuperate",
+        "scrambling_field",
+        "shrap_bomb",
+        "speed_shot",
+        "surrender",
+        "sweeping_gunfire",
+        "take_cover",
+        "thermal_grenade",
+        "vital_shot",
+        "wounding_shots"
       ]
     },
     "saboteur": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/gunslinger/saboteur.json",
+      "class_name": "Gunslinger",
+      "spec": "Saboteur",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "bag_of_tricks",
+        "below_the_belt",
+        "bombing_run",
+        "charged_burst",
+        "cool_head",
+        "crouch",
+        "defense_screen",
+        "distraction",
+        "diversion",
+        "escape",
+        "exploit_vulnerability",
+        "explosive_charge",
+        "flurry_of_bolts",
+        "hideout",
+        "hightail_it",
+        "hunker_down",
+        "illegal_mods",
+        "incendiary_grenade",
+        "leg_shot",
+        "pulse_detonator",
+        "quickdraw",
+        "recuperate",
+        "sabotage",
+        "scrambling_field",
+        "shock_charge",
+        "speed_shot",
+        "surrender",
+        "sweeping_gunfire",
+        "take_cover",
+        "thermal_grenade",
+        "vital_shot"
       ]
     },
     "sharpshooter": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/gunslinger/sharpshooter.json",
+      "class_name": "Gunslinger",
+      "spec": "Sharpshooter",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "aimed_shot",
+        "bag_of_tricks",
+        "below_the_belt",
+        "bombing_run",
+        "burst_volley",
+        "charged_burst",
+        "cool_head",
+        "crouch",
+        "defense_screen",
+        "distraction",
+        "diversion",
+        "escape",
+        "flurry_of_bolts",
+        "hideout",
+        "hightail_it",
+        "hunker_down",
+        "illegal_mods",
+        "leg_shot",
+        "penetrating_rounds",
+        "pulse_detonator",
+        "quickdraw",
+        "recuperate",
+        "scrambling_field",
+        "snake_eyes",
+        "surrender",
+        "sweeping_gunfire",
+        "take_cover",
+        "thermal_grenade",
+        "trickshot",
+        "vital_shot"
       ]
     },
     "immortal": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/juggernaut/immortal.json",
+      "class_name": "Juggernaut",
+      "spec": "Immortal",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "aegis_assault",
+        "assault",
+        "backhand",
+        "blind_to_pain",
+        "channel_hatred",
+        "crushing_blow",
+        "disruption",
+        "endure_pain",
+        "enrage",
+        "force_charge",
+        "force_choke",
+        "force_push",
+        "force_scream",
+        "guard",
+        "intercede",
+        "intimidating_roar",
+        "invincible",
+        "mad_dash",
+        "ravage",
+        "retaliation",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "smash",
+        "sweeping_slash",
+        "taunt",
+        "threatening_scream",
+        "unleash",
+        "vicious_slash",
+        "vicious_throw"
       ]
     },
     "rage": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/juggernaut/rage.json",
+      "class_name": "Juggernaut",
+      "spec": "Rage",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "assault",
+        "blind_to_pain",
+        "channel_hatred",
+        "disruption",
+        "endure_pain",
+        "enrage",
+        "force_charge",
+        "force_choke",
+        "force_crush",
+        "force_push",
+        "force_scream",
+        "furious_power",
+        "furious_strike",
+        "intercede",
+        "intimidating_roar",
+        "mad_dash",
+        "obliterate",
+        "raging_burst",
+        "ravage",
+        "retaliation",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "smash",
+        "sundering_assault",
+        "sweeping_slash",
+        "taunt",
+        "threatening_scream",
+        "unleash",
+        "vicious_slash",
+        "vicious_throw"
       ]
     },
     "vengeance": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/juggernaut/vengeance.json",
+      "class_name": "Juggernaut",
+      "spec": "Vengeance",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "assault",
+        "blind_to_pain",
+        "channel_hatred",
+        "disruption",
+        "endure_pain",
+        "enrage",
+        "force_charge",
+        "force_choke",
+        "force_push",
+        "force_scream",
+        "furious_power",
+        "hew",
+        "impale",
+        "intercede",
+        "intimidating_roar",
+        "mad_dash",
+        "ravage",
+        "retaliation",
+        "saber_reflect",
+        "saber_throw",
+        "saber_ward",
+        "shatter",
+        "skewering_strike",
+        "sundering_assault",
+        "sweeping_slash",
+        "taunt",
+        "threatening_scream",
+        "unleash",
+        "vengeful_slam",
+        "vicious_slash"
       ]
     },
     "annihilation": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/marauder/annihilation.json",
+      "class_name": "Marauder",
+      "spec": "Annihilation",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "annihilate",
+        "assault",
+        "battering_assault",
+        "berserk",
+        "bloodthirst",
+        "channel_hatred",
+        "cloak_of_pain",
+        "deadly_saber",
+        "disruption",
+        "dual_saber_throw",
+        "force_camouflage",
+        "force_charge",
+        "force_choke",
+        "force_fracture",
+        "force_rend",
+        "force_scream",
+        "furious_power",
+        "mad_dash",
+        "predation",
+        "rabid",
+        "ravage",
+        "rupture",
+        "saber_ward",
+        "smash",
+        "sweeping_slash",
+        "undying_rage",
+        "unleash",
+        "vicious_slash",
+        "vicious_throw"
       ]
     },
     "carnage": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/marauder/carnage.json",
+      "class_name": "Marauder",
+      "spec": "Carnage",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "assault",
+        "battering_assault",
+        "berserk",
+        "bloodthirst",
+        "channel_hatred",
+        "cloak_of_pain",
+        "devastating_blast",
+        "disruption",
+        "driving_gore",
+        "dual_saber_throw",
+        "ferocity",
+        "force_camouflage",
+        "force_charge",
+        "force_choke",
+        "furious_power",
+        "gore",
+        "mad_dash",
+        "massacre",
+        "predation",
+        "rabid",
+        "ravage",
+        "saber_ward",
+        "smash",
+        "sweeping_slash",
+        "undying_rage",
+        "unleash",
+        "vicious_throw"
       ]
     },
     "fury": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/marauder/fury.json",
+      "class_name": "Marauder",
+      "spec": "Fury",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "assault",
+        "battering_assault",
+        "berserk",
+        "bloodthirst",
+        "channel_hatred",
+        "cloak_of_pain",
+        "disruption",
+        "dual_saber_throw",
+        "force_camouflage",
+        "force_charge",
+        "force_choke",
+        "force_crush",
+        "force_scream",
+        "furious_power",
+        "furious_strike",
+        "mad_dash",
+        "obliterate",
+        "predation",
+        "rabid",
+        "raging_burst",
+        "ravage",
+        "saber_ward",
+        "smash",
+        "sweeping_slash",
+        "undying_rage",
+        "unleash",
+        "vicious_slash",
+        "vicious_throw"
       ]
     },
     "arsenal": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/mercenary/arsenal.json",
+      "class_name": "Mercenary",
+      "spec": "Arsenal",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "blazing_bolts",
+        "chaff_flare",
+        "concussion_missile",
+        "cure",
+        "death_from_above",
+        "determination",
+        "disabling_shot",
+        "electro_dart",
+        "electro_net",
+        "emergency_scan",
+        "energy_shield",
+        "explosive_ventilation",
+        "fusion_missile",
+        "heatseeker_missiles",
+        "high_velocity_supercharged_gas",
+        "hydraulic_overrides",
+        "jet_boost",
+        "kolto_overload",
+        "kolto_shot",
+        "missile_blast",
+        "power_surge",
+        "priming_shot",
+        "rail_shot",
+        "rapid_scan",
+        "rapid_shots",
+        "recharge_and_reload",
+        "responsive_safeguards",
+        "rocket_out",
+        "sticky_dart",
+        "supercharged_celerity",
+        "sweeping_blasters",
+        "tracer_missile"
       ]
     },
     "bodyguard": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/mercenary/bodyguard.json",
+      "class_name": "Mercenary",
+      "spec": "Bodyguard",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "chaff_flare",
+        "concussion_missile",
+        "cure",
+        "death_from_above",
+        "determination",
+        "disabling_shot",
+        "electro_dart",
+        "electro_net",
+        "emergency_scan",
+        "energy_shield",
+        "explosive_ventilation",
+        "fusion_missile",
+        "healing_scan",
+        "hydraulic_overrides",
+        "jet_boost",
+        "kolto_missile",
+        "kolto_overload",
+        "kolto_shell",
+        "kolto_shot",
+        "missile_blast",
+        "onboard_aed",
+        "power_shot",
+        "power_surge",
+        "progressive_scan",
+        "rail_shot",
+        "rapid_scan",
+        "rapid_shots",
+        "recharge_and_reload",
+        "responsive_safeguards",
+        "rocket_out",
+        "sticky_dart",
+        "supercharged_celerity",
+        "supercharged_kolto_gas",
+        "sweeping_blasters",
+        "unload"
       ]
     },
     "innovative_ordnance": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/mercenary/innovative_ordnance.json",
+      "class_name": "Mercenary",
+      "spec": "Innovative Ordnance",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "chaff_flare",
+        "concussion_missile",
+        "cure",
+        "death_from_above",
+        "determination",
+        "disabling_shot",
+        "electro_dart",
+        "electro_net",
+        "emergency_scan",
+        "energy_shield",
+        "explosive_ventilation",
+        "fusion_missile",
+        "hydraulic_overrides",
+        "incendiary_missile",
+        "jet_boost",
+        "kolto_overload",
+        "kolto_shot",
+        "mag_shot",
+        "missile_blast",
+        "power_shot",
+        "power_surge",
+        "rapid_scan",
+        "rapid_shots",
+        "recharge_and_reload",
+        "responsive_safeguards",
+        "rocket_out",
+        "serrated_shot",
+        "sticky_dart",
+        "supercharged_celerity",
+        "supercharged_gas",
+        "sweeping_blasters",
+        "thermal_detonator",
+        "unload"
       ]
     },
     "concealment": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/operative/concealment.json",
+      "class_name": "Operative",
+      "spec": "Concealment",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "backstab",
+        "cloaking_screen",
+        "corrosive_dart",
+        "crippling_slice",
+        "crippling_throw",
+        "debilitate",
+        "diagnostic_scan",
+        "distraction",
+        "escape",
+        "evasion",
+        "exfiltrate",
+        "experimental_stim",
+        "flash_bang",
+        "fragmentation_grenade",
+        "holotraverse",
+        "infiltrate",
+        "kolto_infusion",
+        "kolto_probe",
+        "laceration",
+        "noxious_knives",
+        "overload_shot",
+        "recuperate",
+        "rifle_shot",
+        "shield_probe",
+        "sleep_dart",
+        "stealth",
+        "tactical_overdrive",
+        "tactical_superiority",
+        "toxic_haze",
+        "toxin_scan",
+        "veiled_strike",
+        "volatile_substance"
       ]
     },
     "lethality": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/operative/lethality.json",
+      "class_name": "Operative",
+      "spec": "Lethality",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "cloaking_screen",
+        "corrosive_assault",
+        "corrosive_dart",
+        "corrosive_grenade",
+        "debilitate",
+        "diagnostic_scan",
+        "distraction",
+        "escape",
+        "evasion",
+        "exfiltrate",
+        "experimental_stim",
+        "flash_bang",
+        "fragmentation_grenade",
+        "holotraverse",
+        "infiltrate",
+        "kolto_infusion",
+        "kolto_probe",
+        "lethal_strike",
+        "noxious_knives",
+        "overload_shot",
+        "recuperate",
+        "rifle_shot",
+        "shield_probe",
+        "shiv",
+        "sleep_dart",
+        "stealth",
+        "tactical_overdrive",
+        "tactical_superiority",
+        "toxic_blast",
+        "toxic_haze",
+        "toxin_scan"
       ]
     },
-    "medic": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+    "medicine": {
+      "spec_path": "data/extractor/live/disciplines/operative/medic.json",
+      "class_name": "Operative",
+      "spec": "Medicine",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "backstab",
+        "cloaking_screen",
+        "corrosive_dart",
+        "debilitate",
+        "diagnostic_scan",
+        "distraction",
+        "escape",
+        "evasion",
+        "exfiltrate",
+        "experimental_stim",
+        "flash_bang",
+        "fragmentation_grenade",
+        "holotraverse",
+        "infiltrate",
+        "kolto_infusion",
+        "kolto_injection",
+        "kolto_probe",
+        "kolto_waves",
+        "noxious_knives",
+        "overload_shot",
+        "recuperate",
+        "recuperative_nanotech",
+        "resuscitation_probe",
+        "rifle_shot",
+        "shield_probe",
+        "shiv",
+        "sleep_dart",
+        "stealth",
+        "surgical_probe",
+        "tactical_overdrive",
+        "tactical_superiority",
+        "toxic_haze",
+        "toxin_scan"
       ]
     },
     "advanced_prototype": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/powertech/advanced_prototype.json",
+      "class_name": "Powertech",
+      "spec": "Advanced Prototype",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "carbonize",
+        "deadly_onslaught",
+        "determination",
+        "electro_dart",
+        "energy_burst",
+        "energy_shield",
+        "explosive_fuel",
+        "flame_sweep",
+        "grapple",
+        "hydraulic_overrides",
+        "jet_charge",
+        "kolto_overload",
+        "magnetic_blast",
+        "neural_dart",
+        "personal_heavy_ordnance",
+        "personal_heavy_ordnance_salvo",
+        "power_yield",
+        "quell",
+        "rail_shot",
+        "rapid_shots",
+        "recharge_and_reload",
+        "retractable_blade",
+        "rocket_punch",
+        "shatter_slug",
+        "sonic_missile",
+        "thermal_detonator",
+        "vent_heat"
       ]
     },
-    "firebug": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+    "pyrotech": {
+      "spec_path": "data/extractor/live/disciplines/powertech/firebug.json",
+      "class_name": "Powertech",
+      "spec": "Pyrotech",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "carbonize",
+        "deadly_onslaught",
+        "determination",
+        "electro_dart",
+        "energy_shield",
+        "explosive_fuel",
+        "flame_burst",
+        "flame_sweep",
+        "flaming_fist",
+        "grapple",
+        "hydraulic_overrides",
+        "immolate",
+        "incendiary_missile",
+        "jet_charge",
+        "kolto_overload",
+        "mandalorian_warhead",
+        "neural_dart",
+        "personal_heavy_ordnance",
+        "quell",
+        "rail_shot",
+        "rapid_shots",
+        "recharge_and_reload",
+        "scorch",
+        "searing_wave",
+        "sonic_missile",
+        "thermal_yield",
+        "vent_heat"
       ]
     },
     "shield_tech": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/powertech/shield_tech.json",
+      "class_name": "Powertech",
+      "spec": "Shield Tech",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "advanced_terminator_droid",
+        "carbonize",
+        "deadly_onslaught",
+        "determination",
+        "electro_dart",
+        "energy_shield",
+        "energy_yield",
+        "explosive_fuel",
+        "extraction_plan",
+        "firestorm",
+        "flame_burst",
+        "flame_sweep",
+        "grapple",
+        "guard",
+        "heat_blast",
+        "heavy_flamethrower",
+        "hydraulic_overrides",
+        "kolto_overload",
+        "neural_dart",
+        "oil_slick",
+        "payday",
+        "personal_heavy_ordnance",
+        "quell",
+        "rail_shot",
+        "rapid_shots",
+        "recharge_and_reload",
+        "rising_phoenix",
+        "rocket_punch",
+        "shatter_slug",
+        "sonic_missile",
+        "translocate",
+        "vent_heat"
       ]
     },
     "balance": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sage/balance.json",
+      "class_name": "Sage",
+      "spec": "Balance",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "benevolence",
+        "cloud_mind",
+        "destructive_wave",
+        "disturbance",
+        "force_armor",
+        "force_barrier",
+        "force_empowerment",
+        "force_in_balance",
+        "force_lift",
+        "force_mend",
+        "force_of_will",
+        "force_potency",
+        "force_serenity",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "forcequake",
+        "meditation",
+        "mental_alacrity",
+        "mind_snap",
+        "phase_walk",
+        "project",
+        "psychokinetic_channel",
+        "rejuvenate",
+        "rescue",
+        "restoration",
+        "saber_strike",
+        "sever_force",
+        "shifted_balance",
+        "telekinetic_blitz",
+        "vanquish",
+        "vindicate",
+        "weaken_mind"
       ]
     },
     "seer": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sage/seer.json",
+      "class_name": "Sage",
+      "spec": "Seer",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "benevolence",
+        "cloud_mind",
+        "deliverance",
+        "disturbance",
+        "force_armor",
+        "force_barrier",
+        "force_channel",
+        "force_empowerment",
+        "force_lift",
+        "force_mend",
+        "force_of_will",
+        "force_potency",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "forcequake",
+        "healing_trance",
+        "keeper_of_peace",
+        "meditation",
+        "mental_alacrity",
+        "mind_crush",
+        "mind_snap",
+        "phase_walk",
+        "project",
+        "rejuvenate",
+        "rescue",
+        "restoration",
+        "revival",
+        "saber_strike",
+        "salvation",
+        "telekinetic_blitz",
+        "vindicate",
+        "wandering_mend",
+        "weaken_mind"
       ]
     },
     "telekinetics": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sage/telekinetics.json",
+      "class_name": "Sage",
+      "spec": "Telekinetics",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "benevolence",
+        "cloud_mind",
+        "force_armor",
+        "force_barrier",
+        "force_empowerment",
+        "force_lift",
+        "force_mend",
+        "force_of_will",
+        "force_potency",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "forceful_retribution",
+        "forcequake",
+        "kinetic_channel",
+        "meditation",
+        "mental_alacrity",
+        "mind_crush",
+        "mind_snap",
+        "phase_walk",
+        "power_of_the_force",
+        "project",
+        "rejuvenate",
+        "rescue",
+        "restoration",
+        "saber_strike",
+        "telekinetic_blitz",
+        "telekinetic_burst",
+        "telekinetic_gust",
+        "telekinetic_wave",
+        "turbulence",
+        "vindicate",
+        "weaken_mind"
       ]
     },
     "ruffian": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/scoundrel/ruffian.json",
+      "class_name": "Scoundrel",
+      "spec": "Ruffian",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "blaster_whip",
+        "brutal_shots",
+        "bushwhack",
+        "cool_head",
+        "defense_screen",
+        "diagnostic_scan",
+        "dirty_kick",
+        "disappearing_act",
+        "distraction",
+        "dodge",
+        "escape",
+        "flash_grenade",
+        "flurry_of_bolts",
+        "hot_streak",
+        "kolto_pack",
+        "lacerating_blast",
+        "point_blank_shot",
+        "quick_shot",
+        "recuperate",
+        "sanguinary_shot",
+        "scamper",
+        "shrap_bomb",
+        "slow-release_medpac",
+        "smuggle",
+        "stack_the_deck",
+        "stealth",
+        "thermal_grenade",
+        "tranquilizer",
+        "triage",
+        "trick_move",
+        "truculence",
+        "vital_shot"
       ]
     },
     "sawbones": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/scoundrel/sawbones.json",
+      "class_name": "Scoundrel",
+      "spec": "Sawbones",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "back_blast",
+        "blaster_whip",
+        "bushwhack",
+        "cool_head",
+        "defense_screen",
+        "diagnostic_scan",
+        "dirty_kick",
+        "disappearing_act",
+        "distraction",
+        "dodge",
+        "emergency_medpac",
+        "escape",
+        "flash_grenade",
+        "flurry_of_bolts",
+        "heartrigger_patch",
+        "hot_streak",
+        "kolto_cloud",
+        "kolto_pack",
+        "kolto_waves",
+        "lacerating_blast",
+        "quick_shot",
+        "recuperate",
+        "scamper",
+        "slow-release_medpac",
+        "smuggle",
+        "stack_the_deck",
+        "stealth",
+        "thermal_grenade",
+        "tranquilizer",
+        "triage",
+        "trick_move",
+        "truculence",
+        "underworld_medicine",
+        "vital_shot"
       ]
     },
     "scrapper": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/scoundrel/scrapper.json",
+      "class_name": "Scoundrel",
+      "spec": "Scrapper",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "back_blast",
+        "blood_boiler",
+        "bludgeon",
+        "bushwhack",
+        "cool_head",
+        "crippling_shot",
+        "defense_screen",
+        "diagnostic_scan",
+        "dirty_kick",
+        "disappearing_act",
+        "distraction",
+        "dodge",
+        "escape",
+        "flash_grenade",
+        "flurry_of_bolts",
+        "hot_streak",
+        "kolto_pack",
+        "lacerating_blast",
+        "quick_shot",
+        "recuperate",
+        "scamper",
+        "shank_shot",
+        "slow-release_medpac",
+        "smuggle",
+        "stack_the_deck",
+        "stealth",
+        "sucker_punch",
+        "thermal_grenade",
+        "tranquilizer",
+        "triage",
+        "trick_move",
+        "truculence",
+        "vital_shot"
       ]
     },
     "combat": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sentinel/combat.json",
+      "class_name": "Sentinel",
+      "spec": "Combat",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "blade_barrage",
+        "blade_blitz",
+        "blade_rush",
+        "clashing_blast",
+        "cyclone_slash",
+        "dispatch",
+        "driving_lance",
+        "enlightenment",
+        "force_camouflage",
+        "force_clarity",
+        "force_kick",
+        "force_leap",
+        "force_stasis",
+        "force_sweep",
+        "guarded_by_the_force",
+        "inspiration",
+        "introspection",
+        "lance",
+        "precision",
+        "rebuke",
+        "resolute",
+        "saber_ward",
+        "strike",
+        "transcendence",
+        "twin_saber_throw",
+        "zealous_strike",
+        "zen"
       ]
     },
     "concentration": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sentinel/concentration.json",
+      "class_name": "Sentinel",
+      "spec": "Concentration",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "blade_barrage",
+        "blade_blitz",
+        "blade_storm",
+        "concentrated_slice",
+        "cyclone_slash",
+        "dispatch",
+        "enlightenment",
+        "focused_burst",
+        "force_camouflage",
+        "force_clarity",
+        "force_exhaustion",
+        "force_kick",
+        "force_leap",
+        "force_stasis",
+        "force_sweep",
+        "guarded_by_the_force",
+        "inspiration",
+        "introspection",
+        "rebuke",
+        "resolute",
+        "saber_ward",
+        "slash",
+        "strike",
+        "transcendence",
+        "twin_saber_throw",
+        "zealous_leap",
+        "zealous_strike",
+        "zen"
       ]
     },
     "watchman": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sentinel/watchman.json",
+      "class_name": "Sentinel",
+      "spec": "Watchman",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "blade_barrage",
+        "blade_blitz",
+        "blade_storm",
+        "cauterize",
+        "cyclone_slash",
+        "dispatch",
+        "enlightenment",
+        "force_camouflage",
+        "force_clarity",
+        "force_fracture",
+        "force_kick",
+        "force_leap",
+        "force_melt",
+        "force_stasis",
+        "force_sweep",
+        "guarded_by_the_force",
+        "inspiration",
+        "introspection",
+        "merciless_slash",
+        "overload_saber",
+        "rebuke",
+        "resolute",
+        "saber_ward",
+        "slash",
+        "strike",
+        "transcendence",
+        "twin_saber_throw",
+        "zealous_strike",
+        "zen"
+      ]
+    },
+    "kinetic_combat": {
+      "spec_path": "data/extractor/live/disciplines/shadow/combat.json",
+      "class_name": "Shadow",
+      "spec": "Kinetic Combat",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "battle_readiness",
+        "cascading_debris",
+        "cleaving_cut",
+        "deflection",
+        "double_strike",
+        "force_breach",
+        "force_cloak",
+        "force_lift",
+        "force_of_will",
+        "force_potency",
+        "force_pull",
+        "force_slow",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "guard",
+        "kinetic_ward",
+        "mass_mind_control",
+        "meditation",
+        "mind_control",
+        "mind_maze",
+        "mind_snap",
+        "project",
+        "resilience",
+        "saber_strike",
+        "shadow_stride",
+        "shadow_strike",
+        "slow_time",
+        "spinning_kick",
+        "stealth",
+        "strike_down",
+        "whirling_blow"
       ]
     },
     "infiltration": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/shadow/infiltration.json",
+      "class_name": "Shadow",
+      "spec": "Infiltration",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "battle_readiness",
+        "clairvoyant_strike",
+        "cleaving_cut",
+        "deflection",
+        "force_breach",
+        "force_cloak",
+        "force_lift",
+        "force_of_will",
+        "force_potency",
+        "force_slow",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "low_slash",
+        "mass_mind_control",
+        "meditation",
+        "mind_control",
+        "mind_maze",
+        "mind_snap",
+        "psychokinetic_blast",
+        "resilience",
+        "saber_strike",
+        "shadow_stride",
+        "shadow_strike",
+        "stealth",
+        "strike_down",
+        "vaulting_slash",
+        "whirling_blow"
       ]
     },
     "serenity": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/shadow/serenity.json",
+      "class_name": "Shadow",
+      "spec": "Serenity",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "battle_readiness",
+        "cleaving_cut",
+        "deflection",
+        "double_strike",
+        "force_breach",
+        "force_cloak",
+        "force_in_balance",
+        "force_lift",
+        "force_of_will",
+        "force_potency",
+        "force_slow",
+        "force_speed",
+        "force_stun",
+        "force_wave",
+        "mass_mind_control",
+        "meditation",
+        "mind_control",
+        "mind_maze",
+        "mind_snap",
+        "resilience",
+        "saber_strike",
+        "serenity_strike",
+        "sever_force",
+        "shadow_stride",
+        "squelch",
+        "stealth",
+        "strike_down",
+        "whirling_blow"
       ]
     },
     "engineering": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sniper/engineering.json",
+      "class_name": "Sniper",
+      "spec": "Engineering",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "advanced_targeting_system",
+        "ballistic_shield",
+        "corrosive_dart",
+        "countermeasures",
+        "cover_pulse",
+        "covered_escape",
+        "crouch",
+        "distraction",
+        "diversion",
+        "emp_discharge",
+        "entrench",
+        "escape",
+        "explosive_probe",
+        "fragmentation_grenade",
+        "hololocate",
+        "interrogation_probe",
+        "leg_shot",
+        "maim",
+        "meticulous_preparation",
+        "orbital_strike",
+        "plasma_probe",
+        "recuperate",
+        "rifle_shot",
+        "series_of_shots",
+        "shield_probe",
+        "snipe",
+        "suppressive_fire",
+        "take_cover",
+        "takedown",
+        "target_acquired"
       ]
     },
     "marksmanship": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sniper/marksmanship.json",
+      "class_name": "Sniper",
+      "spec": "Marksmanship",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "ambush",
+        "ballistic_shield",
+        "corrosive_dart",
+        "countermeasures",
+        "cover_pulse",
+        "covered_escape",
+        "crouch",
+        "distraction",
+        "diversion",
+        "double_tap_target",
+        "entrench",
+        "escape",
+        "followthrough",
+        "fragmentation_grenade",
+        "hololocate",
+        "leg_shot",
+        "maim",
+        "meticulous_preparation",
+        "orbital_strike",
+        "penetrating_blasts",
+        "recuperate",
+        "rifle_shot",
+        "shield_probe",
+        "snipe",
+        "sniper_volley",
+        "suppressive_fire",
+        "take_cover",
+        "takedown",
+        "target_acquired"
       ]
     },
     "virulence": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sniper/virulence.json",
+      "class_name": "Sniper",
+      "spec": "Virulence",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_probe",
+        "ballistic_shield",
+        "corrosive_dart",
+        "corrosive_grenade",
+        "countermeasures",
+        "cover_pulse",
+        "covered_escape",
+        "crouch",
+        "cull",
+        "distraction",
+        "diversion",
+        "entrench",
+        "escape",
+        "fragmentation_grenade",
+        "hololocate",
+        "leg_shot",
+        "lethal_shot",
+        "maim",
+        "meticulous_preparation",
+        "orbital_strike",
+        "recuperate",
+        "rifle_shot",
+        "series_of_shots",
+        "shield_probe",
+        "suppressive_fire",
+        "take_cover",
+        "takedown",
+        "target_acquired",
+        "targeted_outbreak",
+        "weakening_blast"
       ]
     },
     "corruption": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sorcerer/corruption.json",
+      "class_name": "Sorcerer",
+      "spec": "Corruption",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "affliction",
+        "cloud_mind",
+        "consuming_darkness",
+        "crushing_darkness",
+        "dark_heal",
+        "dark_infusion",
+        "electrocute",
+        "expunge",
+        "extrication",
+        "force_barrier",
+        "force_speed",
+        "force_storm",
+        "force_torrent",
+        "innervate",
+        "jolt",
+        "lightning_strike",
+        "overload",
+        "phase_walk",
+        "polarity_shift",
+        "rally",
+        "reanimation",
+        "recklessness",
+        "resurgence",
+        "revivification",
+        "roaming_mend",
+        "saber_strike",
+        "seethe",
+        "shock",
+        "static_barrier",
+        "unbreakable_will",
+        "unlimited_power",
+        "unnatural_preservation",
+        "volt_rush",
+        "whirlwind"
       ]
     },
     "lightning": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sorcerer/lightning.json",
+      "class_name": "Sorcerer",
+      "spec": "Lightning",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "affliction",
+        "chain_lightning",
+        "cloud_mind",
+        "consuming_darkness",
+        "crushing_darkness",
+        "dark_heal",
+        "electrocute",
+        "expunge",
+        "extrication",
+        "eye_of_the_storm",
+        "force_barrier",
+        "force_speed",
+        "force_storm",
+        "halted_offensive",
+        "jolt",
+        "lightning_bolt",
+        "lightning_flash",
+        "lightning_torrent",
+        "overload",
+        "phase_walk",
+        "polarity_shift",
+        "recklessness",
+        "resurgence",
+        "saber_strike",
+        "seethe",
+        "shock",
+        "static_barrier",
+        "thundering_blast",
+        "unbreakable_will",
+        "unlimited_power",
+        "unnatural_preservation",
+        "volt_rush",
+        "whirlwind"
       ]
     },
     "madness": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/sorcerer/madness.json",
+      "class_name": "Sorcerer",
+      "spec": "Madness",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "affliction",
+        "cloud_mind",
+        "consuming_darkness",
+        "creeping_terror",
+        "dark_heal",
+        "death_brand",
+        "death_field",
+        "demolish",
+        "electrocute",
+        "expunge",
+        "extrication",
+        "force_barrier",
+        "force_leech",
+        "force_speed",
+        "force_storm",
+        "jolt",
+        "lightning_strike",
+        "maddening_torrent",
+        "overload",
+        "overloaded_strike",
+        "phase_walk",
+        "polarity_shift",
+        "recklessness",
+        "resurgence",
+        "saber_strike",
+        "seethe",
+        "shock",
+        "static_barrier",
+        "unbreakable_will",
+        "unlimited_power",
+        "unnatural_preservation",
+        "volt_rush",
+        "whirlwind"
       ]
     },
     "plasmatech": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/specialist/plasmatech.json",
+      "class_name": "Vanguard",
+      "spec": "Plasmatech",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "armor_piercing_round",
+        "artillery_blitz",
+        "battle_focus",
+        "cryo_grenade",
+        "durasteel_armor",
+        "explosive_surge",
+        "hammer_shot",
+        "harpoon",
+        "high_impact_bolt",
+        "hold_the_line",
+        "incendiary_round",
+        "ion_pulse",
+        "ion_wave",
+        "neural_jolt",
+        "neural_surge",
+        "personal_heavy_ordnance",
+        "plasma_flare",
+        "plasmatize",
+        "reactive_shield",
+        "recharge_and_reload",
+        "recharge_cells",
+        "riot_strike",
+        "shockstrike",
+        "sonic_round",
+        "storm",
+        "suppression_droid",
+        "tenacity"
       ]
     },
     "shield_specialist": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/specialist/shield_specialist.json",
+      "class_name": "Vanguard",
+      "spec": "Shield Specialist",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "artillery_blitz",
+        "battle_focus",
+        "cryo_grenade",
+        "disruptor_rifle",
+        "energy_blast",
+        "explosive_surge",
+        "extraction_plan",
+        "flak_shell",
+        "guard",
+        "hammer_shot",
+        "harpoon",
+        "high_impact_bolt",
+        "hold_the_line",
+        "impact_charge",
+        "infused_kolto_packs",
+        "ion_pulse",
+        "ion_storm",
+        "ion_wave",
+        "neural_jolt",
+        "neural_surge",
+        "personal_heavy_ordnance",
+        "pulse_cannon",
+        "reactive_shield",
+        "recharge_and_reload",
+        "recharge_cells",
+        "riot_gas",
+        "riot_strike",
+        "sonic_round",
+        "stockstrike",
+        "suppression_droid",
+        "tenacity",
+        "transpose"
       ]
     },
     "tactics": {
-      "23": [
-        1,
-        2,
-        3
-      ],
-      "27": [
-        1,
-        2,
-        3
-      ],
-      "39": [
-        1,
-        2,
-        3
-      ],
-      "43": [
-        1,
-        2,
-        3
-      ],
-      "51": [
-        1,
-        2,
-        3
-      ],
-      "64": [
-        1,
-        2,
-        3
-      ],
-      "68": [
-        1,
-        2,
-        3
-      ],
-      "73": [
-        1,
-        2,
-        3
+      "spec_path": "data/extractor/live/disciplines/specialist/tactics.json",
+      "class_name": "Vanguard",
+      "spec": "Tactics",
+      "skill_tree": {
+        "23": [
+          1,
+          2,
+          3
+        ],
+        "27": [
+          1,
+          2,
+          3
+        ],
+        "39": [
+          1,
+          2,
+          3
+        ],
+        "43": [
+          1,
+          2,
+          3
+        ],
+        "51": [
+          1,
+          2,
+          3
+        ],
+        "64": [
+          1,
+          2,
+          3
+        ],
+        "68": [
+          1,
+          2,
+          3
+        ],
+        "73": [
+          1,
+          2,
+          3
+        ]
+      },
+      "abilities": [
+        "adrenaline_rush",
+        "artillery_blitz",
+        "assault_plastique",
+        "balmorran_advanced_weaponry",
+        "battle_focus",
+        "cell_burst",
+        "cryo_grenade",
+        "explosive_surge",
+        "flak_shell",
+        "gut",
+        "hammer_shot",
+        "harpoon",
+        "high_impact_bolt",
+        "hold_the_line",
+        "neural_jolt",
+        "neural_surge",
+        "personal_heavy_ordnance",
+        "personal_heavy_ordnance_volley",
+        "reactive_shield",
+        "recharge_and_reload",
+        "recharge_cells",
+        "riot_strike",
+        "sonic_round",
+        "stockstrike",
+        "storm",
+        "suppression_droid",
+        "tactical_surge",
+        "tenacity"
       ]
     }
   },

@@ -1,6 +1,7 @@
 /** Runs the Pages Functions against an in-memory SQLite database that mimics the Cloudflare D1 API. */
 import fs from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { LEADERBOARD_RULES } from "../functions/_lib/leaderboard_rules.generated.js";
 import { createSessionToken } from "../functions/_lib/session.js";
 
 export { runTests } from "./page_harness.mjs";
@@ -71,36 +72,28 @@ export async function call(handler, env, { method = "GET", path = "/", user = nu
   return { status: res.status, data: await res.json() };
 }
 
-/** A submission that passes every legality rule. */
+const readJson = (rel) => JSON.parse(readText(rel).replace(/^\uFEFF/, ""));
+
+/** A shipped setup: its run config, stats and rotation, the last in the form the engine loads it. */
+export function preset(name) {
+  const config = { target_end_hp_pct: 0, ...readJson(`data/run_config/${name}.json`) };
+  const file = config.rotation_path ? readJson(config.rotation_path) : { steps: null };
+  const { sequence, ...rotation } = Array.isArray(file) ? { steps: file } : file;
+  return { config, stats: readJson(config.stats_path), rotation: { ...rotation, steps: sequence ?? rotation.steps } };
+}
+
+/** A submission that passes every legality rule: the shipped Hatred setup on the 6.5M dummy. */
 export function submission(overrides = {}) {
-  const stats = JSON.parse(readText("data/builds/L85_14gcd_red.json"));
+  const { config, stats, rotation } = preset("Hatred");
   return {
-    patch: "8.0",
+    patch: LEADERBOARD_RULES.patch,
     discipline: "hatred",
-    dummy_hp: 6500000,
     dps: 50000,
     duration_sec: 130,
-    iterations: 1000,
     notes: "",
-    stats: Object.fromEntries(
-      ["Mastery", "Power", "Force-Tech Power", "Critical Rating", "Alacrity Rating", "Accuracy Rating"].map((k) => [k, stats[k] ?? 0])
-    ),
-    run_config: {
-      spec_path: "data/extractor/live/disciplines/assassin/hatred.json",
-      spec: "Hatred",
-      class_name: "Assassin",
-      tactical_fqn: "",
-      legendary_fqns: [],
-      relic_fqns: [],
-      choices: {},
-      main_hand_min: 0,
-      main_hand_max: 0,
-      training_dummy_debuffs: null,
-      target_states: [],
-      starting_buffs: {},
-      apm: 45.5,
-    },
-    rotation: { path: "data/rotations/custom/x.json", steps: [{ type: "fixed", ability_id: "thrash" }], warnings: [] },
+    stats,
+    run_config: { ...config, class_name: config.class, dummy_hp: 6500000, iterations: 1000, apm: 45.5 },
+    rotation: { path: "data/rotations/custom/x.json", ...rotation, warnings: [] },
     ...overrides,
   };
 }

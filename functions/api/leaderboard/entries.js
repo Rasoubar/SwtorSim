@@ -301,19 +301,10 @@ export async function onRequestPost(context) {
     return jsonResponse({ error: "Invalid SWTOR discipline." }, 400);
   }
 
-  const patch = String(body.patch || "7.6").trim().slice(0, 24);
-  if (!/^[a-zA-Z0-9._\- ]+$/.test(patch)) {
-    return jsonResponse({ error: "Invalid patch label." }, 400);
-  }
-
-  const dummyHp = Math.round(Number(body.dummy_hp));
+  const patch = String(body.patch ?? "").trim().slice(0, 24);
   const dps = Number(body.dps);
   const durationSec = Number(body.duration_sec);
-  const iterations = Math.max(1, Math.min(100000, Math.round(Number(body.iterations) || 1)));
 
-  if (!Number.isFinite(dummyHp) || dummyHp < 100000 || dummyHp > 50000000) {
-    return jsonResponse({ error: "dummy_hp must be between 100,000 and 50,000,000." }, 400);
-  }
   if (!Number.isFinite(dps) || dps <= 0 || dps > 250000) {
     return jsonResponse({ error: "dps must be a realistic positive number." }, 400);
   }
@@ -379,9 +370,10 @@ export async function onRequestPost(context) {
   statsJson = JSON.stringify(statsObj);
 
   const legality = validateLeaderboardLegality({
+    patch,
     discipline,
-    dummyHp,
-    iterations,
+    dps,
+    durationSec,
     stats: statsObj,
     runConfig: runConfigObj,
     rotation: rotationObj,
@@ -419,10 +411,10 @@ export async function onRequestPost(context) {
       discipline,
       specInfo.combat_style,
       specInfo.faction,
-      dummyHp,
+      runConfigObj.dummy_hp,
       Math.round(dps * 100) / 100,
       Math.round(durationSec * 100) / 100,
-      iterations,
+      runConfigObj.iterations,
       playerName,
       session.sub,
       session.handle,

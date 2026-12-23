@@ -5505,8 +5505,8 @@
         stats_override: getStatsOverrideFromInputs(),
         ...readWeaponRanges(),
         rotation_path: document.getElementById("rotationSelect").value,
-        choices: CURRENT_CHOICES,
-        choices_override: CURRENT_CHOICES,
+        choices: { ...CURRENT_CHOICES }, // copies: later picks must not change what this run is said to have used
+        choices_override: { ...CURRENT_CHOICES },
         tactical_fqn: document.getElementById("tacticalSelect").value,
         legendary_fqns: [leg1, leg2].filter(Boolean),
         relic_fqns: relics,
@@ -5728,6 +5728,14 @@
         updateSimProgressUI(0, 1, true, true);
       }
 
+      // The rotation as this run uses it: its file may change before the run is sent to the leaderboard.
+      let rotation = null;
+      if (payload.mode === "BATCH") {
+        const rotRes = await fetch(`/api/rotation?path=${encodeURIComponent(payload.rotation_path)}`, { cache: "no-store" });
+        const rotData = rotRes.ok ? await rotRes.json() : null;
+        rotation = rotData && (rotData.rotation || rotData);
+      }
+
       const res = await fetch("/api/simulate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5753,6 +5761,7 @@
       ACTIVE_RESULT._rotationLabel = document.getElementById("rotationSelect").selectedOptions[0]?.textContent || "";
       ACTIVE_RESULT._shareContext = captureShareContext(payload);
       ACTIVE_RESULT._simPayload = payload;
+      ACTIVE_RESULT._rotation = rotation;
       RUN_HISTORY.unshift(ACTIVE_RESULT);
 
       document.getElementById("pinCurrentRunBtn").disabled = false;
@@ -6025,20 +6034,41 @@
   // Direct DPS Leaderboard Submission (only enabled after a qualifying BATCH run)
   // -------------------------------------------------------------------------
   const LB_ALLOWED_DUMMY_HPS = new Set([1000000, 2500000, 6000000, 6500000, 10000000]);
+  const LB_STATS = ["Mastery", "Power", "Force-Tech Power", "Critical Rating", "Alacrity Rating", "Accuracy Rating"];
+  // The settings of the shipped presets, which every leaderboard run uses so that scores compare: run setting, value,
+  // and both as this page shows them. The server refuses other values (tools/build_leaderboard_rules.py).
+  const LB_SETTINGS = [
+    ["environment", "live", "Game version", "Live"],
+    ["level", 85, "Char Level", "85"],
+    ["target_start_hp_pct", 100, "Target HP Range", "100-0%"],
+    ["target_end_hp_pct", 0, "Target HP Range", "100-0%"],
+    ["training_dummy_armor_debuff", true, "Training Dummy Operation Debuffs", "on"],
+    ["enable_frame_timing", true, "Server Step Timing", "on"],
+    ["enable_stem_matching", false, "Ability Stem Matching", "off"],
+    ["in_flashpoint_operation", true, "In Flashpoint / Operation Instance", "on"],
+    ["gcd_stall", 0.15, "GCD Stall", "15%, as in the presets"],
+    ["incoming_attack_interval", 0, "Gets attacked every", "0 seconds, as a training dummy does not attack"],
+  ];
 
+  // Everything that keeps a run off the leaderboard, so that one more run is enough to fix it.
   function getLeaderboardEligibility(res) {
-    if (!res || !res._simPayload) return { ok: false, reason: "Run a BATCH simulation first." };
-    const p = res._simPayload;
+    const p = res && res._simPayload;
+    if (!p) return { ok: false, reason: "Run a BATCH simulation first." };
     if (res.mode !== "BATCH") return { ok: false, reason: "Only BATCH simulations qualify for the DPS Leaderboard." };
-    if ((Number(res.iterations) || 0) < 1000) return { ok: false, reason: "Requires at least 1,000 BATCH iterations." };
-    if (!LB_ALLOWED_DUMMY_HPS.has(Number(p.dummy_hp))) return { ok: false, reason: "Requires a standard dummy HP preset (1M, 2.5M, 6M, 6.5M, or 10M)." };
-    if (Number(p.target_start_hp_pct ?? 100) !== 100) return { ok: false, reason: "Target Start HP % must be 100%." };
-    if (Number(p.target_end_hp_pct ?? 0) !== 0) return { ok: false, reason: "Target End HP % must be 0%." };
-    if (p.starting_buffs && Object.keys(p.starting_buffs).length > 0) return { ok: false, reason: "Starting Caster Buffs must be empty." };
-    if (Array.isArray(p.target_states) && p.target_states.length > 0) return { ok: false, reason: "Target States must be empty." };
-    if (p.enable_frame_timing === false) return { ok: false, reason: "Frame Timing must be enabled." };
-    if (p.training_dummy_armor_debuff === false) return { ok: false, reason: "Training Dummy Raid Debuffs must be enabled." };
-    return { ok: true, reason: "Submit this qualifying BATCH run to the SwtorSim DPS Leaderboard" };
+    const wrong = LB_SETTINGS.filter(([key, value]) => p[key] !== value).map(([, , label, shown]) => `${label} must be ${shown}.`);
+    const missing = LB_STATS.filter((stat) => !Number.isFinite(p.stats_override[stat]));
+    const damage = res.dps * res.duration;
+    if (!(res.iterations >= 1000)) wrong.push("Runs must be at least 1,000.");
+    if (!LB_ALLOWED_DUMMY_HPS.has(p.dummy_hp)) wrong.push("Dummy HP must be a standard preset (1M, 2.5M, 6M, 6.5M, or 10M).");
+    if (!(p.duration >= 1000)) wrong.push("Max Time must be at least 1,000 seconds.");
+    else if (!(damage >= p.dummy_hp * 0.99)) wrong.push("The dummy must die in every fight.");
+    if (!(p.combat_distance <= 35)) wrong.push("Combat Distance must be at most 35 meters.");
+    if (Object.keys(p.starting_buffs).length > 0) wrong.push("Starting Caster Buffs must be empty.");
+    if (p.target_states.length > 0) wrong.push("Kept on Target by the Raid must be empty.");
+    if (missing.length > 0) wrong.push(`Fill in ${missing.join(", ")}.`);
+    if (!(p.main_hand.max > 0)) wrong.push("Fill in the main-hand weapon damage.");
+    if (wrong.length === 0) return { ok: true, reason: "Submit this qualifying BATCH run to the SwtorSim DPS Leaderboard" };
+    return { ok: false, reason: `This run does not qualify for the DPS Leaderboard:\n${[...new Set(wrong)].join("\n")}` };
   }
 
   function updateLeaderboardSubmitButton() {
@@ -6092,48 +6122,17 @@
     if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
 
     try {
-      const rotRes = await fetch(`/api/rotation?path=${encodeURIComponent(p.rotation_path || "")}`, { cache: "no-store" });
-      const rotData = rotRes.ok ? await rotRes.json() : null;
-      const rotationObj = (rotData && (rotData.rotation || rotData)) || null;
-      if (!rotationObj || !Array.isArray(rotationObj.steps)) {
+      if (!res._rotation || !Array.isArray(res._rotation.steps)) {
         throw new Error("Could not load rotation JSON for this run.");
       }
 
       const discId = String(res.spec || p.spec || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-      const patchText = (document.querySelector(".game-patch-label")?.textContent || "8.0").replace(/[^0-9a-zA-Z._-]/g, "") || "8.0";
+      const patchText = document.querySelector(".brand-patch-sub").textContent.replace(/^\s*Patch\s*/i, "").trim();
 
-      const runConfig = {
-        spec_path: p.spec_path,
-        class_name: p.class || res.class_name || "",
-        spec: p.spec || res.spec || "",
-        tactical_fqn: p.tactical_fqn || "",
-        legendary_fqns: Array.isArray(p.legendary_fqns) ? p.legendary_fqns : [],
-        relic_fqns: Array.isArray(p.relic_fqns) ? p.relic_fqns : [],
-        choices: p.choices || {},
-        main_hand_min: Number(p.main_hand_min) || 0,
-        main_hand_max: Number(p.main_hand_max) || 0,
-        off_hand_min: Number(p.off_hand_min) || 0,
-        off_hand_max: Number(p.off_hand_max) || 0,
-        dummy_hp: Number(p.dummy_hp) || 6500000,
-        iterations: Number(res.iterations) || Number(p.iterations) || 1000,
-        target_start_hp_pct: Number(p.target_start_hp_pct ?? 100),
-        target_end_hp_pct: Number(p.target_end_hp_pct ?? 0),
-        training_dummy_armor_debuff: Boolean(p.training_dummy_armor_debuff),
-        training_dummy_debuffs: p.training_dummy_debuffs ?? null,
-        target_states: Array.isArray(p.target_states) ? p.target_states : [],
-        starting_buffs: p.starting_buffs || {},
-        enable_frame_timing: p.enable_frame_timing !== false,
-        in_flashpoint_operation: Boolean(p.in_flashpoint_operation),
-        combat_distance: Number(p.combat_distance) || 30.0,
-        apm: (() => {
-          const exact = Number(res.apm);
-          if (Number.isFinite(exact) && exact > 0) return exact;
-          const dur = Number(res.duration);
-          if (!Number.isFinite(dur) || dur <= 0) return 0;
-          const casts = (res.breakdown || []).reduce((acc, r) => acc + (Number(r && r.casts) || 0), 0);
-          return casts > 0 ? Math.round((casts / (dur / 60)) * 100) / 100 : 0;
-        })(),
-      };
+      // Every setting of the run, so that a moderator's re-run gives exactly this DPS. The names of the player's own
+      // files stay here; the server drops what it does not know.
+      const { stats_override: stats, stats_path: _stats, rotation_path: _rotation, ...settings } = p;
+      const runConfig = { ...settings, class_name: res.class_name, spec: res.spec, iterations: res.iterations, apm: res.apm };
 
       const submitRes = await fetch("/api/leaderboard/entries", {
         method: "POST",
@@ -6141,14 +6140,12 @@
         body: JSON.stringify({
           patch: patchText,
           discipline: discId,
-          dummy_hp: Number(p.dummy_hp),
-          dps: Number(res.dps),
-          duration_sec: Number(res.duration),
-          iterations: Number(res.iterations),
+          dps: res.dps,
+          duration_sec: res.duration,
           notes: notes.trim(),
-          stats: p.stats_override || {},
+          stats,
           run_config: runConfig,
-          rotation: rotationObj,
+          rotation: res._rotation,
         }),
       });
       const submitData = await submitRes.json().catch(() => ({}));

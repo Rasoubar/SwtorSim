@@ -57,18 +57,40 @@ export function isStatCombinationFeasible(mastery, power, tertiary, budget = LEA
   return false;
 }
 
+/** The abilities a rebuilt rotation uses: steps, priority rows, weaves and the pre-combat sequence. */
+function rotationAbilities({ steps, weave = [], pre_combat = [] }) {
+  const rows = [...steps, ...weave].flatMap((row) => row.pool ?? [row]);
+  return new Set([...rows.map((row) => row.ability_id), ...pre_combat.map((step) => step.ability)].filter(Boolean));
+}
+
 /**
- * Validates a DPS Leaderboard submission's stats, run_config, and rotation.
+ * Checks a submission whose parts payload_schema.js has rebuilt: gear that exists in the game, the settings every
+ * leaderboard run uses, and a score, spec and rotation that belong together.
+ * It cannot tell a made-up DPS with a matching time from a real one. A re-run can: it gives exactly the same DPS.
  * Returns { ok: boolean, violations: string[] }.
  */
-export function validateLeaderboardLegality({ discipline, dummyHp, iterations, stats, runConfig, rotation }, rules = LEADERBOARD_RULES) {
+export function validateLeaderboardLegality({ patch, discipline, dps, durationSec, stats, runConfig, rotation }, rules = LEADERBOARD_RULES) {
   const violations = [];
   const disc = normalizeDisciplineId(discipline);
   const specInfo = VALID_DISCIPLINES[disc];
-  if (!specInfo) {
+  const spec = rules.disciplines[disc];
+  if (!specInfo || !spec) {
     return { ok: false, violations: ["Invalid SWTOR discipline."] };
   }
   const cls = specInfo.combat_style;
+  const fr = rules.fight_rules;
+
+  // --- 0. The score fits the fight ---
+  if (patch !== rules.patch) {
+    violations.push(`This run is from patch ${patch}. The leaderboard takes runs of patch ${rules.patch}: reload the simulator and run it again.`);
+  }
+  // Every fight runs until the dummy dies, so DPS x time is its health plus what the last hits deal beyond that.
+  const dummyHp = runConfig.dummy_hp;
+  if (!fr.allowed_dummy_hps.includes(dummyHp)) {
+    violations.push(`dummy_hp (${dummyHp}) must be a standard dummy preset (${fr.allowed_dummy_hps.join(", ")}).`);
+  } else if (dps * durationSec < dummyHp * 0.99 || dps * durationSec > dummyHp * 1.01 + fr.max_overkill) {
+    violations.push(`${dps} DPS for ${durationSec} seconds does not add up to a dummy with ${dummyHp} health.`);
+  }
 
   // --- 1. Stats validation ---
   if (!stats || typeof stats !== "object" || Array.isArray(stats)) {
@@ -83,6 +105,10 @@ export function validateLeaderboardLegality({ discipline, dummyHp, iterations, s
       if (!Number.isFinite(num) || num < 0) {
         violations.push(`Stat '${k}' must be a non-negative finite number.`);
       }
+    }
+    // A stat left out would come from the player's own build file, unseen by the checks below.
+    for (const k of ALLOWED_STAT_KEYS) {
+      if (!Object.hasOwn(stats, k)) violations.push(`Stat '${k}' is missing.`);
     }
 
     const mastery = Number(stats["Mastery"] || 0);
@@ -120,11 +146,11 @@ export function validateLeaderboardLegality({ discipline, dummyHp, iterations, s
         maxAllowedMax = Math.max(maxAllowedMax, Number(cap.max) || 0);
       }
     }
-    const mhMin = Number(runConfig.main_hand_min || 0);
-    const mhMax = Number(runConfig.main_hand_max || 0);
-    const ohMin = Number(runConfig.off_hand_min || 0);
-    const ohMax = Number(runConfig.off_hand_max || 0);
-    if (mhMin < 0 || mhMax < mhMin || (maxAllowedMax > 0 && (mhMin > maxAllowedMin || mhMax > maxAllowedMax))) {
+    const { min: mhMin, max: mhMax } = runConfig.main_hand ?? { min: 0, max: 0 };
+    const { min: ohMin, max: ohMax } = runConfig.off_hand ?? { min: 0, max: 0 };
+    if (mhMax === 0) {
+      violations.push("Main-hand weapon damage is missing.");
+    } else if (mhMin < 0 || mhMax < mhMin || (maxAllowedMax > 0 && (mhMin > maxAllowedMin || mhMax > maxAllowedMax))) {
       violations.push(`Main-hand weapon range (${mhMin}-${mhMax}) exceeds IR ${rules.max_item_rating} cap (${maxAllowedMin}-${maxAllowedMax}) for ${cls}.`);
     }
     const isDualWield = Array.isArray(rules.dual_wield_classes) && rules.dual_wield_classes.includes(cls);
@@ -171,51 +197,32 @@ export function validateLeaderboardLegality({ discipline, dummyHp, iterations, s
       }
     }
 
-    // Skill tree choices
-    const choices = runConfig.choices;
-    const specTree = (rules.skill_trees && rules.skill_trees[disc]) || null;
-    if (choices !== undefined && choices !== null) {
-      if (typeof choices !== "object" || Array.isArray(choices)) {
-        violations.push("run_config.choices must be an object mapping level tier -> choice.");
-      } else if (specTree) {
-        for (const [tier, picked] of Object.entries(choices)) {
-          const validOpts = specTree[String(tier)];
-          if (!validOpts) {
-            violations.push(`Invalid skill-tree tier '${tier}' for discipline '${disc}'.`);
-          } else if (!validOpts.includes(Number(picked))) {
-            violations.push(`Invalid skill-tree choice '${picked}' at tier ${tier} (allowed: ${validOpts.join(", ")}).`);
-          }
-        }
+    // Skill tree choices: one in every tier
+    const choices = runConfig.choices ?? {};
+    for (const tier of new Set([...Object.keys(spec.skill_tree), ...Object.keys(choices)])) {
+      const validOpts = spec.skill_tree[tier];
+      if (!validOpts) {
+        violations.push(`Invalid skill-tree tier '${tier}' for discipline '${disc}'.`);
+      } else if (!validOpts.includes(choices[tier])) {
+        violations.push(`Invalid skill-tree choice '${choices[tier] ?? "none"}' at tier ${tier} (allowed: ${validOpts.join(", ")}).`);
       }
     }
 
-    // Anti-cheese fight integrity
-    const fr = rules.fight_rules || {};
-    const startPct = runConfig.target_start_hp_pct !== undefined ? Number(runConfig.target_start_hp_pct) : 100;
-    const endPct = runConfig.target_end_hp_pct !== undefined ? Number(runConfig.target_end_hp_pct) : 0;
-    if (startPct !== (fr.require_start_hp_pct ?? 100)) {
-      violations.push(`target_start_hp_pct must be 100 (got ${startPct}).`);
+    // Fight settings, and the spec the entry is listed under
+    const required = { ...fr.settings, spec_path: spec.spec_path, class_name: spec.class_name, spec: spec.spec };
+    for (const [key, value] of Object.entries(required)) {
+      if (runConfig[key] !== value) violations.push(`${key} must be ${value} (got ${runConfig[key] ?? "nothing"}).`);
     }
-    if (endPct !== (fr.require_end_hp_pct ?? 0)) {
-      violations.push(`target_end_hp_pct must be 0 (got ${endPct}).`);
+    for (const [key, [min, max]] of Object.entries(fr.limits)) {
+      const value = runConfig[key];
+      if (!(value >= min && value <= max)) violations.push(`${key} must be ${min} to ${max} (got ${value ?? "nothing"}).`);
     }
-    if (fr.require_empty_starting_buffs && runConfig.starting_buffs && Object.keys(runConfig.starting_buffs).length > 0) {
-      violations.push("starting_buffs must be empty for leaderboard submissions.");
+    for (const key of ["seed", "iterations"]) {
+      if (!Number.isSafeInteger(runConfig[key])) violations.push(`${key} must be a whole number.`);
     }
-    if (fr.require_empty_target_states && Array.isArray(runConfig.target_states) && runConfig.target_states.length > 0) {
-      violations.push("target_states must be empty for leaderboard submissions.");
-    }
-    if (fr.require_frame_timing && runConfig.enable_frame_timing === false) {
-      violations.push("enable_frame_timing must be enabled.");
-    }
-    if (fr.require_armor_debuff && runConfig.training_dummy_armor_debuff === false) {
-      violations.push("training_dummy_armor_debuff must be enabled.");
-    }
-    if (fr.min_iterations && Number(iterations) < fr.min_iterations) {
-      violations.push(`iterations must be at least ${fr.min_iterations} for leaderboard submissions.`);
-    }
-    if (Array.isArray(fr.allowed_dummy_hps) && !fr.allowed_dummy_hps.includes(Number(dummyHp))) {
-      violations.push(`dummy_hp (${dummyHp}) must be a standard dummy preset (${fr.allowed_dummy_hps.join(", ")}).`);
+    if (runConfig.target_states?.length > 0) violations.push("target_states must be empty for leaderboard submissions.");
+    if (runConfig.training_dummy_debuffs?.some((id) => !fr.dummy_debuffs.includes(id))) {
+      violations.push(`training_dummy_debuffs can only list ${fr.dummy_debuffs.join(", ")}.`);
     }
   }
 
@@ -229,6 +236,16 @@ export function validateLeaderboardLegality({ discipline, dummyHp, iterations, s
       violations.push("rotation must contain a non-empty 'steps' array.");
     } else if (steps.length > maxSteps) {
       violations.push(`rotation has too many steps (${steps.length} > ${maxSteps}).`);
+    } else {
+      const known = new Set([...spec.abilities, ...rules.relic_abilities]);
+      for (const ability of rotationAbilities(rotation)) {
+        if (!known.has(ability)) violations.push(`The rotation uses '${ability}', which is not a ${spec.spec} ability.`);
+      }
+      for (const { swap_tactical: tactical } of rotation.pre_combat ?? []) {
+        if (tactical && !rules.tacticals_by_class[cls].includes(tactical)) {
+          violations.push(`Tactical '${tactical}' is not legal for class '${cls}'.`);
+        }
+      }
     }
   }
 

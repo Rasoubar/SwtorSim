@@ -102,19 +102,21 @@ await runTests({
   async "a hidden 'sequence' cannot replace the checked 'steps'"() {
     const env = makeEnv();
     const good = [{ type: "fixed", ability_id: "thrash" }];
+    const other = [{ type: "fixed", ability_id: "lacerate" }];
     const bad = await post(env, submission({ rotation: { steps: good, sequence: step({ rules: { target_hp_above_pct: MARK } }).steps } }));
     assert.equal(bad.status, 400);
-    const ok = await post(env, submission({ rotation: { steps: good, sequence: [{ type: "fixed", ability_id: "other" }] } }));
+    const ok = await post(env, submission({ rotation: { steps: good, sequence: other } }));
     assert.equal(ok.status, 201);
     const stored = JSON.parse(env.sqlite.prepare("SELECT rotation_json FROM dps_leaderboard").get().rotation_json);
-    assert.deepEqual(stored, { steps: [{ type: "fixed", ability_id: "other" }] });
+    assert.deepEqual(stored, { steps: other });
   },
   async "submissions are stored rebuilt and bad bodies get a 400"() {
     const env = makeEnv();
-    const res = await post(env, submission());
+    const steps = [{ type: "fixed", ability_id: "thrash" }];
+    const res = await post(env, submission({ rotation: { path: "data/rotations/custom/x.json", steps, warnings: [MARK] } }));
     assert.equal(res.status, 201, JSON.stringify(res.data));
     const row = env.sqlite.prepare("SELECT * FROM dps_leaderboard").get();
-    assert.deepEqual(JSON.parse(row.rotation_json), { steps: [{ type: "fixed", ability_id: "thrash" }] });
+    assert.deepEqual(JSON.parse(row.rotation_json), { steps });
     for (const body of [null, [], submission({ discipline: "constructor" }), submission({ stats: { Mastery: MARK } })]) {
       assert.equal((await post(env, body)).status, 400);
     }
