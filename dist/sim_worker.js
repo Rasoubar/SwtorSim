@@ -11,6 +11,7 @@ importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js");
 
 let pyodideInstance = null;
 let isReady = false;
+let bridgeModule = null; // src.swtorsim.pyodide_bridge
 
 /**
  * Initializes Pyodide, downloads the bundled game assets, and hydrates the engine.
@@ -56,6 +57,7 @@ def js_progress_proxy(running, mode, completed, total, pct):
 bridge.register_js_progress_callback(js_progress_proxy)
 `);
 
+    bridgeModule = pyodideInstance.pyimport("src.swtorsim.pyodide_bridge");
     isReady = true;
     self.postMessage({ type: "READY" });
   } catch (err) {
@@ -127,13 +129,9 @@ self.onmessage = async function (event) {
 
   try {
     const payloadStr = JSON.stringify(payload || {});
-    pyodideInstance.globals.set("_action_name", action);
-    pyodideInstance.globals.set("_payload_json", payloadStr);
-
-    const resultJson = await pyodideInstance.runPythonAsync(`
-import src.swtorsim.pyodide_bridge as bridge
-bridge.dispatch(_action_name, _payload_json)
-`);
+    // Call Python directly and synchronously. Going through shared Python globals and runPythonAsync let a
+    // second message replace the action before the first one ran, so a simulation could get a stat preview's answer.
+    const resultJson = bridgeModule.dispatch(action, payloadStr);
     const result = JSON.parse(resultJson);
     self.postMessage({ id, result });
   } catch (err) {

@@ -5754,7 +5754,10 @@
       if (!res.ok || (result && result.error)) {
         throw new Error(result.error || "Simulation failed");
       }
-
+      // Never store a malformed result: one bad history entry would make every later run fail to render.
+      if (!result || !Number.isFinite(result.dps)) {
+        throw new Error("The engine returned an incomplete result. Please run the simulation again.");
+      }
 
       ACTIVE_RESULT = result;
       ACTIVE_RESULT._timestamp = new Date().toLocaleTimeString();
