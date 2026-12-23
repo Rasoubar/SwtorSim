@@ -1,6 +1,6 @@
 /**
  * Files people import or save: nothing is replaced without asking, every name is one the cloud accepts, and
- * leaderboard builds opened to look at never fill up the cloud saves.
+ * leaderboard builds opened to look at never fill up the cloud saves. A save that did not last is never silent.
  * Runs the real tools/web/pyodide_client.js in simulated browsers against the real Pages Functions.
  */
 import assert from "node:assert/strict";
@@ -163,6 +163,86 @@ await runTests({
     assert.equal(filename, "leaderboard_hatred_0123abcd.json");
     assert.deepEqual(Object.keys(pc.files), [BUILDS + filename]);
     assert.equal((await tab.importFile({ filename: "lb_notes.json", content: {} })).filename, "lb_notes.json");
+  },
+
+  async "a full browser storage is announced, blocks closing the page, and deleting files makes room"() {
+    const big = "x".repeat(400);
+    const { pc, tab } = await openPage({ [`${BUILDS}a.json`]: big, [`${BUILDS}b.json`]: big });
+    const closing = () => {
+      let stopped = false;
+      for (const fn of tab.listeners.beforeunload) fn({ preventDefault() { stopped = true; } });
+      return stopped;
+    };
+    assert.deepEqual([tab.notice, closing()], ["", false]);
+    pc.quota = pc.store.get("swtor_custom_files").length + 100; // no room for a third file of this size
+    await tab.save("c.json", { big });
+    assert.match(tab.notice, /^Not saved: this browser's storage is full/);
+    assert.equal(closing(), true);
+
+    const saved = [];
+    const create = tab.window.document.createElement;
+    tab.window.document.createElement = () => {
+      const el = create();
+      el.click = () => saved.push(el.download);
+      return el;
+    };
+    await tab.clickNotice("Download unsaved files");
+    assert.deepEqual(saved, ["c.json"]);
+
+    await tab.clickNotice("Close");
+    assert.deepEqual([tab.notice, closing()], ["", true]);
+    await tab.save("d.json", { big });
+    assert.match(tab.notice, /^Not saved/);
+
+    await tab.remove("a.json");
+    assert.match(tab.notice, /^Not saved/);
+    assert.deepEqual(Object.keys(pc.files), [`${BUILDS}b.json`]);
+    await tab.remove("b.json");
+    assert.deepEqual([tab.notice, closing()], ["", false]);
+    assert.deepEqual(Object.keys(pc.files), [`${BUILDS}c.json`, `${BUILDS}d.json`]);
+  },
+
+  async "a full storage says so more calmly when the cloud has the files"() {
+    const pc = new Browser(makeEnv());
+    await pc.signIn(USER_A);
+    const tab = await pc.open();
+    pc.quota = 100;
+    await tab.save("a.json", { big: "x".repeat(200) });
+    assert.match(tab.notice, /^Not saved/);
+    await tab.settle();
+    assert.match(tab.header.textContent, /Synced/);
+    assert.match(tab.notice, /saved in the cloud, but not in this browser/);
+  },
+
+  async "an expired sign-in is announced, signing out is not"() {
+    const pc = new Browser(makeEnv());
+    await pc.signIn(USER_A);
+    let tab = await pc.open();
+    assert.equal(tab.notice, "");
+
+    pc.cookie = null; // expires while the page is open
+    await tab.save("a.json", {});
+    await tab.settle();
+    assert.match(tab.notice, /sign-in has expired.*Sign in again/);
+    tab = await pc.open();
+    assert.match(tab.notice, /sign-in has expired/);
+    await tab.clickNotice("Close");
+    assert.equal(tab.notice, "");
+    assert.equal((await pc.open()).notice, "");
+
+    await pc.signIn(USER_A);
+    tab = await pc.open();
+    const other = await pc.open();
+    await tab.click("Sign Out");
+    pc.clock += 60000;
+    await other.fire("focus");
+    assert.deepEqual([tab.notice, other.notice, (await pc.open()).notice], ["", "", ""]);
+
+    await pc.signIn(USER_A);
+    await pc.open();
+    pc.cookie = null;
+    assert.match((await pc.open()).notice, /sign-in has expired/);
+    assert.equal((await new Browser(makeEnv()).open()).notice, "", "someone who never signed in");
   },
 
   async "the page sends the user's answer, and nothing after Cancel"() {

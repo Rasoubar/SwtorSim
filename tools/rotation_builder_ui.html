@@ -5857,8 +5857,12 @@ async function saveRotationToDisk() {
   importedRotation = false;
   filename = data.filename;
   document.getElementById("saveFilename").value = filename;
-  markRotationSaved();
+  if (!data.storage_full) markRotationSaved();
   await loadWorkspaceCatalog(false, data.path);
+  if (data.storage_full) {
+    showToast(`${filename} is not saved in this browser: its storage is full.`, true);
+    return;
+  }
 
   const isWebMode = window.PYODIDE_BRIDGE || window.location.port === "8080" || !window.location.port;
   if (isWebMode) {

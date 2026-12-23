@@ -211,6 +211,8 @@
   let lastStorageSnapshot = "";
   // The browser's storage could not take the files: this tab works from memory (the cloud still gets them).
   let storageFull = false;
+  // The kind of notice the user closed (see updateNotice).
+  let hiddenNotice = "";
 
   function storageSnapshot() {
     try {
@@ -235,7 +237,18 @@
       storageFull = false;
     } catch (_e) {
       storageFull = true;
+      hiddenNotice = "";
+      // Deletions are stored all the same, so that they can make room.
+      const stored = loadCustomFilesFromStorage();
+      const left = Object.entries(stored).filter(([path]) => filesMap[path] !== undefined);
+      if (left.length < Object.keys(stored).length) {
+        try {
+          localStorage.setItem("swtor_custom_files", JSON.stringify(Object.fromEntries(left)));
+          lastStorageSnapshot = storageSnapshot();
+        } catch (_e2) {}
+      }
     }
+    updateNotice();
   }
 
   const state = {
@@ -1160,7 +1173,7 @@
         const { path, question } = placeFile(customPath, contentStr, onConflict);
         if (question) return question;
         await storeCustomFile(path, contentStr);
-        return jsonAnswer({ ok: true, path, filename: baseName(path) });
+        return jsonAnswer({ ok: true, path, filename: baseName(path), storage_full: storageFull });
       }
 
       if (pathname === "/api/rotation/mirror") {
@@ -1374,13 +1387,7 @@
         await storeCustomFile(path, contentStr);
 
         // Also offer a download copy as a backup.
-        const blob = new Blob([contentStr], { type: "application/json" });
-        const downloadUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = downloadUrl;
-        a.download = baseName(path);
-        a.click();
-        URL.revokeObjectURL(downloadUrl);
+        downloadFile(baseName(path), contentStr);
 
         return jsonAnswer({ ok: true, path, filename: baseName(path), downloaded: true });
       }
@@ -1422,8 +1429,11 @@
   const CLOUD_OWNER_KEY = "swtor_cloud_owner_id";
   // Files set aside while another account uses this browser: prefix + Discord ID, or prefix + "local"
   const SHELF_PREFIX = "swtor_custom_files_shelf:";
+  // Set while the user is signed out on purpose (also by the leaderboard and Galactic Axiom pages).
+  const SIGNED_OUT_KEY = "swtor_cloud_signed_out";
   const cloudState = {
     checked: false,
+    expired: false, // the sign-in ended without the user signing out
     available: false,
     oauthConfigured: false,
     signedIn: false,
@@ -1484,6 +1494,22 @@
     } catch (_e) {
       return "";
     }
+  }
+
+  function rememberSignedOut(signedOut) {
+    try {
+      if (signedOut) localStorage.setItem(SIGNED_OUT_KEY, "1");
+      else localStorage.removeItem(SIGNED_OUT_KEY);
+    } catch (_e) {}
+  }
+
+  // To call when the server says nobody is signed in: did a sign-in run out, or did the user sign out?
+  function noteSignInEnded() {
+    let signedOut = null;
+    try {
+      signedOut = localStorage.getItem(SIGNED_OUT_KEY);
+    } catch (_e) {}
+    cloudState.expired = Boolean(getFilesOwner()) && !signedOut;
   }
 
   function readShelf(owner) {
@@ -1607,6 +1633,7 @@
     } catch (_e) {
       return false;
     }
+    rememberSignedOut(true);
     if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
     cloudState.saveTimer = null;
     cloudState.signedIn = false;
@@ -1692,8 +1719,115 @@
     updateCloudSyncUI();
   }
 
+  function loginUrl() {
+    return `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+  }
+
+  function downloadFile(name, content) {
+    const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Files, or versions of them, that exist only in this open tab.
+  function hasUnstoredWork() {
+    return storageFull && !(cloudState.signedIn && cloudState.status === "synced");
+  }
+
+  // The warning to show, if any: { kind, text, button, act } (act: what the button does, or the address it opens).
+  function currentNotice() {
+    if (hasUnstoredWork()) {
+      return {
+        kind: "unstored",
+        text: "Not saved: this browser's storage is full. Your latest changes exist only in this open tab and are lost when you close it. Download them, or delete files you no longer need.",
+        button: "Download unsaved files",
+        act: () => {
+          const stored = loadCustomFilesFromStorage();
+          for (const [path, content] of Object.entries(state.customFiles)) {
+            if (stored[path] !== content) downloadFile(baseName(path), content);
+          }
+        }
+      };
+    }
+    if (storageFull) {
+      return { kind: "full", text: "This browser's storage is full. Your latest changes are saved in the cloud, but not in this browser. Delete files you no longer need." };
+    }
+    if (cloudState.expired) {
+      return {
+        kind: "expired",
+        text: "Your Discord sign-in has expired. New changes are saved in this browser only, not in the cloud or on your other devices.",
+        button: "Sign in again",
+        act: loginUrl()
+      };
+    }
+    return null;
+  }
+
+  let noticeBox = null;
+  function updateNotice() {
+    if (state.mode !== "pyodide" || !document.body || (window.top && window.top !== window)) return;
+    let notice = currentNotice();
+    if (notice && notice.kind === hiddenNotice) notice = null;
+    if (!noticeBox) {
+      if (!notice) return;
+      noticeBox = document.createElement("div");
+      noticeBox.setAttribute("role", "alert");
+      noticeBox.style.cssText = "position:fixed; left:50%; bottom:70px; transform:translateX(-50%); z-index:10000; box-sizing:border-box;"
+        + "width:min(620px, calc(100vw - 24px)); padding:10px 14px; gap:10px; align-items:center; flex-wrap:wrap; border-radius:6px;"
+        + "border:1px solid var(--amber, #f59e0b); background:var(--bg-panel, #0f172a); color:var(--text-main, #f1f5f9);"
+        + "font-size:13px; line-height:1.4; box-shadow:0 8px 24px rgba(0,0,0,0.45);";
+      document.body.appendChild(noticeBox);
+    }
+    const kind = notice ? notice.kind : "";
+    if (noticeBox.shownKind === kind) return;
+    noticeBox.shownKind = kind;
+    noticeBox.textContent = "";
+    noticeBox.style.display = notice ? "flex" : "none";
+    if (!notice) return;
+    const text = document.createElement("span");
+    text.textContent = notice.text;
+    text.style.flex = "1 1 300px";
+    noticeBox.appendChild(text);
+    const buttonStyle = "padding:5px 10px; border-radius:4px; border:1px solid var(--border, #334155); font-size:12px;"
+      + "background:var(--bg-input, #1e293b); color:inherit; cursor:pointer; text-decoration:none;";
+    if (notice.button) {
+      const isLink = typeof notice.act === "string";
+      const button = document.createElement(isLink ? "a" : "button");
+      button.textContent = notice.button;
+      button.style.cssText = buttonStyle;
+      if (isLink) button.href = notice.act;
+      else button.addEventListener("click", notice.act);
+      noticeBox.appendChild(button);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "Close";
+    close.style.cssText = buttonStyle;
+    close.addEventListener("click", () => {
+      if (kind === "expired") {
+        // The user knows: from now on this is the same as having signed out.
+        rememberSignedOut(true);
+        cloudState.expired = false;
+      } else {
+        hiddenNotice = kind; // until the next save that does not fit
+      }
+      updateNotice();
+    });
+    noticeBox.appendChild(close);
+  }
+
+  window.addEventListener("beforeunload", (e) => {
+    if (!hasUnstoredWork()) return;
+    e.preventDefault();
+    e.returnValue = ""; // older browsers need it set to show the leave-page prompt
+  });
+
   function updateCloudSyncUI() {
     if (state.mode !== "pyodide") return;
+    updateNotice();
     if (!cloudState.available || (!cloudState.signedIn && !cloudState.oauthConfigured)) {
       const existing = document.getElementById("swtor-cloud-auth-container");
       if (existing) existing.remove();
@@ -1730,8 +1864,7 @@
 
     if (!cloudState.signedIn) {
       const loginBtn = document.createElement("a");
-      const returnTo = encodeURIComponent(window.location.pathname + window.location.search);
-      loginBtn.href = `/api/auth/login?return_to=${returnTo}`;
+      loginBtn.href = loginUrl();
       loginBtn.textContent = "Sign in with Discord";
       loginBtn.title = "Uses Discord only to identify your saves (username & avatar). We never see your email or password, and you can delete your cloud saves and leaderboard entries anytime.";
       loginBtn.style.fontSize = "11px";
@@ -1940,6 +2073,7 @@
         if (res.status === 401) {
           cloudState.signedIn = false;
           cloudState.user = null;
+          noteSignInEnded();
           setCloudStatus("idle");
           return false;
         }
@@ -2019,6 +2153,9 @@
       cloudState.signedIn = Boolean(data && data.signed_in);
       cloudState.user = (data && data.user) || null;
       cloudState.syncEnabled = true;
+      cloudState.expired = false;
+      if (cloudState.signedIn) rememberSignedOut(false);
+      else if (cloudState.oauthConfigured) noteSignInEnded();
       setCloudStatus(cloudState.signedIn ? "syncing" : "idle");
       if (cloudState.signedIn) {
         if (!(await claimLocalFiles(cloudState.user.id))) {

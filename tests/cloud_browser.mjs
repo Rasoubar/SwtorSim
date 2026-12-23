@@ -150,6 +150,13 @@ class Tab {
     this.browser.tabs = this.browser.tabs.filter((tab) => tab !== this);
   }
 
+  /** The warning at the bottom of the page ("" when there is none), and its buttons. */
+  get notice() { return this.window.document.body.textContent; }
+  async clickNotice(label) {
+    [...this.window.document.body.all()].find((e) => e.text === label).listeners.click();
+    await this.settle();
+  }
+
   async request(path, body) {
     const res = await this.window.fetch(path, body && { method: "POST", body: JSON.stringify(body) });
     return res.json();

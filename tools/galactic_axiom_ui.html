@@ -1853,6 +1853,7 @@
       signOutBtn.textContent = "Sign Out";
       signOutBtn.addEventListener("click", async () => {
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+        try { localStorage.setItem("swtor_cloud_signed_out", "1"); } catch (_) {} // on purpose: pyodide_client.js need not warn
         authUser = null;
         updateLightboxContributorButtons();
         initAxiomAuth();
