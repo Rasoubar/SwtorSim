@@ -415,8 +415,9 @@ await runTests({
   async "a file the cloud refuses does not keep other devices' changes away"() {
     const { pc, pcTab, laptopTab } = await twoDevices({ "rot.json": "old" });
     await edit(laptopTab, "rot.json", "laptop");
-    await edit(pcTab, "50%.json", "p");
-    assert.deepEqual(versions(pc.files), { "rot.json": "laptop", "50%.json": "p" });
+    const tooBig = "x".repeat(1100000);
+    await edit(pcTab, "big.json", tooBig);
+    assert.deepEqual(versions(pc.files), { "rot.json": "laptop", "big.json": tooBig });
     assert.match(pcTab.header.textContent, /Sync Error/);
   },
 

@@ -7359,12 +7359,9 @@
     const filename = document.getElementById("saveConfigFilenameInput").value.trim() || "custom_config.json";
     const rcObj = await buildExportRunConfigObject();
 
-    const res = await fetch("/api/run_config/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, run_config: rcObj }),
-    });
-    const data = await res.json();
+    const saved = await saveFile("/api/run_config/save", { filename, run_config: rcObj });
+    if (!saved) return;
+    const { res, data } = saved;
     if (!res.ok) {
       alert("Error saving run config: " + (data.error || "Unknown error"));
       return;
@@ -7449,12 +7446,9 @@
   async function confirmSaveBuildStats() {
     const filename = document.getElementById("saveBuildFilenameInput").value.trim() || "custom_build.json";
     const stats = getStatsOverrideFromInputs();
-    const res = await fetch("/api/build_stats/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filename, stats }),
-    });
-    const data = await res.json();
+    const saved = await saveFile("/api/build_stats/save", { filename, stats });
+    if (!saved) return;
+    const { res, data } = saved;
     if (!res.ok) {
       alert("Error saving build stats: " + (data.error || "Unknown error"));
       return;

@@ -1,10 +1,11 @@
 /**
- * Files people import or save: nothing is replaced without asking.
+ * Files people import or save: nothing is replaced without asking, and every name is one the cloud accepts.
  * Runs the real tools/web/pyodide_client.js in simulated browsers against the real Pages Functions.
  */
 import assert from "node:assert/strict";
-import { Browser } from "./cloud_browser.mjs";
-import { makeEnv, runTests } from "./cloud_harness.mjs";
+import { validateCustomFilesMap } from "../functions/_lib/security.js";
+import { Browser, cloudFiles } from "./cloud_browser.mjs";
+import { USER_A, makeEnv, runTests } from "./cloud_harness.mjs";
 import { loadPage } from "./page_harness.mjs";
 
 const BUILDS = "data/builds/custom/";
@@ -31,6 +32,74 @@ await runTests({
 
     await send(3, "replace");
     assert.deepEqual(pc.files, { [`${BUILDS}a.json`]: "3", [`${BUILDS}a_2.json`]: "2" });
+  },
+
+  async "every imported name becomes one the cloud accepts"() {
+    const names = {
+      "MyRotation (1).json": "MyRotation 1.json",
+      "Reaper's Rush.json": "Reapers Rush.json",
+      "Fr\u00fchst\u00fcck.json": "Fruhstuck.json",
+      "50%.JSON": "50.json",
+      "a..b.json": "a.b.json",
+      "C:\\x\\fine name-1_2.json": "fine name-1_2.json",
+      "\u0420\u043e\u0442\u0430\u0446\u0438\u044f.json": "Build 1.json",
+      "().json": "Build 1.json",
+      ".json": "Build 1.json",
+      [`${"long ".repeat(60)}.json`]: `${"long ".repeat(20).trim()}.json`,
+    };
+    for (const [name, expected] of Object.entries(names)) {
+      const { pc, tab } = await openPage();
+      const { filename } = await tab.importFile({ filename: name, content: {} });
+      assert.equal(filename, expected, name);
+      assert.deepEqual(Object.keys(pc.files), [BUILDS + expected]);
+      assert.ok(validateCustomFilesMap(pc.files).ok, name);
+    }
+    const { pc, tab } = await openPage();
+    await tab.importFile({ category: "choices", filename: "a.json", content: {}, class_folder: "x'y", spec_folder: "<b>" });
+    assert.ok(validateCustomFilesMap(pc.files).ok, JSON.stringify(pc.files));
+  },
+
+  async "a save asks when its changed name belongs to another file, else it replaces as before"() {
+    const { pc, tab } = await openPage({ [`${BUILDS}a 1.json`]: "{}" });
+    const send = (filename, Power) => tab.request("/api/build_stats/save", { filename, stats: { Power } });
+    const answer = await send("a (1)", 5);
+    assert.equal(answer.exists, true, JSON.stringify(answer));
+    assert.equal((await send("a 1", 6)).ok, true);
+    assert.deepEqual(JSON.parse(pc.files[`${BUILDS}a 1.json`]), { Power: 6 });
+  },
+
+  async "files with names the cloud refuses are renamed once, told once, and everything syncs"() {
+    const config = (rotation_path) => JSON.stringify({ rotation_path, stats_path: `${BUILDS}b!.json` });
+    const rotations = "data/rotations/custom/assassin/hatred/";
+    const pc = new Browser(makeEnv());
+    pc.files = {
+      [`${rotations}My (1).json`]: "[1]",
+      [`${rotations}My 1.json`]: "[2]",
+      [`${BUILDS}b!.json`]: "{}",
+      "data/run_config/custom/c.json": config(`${rotations}My (1).json`),
+      "data/run_config/custom/d.json": config(`${rotations}My 1.json`),
+    };
+    await pc.signIn(USER_A);
+    const tab = await pc.open();
+    const { files } = pc;
+    assert.deepEqual(Object.keys(files).sort(), [
+      `${BUILDS}b.json`, `${rotations}My 1.json`, `${rotations}My 1_2.json`,
+      "data/run_config/custom/c.json", "data/run_config/custom/d.json",
+    ].sort());
+    assert.deepEqual([files[`${rotations}My 1.json`], files[`${rotations}My 1_2.json`]], ["[2]", "[1]"]);
+    const paths = (name) => JSON.parse(files[`data/run_config/custom/${name}.json`]);
+    assert.deepEqual(paths("c"), { rotation_path: `${rotations}My 1_2.json`, stats_path: `${BUILDS}b.json` });
+    assert.deepEqual(paths("d"), { rotation_path: `${rotations}My 1.json`, stats_path: `${BUILDS}b.json` });
+    assert.deepEqual(cloudFiles(pc.env, USER_A), files);
+    assert.match(tab.header.textContent, /Synced/);
+    const early = new Browser(makeEnv());
+    early.files = { [`${BUILDS}x!.json`]: "{}" };
+    const earlyTab = await early.open();
+    assert.deepEqual(earlyTab.workerFiles, { [`${BUILDS}x.json`]: "{}" });
+    const told = (page) => page.dialogs.filter((text) => text.includes("renamed"));
+    assert.equal(told(tab).length, 1);
+    assert.match(told(tab)[0], /My \(1\)\.json is now My 1_2\.json/);
+    assert.deepEqual(told(await pc.open()), []);
   },
 
   async "the page sends the user's answer, and nothing after Cancel"() {

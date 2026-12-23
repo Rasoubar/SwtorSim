@@ -95,10 +95,10 @@ class BrowserBuildTargetsCustomTests(unittest.TestCase):
         self.assertIn('.includes("/custom/")', block)
 
     def test_old_saved_rotations_migrate_to_custom(self):
-        block = _slice(self.js, "function loadCustomFilesFromStorage", 3000)
+        block = _slice(self.js, "function loadCustomFilesFromStorage", 4200)
         self.assertIn('k.replace("data/rotations/", "data/rotations/custom/")', block)
         self.assertNotIn('replace("data/rotations/custom/", "data/rotations/")', block)
-        self.assertIn("rc.rotation_path = target", block)
+        self.assertIn('["rotation_path", "stats_path"]', block)
 
 
 class RotationDropdownGroupsTests(unittest.TestCase):

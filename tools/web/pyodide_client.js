@@ -73,6 +73,34 @@
     rejectReady = reject;
   });
 
+  // Names the cloud accepts (functions/_lib/security.js :: CUSTOM_FILE_KEY_RE): one other name and it refuses all files.
+  const MAX_STEM_LENGTH = 100;
+  const UNNAMED = { rotations: "Rotation 1", run_config: "Config 1", builds: "Build 1", choices: "Choices 1" };
+
+  // Accented letters become plain ones, other characters the cloud does not accept are left out.
+  function cleanName(name, maxLength) {
+    if (/^[a-zA-Z0-9 _\-.]+$/.test(name) && !name.includes("..") && name.length <= maxLength) return name;
+    const clean = name.normalize("NFKD").replace(/[^a-zA-Z0-9 _\-.]+/g, "").replace(/\.{2,}/g, ".").replace(/ {2,}/g, " ");
+    const short = clean.slice(0, maxLength).trim();
+    return /[a-zA-Z0-9]/.test(short) ? short : "";
+  }
+
+  // The name (without folders) a file gets here. category: a key of UNNAMED.
+  function cleanFileName(name, category) {
+    const stem = String(name).replace(/^.*[\\/]/, "").trim().replace(/\.json$/i, "");
+    return `${cleanName(stem, MAX_STEM_LENGTH) || UNNAMED[category] || "File 1"}.json`;
+  }
+
+  // The same for a whole path (data/<category>/custom/...).
+  function cleanPath(path) {
+    const parts = path.split("/");
+    const name = cleanFileName(parts.pop(), parts[1]?.toLowerCase());
+    return [...parts.map((folder) => cleanName(folder, 40)).filter(Boolean), name].join("/");
+  }
+
+  // [old name, new name] of files renamed since the user was last told (see reportRenamed).
+  const renamedFiles = [];
+
   function loadCustomFilesFromStorage() {
     try {
       const raw = localStorage.getItem("swtor_custom_files");
@@ -82,7 +110,8 @@
       let changed = false;
       // Everything stored here is user-made, so it belongs under a custom folder. Rotations saved
       // before the pre-set / custom split (data/rotations/<class>/<spec>/) move to data/rotations/custom/.
-      const movedRotations = {};
+      const moved = {};
+      const renames = [];
       for (const [k, content] of Object.entries(files)) {
         if (!k.includes("/custom/")) {
           let newKey = k;
@@ -94,7 +123,7 @@
             newKey = k.replace("data/run_config/", "data/run_config/custom/");
           } else if (k.startsWith("data/rotations/")) {
             newKey = k.replace("data/rotations/", "data/rotations/custom/");
-            if (!files[newKey]) movedRotations[k] = newKey;
+            if (!files[newKey]) moved[k] = newKey;
           }
           if (newKey !== k) changed = true;
           if (newKey === k || !files[newKey]) {
@@ -104,22 +133,41 @@
           sanitized[k] = content;
         }
       }
-      // Saved run configs that pointed at a moved rotation follow it.
-      if (Object.keys(movedRotations).length > 0) {
+      // Names the cloud refuses. A file whose new name is taken by a different one gets a number.
+      for (const [path, content] of Object.entries(sanitized)) {
+        const clean = cleanPath(path);
+        if (clean === path) continue;
+        const free = sanitized[clean] === undefined || sanitized[clean] === content ? clean : numberedPath(clean, content, sanitized);
+        delete sanitized[path];
+        sanitized[free] = content;
+        for (const old of Object.keys(moved)) if (moved[old] === path) moved[old] = free;
+        moved[path] = free;
+        renames.push([baseName(path), baseName(free)]);
+        changed = true;
+      }
+      // Saved run configs that pointed at a moved file follow it.
+      if (Object.keys(moved).length > 0) {
         for (const [k, content] of Object.entries(sanitized)) {
           if (!k.startsWith("data/run_config/")) continue;
           try {
             const rc = JSON.parse(content);
-            const target = rc && typeof rc.rotation_path === "string" ? movedRotations[rc.rotation_path.replace(/\\/g, "/")] : null;
-            if (target) {
-              rc.rotation_path = target;
-              sanitized[k] = JSON.stringify(rc, null, 2);
+            let followed = false;
+            for (const field of ["rotation_path", "stats_path"]) {
+              const target = rc && typeof rc[field] === "string" ? moved[rc[field].replace(/\\/g, "/")] : null;
+              if (!target) continue;
+              rc[field] = target;
+              followed = true;
             }
+            if (followed) sanitized[k] = JSON.stringify(rc, null, 2);
           } catch (_e) {}
         }
       }
       if (changed) {
-        localStorage.setItem("swtor_custom_files", JSON.stringify(sanitized));
+        try {
+          localStorage.setItem("swtor_custom_files", JSON.stringify(sanitized));
+          renamedFiles.push(...renames);
+          if (renames.length) setTimeout(reportRenamed, 0);
+        } catch (_e) {} // no room: done again on the next load
       }
       return sanitized;
     } catch (_e) {
@@ -576,7 +624,17 @@
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   }
 
-  const baseName = (path) => path.split("/").pop();
+  function baseName(path) {
+    return path.split("/").pop();
+  }
+
+  // The name for a page's save. Saving your own file again replaces it; when the name had to be changed, the file that
+  // has the new one may be another, so the user is asked.
+  function saveName(payload, fallback, category) {
+    const asked = String(payload.filename || fallback).trim().replace(/^.*[\\/]/, "").replace(/(\.json)?$/, ".json");
+    const filename = cleanFileName(asked, category);
+    return { filename, onConflict: payload.on_conflict || (filename === asked ? "replace" : "ask") };
+  }
 
   // path with the first free number, or the name of a numbered copy that already holds this content.
   function numberedPath(path, content, ...maps) {
@@ -595,6 +653,14 @@
     if (onConflict === "keep") return { path: free };
     const filename = baseName(path);
     return { question: jsonAnswer({ exists: true, error: `You already have a file named ${filename}.`, filename, free_filename: baseName(free) }, 409) };
+  }
+
+  function reportRenamed() {
+    const names = renamedFiles.splice(0);
+    if (!names.length) return;
+    const lines = names.slice(0, 10).map(([old, name]) => `${old} is now ${name}`);
+    if (names.length > lines.length) lines.push(`... and ${names.length - lines.length} more`);
+    window.alert(`Some of your files had characters in their names that stop cloud saves from working, so they were renamed:\n\n${lines.join("\n")}`);
   }
 
   function reportCopies(copies) {
@@ -1037,9 +1103,7 @@
         const payload = JSON.parse(options.body || "{}");
         const classFolder = String(payload.class_folder || "assassin").trim().toLowerCase();
         const specFolder = String(payload.spec_folder || "hatred").trim().toLowerCase();
-        let filename = String(payload.filename || "CustomRotation.json").trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\/]/, "");
+        const { filename, onConflict } = saveName(payload, "CustomRotation.json", "rotations");
 
         // Same normalization as the native server (the bridge calls build_rotation_file_data).
         const formatted = await callPrimaryWorker("FORMAT_ROTATION", {
@@ -1061,7 +1125,7 @@
         // Saves go to the custom folder (same as the native server), never over a pre-set.
         const customPath = `data/rotations/custom/${classFolder}/${specFolder}/${filename}`;
 
-        const { path, question } = placeFile(customPath, contentStr, payload.on_conflict || "replace");
+        const { path, question } = placeFile(customPath, contentStr, onConflict);
         if (question) return question;
         await storeCustomFile(path, contentStr);
         return jsonAnswer({ ok: true, path, filename: baseName(path) });
@@ -1069,6 +1133,7 @@
 
       if (pathname === "/api/rotation/mirror") {
         const payload = JSON.parse(options.body || "{}");
+        if (payload.target_filename) payload.target_filename = cleanFileName(payload.target_filename, "rotations");
         const result = await callPrimaryWorker("MIRROR_ROTATION", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror rotation failed." }), {
@@ -1155,12 +1220,10 @@
       if (pathname === "/api/custom_file/import") {
         const payload = JSON.parse(options.body || "{}");
         const category = String(payload.category || "rotations").trim().toLowerCase();
-        let filename = String(payload.filename || "custom.json").trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\\/]/, "");
+        const filename = cleanFileName(payload.filename || "custom.json", category);
 
         // These come from the imported file: a plain folder name, never a path.
-        const folderName = (value) => String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, "");
+        const folderName = (value) => cleanName(String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, ""), 40);
         const classFolder = folderName(payload.class_folder);
         const specFolder = folderName(payload.spec_folder);
 
@@ -1219,6 +1282,7 @@
 
       if (pathname === "/api/run_config/mirror") {
         const payload = JSON.parse(options.body || "{}");
+        if (payload.filename) payload.filename = cleanFileName(payload.filename, "run_config");
         const result = await callPrimaryWorker("MIRROR_RUN_CONFIG", payload);
         if (!result || result.error !== undefined) {
           return new Response(JSON.stringify({ error: (result && result.error) || "Mirror run config failed." }), {
@@ -1244,9 +1308,7 @@
       if (pathname === "/api/run_config/save" || pathname === "/api/build_stats/save") {
         const payload = JSON.parse(options.body || "{}");
         const isBuild = pathname === "/api/build_stats/save";
-        let filename = String(payload.filename || (isBuild ? "custom_build.json" : "custom_config.json")).trim();
-        if (!filename.endsWith(".json")) filename += ".json";
-        filename = filename.replace(/^.*[\\\/]/, "");
+        const { filename, onConflict } = saveName(payload, isBuild ? "custom_build.json" : "custom_config.json", isBuild ? "builds" : "run_config");
 
         let content = isBuild ? payload.stats : (payload.run_config || payload.config);
         if (!content || typeof content !== "object" || Array.isArray(content)) {
@@ -1269,23 +1331,22 @@
         }
 
         // Stored as a custom file (same folders the catalog and the storage loader use), so it shows up in the lists.
-        const vPath = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
+        const wanted = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
         const contentStr = JSON.stringify(content, null, 2);
-        await storeCustomFile(vPath, contentStr);
+        const { path, question } = placeFile(wanted, contentStr, onConflict);
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
 
         // Also offer a download copy as a backup.
         const blob = new Blob([contentStr], { type: "application/json" });
         const downloadUrl = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = downloadUrl;
-        a.download = filename;
+        a.download = baseName(path);
         a.click();
         URL.revokeObjectURL(downloadUrl);
 
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename, downloaded: true }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        return jsonAnswer({ ok: true, path, filename: baseName(path), downloaded: true });
       }
 
       return new Response(JSON.stringify({ error: `Unhandled WASM route: ${pathname}` }), {
@@ -1392,7 +1453,7 @@
   function readShelf(owner) {
     try {
       const shelf = JSON.parse(localStorage.getItem(SHELF_PREFIX + owner) || "null");
-      if (shelf && shelf.files && typeof shelf.files === "object") return shelf;
+      if (shelf && shelf.files && typeof shelf.files === "object") return shelf; // names are cleaned once they are back
     } catch (_e) {}
     return { files: {}, synced: null };
   }
@@ -1450,7 +1511,7 @@
     }
     storageFull = false;
     writeSynced(mine.synced);
-    await replaceFiles(files);
+    await replaceFiles(currentFiles());
     return true;
   }
 
@@ -1551,7 +1612,7 @@
       window.alert("You are signed out, but your files could not be removed from this browser.");
       return;
     }
-    await replaceFiles(unowned);
+    await replaceFiles(currentFiles());
   }
 
   /**

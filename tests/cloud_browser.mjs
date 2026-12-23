@@ -25,6 +25,7 @@ class FakeElement {
   setAttribute() {}
   querySelector() { return null; }
   remove() {}
+  click() {}
   *all() { yield this; for (const c of this.children) if (c.all) yield* c.all(); }
 }
 
@@ -117,7 +118,7 @@ class Tab {
       setTimeout: (fn) => { this.timers.push(fn); return fn; },
       clearTimeout: (id) => { this.timers = this.timers.filter((fn) => fn !== id); },
       setInterval: () => 0, clearInterval() {}, console: { ...console, log() {}, info() {} },
-      URL, URLSearchParams, Response, Request, Headers, TextEncoder,
+      URL, URLSearchParams, Response, Request, Headers, TextEncoder, Blob,
     };
     this.window.window = this.window;
     CLIENT.runInNewContext(this.window);
