@@ -5148,3 +5148,14 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **DPS** (3 paired seeds, 170 s): every preset drops, -0.67% (Pyrotech) to -2.97% (Immortal); DPS specs -0.7% to -2.7%. Shieldtech has no rotation and was not run.
 - **Tests:** new `tests/test_dummy_armor.py` (5). Full suite: 1,147 tests, 39 failing, the same 39 as before the change. `dist/` rebuilt.
 - **Open:** Creeping Terror rose 14.4% under Deathmark in the log, not 15%.
+
+## 2026-12-22 - Web simulator: "run.dps is undefined" (requests in one worker got each other's answers)
+- **Cause:** `tools/web/sim_worker.js` put the action and payload in shared Python globals and ran them with `runPythonAsync`, which starts later. A second message arriving first replaced them, so both requests ran the second action. A simulation could get, for example, a stat preview's answer, which has no `dps`. That answer was stored in the Run History before it was drawn, so every later run failed too, until a page reload.
+- **Fix:** the worker calls `bridge.dispatch(action, payload)` directly and synchronously. `tools/simulator_ui.html :: runSimulation` rejects a result without a numeric `dps` before storing it.
+- **Verification:** two requests sent back to back to the live worker both returned the second one's answer; the fixed worker answers each correctly. Tests: `tests/test_web_worker_requests.py` (2). Python suite: 1152 tests, 35 failures, the same 35 without this change.
+- No combat-math change. `dist/sim_worker.js` and `dist/index.html` got the same edits; the asset bundle is unchanged.
+
+## 2026-12-23 - Hatred run config: Power relic -> Critical Rating relic (`data/run_config/Hatred.json`)
+- **Change:** second `relic_fqns` entry `dps_power` -> `dps_critrating` (1.3 GCD build `L85_13gcd_yellow.json`). Nothing else in the config changed.
+- **Why:** paired sims, 72 full fights each, level 85 dummy (19,054 armor), 12-GCD Quick Escalation loop: 1.3 GCD build 55,387 -> 55,926 DPS with the Crit relic; 1.4 GCD build 55,902 -> 55,642. With the best relic each (170 fights) the two builds tie: 55,773 (1.3, Crit) vs 55,799 (1.4, Power).
+- **Tests:** the 40 test files that mention Hatred: 33 pass; the other 7 have the same 23 failures with either relic. No engine or combat-math change.

@@ -27,7 +27,7 @@
   ],
   "relic_fqns": [
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
-    "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
   "iterations": 100,

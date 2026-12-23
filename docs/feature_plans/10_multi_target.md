@@ -1,158 +1,152 @@
 # Plan 10: Multi-Target (Cleave and AoE) Simulations
 
-Status: proposed. Size: L (three phases, one or more sessions each). Risk: **high** (changes the core branch execution path, though no formulas). Do this last, and only after the user gives an explicit go-ahead for each phase.
+Status: draft v2, 2026-12-22 (replaces the 2026-11-27 version; checked against `master` b78129f and the live extracted data). Size: L, three phases. Risk: **high** (core branch execution path; no formulas). Get an explicit go-ahead before each phase.
 
-## 1. Summary (for humans)
+## 1. Summary
 
-Every simulation today has exactly one target. Area abilities (the extracted data has 377 area target overrides: 341 spheres, 22 cones, 2 cylinders, plus "enemies list" types) all resolve to that single dummy, so cleave and AoE damage is invisible. This plan adds **N targets** (for example 2, 3, 4 or 8 dummies standing together). Area abilities then hit every target they can reach up to their extracted `max_targets`, DoTs spread where the game data spreads them, and the result shows total DPS plus a per-target split.
+Every simulation has one target, so an area ability hits once whatever its `max_targets` says. This plan adds N stacked dummies (1-8). Area abilities hit each living dummy up to their extracted cap, DoTs spread where the data spreads them, and results show total and primary-target DPS.
 
-### What the user sees
+What the user sees:
+- A **Targets** input (1-8, default 1) next to the dummy HP.
+- Total DPS, primary-target DPS, damage per target, and "Avg targets hit" per ability when N > 1.
 
-- "1. Execution Mode & Target": a new **Targets** input (1-8, default 1) and "Fight ends when: primary target dies / all targets die".
-- Results: total DPS (all targets), a "Primary target DPS" sub-line, and in the ability breakdown a column "Avg targets hit" for area abilities. Combat log rows name the target ("Target Dummy 2").
+### Decisions in this draft
 
-## 2. Scope and non-goals
+| # | Decision | Why |
+|---|---|---|
+| D1 | All dummies are stacked: every enemy is inside every radius and cone. | The engine has no positions. Geometry can come later. |
+| D2 | The fight ends on the primary's HP or `duration`, as today. No "until all targets die" option in v1. | After the primary dies the player would keep attacking a corpse; "all" needs target switching, which is out of scope. |
+| D3 | The primary is always `sim.enemies[0]`, never `caster.current_target`. | A self-aimed cast sets `current_target` to the player. |
+| D4 | N = 1 never enters new fan-out code. | Makes "single-target results are identical" provable. |
+| D5 | All hits of one area branch resolve from one snapshot (section 4.4). | Otherwise the first dummy's hit can consume a buff before the second dummy is hit. |
 
-In scope:
-- Phase A: plumbing for N targets with **identical results when N = 1** (proven by same-seed checks).
-- Phase B: fan-out of area branches/effects to multiple targets.
-- Phase C: metrics per target, UI, docs.
+Out of scope: rotation target switching, multi-dotting by hand, geometry, multiple players or allies (`docs/multi_player_features.md`), any combat formula.
 
-Not in scope:
-- Target switching in the rotation (rules always evaluate the primary target).
-- Positioning beyond "all stacked together" (every target within every radius). A real geometry model is a later step.
-- Changing damage formulas, AoE damage modifiers or the "Overwhelmed" AoE vulnerability debuff (already in the dummy debuffs; unchanged).
+## 2. What the data says
 
-## 3. Rules that apply
+Live extracted data, counted per branch:
 
-- Rule 1: no formula changes. Fan-out calls the same handlers once per target.
-- Rule 9: N = 1 must be bit-for-bit identical on the four reference configs, seeds 42/43/44 (every damage event, event count, and RNG state after the run, like recent CHANGELOG entries).
-- Rule 0: ask before starting each phase; this is a large change to central code.
+| Fact | Count | Consequence |
+|---|---|---|
+| Branches with an area override | 376 (340 sphere, 20 cone, 2 cylinder, 14 `enemies_list`) | Main fan-out point: `Branch.execute`. |
+| Effects with an area override | 14 | Second fan-out point: `Effect.execute` (Severing Slash, Flame Burst). |
+| Area branches whose only action is `call_effect` | 201 | Most area damage happens one call deeper, so context and snapshot must carry through nested calls. |
+| Conditions `if_primary_target`, all negated | 87 (85 on area branches) | "Everyone **except** the primary" splash (Force Scream, Flame Burst). See 4.3. |
+| `max_targets` missing | 14, all `enemies_list` | No cap to invent: every sphere, cone and cylinder has one. |
+| `enemies_list` branches | 14, none with a decoded action | Nothing to fan out; leave them as they are. |
+| `max_targets` = 1 | 22 | Cap order matters. See 4.2. |
+| Area branches that also call a caster-side effect | 20 calls | May wrongly run once per target. See 4.5. |
+| Area branch calling an effect that itself has an area branch | 2 (Shatter / Plasma Brand) | Different triggers (`on_pre_remove`, `on_pre_death`), so no N x N hits from a single cast. |
 
-## 4. Current state (facts)
+## 3. Phase A: plumbing, no behavior change
 
-- One target: `src/swtorsim/setup.py :: prepare_simulation` (around line 327) creates `Dummy("Target Dummy", hp=dummy_hp)`, gives it `EffectCollection(copy.deepcopy(debuff_module))`, and sets `player.current_target = target`. It returns `(sim, player, target)`; every caller unpacks three values.
-- Fight end: `Simulation.run_timed(duration, target)` (`src/swtorsim/engine.py`) stops when `target.hp <= 0`.
-- Target resolution: `src/swtorsim/abilities.py :: _resolve_target_overrides(overrides, current_target, caster, context)` (around line 19) returns **one** entity. `aoe_sphere`, `aoe_cone`, `enemies_list`, `primary_target` all resolve to `enemy_target` (context `enemy_target`, else `caster.current_target`, else the current target).
-- Branch execution: `Branch.execute` (around line 80) resolves `actual_target` once, checks branch conditions against it, then runs each action with it; damage actions build `combat_outcomes` used to gate later actions (`results` / `combat_math_only`).
-- Effect execution: `Effect.execute` (around line 284) resolves an effect-level target the same way, then applies a persistent effect to it (`apply_effect`) or runs instant branches.
-- Area override data shape (from extracted data): `{"type": "aoe_sphere", "aoe_include_phase_players": false, "max_targets": 8, "sort_type": "closest", "radius": 2.0}`; cones add `direction`, `distance`, `angle`. Fields present on 363 of 377 overrides; check the other 14 during phase B.
-- Metrics: `Metrics.log_damage(..., target, ...)` uses the hit target's `hp_ratio` for the execute (below 30%) split.
-- Damage events carry their target: `DamageHit(source, target, ...)`, `ApplyDamageLand(source, target, ...)`.
+1. `RunConfig.target_count: int = 1`, validated 1-8. A flat field, like `dummy_hp`. Pass it through the payload, `engine_settings` for batch workers, and `prepare_simulation(..., target_count=None)`.
+2. In `prepare_simulation`, move the dummy setup into a helper and call it N times. Every dummy gets the same level, HP, start/end HP and its own deep copy of `debuff_module`. Names: `Target Dummy`, `Target Dummy 2`, ... (metrics are keyed by name, so names must be unique).
+3. `sim.enemies = [primary, *extras]`. The return value stays `(sim, player, primary)`; about 50 files call it.
+4. `run_timed` is unchanged (D2).
 
-## 5. Design
+## 4. Phase B: fan-out
 
-### 5.1 Config
-
-```json
-"targets": {"count": 1, "end_when": "primary"}
-```
-
-- `count`: 1-8. `end_when`: `"primary"` (default) or `"all"`.
-- Every target has `dummy_hp` HP, the same armor, the same raid debuffs, the same `combat_distance`.
-- `RunConfig.targets: dict`; payload `targets`; settings dict passes it to workers.
-
-### 5.2 Phase A: plumbing (no behavior change)
-
-1. `prepare_simulation(..., target_count: int = 1)`:
-   - Primary: exactly as today (same name "Target Dummy", same order of operations, same RNG calls).
-   - Extra targets `Target Dummy 2 .. N` are created **after** everything the single-target path does that touches RNG, so N = 1 draws exactly the same random numbers. Each gets its own deep copy of `debuff_module` and the same `sim.tracker.log_effect_applied` calls.
-   - `sim.enemies = [primary, *extras]`; return value unchanged (`(sim, player, primary)`).
-2. `Simulation.run_timed(duration, target=None, stop_when=None)`: when `stop_when` is given, stop when it returns True; otherwise the current `target.hp <= 0` rule. For `end_when = "all"`, callers pass `stop_when=lambda: all(e.hp <= 0 for e in sim.enemies)`.
-3. Dead targets: `ApplyDamageLand` already sets `is_dead`; nothing else changes in phase A.
-4. Same-seed identity check (rule 9). Phase A ends here.
-
-### 5.3 Phase B: fan-out
+### 4.1 Where
 
 ```python
-AREA_OVERRIDE_TYPES = frozenset({"aoe_sphere", "aoe_cone", "aoe_cylinder", "enemies_list"})
+AREA_OVERRIDE_TYPES = frozenset({"aoe_sphere", "aoe_cone", "aoe_cylinder"})
 
+def _area_override(overrides):
+    """The last override if it is an area one, else None (overrides apply in order; the last one wins)."""
 
-def _area_override(overrides) -> dict | None:
-    """The first area override of a branch/effect, or None."""
-
-
-def _area_targets(override: dict, primary, sim) -> list:
-    """Alive enemies an area override reaches: primary first, then others by index, capped at max_targets.
-
-    'Stacked' model: every enemy is within every radius/cone. Without sim.enemies (tests,
-    old callers) returns [primary].
-    """
+def _fan_out_targets(override, sim, ...):
+    """Living enemies this area reaches, primary first, capped at max_targets."""
 ```
 
-`Branch.execute`:
-- If `_area_override(self.target_overrides)` is set **and** `len(getattr(sim, "enemies", ())) > 1`: run the current body once per target from `_area_targets` (conditions checked per target, actions executed per target, `combat_outcomes` per target), and return `(any_ran, any_success)`.
-- Otherwise: the existing code path, unchanged (N = 1 and non-area branches never enter the new code).
-- RNG order: targets in deterministic order (primary first). Document that multi-target fights consume more random numbers, so N > 1 results are not comparable seed-by-seed with N = 1 (they do not need to be).
+`Branch.execute` and `Effect.execute` become a thin wrapper: when `len(sim.enemies) > 1` and there is an area override, run the current body once per target; otherwise run it exactly as now.
 
-`Effect.execute`: same pattern for effect-level area overrides.
+- The pre-combat rule stays: a sphere or cone during pre-combat hits nobody.
+- A branch counts as run if it ran for **any** target (`run_if_none_ran` gates).
+- `proc_chance` is rolled per target **[choice, check in logs]**.
+- `aoe_cylinder` is not handled by `_resolve_target_overrides` today and falls through to the current target. Add it to the fan-out only; N = 1 stays as is.
+- An override that is not an area one (`primary_target`, `trigger_target`, `caster`) never fans out. Force Choke has an area effect with a `primary_target` branch and must stay that way.
 
-Context: when fanning out, set `context["enemy_target"] = that target` for the actions of that iteration so nested `call_effect` / triggers aim at the right dummy.
+### 4.2 Cap after conditions
 
-Special cases to audit (list findings in the CHANGELOG):
-- `primary_target`: never fans out (it means "the main target").
-- `enemies_list` semantics: inspect three examples in the data; if unclear, ask the user before fanning it out.
-- `max_targets` missing: treat as 8 and record the count of such overrides.
-- Effects that spread DoTs (for example a talent that copies a DoT to nearby enemies) should work through `call_effect` with an area branch; verify with one concrete ability in a TEST run.
+Filter in this order: alive, then branch conditions, then `max_targets`. If the cap came first, the primary would use a slot even in "not the primary" branches, and a `max_targets: 1` jump to a target *without* the DoT (Scorch, Plasmatize) would pick the primary, fail its condition and never jump. **[choice]**: the data does not state the order.
 
-### 5.4 Phase C: metrics and UI
+Conditions containing `random_chance` must be evaluated once per target, not once to filter and again to run.
 
-- `Metrics`: per-target totals `damage_by_target: {name: total}`; per ability `targets_hit` count per activation (increment in the fan-out loop; average = targets_hit / activations).
-- Execute phase: keep it tied to the **primary** target's HP (document it). Today `log_damage` checks the hit target's `hp_ratio`; change that to check `sim.enemies[0]` only when `len(sim.enemies) > 1` (N = 1 unchanged).
-- Results: `primary_dps`, `damage_by_target`, breakdown rows `avg_targets_hit` (only when N > 1).
-- UI: Targets input and "Fight ends when" select in section 1; KPI sub-line; breakdown column shown only when present; combat log shows the target name (`ApplyDamageLand` already knows `self.target.name`; add it to the event dict in `_run_single_test_detailed`'s `log_damage` wrapper via the `tgt` argument).
+### 4.3 Primary versus current target
 
-## 6. Step-by-step implementation
+Two different things need names in the context:
 
-Phase A (ask the user first):
-1. Baseline tests; record same-seed reference dumps (every damage event, event count, RNG state via `random.getstate()` hashed) for the four configs and three seeds.
-2. Config plumbing (`RunConfig.targets`, payload, settings dict).
-3. `prepare_simulation(target_count)`, `sim.enemies`, `run_timed(stop_when)`; callers pass the setting (web TEST, batch worker / `run_fight_from_context`, Rotation Builder dry-run keeps 1).
-4. Same-seed identity: must be identical. Tests. CHANGELOG.
+- `enemy_target`: the enemy this iteration acts on. Set per iteration, so nested calls and `actor_4` conditions see the right dummy.
+- `primary_target`: the enemy the ability was aimed at. Set at the outermost fan-out and never overwritten by nested ones.
 
-Phase B (ask again):
-5. `_area_override`, `_area_targets`; fan-out in `Branch.execute` and `Effect.execute`.
-6. Audit special cases (section 5.3) on real data; write the counts into the CHANGELOG entry.
-7. Same-seed identity for N = 1 again; TEST runs with N = 2 and N = 4 on an AoE-heavy rotation; check the combat log shows hits on each dummy and that single-target abilities still hit only the primary.
-8. Tests. CHANGELOG.
+`requirements.py :: if_primary_target` is hardcoded to `True`. It becomes `target is primary_target`, falling back to `True` when there is no fan-out context. Without this change all 85 of those area branches (damage and heals) would stay silent at any N.
 
-Phase C:
-9. Metrics, result fields, UI.
-10. Docs, CHANGELOG.
+Events raised by an effect sitting on a dummy (`DotTick`, `EffectExpire`, timers) currently pass no `enemy_target`, so an area tick from dummy 3 would resolve to the player's current target. Set `enemy_target` to the effect's holder when the holder is an enemy. At N = 1 that is the same dummy.
 
-## 7. Tests
+### 4.4 One snapshot per area hit
+
+`HitGroup` already parks post-hit triggers so main-hand and off-hand hits share one state, but each nested `Branch.execute` replaces it with its own group or `None`. With fan-out, dummy 1's hit would fire its procs before dummy 2 is hit.
+
+Open one group around the whole fan-out and let nested branches join it instead of replacing it. Seal it after the last target. Procs then fire in hit order, primary first. This holds for N > 1 only. **[choice, check in logs]**: a buff consumed "on next hit" should apply to all targets of the same area hit.
+
+### 4.5 Caster-side effects inside area branches
+
+20 calls inside area branches give the *player* something: Chain Lightning and Telekinetic Wave (buff and cooldown change), Severing Slash and Cleaving Cut (stacking buff), Force in Balance. Running them per target may be correct (stacks per enemy hit) or wrong (cooldown reduced N times).
+
+Default: once per target, because that is what the blueprint literally says. Before phase B is called done, list all 20 with their effect at N = 4 and check the damage-relevant ones against a log or in game.
+
+### 4.6 Dead extras
+
+`DotTick` and `DamageHit` have no death check, because until now the fight ended at the first death. When N > 1, skip hits and ticks on a dead dummy so corpses do not add DPS. `on_death` jumps (Bouncing Eradicate) still work: the dead dummy is filtered out and the next living one is chosen.
+
+## 5. Phase C: metrics, UI, docs
+
+- `Metrics.damage_by_target`, and targets hit per area activation.
+- **Execute phase:** `log_damage` uses the *hit* target's HP. For N > 1 use the primary's HP, or the split mixes phases. The damage math keeps using the hit target's own HP.
+- **Buff table:** `build_buff_rows` treats any entity other than `target.name` as the player, so debuffs on dummy 2 would be listed as player buffs. Pass the set of enemy names and label rows by dummy.
+- **Combat log:** add the target name to each row. HP columns follow the primary.
+- **Batch runs:** return the per-target totals from workers.
+- **Leaderboard** (`feature/cloud-sync-discord` only): add "`target_count` must be 1" to `tools/build_leaderboard_rules.py` and `functions/_lib/legality.js`. Otherwise an 8-target run can be submitted as single-target DPS. This must ship no later than the Targets input.
+- Docs: `docs/engine_mechanics.md` sections 1, 8.3 and the `if_primary_target` row; `ARCHITECTURE.md`; user guide; `CHANGELOG.md`.
+
+## 6. Tests and verification
 
 `tests/test_multi_target.py`:
-- Phase A: `test_single_target_is_identical` (same seed, `target_count=1` vs default: identical damage event list); `test_extra_targets_have_own_debuff_copies`; `test_run_timed_stop_when_all_dead`.
-- Phase B: `test_area_branch_hits_all_alive_targets_up_to_max` (fake branch with an `aoe_sphere` override, `max_targets = 2`, three enemies -> two hits, primary first); `test_dead_target_is_skipped`; `test_primary_target_override_never_fans_out`; `test_non_area_branch_hits_only_primary`; `test_enemy_target_context_set_per_iteration`.
-- Phase C: `test_damage_by_target_sums_to_total`; `test_execute_phase_follows_primary_when_multi_target`.
 
-## 8. Verification
+- A: `target_count=1` equals the default event for event; extras have independent debuffs and unique names.
+- B: cap respected, primary first; condition filter before cap; dead extra skipped; `primary_target` never fans out; "not primary" splash hits N - 1; nested call hits the iteration's dummy; DoT on dummy 3 ticks dummy 3; a consumed buff applies to every target of the hit; effect-level area.
+- C: per-target damage sums to the total; execute split follows the primary; dummy 2 debuffs are not player buffs.
 
-1. Full suite passes after every phase.
-2. Same-seed identity for N = 1 after phases A and B (four configs, three seeds).
-3. N = 2 / 4 TEST runs: area abilities show hits on several dummies; total DPS rises; single-target abilities unchanged per hit.
-4. If the user has a real multi-dummy combat log, compare per-ability `avg_targets_hit` and damage share with plan 05's tools.
-5. WASM parity.
+After phases A and B:
 
-## 9. Docs
+1. Full suite at 100%.
+2. N = 1 identity on four configs x three seeds: every damage event, the event count and the final RNG state. `tools/dps_baseline.py --save` / `--compare` across all presets as the wider check (it compares results, not events).
+3. `tools/gen_debug_engine.py --check`. The debugger uses a generated copy of `Branch.execute`, so phase B **will** need its patches updated and the copy regenerated.
+4. N = 2 and N = 4 runs on one splash spec, one DoT-spread spec and one plain AoE rotation. Single-target abilities must still hit only the primary.
+5. Run time at N = 8 in a batch and in the browser build.
 
-- `docs/user_guide.md`: "Multiple targets" section (stacked model, what fans out, end condition, execute phase tied to the primary).
-- `ARCHITECTURE.md`: `setup.py` (`target_count`, `sim.enemies`), `engine.py` (`stop_when`), `abilities.py` (`_area_override`, `_area_targets`, fan-out), `metrics.py` additions.
-- `docs/architecture.md`: a short paragraph in the execution narrative.
-- `CHANGELOG.md`: one entry per phase.
+N > 1 draws more random numbers, so its results are not comparable seed by seed with N = 1.
 
-## 10. Done when
+## 7. Risks
 
-- [ ] N = 1 is bit-for-bit identical (proven after A and B).
-- [ ] Area branches and effects hit up to `max_targets` alive targets; single-target logic untouched.
-- [ ] Per-target metrics and UI.
-- [ ] Special cases audited and documented.
-- [ ] Tests, docs, CHANGELOG.
+| Risk | Guard |
+|---|---|
+| Single-target results change | D4 and the identity check |
+| Procs or stacks multiply wrongly with N | 4.4, 4.5 and log checks |
+| Spread DoTs land on the wrong dummy | `enemy_target` from the effect's holder, with a test |
+| Rotations look weak on many targets | Expected: saved rotations are single-target. Say so in the UI help. |
 
-## 11. Open questions for the user
+## 8. Open questions
 
-1. Go-ahead for phase A? For phase B? (Required; this is the riskiest plan.)
-2. Is the "stacked" model (every target in every radius) good enough for v1, or do you need per-target distances?
-3. How should `enemies_list` overrides behave (fan out to all, or something else)? The plan inspects examples first and asks if unclear.
-4. Which disciplines/rotations matter most for AoE validation, and do you have multi-target combat logs?
+1. Is ending on the primary's death (D2) enough for v1?
+2. Do you have combat logs on two or more dummies? They would settle 4.2, 4.4 and 4.5, which are assumptions until then.
+3. Which specs should be validated first?
+
+## 9. Done when
+
+- [ ] N = 1 is identical after phases A and B.
+- [ ] Area branches and effects hit living targets up to their cap; splash skips the primary.
+- [ ] The 20 caster-side calls are reviewed and recorded.
+- [ ] Per-target results and UI; leaderboard rejects N > 1.
+- [ ] Tests, docs and CHANGELOG are complete.
