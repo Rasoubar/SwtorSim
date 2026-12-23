@@ -27,6 +27,7 @@ RULE_FORM_JS_PATH = SWTORSIM_ROOT / "tools" / "rotation_rule_form.js"
 SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
+SAVE_FILE_JS_PATH = SWTORSIM_ROOT / "tools" / "save_file.js"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
 CHART_UI_PATH = SWTORSIM_ROOT / "tools" / "rotation_chart_ui.html"
@@ -219,6 +220,9 @@ def build_web_release(
         print("[OK] Copied dist/credits_modal.js (About & Credits modal)")
     else:
         print(f"[FAIL] credits_modal.js not found at {CREDITS_JS_PATH}")
+
+    shutil.copy2(SAVE_FILE_JS_PATH, DIST_DIR / "save_file.js")
+    print("[OK] Copied dist/save_file.js (asks before an import replaces a file)")
 
     if CREDITS_MD_PATH.is_file():
         shutil.copy2(CREDITS_MD_PATH, DIST_DIR / "CREDITS.md")

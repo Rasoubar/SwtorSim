@@ -18,7 +18,7 @@ if str(SWTORSIM_ROOT) not in sys.path:
 
 from src.swtorsim.cli import index_disciplines
 from src.swtorsim.config_load import engine_made_ability_docs, fqn_to_relative_path, load_json_file
-from src.swtorsim.data_access import confine_to_data
+from src.swtorsim.data_access import confine_to_data, place_file
 from src.swtorsim.local_server import LocalRequestHandler
 from src.swtorsim.run_config import (
     BUILDS_DIR,
@@ -56,6 +56,7 @@ RULE_FORM_JS_PATH = SWTORSIM_ROOT / "tools" / "rotation_rule_form.js"
 SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
+SAVE_FILE_JS_PATH = SWTORSIM_ROOT / "tools" / "save_file.js"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 
 
@@ -1590,6 +1591,16 @@ class RotationBuilderRequestHandler(LocalRequestHandler):
                 self.wfile.write(js_bytes)
                 return
 
+            if route == "/save_file.js":
+                js_bytes = SAVE_FILE_JS_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(js_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(js_bytes)
+                return
+
             if route == "/credits_modal.js":
                 if not CREDITS_JS_PATH.is_file():
                     self._send_json({"error": f"Script not found at {CREDITS_JS_PATH}"}, status=500)
@@ -1736,6 +1747,11 @@ class RotationBuilderRequestHandler(LocalRequestHandler):
                     steps, payload.get("pre_combat"), payload.get("pull_conditions"), payload.get("pull_max_wait"),
                     weave=payload.get("weave"), default_lead_time=payload.get("default_lead_time"),
                 )
+                # The page asks for the check only when the rotation was imported; saving your own file replaces it.
+                full_path, question = place_file(full_path, file_data, payload.get("on_conflict") or "replace")
+                if question:
+                    self._send_json(question, status=409)
+                    return
                 formatted = json.dumps(file_data, indent=4, ensure_ascii=False)
                 # Write with Windows CRLF line endings per Rule #6
                 formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
@@ -1743,7 +1759,7 @@ class RotationBuilderRequestHandler(LocalRequestHandler):
 
                 rel_saved = full_path.relative_to(SWTORSIM_ROOT).as_posix()
                 print(f"[OK] Saved custom rotation to {rel_saved}")
-                self._send_json({"ok": True, "path": rel_saved, "filename": filename})
+                self._send_json({"ok": True, "path": rel_saved, "filename": full_path.name})
                 return
 
             if route == "/api/rotation/mirror":

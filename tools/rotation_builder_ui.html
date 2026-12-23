@@ -1957,6 +1957,7 @@ if (window.SWTORSIM_HAS_PTS === false) {
 
 <script src="tutorial_showcase.js"></script>
 <script src="credits_modal.js"></script>
+<script src="save_file.js"></script>
 <script src="rule_form.js"></script>
 <script src="share_image.js"></script>
 <script>
@@ -2566,6 +2567,7 @@ async function onSelectExistingRotation(rotPath) {
     return;
   }
   applyLoadedRotation(data);
+  importedRotation = false;
   undoResetHistory();
   collapsedSteps.clear();
   activeBlockIndex = rotationSteps.findIndex(s => s.type === "priority_block");
@@ -2594,6 +2596,7 @@ function handleLocalFileImport(ev) {
       undoResetHistory();
       collapsedSteps.clear();
       document.getElementById("saveFilename").value = file.name;
+      importedRotation = true;
       renderTimeline();
       renderRightPanel();
       showToast(`Imported ${file.name}`);
@@ -5336,6 +5339,7 @@ function redoRotation() {
 // "Save *" while the rotation differs from it, and loading another preset or rotation, importing a file or
 // leaving the page asks first. Undo back to that state counts as saved again.
 // ---------------------------------------------------------------------------
+let importedRotation = false; // the rotation on screen came from a file and is not saved yet: ask before it replaces one
 let savedRotationJson = null; // null = adopt the next snapshot (a rotation was just loaded or imported)
 
 function hasUnsavedRotation() {
@@ -5828,22 +5832,20 @@ async function saveRotationToDisk() {
 
   let data;
   try {
-    const res = await fetch("/api/rotation/save", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        class_folder: classFolder,
-        spec_folder: specFolder,
-        filename: filename,
-        steps: rotationSteps,
-        pre_combat: preCombatSteps,
-        weave: weaveSteps,
-        ...pullGatePayload(),
-        ...defaultLeadPayload()
-      })
+    const saved = await saveFile("/api/rotation/save", {
+      class_folder: classFolder,
+      spec_folder: specFolder,
+      filename: filename,
+      steps: rotationSteps,
+      pre_combat: preCombatSteps,
+      weave: weaveSteps,
+      ...pullGatePayload(),
+      ...defaultLeadPayload(),
+      on_conflict: importedRotation ? "ask" : undefined
     });
-    data = await res.json();
-    if (!res.ok && !data.error) data.error = `HTTP ${res.status}`;
+    if (!saved) return;
+    data = saved.data;
+    if (!saved.res.ok && !data.error) data.error = `HTTP ${saved.res.status}`;
   } catch (err) {
     showToast(`Save failed: ${err.message || err}`, true);
     return;
@@ -5852,6 +5854,9 @@ async function saveRotationToDisk() {
     showToast(`Save failed: ${data.error}`, true);
     return;
   }
+  importedRotation = false;
+  filename = data.filename;
+  document.getElementById("saveFilename").value = filename;
   markRotationSaved();
   await loadWorkspaceCatalog(false, data.path);
 

@@ -154,7 +154,8 @@ class Tab {
     return res.json();
   }
   /** Saves, opens or deletes data/builds/custom/<name> the way the pages do. The upload waits for settle(). */
-  save(name, content) { return this.request("/api/custom_file/import", { category: "builds", filename: name, content }); }
+  save(name, content) { return this.importFile({ filename: name, content, on_conflict: "replace" }); }
+  importFile(file) { return this.request("/api/custom_file/import", { category: "builds", ...file }); }
   load(name) { return this.request(`/api/build_stats?path=data/builds/custom/${name}`); }
   remove(name) { return this.request("/api/custom_file/delete", { path: `data/builds/custom/${name}` }); }
 }

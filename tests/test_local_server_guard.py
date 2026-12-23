@@ -137,6 +137,39 @@ class FileAccessTest(ServerTestCase):
             self.assertTrue(json.loads(text)["path"].startswith("data/Choices/custom/"), text)
         self.assertEqual(self.read(".claude/settings.json"), {"mine": True})
 
+    def test_an_import_never_replaces_a_file_without_asking(self):
+        port = self.serve("simulator")
+
+        def send(v, **extra):
+            body = {"category": "builds", "filename": "mine.json", "content": {"v": v}, **extra}
+            status, text = self.request(port, "POST", "/api/custom_file/import", JSON, json.dumps(body))
+            return status, json.loads(text).get("filename")
+
+        self.assertEqual(send(1), (200, "mine.json"))
+        self.assertEqual(send(1), (200, "mine.json"))
+        self.assertEqual(send(2), (409, "mine.json"))
+        self.assertEqual(self.read("data/builds/custom/mine.json"), {"v": 1})
+        self.assertEqual(send(2, on_conflict="keep"), (200, "mine_2.json"))
+        self.assertEqual(send(2, on_conflict="keep"), (200, "mine_2.json"))
+        self.assertEqual(send(3, on_conflict="keep"), (200, "mine_3.json"))
+        self.assertEqual(self.read("data/builds/custom/mine.json"), {"v": 1})
+        self.assertEqual(send(4, on_conflict="replace"), (200, "mine.json"))
+        self.assertEqual(self.read("data/builds/custom/mine.json"), {"v": 4})
+
+    def test_the_builder_asks_only_for_an_imported_rotation(self):
+        port = self.serve("rotation builder")
+
+        def send(ability, **extra):
+            body = {"class_folder": "assassin", "spec_folder": "hatred", "filename": "mine.json",
+                    "steps": [{"type": "fixed", "ability_id": ability}], **extra}
+            status, text = self.request(port, "POST", "/api/rotation/save", JSON, json.dumps(body))
+            return status, json.loads(text).get("filename"), text
+
+        self.assertEqual(send("thrash")[:2], (200, "mine.json"))
+        self.assertEqual(send("maul", on_conflict="ask")[:2], (409, "mine.json"))
+        self.assertEqual(send("maul", on_conflict="keep")[:2], (200, "mine_2.json"))
+        self.assertEqual(send("maul")[:2], (200, "mine.json"))
+
     def test_only_custom_files_in_the_data_folder_are_deleted(self):
         port = self.serve("simulator")
         self.write("data/builds/custom/old.json", {})

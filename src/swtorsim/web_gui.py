@@ -42,7 +42,7 @@ from src.swtorsim.config_load import (
     load_target_state_effects,
     load_training_dummy_armor_debuffs,
 )
-from src.swtorsim.data_access import confine_to_data
+from src.swtorsim.data_access import confine_to_data, place_file
 from src.swtorsim.local_server import LocalRequestHandler
 from src.swtorsim.miss_log import log_misses
 from src.swtorsim.metrics import (
@@ -108,6 +108,7 @@ GALACTIC_AXIOM_DIR = SWTORSIM_ROOT / "data" / "galactic_axiom"
 MAINTENANCE_UI_HTML_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
+SAVE_FILE_JS_PATH = SWTORSIM_ROOT / "tools" / "save_file.js"
 SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 RUN_CONFIG_DIR = SWTORSIM_ROOT / "data" / "run_config"
@@ -2186,6 +2187,16 @@ class SimulatorRequestHandler(LocalRequestHandler):
                 self.wfile.write(js_bytes)
                 return
 
+            if route == "/save_file.js":
+                js_bytes = SAVE_FILE_JS_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/javascript; charset=utf-8")
+                self.send_header("Content-Length", str(len(js_bytes)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(js_bytes)
+                return
+
             if route == "/credits_modal.js":
                 if not CREDITS_JS_PATH.is_file():
                     self._send_json({"error": f"Script not found at {CREDITS_JS_PATH}"}, status=500)
@@ -2420,11 +2431,14 @@ class SimulatorRequestHandler(LocalRequestHandler):
                     return
 
                 folder.mkdir(parents=True, exist_ok=True)
-                target_file = folder / filename
+                target_file, question = place_file(folder / filename, content, payload.get("on_conflict"))
+                if question:
+                    self._send_json(question, status=409)
+                    return
                 _write_json_crlf(target_file, content)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Imported custom {category} to {rel_saved}")
-                self._send_json({"ok": True, "path": rel_saved, "filename": filename, "warnings": warnings})
+                self._send_json({"ok": True, "path": rel_saved, "filename": target_file.name, "warnings": warnings})
                 return
 
             if route == "/api/custom_file/delete":

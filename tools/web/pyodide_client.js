@@ -572,9 +572,33 @@
     }
   }
 
+  function jsonAnswer(body, status = 200) {
+    return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  }
+
+  const baseName = (path) => path.split("/").pop();
+
+  // path with the first free number, or the name of a numbered copy that already holds this content.
+  function numberedPath(path, content, ...maps) {
+    for (let n = 2; ; n++) {
+      const free = path.replace(/(\.json)?$/, `_${n}.json`);
+      if (maps.every((files) => files[free] === undefined || files[free] === content)) return free;
+    }
+  }
+
+  // Where to save a file when a different one may have its name (same rules as data_access.py :: place_file):
+  // { path }, or { question } to answer with when the user has to be asked first.
+  function placeFile(path, content, onConflict) {
+    const files = currentFiles();
+    if (onConflict === "replace" || files[path] === undefined || files[path] === content) return { path };
+    const free = numberedPath(path, content, files);
+    if (onConflict === "keep") return { path: free };
+    const filename = baseName(path);
+    return { question: jsonAnswer({ exists: true, error: `You already have a file named ${filename}.`, filename, free_filename: baseName(free) }, 409) };
+  }
+
   function reportCopies(copies) {
-    const name = (path) => path.split("/").pop();
-    const lines = copies.slice(0, 10).map(([path, copy]) => `${name(path)}: the other version is now ${name(copy)}`);
+    const lines = copies.slice(0, 10).map(([path, copy]) => `${baseName(path)}: the other version is now ${baseName(copy)}`);
     if (copies.length > lines.length) lines.push(`... and ${copies.length - lines.length} more`);
     window.alert(`Changed here and in another tab or on another device. Both versions were kept:\n\n${lines.join("\n")}`);
   }
@@ -1037,12 +1061,10 @@
         // Saves go to the custom folder (same as the native server), never over a pre-set.
         const customPath = `data/rotations/custom/${classFolder}/${specFolder}/${filename}`;
 
-        await storeCustomFile(customPath, contentStr);
-
-        return new Response(JSON.stringify({ ok: true, path: customPath, filename: filename }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        const { path, question } = placeFile(customPath, contentStr, payload.on_conflict || "replace");
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
+        return jsonAnswer({ ok: true, path, filename: baseName(path) });
       }
 
       if (pathname === "/api/rotation/mirror") {
@@ -1169,12 +1191,10 @@
           ({ content: contentStr, warnings } = checked);
         }
 
-        await storeCustomFile(vPath, contentStr);
-
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename, warnings }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
+        const { path, question } = placeFile(vPath, contentStr, payload.on_conflict);
+        if (question) return question;
+        await storeCustomFile(path, contentStr);
+        return jsonAnswer({ ok: true, path, filename: baseName(path), warnings });
       }
 
       if (pathname === "/api/custom_file/delete") {
