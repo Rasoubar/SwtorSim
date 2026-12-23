@@ -650,6 +650,8 @@ class PlayerReady(Event):
         curr = getattr(rot, "current_step", 0)
         if curr >= len(seq):
             return f"End of sequence ({curr}/{len(seq)})"
+        if getattr(rot, "idle_pass", False):
+            return "Every loop step was skipped"
         step = seq[curr]
         step_cls = step.__class__.__name__
         if hasattr(step, "ability_id"):
@@ -671,7 +673,10 @@ class PlayerReady(Event):
             return  # superseded by a later schedule_next_decision hand-off
         acted = self.player.rotation.evaluate(self.player, self.target, sim)
         if acted:
-            if getattr(self.player, "_is_stalled", False):
+            # A skipped step is not an action: the stall lasts until something casts.
+            if getattr(self.player, "_is_stalled", False) and not getattr(
+                self.player.rotation, "last_step_skipped", False
+            ):
                 if hasattr(sim, "tracker"):
                     sim.tracker.log_rotation_stall_end(sim.current_time)
                 self.player._is_stalled = False

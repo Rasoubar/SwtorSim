@@ -570,6 +570,11 @@
         p.font(11, 700);
         p.text(tLabel.toUpperCase(), x0 + 46, ly + 18, tColor);
         let leftY = ly + 36;
+        if (step.type === "priority_block" && step.optional === true) {
+          p.font(12, 700);
+          p.text("Optional", x0, leftY, C.amber);
+          leftY += 16;
+        }
         if (step.type === "priority_block" && step.name) {
           p.font(12, 400);
           p.wrap(step.name, 130).forEach((ln) => { p.text(p.fit(ln, 130), x0, leftY, C.muted); leftY += 16; });
@@ -628,6 +633,9 @@
           };
           swatch(typeInfo.fixed, "Fixed");
           swatch(typeInfo.priority_block, "Priority (left = first choice)");
+          if ([...opener, ...loop].some((s) => s && s.type === "priority_block" && s.optional === true)) {
+            swatch(typeInfo.priority_block, "Optional priority", [3, 2]);
+          }
           swatch(typeInfo.optional, "Optional", [3, 2]);
           p.rect(kx, ky + 12, 16, 3, C.cyan, 1);
           p.font(12, 400);
@@ -651,7 +659,7 @@
             if (i && cx + sep + tw > R) { cx = x0; cy += TH + 14; }
             else if (i) { p.font(16, 700); p.text("›", cx + 5, cy + TH / 2 + 6, C.muted); cx += sep; }
             // Optional steps get a dashed outline, as in the Rotation Map.
-            p.rect(cx, cy, tw, TH, tBg, 8, tColor, t.type === "optional" ? [5, 4] : null);
+            p.rect(cx, cy, tw, TH, tBg, 8, tColor, t.type === "optional" || t.optional ? [5, 4] : null);
             p.rect(cx + 8, cy + (TH - 22) / 2, bw, 22, C.card, 5);
             p.font(12, 700);
             p.text(t.badge, cx + 8 + bw / 2, cy + TH / 2 + 4, tColor, "center");
@@ -688,6 +696,7 @@
           return {
             badge: String(n),
             type: s.type,
+            optional: isPool && s.optional === true,
             entries: isPool ? (s.pool || []) : [s],
             stepRules: isPool ? shareEntryRules(s) : [],
             who: `Step ${n}${isPool && s.name ? ` (${s.name})` : ""}`,

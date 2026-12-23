@@ -165,7 +165,7 @@ A `PlayerReady`:
 1. does nothing while pre-combat owns the player;
 2. asks the rotation to act;
 3. if something was cast, hands off to the next decision time;
-4. if nothing was cast: if the GCD is still running it wakes at the next remaining lead-time window before `next_gcd` (if any), else waits for the GCD end; otherwise it polls again 0.1 s later and, unless a cast or channel is in progress, records a **rotation stall** until something casts.
+4. if nothing was cast: if the GCD is still running it wakes at the next remaining lead-time window before `next_gcd` (if any), else waits for the GCD end; otherwise it polls again 0.1 s later and, unless a cast or channel is in progress, records a **rotation stall** until something casts. A full loop pass in which every step was skipped (`optional` steps, optional blocks) counts as nothing cast: it stalls and polls again 0.1 s later (`Rotation.idle_pass`) **[choice: skipping takes no time, so the loop would otherwise repeat forever at the same moment]**.
 
 **Next decision time** = the GCD end (`next_gcd`), or earlier by the largest lead time among unresolved off-GCD `weave` entries and the upcoming step (when off-GCD). A step without its own `lead_time` uses the rotation file's `default_lead_time` (set in the Rotation Builder toolbar), else 0.1 s. A step with an on-GCD ability, or a priority block whose first viable option is on the GCD, gets no lead (an early wake-up would only let a lower-priority off-GCD option jump ahead).
 
@@ -182,6 +182,7 @@ A rotation is an ordered `sequence` of steps, an optional `loop_anchor`, and an 
 |---|---|
 | `fixed` | Blocks until its ability casts. Before the GCD ends (lead-time wake-up) it can only cast an off-GCD ability. |
 | `priority_block` | Tries its options top to bottom; casts the first whose rules pass and whose cast succeeds. Blocks until one casts. Before the GCD ends only off-GCD options are considered. A missing ability is skipped (traced as "not found in loadout"). |
+| `priority_block` with `"optional": true` | Same, but when no option casts and the player is free (GCD over, no cast or channel running) the block is skipped and the next step is evaluated at the same moment. While the GCD, a cast or a channel is running it waits, like an `optional` step **[choice: an unusable window should not hold the rotation; off by default, so rotations without the flag run as before]**. It does not wait for an ability that is about to come off cooldown. |
 | `optional` | Tries once (before the GCD ends, only an off-GCD ability can cast). If the player is free (GCD over, no cast or channel running) the step resolves whether it cast or not. If the GCD is still running, or a cast/channel is in progress, it waits instead of being skipped. |
 | `weave` entries | Loop only. Each entry behaves like an `optional` step placed before every loop step, in list order, and resets when the loop step resolves. Before `next_gcd`, unresolved off-GCD weave entries (and an off-GCD sequence step behind them) each wake at their own `lead_time`; an uncast weave entry stays unresolved for later wakes and `next_gcd` instead of blocking later entries' lead windows **[choice: lets distinct weave lead times and loop off-GCD steps fire at their configured leads without skipping entries whose rules flip mid-GCD]**. |
 

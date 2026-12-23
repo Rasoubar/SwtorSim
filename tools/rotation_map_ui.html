@@ -132,6 +132,8 @@
   .step { flex: none; width: 176px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 7px; display: flex; flex-direction: column; }
   .step.optional { width: 140px; border-style: dashed; }
   .step.fixed { width: 140px; }
+  .step.skippable { border-style: dashed; border-color: var(--accent); }
+  .opt-tag { font-size: 9.5px; font-weight: 700; line-height: 1.3; padding: 0 4px; border-radius: 3px; background: var(--amber-bg); color: var(--amber); white-space: nowrap; }
   .step.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   /* off-GCD steps: smaller cards on the lower row */
   .step.mini { width: 128px; border: 1px solid var(--amber); border-style: dashed; }
@@ -344,7 +346,7 @@ function badgesHtml(rules) {
 
 // The map shows the rotation's structure only; dry-run results live in the Cast Timeline window.
 function stepHtml(st, mini = false) {
-  const label = st.type === "priority_block" ? "Priority" : st.type === "optional" ? "Optional" : st.type === "fixed" ? "Fixed" : st.type;
+  const label = st.type === "priority_block" ? (st.optional ? "Optional priority" : "Priority") : st.type === "optional" ? "Optional" : st.type === "fixed" ? "Fixed" : st.type;
   const isPool = st.type === "priority_block";
   const entries = st.entries.map((e, j) => {
     const badges = badgesHtml(e.rules);
@@ -355,10 +357,11 @@ function stepHtml(st, mini = false) {
       ${tools}
     </div>`;
   }).join("");
-  return `<div class="step ${esc(st.type)}${mini ? " mini" : ""}${selected === st.seq ? " sel" : ""}" id="step-${st.seq}" data-idx="${st.editorIdx}" data-type="${esc(st.type)}" draggable="true">
+  return `<div class="step ${esc(st.type)}${st.optional ? " skippable" : ""}${mini ? " mini" : ""}${selected === st.seq ? " sel" : ""}" id="step-${st.seq}" data-idx="${st.editorIdx}" data-type="${esc(st.type)}" draggable="true">
     <div class="step-head" role="button" tabindex="0" data-step="${st.seq}" title="${esc(label)}: ${esc(st.name)} (click to open in the editor; drag to move)">
       <span class="num ${esc(st.type)}" data-menu title="Change type, duplicate or delete">${st.seq} &#9662;</span>
       <span class="name">${esc(st.name)}</span>
+      ${st.optional ? '<span class="opt-tag" title="Skipped when nothing in it can cast">Optional</span>' : ""}
     </div>
     <div class="entries">${entries || '<div class="empty-pool">Empty block</div>'}</div>
   </div>`;

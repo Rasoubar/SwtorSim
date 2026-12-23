@@ -901,6 +901,10 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
             block_lead = step.get("lead_time") if "lead_time" in step else step.get("pre_cast_offset")
             if block_lead is not None:
                 norm_block["lead_time"] = float(block_lead)
+            if step.get("optional") is True:
+                norm_block["optional"] = True
+            elif step.get("optional"):
+                warnings.append(f"Block '{block_name}': 'optional' must be true or false, so it was ignored.")
             normalized.append(norm_block)
         else:
             warnings.append(f"Step #{idx + 1}: unknown step type '{step_type}'.")

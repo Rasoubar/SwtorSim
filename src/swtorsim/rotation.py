@@ -225,6 +225,17 @@ def _is_busy(player) -> bool:
     return getattr(player, "active_channel", None) is not None or getattr(player, "active_cast", None) is not None
 
 
+def _must_wait(player, sim) -> bool:
+    """True while a step that may be skipped has to wait instead: the GCD, a cast or a channel is still running.
+
+    From a channel's early-end moment the player is ready for the next GCD press [log], so a skipped step moves on
+    then instead of holding the rotation until the channel's end (early_end_open).
+    """
+    if getattr(player, "next_gcd", 0.0) > sim.current_time:
+        return True
+    return _is_busy(player) and not (getattr(player, "active_cast", None) is None and early_end_reached(player, sim))
+
+
 def _clip_step_open(step, player, target, sim) -> bool:
     """True when ``step`` carries a clip policy whose window is open on the channel / cast in flight.
 
@@ -261,6 +272,12 @@ class Rotation:
         self._weave_done = set()
         self._active_weave_idx = None
         self._evaluating_sequence = False
+        # Skipped steps (see _note_resolved): whether the last evaluate() only skipped a step, and whether it
+        # completed a full loop pass in which nothing was cast.
+        self.last_step_skipped = False
+        self.idle_pass = False
+        self._idle_steps = 0
+        self._idle_time = None
 
         self.build_steps(steps_config)
         self.build_weave(steps_config)
@@ -282,7 +299,11 @@ class Rotation:
                 )
             elif step_data["type"] == "priority_block":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
-                self.sequence.append(PriorityBlockStep(step_data["name"], step_data["pool"], lead_time=lead))
+                self.sequence.append(
+                    PriorityBlockStep(
+                        step_data["name"], step_data["pool"], lead_time=lead, optional=step_data.get("optional") is True
+                    )
+                )
             elif step_data["type"] == "optional":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
                 self.sequence.append(
@@ -417,10 +438,11 @@ class Rotation:
                 wake = clip_wake_time(policy, player, sim)
                 ability = player.ability_db.get(ability_id) if ability_id else None
                 presses = ability is not None and getattr(ability, "triggers_gcd", True)
-                if early_end is not None and (presses or isinstance(step, OptionalAbilityStep)) and (
+                if early_end is not None and (presses or getattr(step, "optional", False)) and (
                     wake is None or early_end < wake
                 ):
-                    # an on-GCD step may end the channel at its early-end moment [log]; an optional step resolves then
+                    # an on-GCD step may end the channel at its early-end moment [log]; an optional step or block
+                    # resolves then
                     wake = early_end
                 if wake is None:
                     continue
@@ -434,8 +456,11 @@ class Rotation:
         Returns:
             bool: True if the step resolved and advanced the rotation pointer,
                   False if the step is blocked (e.g., mandatory ability on cooldown,
-                  or early evaluation that cannot cast yet).
+                  or early evaluation that cannot cast yet) or a full loop pass
+                  skipped every step (``idle_pass``), so the caller retries later.
         """
+        self.last_step_skipped = False
+        self.idle_pass = False
         if self.current_step >= len(self.sequence):
             return False
         unresolved = self._unresolved_weave_entries()
@@ -457,6 +482,7 @@ class Rotation:
                         self._active_weave_idx = None
                     if cast_ok:
                         self._weave_done.add(idx)
+                        self._note_resolved(weave_step, sim)
                         return True
                 # Fall through to the sequence step if it is itself an off-GCD step in its lead window.
                 step = self.sequence[self.current_step]
@@ -466,10 +492,11 @@ class Rotation:
                 return self._evaluate_sequence_step(player, target, sim)
 
             # At or after next_gcd: a step whose clip window is open skips the weave wait (see _clip_step_open).
-            if _clip_step_open(self.sequence[self.current_step], player, target, sim) and self._evaluate_sequence_step(
-                player, target, sim
-            ):
-                return True
+            if _clip_step_open(self.sequence[self.current_step], player, target, sim):
+                if self._evaluate_sequence_step(player, target, sim):
+                    return True
+                if self.idle_pass:
+                    return False
 
             # Otherwise resolve unresolved weave entries one by one in list order.
             idx, weave_step = unresolved[0]
@@ -480,6 +507,7 @@ class Rotation:
                 self._active_weave_idx = None
             if resolved:
                 self._weave_done.add(idx)
+                self._note_resolved(weave_step, sim)
                 return True
             return False
 
@@ -487,22 +515,45 @@ class Rotation:
 
     def _evaluate_sequence_step(self, player, target, sim) -> bool:
         """Evaluates the current sequence step (each step kind by its own class rules); on success clears the weave
-        entries resolved for it and advances the pointer, wrapping to the loop anchor."""
+        entries resolved for it and advances the pointer, wrapping to the loop anchor. False when the step is blocked,
+        or when it completed a full loop pass that cast nothing (``idle_pass``; the pointer still advanced)."""
+        step = self.sequence[self.current_step]
         self._evaluating_sequence = True
         try:
-            step_ok = self.sequence[self.current_step].evaluate(player, target, sim)
+            step_ok = step.evaluate(player, target, sim)
         finally:
             self._evaluating_sequence = False
         if step_ok:
+            self._note_resolved(step, sim, in_loop=self.loop and self.current_step >= self.loop_start_index)
             self._weave_done.clear()
             self.current_step += 1
             if self.loop and self.current_step >= len(self.sequence):
                 self.current_step = self.loop_start_index
-        return bool(step_ok)
+        return bool(step_ok) and not self.idle_pass
+
+    def _note_resolved(self, step, sim, in_loop: bool = False) -> None:
+        """Counts the loop steps skipped in a row at one moment and sets ``idle_pass`` after a full pass of them.
+
+        A skipped step takes no time, so a loop whose steps can all be skipped would otherwise be evaluated forever
+        at the same moment. Any cast, or time moving on, starts the count again."""
+        self.last_step_skipped = step.skipped
+        if not step.skipped:
+            self._idle_steps = 0
+            return
+        if self._idle_time != sim.current_time:
+            self._idle_time = sim.current_time
+            self._idle_steps = 0
+        if in_loop:
+            self._idle_steps += 1
+            if self._idle_steps >= len(self.sequence) - self.loop_start_index:
+                self._idle_steps = 0
+                self.idle_pass = True
 
 
 class FixedAbilityStep:
     """Mandatory rotation step that blocks until its target ability is successfully cast."""
+
+    skipped = False  # never skipped (see Rotation._note_resolved)
 
     def __init__(self, ability_id, lead_time: float | None = None, clip=None, stop=None):
         self.ability_id = ability_id
@@ -530,17 +581,24 @@ class FixedAbilityStep:
 
 
 class PriorityBlockStep:
-    """Priority-ordered pool of conditional ability options; casts the first available option."""
+    """Priority-ordered pool of conditional ability options; casts the first available option.
 
-    def __init__(self, name, pool, lead_time: float | None = None):
+    Mandatory by default: blocks until an option casts. With ``optional`` it is skipped instead when no option can
+    cast once the character is free."""
+
+    def __init__(self, name, pool, lead_time: float | None = None, optional: bool = False):
         self.name = name
         self.pool = pool
+        self.optional = optional
+        self.skipped = False  # the last evaluation resolved the block without a cast
         self.lead_time = float(lead_time) if lead_time is not None else None
         self.clip_policies = [parse_clip_policy(option.get("clip")) for option in pool]
         self.stop_policies = [parse_stop_policy(option.get("stop")) for option in pool]
 
     def evaluate(self, player, target, sim) -> bool:
-        """Mandatory block step. Resolves if any valid priority option casts successfully."""
+        """Resolves if any valid priority option casts successfully. An optional block also resolves, without a cast,
+        when no option can cast once the character is free (_skip_if_optional)."""
+        self.skipped = False
         is_early = getattr(player, "next_gcd", 0.0) > sim.current_time
         tracer = getattr(sim, "tracer", None)
 
@@ -557,7 +615,7 @@ class PriorityBlockStep:
                     if ability and ability.cast(player, target, sim, **_clip_kw(allow_clip)):
                         arm_channel_stop(stop, ability, player, sim)
                         return True
-            return False
+            return self._skip_if_optional(player, target, sim)
 
         # Diagnostic path when tracer is active
         candidates_trace = []
@@ -629,6 +687,9 @@ class PriorityBlockStep:
                     "accepted": False,
                 })
 
+        skipped = self._skip_if_optional(player, target, sim)
+        if self.optional and not skipped:
+            return False  # still waiting: recorded once the block resolves, like an optional step
         tracer.record_rotation_evaluation(
             timestamp=sim.current_time,
             step_index=getattr(self, "step_index", 0),
@@ -636,16 +697,38 @@ class PriorityBlockStep:
             step_name=self.name,
             candidates=candidates_trace,
             chosen_ability=None,
-            is_stall=not is_early,
+            is_stall=not is_early and not skipped,
         )
-        return False
+        return skipped
+
+    def _skip_if_optional(self, player, target, sim) -> bool:
+        """After no option cast: True when the block is optional and the character is free, so the rotation moves on.
+
+        Same waiting rules as OptionalAbilityStep: never skipped while the GCD, a cast or a channel is running, and at
+        a channel's early-end moment an option that can be cast once the channel ends is waited for."""
+        if not self.optional or _must_wait(player, sim):
+            return False
+        if _is_busy(player):
+            for option in self.pool:
+                ability = player.ability_db.get(option["ability_id"])
+                if (
+                    ability
+                    and validate_all(option.get("rules", {}), player, target, sim)
+                    and ability.can_cast(player, target, sim, allow_clip=True)
+                ):
+                    return False
+        self.skipped = True
+        return True
 
 
 class OptionalAbilityStep:
     """Non-blocking step (typically off-GCD buffs/adrenals) that attempts to cast and advances."""
 
+    optional = True
+
     def __init__(self, ability_id, rules=None, lead_time: float | None = None, clip=None, stop=None):
         self.ability_id = ability_id
+        self.skipped = False  # the last evaluation resolved the step without a cast
         self.rules = rules if rules is not None else {}
         self.lead_time = float(lead_time) if lead_time is not None else None
         self.clip = parse_clip_policy(clip)
@@ -660,17 +743,10 @@ class OptionalAbilityStep:
         If evaluated when character is ready (at or after player.next_gcd and not channeling/casting):
             - Always resolves and advances (returns True) even if it did not cast.
         """
+        self.skipped = False
         is_early = getattr(player, "next_gcd", 0.0) > sim.current_time
-        is_channeling_or_casting = (
-            getattr(player, "active_channel", None) is not None
-            or getattr(player, "active_cast", None) is not None
-        )
-        # From a channel's early-end moment the player is ready for the next GCD press [log], so a skipped optional
-        # step moves on then instead of holding the rotation until the channel's end (rotation.py :: early_end_open).
-        should_wait = is_early or (
-            is_channeling_or_casting
-            and not (getattr(player, "active_cast", None) is None and early_end_reached(player, sim))
-        )
+        is_channeling_or_casting = _is_busy(player)
+        should_wait = _must_wait(player, sim)
 
         tracer = getattr(sim, "tracer", None)
         ability = player.ability_db.get(self.ability_id)
@@ -688,6 +764,7 @@ class OptionalAbilityStep:
                 # early-end moment and not castable anyway: skip as when ready
                 if tracer is not None:
                     self._trace(tracer, sim, ability, True, False, "Cannot cast", None)
+                self.skipped = True
                 return True
             if is_early and (not ability or getattr(ability, "triggers_gcd", True)):
                 return False
@@ -696,6 +773,8 @@ class OptionalAbilityStep:
                     self._trace(tracer, sim, ability, True, True, "Cast initiated", self.ability_id)
                 if ability.cast(player, target, sim, **_clip_kw(allow_clip)):
                     arm_channel_stop(self.stop, ability, player, sim)
+                else:
+                    self.skipped = True
                 return True
             if tracer is not None and not should_wait:
                 if ability and hasattr(ability, "check_cast_eligibility"):
@@ -708,6 +787,7 @@ class OptionalAbilityStep:
             return False
         if tracer is not None:
             self._trace(tracer, sim, ability, bool(wanna_cast), False, reason or "Skipped", None)
+        self.skipped = True
         return True
 
     def _trace(self, tracer, sim, ability, rules_passed, accepted, reason, chosen):

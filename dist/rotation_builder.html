@@ -923,6 +923,12 @@
     color: var(--accent);
   }
 
+  .badge-optional {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid rgba(217, 119, 6, 0.4);
+  }
+
   .badge-opener {
     background: var(--cyan-bg);
     color: var(--cyan);
@@ -975,6 +981,22 @@
 
   .step-card.step-priority {
     border-left: 4px solid var(--purple);
+  }
+
+  /* Optional priority block: skipped when nothing in it can cast. */
+  .step-card.step-priority.is-optional {
+    border-style: dashed;
+    border-color: var(--purple);
+  }
+
+  .block-optional-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
   }
 
   .step-card.step-anchor {
@@ -1695,7 +1717,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1798003379"></script>
+  <script src="pyodide_client.js?v=1798004304"></script>
 </head>
 <body>
 
@@ -3966,6 +3988,16 @@ function updateStepLeadTime(idx, val) {
   renderRightPanel();
 }
 
+// Optional priority block: with "optional": true the rotation moves on when nothing in the pool can cast.
+function setBlockOptional(idx, on) {
+  const step = rotationSteps[idx];
+  if (!step || step.type !== "priority_block") return;
+  if (on) step.optional = true;
+  else delete step.optional;
+  renderTimeline();
+  renderRightPanel();
+}
+
 function duplicateStep(idx) {
   const clone = JSON.parse(JSON.stringify(rotationSteps[idx]));
   if (clone.type === "priority_block") {
@@ -4646,7 +4678,7 @@ function renderTimeline() {
     if (step.type === "priority_block") {
       const isCollapsed = collapsedSteps.has(idx);
       const isActive = activeBlockIndex === idx;
-      card.className = "step-card step-priority" + (isActive ? " active-block" : "") + (isSub30Mode && sub30Info.hasSub30 ? " sub30-active-card" : "");
+      card.className = "step-card step-priority" + (step.optional === true ? " is-optional" : "") + (isActive ? " active-block" : "") + (isSub30Mode && sub30Info.hasSub30 ? " sub30-active-card" : "");
       card.onclick = () => {
         if (activeBlockIndex !== idx) {
           activeBlockIndex = idx;
@@ -4766,7 +4798,12 @@ function renderTimeline() {
               <option value="priority_block" selected>Priority Block (${pool.length})</option>
             </select>
             ${sub30Badge}
+            ${step.optional === true ? '<span class="badge badge-optional">Optional</span>' : ""}
             <input type="text" value="${escapeAttr(step.name || "")}" onchange="rotationSteps[${idx}].name = this.value; renderRightPanel();" onclick="event.stopPropagation();" style="flex:1;min-width:160px;font-weight:600;">
+            <label class="block-optional-toggle" onclick="event.stopPropagation();" title="On: if nothing in this block can cast, the rotation moves on to the next step. Off: it waits here until something can.">
+              <input type="checkbox" ${step.optional === true ? "checked" : ""} onchange="setBlockOptional(${idx}, this.checked)">
+              Skip if nothing can cast
+            </label>
           </div>
           <div class="step-actions">
             <button class="btn-sm" onclick="event.stopPropagation(); saveStepToTemplates(${idx})" title="Save Block to Clipboard">Save Template</button>
@@ -4990,7 +5027,8 @@ function runRotationLinter() {
       const last = pool[pool.length - 1];
       const lastRules = Object.keys(last.rules || {});
       const lastAbl = resolveAbilityDisplay(last.ability_id);
-      if (lastRules.length > 0 || (lastAbl && (lastAbl.cooldown > 0 || lastAbl.energy_cost > 0))) {
+      // An optional block is skipped instead of stalling, so it needs no filler at the bottom.
+      if (step.optional !== true && (lastRules.length > 0 || (lastAbl && (lastAbl.cooldown > 0 || lastAbl.energy_cost > 0)))) {
         issues.push(`Block '${step.name}' (#${idx + 1}): last fallback ability '${last.ability_id}' has conditions/cooldown/cost. Adding an unconditional basic attack (e.g. saber_strike) at the bottom prevents GCD stalls.`);
       }
       pool.forEach((row, rIdx) => {
@@ -5246,6 +5284,7 @@ function vizMapPayload() {
         // (fixed steps carry none).
         editorIdx: e.editorIdx,
         canRules: s.type !== "fixed",
+        optional: s.type === "priority_block" && s.optional === true,
       };
     }),
     loopStart,

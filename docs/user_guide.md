@@ -241,6 +241,7 @@ A rotation file contains a `"name"`, a boolean `"loop"`, and an ordered `"steps"
 | :--- | :--- | :--- |
 | `"fixed"` | **Blocking** | Waits until `ability_id` is off cooldown, affordable, and meets its ability conditions, then casts it and advances to the next step. |
 | `"priority_block"` | **Blocking** | Evaluates `pool` options in order from top to bottom. Casts the **first** option whose `rules` pass and whose ability can be cast, then advances. |
+| `"priority_block"` with `"optional": true` | **Non-Blocking** | Same, but if no option can be cast once the GCD (and any cast or channel) is over, the block is skipped and the next step is tried right away. In the Rotation Builder: **Skip if nothing can cast** on the block. Leave it off when the block has to wait for a short cooldown. |
 | `"optional"` | **Non-Blocking** | Evaluates `rules` and attempts to cast `ability_id` if valid (ideal for off-GCD buffs like *Recklessness*, *Polarity Shift*, or *Bloodthirst*). **Always advances** the rotation pointer even if the ability is on cooldown. |
 | `"loop_anchor"` | **Marker** | Marks the start of the repeating loop. Everything before `"loop_anchor"` executes once as the **Opener**; when the rotation reaches the end of `"steps"` and `"loop": true`, it jumps back to `"loop_anchor"`. |
 
