@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple
 from src.swtorsim.abilities import AbilityBlueprint
+from src.swtorsim.data_access import confine_to_data
 from src.swtorsim.effects import ActiveEffect as ParsedEffect
 from src.swtorsim.run_config import (
     TRAINING_DUMMY_ARMOR_DEBUFF_LABEL,
@@ -20,7 +21,9 @@ from src.swtorsim.run_config import (
 
 def fqn_to_relative_path(fqn: str) -> Path:
     """Converts dot-notation FQN to a relative filesystem path."""
-    return Path(*fqn.strip().split(".")).with_suffix(".json")
+    path = Path(*fqn.strip().split(".")).with_suffix(".json")
+    confine_to_data(Path("data", path))  # an id can hide a whole path of its own ("C:/...")
+    return path
 
 
 class SimulationInputs(NamedTuple):
@@ -401,6 +404,7 @@ def load_json_file(filepath: str) -> Any:
     """Helper to open, load, and validate JSON files safely."""
     if not filepath or not str(filepath).strip():
         raise FileNotFoundError("Configuration file path is empty.")
+    confine_to_data(filepath)
     if os.path.isdir(filepath):
         raise FileNotFoundError(f"Configuration file path is a directory: {filepath}")
     if not os.path.exists(filepath):

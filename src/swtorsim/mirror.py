@@ -20,6 +20,7 @@ from typing import Any
 
 from src.swtorsim.cast_timeline import ability_name_to_slug
 from src.swtorsim.config_load import load_json_file
+from src.swtorsim.data_access import confine_to_data
 from src.swtorsim.rotation_builder import discover_loadout_catalog
 from src.swtorsim.run_config import resolve_env_extractor_path
 
@@ -284,7 +285,7 @@ def _load_parsed_blueprint(
         return None
     if fqn in cache:
         return cache[fqn]
-    bp_path = parsed_dir / (fqn.replace(".", "/") + ".json")
+    bp_path = confine_to_data(parsed_dir / (fqn.replace(".", "/") + ".json"))
     if not bp_path.is_file():
         cache[fqn] = None
         return None

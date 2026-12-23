@@ -16,6 +16,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from src.swtorsim.data_access import confine_to_data
 from src.swtorsim.debug import inspect_state
 from src.swtorsim.debug.damage_check import ParallelDamageTrials, measure_damage, reference_stats
 from src.swtorsim.debug.proc_measure import (
@@ -148,6 +149,8 @@ def _round(value, digits=4):
 def fight_source(config: str | None, setup: dict | None):
     """Returns ``(what make_sim_builder takes, label, "config" | "setup")`` for a request."""
     if setup:
+        for key in ("spec_path", "stats_path", "rotation_path"):
+            confine_to_data(setup.get(key) or "")  # here, because measuring opens them in other processes
         label = " ".join(str(setup.get(k) or "") for k in ("class", "spec")).strip() or "Simulator setup"
         return dict(setup), label, "setup"
     if not config:

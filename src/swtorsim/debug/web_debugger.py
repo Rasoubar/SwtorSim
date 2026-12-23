@@ -5,17 +5,18 @@ from __future__ import annotations
 import json
 import traceback
 import webbrowser
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from src.swtorsim.debug import debug_api
+from src.swtorsim.local_server import LocalRequestHandler
 
 ROOT = Path(__file__).resolve().parents[3]
 UI_PATH = ROOT / "tools" / "debugger_ui.html"
 STARTED_WITH_VERSION = debug_api.current_code_version()  # the code this process loaded; see ensure_debugger_running
 
 
-class DebuggerRequestHandler(BaseHTTPRequestHandler):
+class DebuggerRequestHandler(LocalRequestHandler):
     server_version = "SwtorSimDebugger/1.0"
 
     def log_message(self, format, *args):  # keep the console quiet

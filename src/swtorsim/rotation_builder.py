@@ -7,7 +7,7 @@ import re
 import sys
 import webbrowser
 from dataclasses import dataclass
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
@@ -18,6 +18,8 @@ if str(SWTORSIM_ROOT) not in sys.path:
 
 from src.swtorsim.cli import index_disciplines
 from src.swtorsim.config_load import engine_made_ability_docs, fqn_to_relative_path, load_json_file
+from src.swtorsim.data_access import confine_to_data
+from src.swtorsim.local_server import LocalRequestHandler
 from src.swtorsim.run_config import (
     BUILDS_DIR,
     DISCIPLINES_DIR,
@@ -84,7 +86,7 @@ def _resolve_workspace_path(rel_or_abs: str | Path) -> Path:
     """Resolves a path relative to SWTORSIM_ROOT if it is not already absolute/existing."""
     if not rel_or_abs or not str(rel_or_abs).strip():
         return Path("")
-    p = Path(rel_or_abs)
+    p = Path(confine_to_data(rel_or_abs))
     if p.exists() and p != Path("."):
         return p.resolve()
     candidate = SWTORSIM_ROOT / p
@@ -1414,7 +1416,7 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
+class RotationBuilderRequestHandler(LocalRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         # Keep console output clean
         pass

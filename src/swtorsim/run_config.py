@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from src.swtorsim.data_access import confine_to_data
 from src.swtorsim.settings import (
     get_extractor_data_dir,
     get_data_environment,
@@ -107,13 +108,17 @@ def resolve_env_extractor_path(path_str: str, env: str | None = None) -> str:
     return norm
 
 
+def custom_rel_dir(base: str, class_folder: str = "", spec_folder: str = "") -> str:
+    """``base``[/<class>/<spec>]: the folder of a user-saved file, always inside ``base``."""
+    names = [Path(str(folder or "").strip().lower()).name for folder in (class_folder, spec_folder)]
+    if "" in names or ".." in names:
+        return base
+    return "/".join([base, *names])
+
+
 def custom_rotation_rel_dir(class_folder: str = "", spec_folder: str = "") -> str:
     """Workspace-relative folder for a user-saved rotation: data/rotations/custom[/<class>/<spec>]."""
-    cls = Path(str(class_folder or "").strip().lower()).name
-    sp = Path(str(spec_folder or "").strip().lower()).name
-    if cls and sp:
-        return f"{CUSTOM_ROTATIONS_DIR}/{cls}/{sp}"
-    return CUSTOM_ROTATIONS_DIR
+    return custom_rel_dir(CUSTOM_ROTATIONS_DIR, class_folder, spec_folder)
 
 
 def rotation_catalog_location(rel_parts: tuple[str, ...]) -> tuple[str, str, bool]:
@@ -376,7 +381,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         active_env = infer_run_config_environment(raw)
     spec_path = _require_config_str(raw, "spec_path")
     cand_spec = resolve_env_extractor_path(spec_path, active_env)
-    if Path(cand_spec).exists():
+    if Path(confine_to_data(cand_spec)).exists():
         spec_path = cand_spec
     spec_data = _load_json(spec_path)
     class_name, spec = discipline_names(spec_data, spec_path)
@@ -898,7 +903,7 @@ def _level_sort_key(level: str) -> tuple[int, int | str]:
 
 def _is_file(path: str) -> bool:
     from pathlib import Path
-    p = Path(path)
+    p = Path(confine_to_data(path))
     if p.is_file():
         return True
     if not p.is_absolute():

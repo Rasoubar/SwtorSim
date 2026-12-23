@@ -19,7 +19,7 @@ import threading
 import time
 import webbrowser
 from contextlib import redirect_stdout
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 from typing import Any
@@ -42,6 +42,8 @@ from src.swtorsim.config_load import (
     load_target_state_effects,
     load_training_dummy_armor_debuffs,
 )
+from src.swtorsim.data_access import confine_to_data
+from src.swtorsim.local_server import LocalRequestHandler
 from src.swtorsim.miss_log import log_misses
 from src.swtorsim.metrics import (
     ATTACK_TYPE_NAMES,
@@ -64,6 +66,7 @@ from src.swtorsim.run_config import (
     TRAINING_DUMMY_DEBUFFS,
     RunConfig,
     apply_weapon_ranges,
+    custom_rel_dir,
     custom_rotation_rel_dir,
     discipline_names,
     filter_gear_for_class,
@@ -191,7 +194,7 @@ def _resolve_workspace_path(rel_or_abs: str | Path) -> Path:
     """Resolves a path relative to SWTORSIM_ROOT if it is not already absolute/existing."""
     if not rel_or_abs or not str(rel_or_abs).strip():
         return Path("")
-    p = Path(rel_or_abs)
+    p = Path(confine_to_data(rel_or_abs))
     if p.exists() and p != Path("."):
         return p.resolve()
     candidate = SWTORSIM_ROOT / p
@@ -2017,7 +2020,7 @@ def ensure_debugger_running(host: str = "127.0.0.1", default_port: int = 8770) -
         raise RuntimeError("The Debugger did not start within 30 seconds.")
 
 
-class SimulatorRequestHandler(BaseHTTPRequestHandler):
+class SimulatorRequestHandler(LocalRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         pass
 
@@ -2397,9 +2400,7 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 if category == "rotations":
                     folder = SWTORSIM_ROOT / custom_rotation_rel_dir(class_folder, spec_folder)
                 elif category == "choices":
-                    folder = SWTORSIM_ROOT / "data" / "Choices" / "custom"
-                    if class_folder and spec_folder:
-                        folder = folder / class_folder / spec_folder
+                    folder = SWTORSIM_ROOT / custom_rel_dir("data/Choices/custom", class_folder, spec_folder)
                 elif category == "builds":
                     folder = SWTORSIM_ROOT / "data" / "builds" / "custom"
                 elif category == "run_config":
@@ -2543,7 +2544,7 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
     # Mirror the linked rotation (if present on disk) into data/rotations/custom/<class>/<spec>/
     rot_saved_rel = ""
     if src_rot_rel:
-        src_rot_file = Path(src_rot_rel)
+        src_rot_file = Path(confine_to_data(src_rot_rel))
         if not src_rot_file.is_absolute():
             src_rot_file = root / src_rot_rel
         if src_rot_file.is_file():
