@@ -3011,25 +3011,39 @@ function populateSavedSpecsDropdown(selectVal = "") {
   if (selectVal) sel.value = selectVal;
 }
 
-function applyLoadedSpec(data) {
-  state.spec = {
-    spec_name: data.spec_name || "Unnamed Spec",
-    faction: (data.faction || "imp").toLowerCase(),
+// Rebuilds a chart (imported file, saved profile, draft or preset) from the fields this page knows, as plain text and lists.
+function cleanSpec(data) {
+  const text = v => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+  const list = v => (Array.isArray(v) ? v : []);
+  const phases = list(data.phases).map(p => ({
+    phase_name: text(p?.phase_name),
+    grid_title: text(p?.grid_title),
+    ...(p?.display_mode && { display_mode: text(p.display_mode) }),
+    grid_data: list(p?.grid_data).map(row => list(row).map(text)),
+    priority_sections: list(p?.priority_sections).map(prio => [
+      text(prio?.[0]),
+      list(prio?.[1]).map(item => [text(item?.[0]), text(item?.[1]), text(item?.[2])]),
+    ]),
+  }));
+  return {
+    spec_name: text(data.spec_name) || "Unnamed Spec",
+    faction: (text(data.faction) || "imp").toLowerCase(),
     show_build: data.show_build !== false,
     show_notes: data.show_notes !== false,
     build_info: {
-      tactical: data.build_info?.tactical || "",
-      implants: Array.isArray(data.build_info?.implants) ? [...data.build_info.implants] : [],
-      tree_choices: Array.isArray(data.build_info?.tree_choices)
-        ? data.build_info.tree_choices.map(t => (typeof t === "object" ? { ...t } : { level: "", name: String(t) }))
-        : [],
+      tactical: text(data.build_info?.tactical),
+      implants: list(data.build_info?.implants).map(text),
+      tree_choices: list(data.build_info?.tree_choices).map(t =>
+        t && typeof t === "object" ? { level: Number(t.level) || "", name: text(t.name) } : { level: "", name: text(t) }
+      ),
     },
-    notes: Array.isArray(data.notes) ? [...data.notes] : [],
-    phases:
-      Array.isArray(data.phases) && data.phases.length > 0
-        ? data.phases
-        : [{ phase_name: "Normal Rotation", grid_title: "", grid_data: [[]], priority_sections: [] }],
+    notes: list(data.notes).map(text),
+    phases: phases.length ? phases : [{ phase_name: "Normal Rotation", grid_title: "", grid_data: [[]], priority_sections: [] }],
   };
+}
+
+function applyLoadedSpec(data) {
+  state.spec = cleanSpec(data);
   state.target = { type: "row", phaseIdx: 0, rowIdx: 0 };
   tryMatchDisciplineFromSpec();
   renderAll();
@@ -3963,7 +3977,7 @@ function renderBuildSection() {
   (build.tree_choices || []).forEach((tc, idx) => {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.innerHTML = `${tc.level ? `Lvl ${tc.level}: ` : ""}${escapeHtml(tc.name)} <button title="Remove">&times;</button>`;
+    chip.innerHTML = `${tc.level ? `Lvl ${escapeHtml(tc.level)}: ` : ""}${escapeHtml(tc.name)} <button title="Remove">&times;</button>`;
     chip.querySelector("button").addEventListener("click", () => {
       build.tree_choices.splice(idx, 1);
       renderBuildSection();

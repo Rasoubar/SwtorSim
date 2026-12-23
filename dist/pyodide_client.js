@@ -127,17 +127,34 @@
     }
   }
 
-  // Last value of the shared custom-files key this tab has seen or written (used by the focus check below).
+  // The stored files as this tab last saw or wrote them (see noticeOtherTabs).
   let lastStorageSnapshot = "";
+  // The browser's storage could not take the files: this tab works from memory (the cloud still gets them).
+  let storageFull = false;
 
-  function saveCustomFilesToStorage(filesMap, opts) {
+  function storageSnapshot() {
+    try {
+      return localStorage.getItem("swtor_custom_files") || "{}";
+    } catch (_e) {
+      return "{}";
+    }
+  }
+
+  // The files as they are now. Other tabs and the leaderboard page write them too, so this can be newer than state.
+  function currentFiles() {
+    const stored = loadCustomFilesFromStorage();
+    return storageFull ? { ...stored, ...state.customFiles } : stored;
+  }
+
+  function saveCustomFilesToStorage(filesMap) {
+    state.customFiles = filesMap;
     try {
       const raw = JSON.stringify(filesMap);
       localStorage.setItem("swtor_custom_files", raw);
       lastStorageSnapshot = raw;
-    } catch (_e) {}
-    if (!(opts && opts.skipCloudPush)) {
-      scheduleCloudPush();
+      storageFull = false;
+    } catch (_e) {
+      storageFull = true;
     }
   }
 
@@ -388,7 +405,7 @@
       pendingRequests: new Map(),
       requestId: 0,
       completedRuns: 0,
-      syncedPaths: new Set()
+      sentFiles: null // path -> content of the user's files this worker has, once it is up
     };
 
     wState.worker.onmessage = function (event) {
@@ -406,6 +423,7 @@
       }
 
       if (data.type === "READY") {
+        wState.sentFiles = new Map();
         syncCustomFilesToWorker(wState).catch(err => {
           console.error(`Error syncing custom files to worker #${index}:`, err);
         }).finally(() => {
@@ -456,7 +474,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797912907" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1797989912" });
     return wState;
   }
 
@@ -514,44 +532,93 @@
     state.latestProgress.pct = pct;
   }
 
+  // Tells a worker what changed in the user's files since it was last told. The messages go out at once and in order,
+  // so a call that overlaps another one cannot leave an older version behind.
   async function syncCustomFilesToWorker(wState) {
-    const customFiles = state.customFiles || {};
-    // Drop files this worker holds that are no longer stored (deleted in another tab).
-    for (const vPath of Array.from(wState.syncedPaths)) {
-      if (Object.prototype.hasOwnProperty.call(customFiles, vPath)) continue;
-      try {
-        await callSpecificWorker(wState, "DELETE_VIRTUAL_FILE", { path: vPath });
-        wState.syncedPaths.delete(vPath);
-      } catch (err) {
-        console.error(`Failed to remove custom file ${vPath} from worker #${wState.index}:`, err);
-      }
-    }
-    for (const [vPath, content] of Object.entries(customFiles)) {
-      try {
-        await callSpecificWorker(wState, "WRITE_VIRTUAL_FILE", { path: vPath, content });
-        wState.syncedPaths.add(vPath);
-      } catch (err) {
+    const files = state.customFiles;
+    const sent = wState.sentFiles;
+    const changed = [...new Set([...sent.keys(), ...Object.keys(files)])].filter((vPath) => sent.get(vPath) !== files[vPath]);
+    await Promise.all(changed.map((vPath) => {
+      const content = files[vPath];
+      if (content === undefined) sent.delete(vPath);
+      else sent.set(vPath, content);
+      const call = content === undefined
+        ? callSpecificWorker(wState, "DELETE_VIRTUAL_FILE", { path: vPath })
+        : callSpecificWorker(wState, "WRITE_VIRTUAL_FILE", { path: vPath, content });
+      return call.catch((err) => {
         console.error(`Failed to sync custom file ${vPath} to worker #${wState.index}:`, err);
-      }
+        sent.delete(vPath); // sent again next time
+      });
+    }));
+  }
+
+  // Workers that are still starting get all files once they are up (see READY).
+  async function syncWorkers() {
+    await Promise.all(state.workers.filter((w) => w.sentFiles).map(syncCustomFilesToWorker));
+  }
+
+  // The version of each file this page last showed or wrote. A save replaces that version, never one it did not show.
+  const shownFiles = { ...state.customFiles };
+
+  function noteShown(files, path) {
+    if (files[path] !== undefined) shownFiles[path] = files[path];
+  }
+
+  // A free name for another version of a file, or the name of a copy that already holds that version.
+  function copyPath(path, content, ...maps) {
+    for (let n = 1; ; n++) {
+      const copy = path.replace(/(\.json)?$/, `_cloud${n > 1 ? `_${n}` : ""}.json`);
+      if (maps.every((files) => files[copy] === undefined || files[copy] === content)) return copy;
     }
   }
 
-  // Writes one file into every ready worker (unready workers sync from state.customFiles when they become ready).
-  async function pushFileToWorkers(vPath, content) {
-    const readyWorkers = state.workers.filter(w => w.isReady);
-    await Promise.all(readyWorkers.map(async w => {
-      await callSpecificWorker(w, "WRITE_VIRTUAL_FILE", { path: vPath, content });
-      w.syncedPaths.add(vPath);
-    }));
+  function reportCopies(copies) {
+    const name = (path) => path.split("/").pop();
+    const lines = copies.slice(0, 10).map(([path, copy]) => `${name(path)}: the other version is now ${name(copy)}`);
+    if (copies.length > lines.length) lines.push(`... and ${copies.length - lines.length} more`);
+    window.alert(`Changed here and in another tab or on another device. Both versions were kept:\n\n${lines.join("\n")}`);
   }
 
-  // Removes one file from every ready worker.
-  async function removeFileFromWorkers(vPath) {
-    const readyWorkers = state.workers.filter(w => w.isReady);
-    await Promise.all(readyWorkers.map(async w => {
-      await callSpecificWorker(w, "DELETE_VIRTUAL_FILE", { path: vPath });
-      w.syncedPaths.delete(vPath);
-    }));
+  // Saves one file (content null: deletes it), here and later in the cloud.
+  async function storeCustomFile(vPath, content) {
+    const otherTabsWrote = storageSnapshot() !== lastStorageSnapshot;
+    const files = currentFiles();
+    const existing = files[vPath];
+    const copies = [];
+    if (content === null) {
+      noteDeleted(vPath);
+      delete files[vPath];
+    } else {
+      if (existing !== undefined && existing !== content && existing !== shownFiles[vPath]) {
+        copies.push([vPath, copyPath(vPath, existing, files)]);
+        files[copies[0][1]] = existing;
+      }
+      files[vPath] = content;
+      shownFiles[vPath] = content;
+    }
+    saveCustomFilesToStorage(files);
+    scheduleSync();
+    if (otherTabsWrote || copies.length) await publishFiles();
+    else await syncWorkers();
+    if (copies.length) reportCopies(copies);
+  }
+
+  // Gives the current files to the workers and lets the page refresh its lists.
+  async function publishFiles() {
+    await syncWorkers();
+    if (typeof window.onSwtorCustomFilesChanged === "function") window.onSwtorCustomFilesChanged();
+  }
+
+  async function replaceFiles(files) {
+    saveCustomFilesToStorage(files);
+    await publishFiles();
+  }
+
+  async function noticeOtherTabs() {
+    if (storageSnapshot() === lastStorageSnapshot) return;
+    state.customFiles = currentFiles();
+    lastStorageSnapshot = storageSnapshot();
+    await publishFiles();
   }
 
   function callSpecificWorker(wState, action, payload) {
@@ -863,6 +930,7 @@
         const path = url.searchParams.get("path") || "";
         let statsObj = null;
 
+        noteShown(state.customFiles, path);
         if (state.customFiles[path]) {
           try {
             const parsed = JSON.parse(state.customFiles[path]);
@@ -889,8 +957,10 @@
         const path = url.searchParams.get("path") || "";
         const env = url.searchParams.get("env") || "live";
         const action = isBuilder ? "LOAD_BUILDER_RUN_CONFIG" : "LOAD_RUN_CONFIG";
+        const files = state.customFiles;
         const result = await callPrimaryWorker(action, { path, env });
         const isError = result && (result.error !== undefined);
+        if (!isError) noteShown(files, path);
         return new Response(JSON.stringify(result), {
           status: isError ? 400 : 200,
           headers: { "Content-Type": "application/json" }
@@ -899,8 +969,10 @@
 
       if (pathname === "/api/rotation") {
         const path = url.searchParams.get("path") || "";
+        const files = state.customFiles;
         const result = await callPrimaryWorker("LOAD_ROTATION", { path });
         const isError = result && (result.error !== undefined);
+        if (!isError) noteShown(files, path);
         return new Response(JSON.stringify(result), {
           status: isError ? 400 : 200,
           headers: { "Content-Type": "application/json" }
@@ -920,6 +992,16 @@
       if (pathname === "/api/preview") {
         const payload = JSON.parse(options.body || "{}");
         const result = await callPrimaryWorker("RUN_ROTATION_PREVIEW", payload);
+        const isError = result && (result.error !== undefined);
+        return new Response(JSON.stringify(result), {
+          status: isError ? 400 : 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      if (pathname === "/api/rotation/parse") {
+        const payload = JSON.parse(options.body || "{}");
+        const result = await callPrimaryWorker("PARSE_ROTATION", payload);
         const isError = result && (result.error !== undefined);
         return new Response(JSON.stringify(result), {
           status: isError ? 400 : 200,
@@ -955,9 +1037,7 @@
         // Saves go to the custom folder (same as the native server), never over a pre-set.
         const customPath = `data/rotations/custom/${classFolder}/${specFolder}/${filename}`;
 
-        state.customFiles[customPath] = contentStr;
-        saveCustomFilesToStorage(state.customFiles);
-        await pushFileToWorkers(customPath, contentStr);
+        await storeCustomFile(customPath, contentStr);
 
         return new Response(JSON.stringify({ ok: true, path: customPath, filename: filename }), {
           status: 200,
@@ -975,9 +1055,7 @@
           });
         }
         if (!payload.suggest_only && result.path && typeof result.content === "string") {
-          state.customFiles[result.path] = result.content;
-          saveCustomFilesToStorage(state.customFiles);
-          await pushFileToWorkers(result.path, result.content);
+          await storeCustomFile(result.path, result.content);
         }
         const { content, ...publicResult } = result;
         return new Response(JSON.stringify(publicResult), {
@@ -1059,8 +1137,10 @@
         if (!filename.endsWith(".json")) filename += ".json";
         filename = filename.replace(/^.*[\\\/]/, "");
 
-        const classFolder = String(payload.class_folder || "").trim().toLowerCase();
-        const specFolder = String(payload.spec_folder || "").trim().toLowerCase();
+        // These come from the imported file: a plain folder name, never a path.
+        const folderName = (value) => String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, "");
+        const classFolder = folderName(payload.class_folder);
+        const specFolder = folderName(payload.spec_folder);
 
         let relFolder = "data/rotations/custom";
         if (category === "choices") relFolder = "data/Choices/custom";
@@ -1079,13 +1159,19 @@
         }
 
         const vPath = `${relFolder}/${filename}`;
-        const contentStr = typeof importContent === "string" ? importContent : JSON.stringify(importContent, null, 2);
+        let contentStr = typeof importContent === "string" ? importContent : JSON.stringify(importContent, null, 2);
+        let warnings = [];
+        if (category === "rotations") {
+          const checked = await callPrimaryWorker("CHECK_ROTATION_FILE", { content: importContent });
+          if (checked.error !== undefined) {
+            return new Response(JSON.stringify({ error: checked.error }), { status: 400, headers: { "Content-Type": "application/json" } });
+          }
+          ({ content: contentStr, warnings } = checked);
+        }
 
-        state.customFiles[vPath] = contentStr;
-        saveCustomFilesToStorage(state.customFiles);
-        await pushFileToWorkers(vPath, contentStr);
+        await storeCustomFile(vPath, contentStr);
 
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename }), {
+        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename, warnings }), {
           status: 200,
           headers: { "Content-Type": "application/json" }
         });
@@ -1103,9 +1189,7 @@
         }
 
         // Only the exact path: other custom files may share this basename.
-        delete state.customFiles[vPath];
-        saveCustomFilesToStorage(state.customFiles);
-        await removeFileFromWorkers(vPath);
+        await storeCustomFile(vPath, null);
 
         return new Response(JSON.stringify({ ok: true, path: vPath }), {
           status: 200,
@@ -1123,18 +1207,12 @@
           });
         }
         if (!payload.suggest_only) {
-          let dirty = false;
           if (result.path && typeof result.content === "string") {
-            state.customFiles[result.path] = result.content;
-            await pushFileToWorkers(result.path, result.content);
-            dirty = true;
+            await storeCustomFile(result.path, result.content);
           }
           if (result.rotation_path && typeof result.rotation_content === "string") {
-            state.customFiles[result.rotation_path] = result.rotation_content;
-            await pushFileToWorkers(result.rotation_path, result.rotation_content);
-            dirty = true;
+            await storeCustomFile(result.rotation_path, result.rotation_content);
           }
-          if (dirty) saveCustomFilesToStorage(state.customFiles);
         }
         const { content, rotation_content, ...publicResult } = result;
         return new Response(JSON.stringify(publicResult), {
@@ -1173,9 +1251,7 @@
         // Stored as a custom file (same folders the catalog and the storage loader use), so it shows up in the lists.
         const vPath = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
         const contentStr = JSON.stringify(content, null, 2);
-        state.customFiles[vPath] = contentStr;
-        saveCustomFilesToStorage(state.customFiles);
-        await pushFileToWorkers(vPath, contentStr);
+        await storeCustomFile(vPath, contentStr);
 
         // Also offer a download copy as a backup.
         const blob = new Blob([contentStr], { type: "application/json" });
@@ -1221,7 +1297,10 @@
   }
 
   // --- Cloud Account & Cross-Device Sync (Discord OAuth + Cloudflare D1) ---
-  const CLOUD_LAST_SYNC_KEY = "swtor_cloud_last_sync_at";
+  // What the files here and in the cloud last had in common: the cloud's version (updated_at, started_at), a hash of
+  // every file in it, and the paths deleted here since. A file that differs from its hash was changed here. A missing
+  // record is always safe: nothing is overwritten or deleted without one.
+  const CLOUD_SYNCED_KEY = "swtor_cloud_synced";
   // Discord ID the files in "swtor_custom_files" belong to (absent: nobody's yet)
   const CLOUD_OWNER_KEY = "swtor_cloud_owner_id";
   // Files set aside while another account uses this browser: prefix + Discord ID, or prefix + "local"
@@ -1234,26 +1313,52 @@
     user: null,
     status: "idle", // idle | syncing | synced | offline | error | off
     syncEnabled: true, // false after "Delete Cloud Saves", until the user turns sync on again
-    updatedAt: 0,
+    synced: null, // the record of CLOUD_SYNCED_KEY while it cannot be stored
+    checkedAt: 0, // when the last check of the cloud began
     byteSize: 0,
     maxBytes: 1024 * 1024,
     saveTimer: null,
-    syncing: false,
     lastError: ""
   };
 
-  function getStoredLastSyncAt() {
+  function readSynced() {
+    let synced = cloudState.synced;
     try {
-      return Number(localStorage.getItem(CLOUD_LAST_SYNC_KEY) || "0") || 0;
-    } catch (_e) {
-      return 0;
-    }
+      synced = synced || JSON.parse(localStorage.getItem(CLOUD_SYNCED_KEY));
+    } catch (_e) {}
+    return synced || { updated_at: 0, started_at: 0, files: {}, deleted: [] };
   }
 
-  function setStoredLastSyncAt(ts) {
+  function writeSynced(synced) {
+    cloudState.synced = synced;
     try {
-      localStorage.setItem(CLOUD_LAST_SYNC_KEY, String(Number(ts) || 0));
+      localStorage.removeItem(CLOUD_SYNCED_KEY);
+      // Never stored without the files it describes: after a reload, the older files left there would pass for edits.
+      if (!synced || storageFull) return;
+      localStorage.setItem(CLOUD_SYNCED_KEY, JSON.stringify(synced));
+      cloudState.synced = null;
     } catch (_e) {}
+  }
+
+  // Also noted when the cloud is not known to have the file: its first upload may be under way.
+  function noteDeleted(path) {
+    if (!getFilesOwner()) return;
+    const synced = readSynced();
+    writeSynced({ ...synced, deleted: [...synced.deleted, path] });
+  }
+
+  // Tells two versions of a file apart (cyrb53, 53 bits); not meant to resist forgery.
+  function contentHash(text) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ code, 2654435761);
+      h2 = Math.imul(h2 ^ code, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
   }
 
   function getFilesOwner() {
@@ -1269,7 +1374,7 @@
       const shelf = JSON.parse(localStorage.getItem(SHELF_PREFIX + owner) || "null");
       if (shelf && shelf.files && typeof shelf.files === "object") return shelf;
     } catch (_e) {}
-    return { files: {}, last_sync_at: 0 };
+    return { files: {}, synced: null };
   }
 
   // A leaderboard build opened with "Load & Verify" is written before the account check: it goes with the reader.
@@ -1290,11 +1395,11 @@
     const owner = getFilesOwner();
     if (owner === userId) return true;
 
-    const current = loadCustomFilesFromStorage();
+    const current = currentFiles();
     const count = Object.keys(current).length;
+    const synced = readSynced();
     const mine = readShelf(userId);
     let files = mine.files;
-    let lastSyncAt = Number(mine.last_sync_at) || 0;
     let shelveAs = owner || "local";
 
     if (!owner && count > 0 && window.confirm(
@@ -1302,29 +1407,30 @@
       "OK: add them to your Discord account's cloud saves.\n" +
       "Cancel: set them aside. They come back when you use \"Sign Out & Remove My Files\"."
     )) {
-      files = mergeLocalAndCloudFiles(current, mine.files, true, false).merged;
-      lastSyncAt = 0;
+      files = mergeFiles(current, mine.files, { files: {}, deleted: [] }).files;
       shelveAs = "";
     }
 
     try {
-      if (shelveAs && count > 0) {
+      if (shelveAs && (count > 0 || synced.deleted.length > 0)) {
         // Written before the current files are replaced, so a full browser storage cannot lose them.
         const shelf = readShelf(shelveAs);
         localStorage.setItem(SHELF_PREFIX + shelveAs, JSON.stringify({
           files: { ...shelf.files, ...current },
-          last_sync_at: getStoredLastSyncAt()
+          synced: owner ? synced : null
         }));
         files = { ...files, ...openedLeaderboardFiles(current) };
       }
+      writeSynced(null);
       localStorage.setItem("swtor_custom_files", JSON.stringify(files));
       localStorage.setItem(CLOUD_OWNER_KEY, userId);
       localStorage.removeItem(SHELF_PREFIX + userId);
     } catch (_e) {
       return false;
     }
-    setStoredLastSyncAt(lastSyncAt);
-    await applyMergedFilesLocally(files);
+    storageFull = false;
+    writeSynced(mine.synced);
+    await replaceFiles(files);
     return true;
   }
 
@@ -1344,12 +1450,11 @@
 
   function setSyncOff() {
     cloudState.syncEnabled = false;
-    cloudState.status = "off";
     cloudState.byteSize = 0;
     if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
     cloudState.saveTimer = null;
-    setStoredLastSyncAt(0);
-    updateCloudSyncUI();
+    writeSynced(null);
+    setCloudStatus("off");
   }
 
   async function deleteCloudData(scope) {
@@ -1402,85 +1507,71 @@
       return;
     }
     const userId = cloudState.user.id;
-    if (cloudState.syncEnabled) {
-      for (let i = 0; cloudState.syncing && i < 100; i++) await new Promise((r) => setTimeout(r, 100));
-      const saved = await pushToCloud();
-      if (!saved) {
-        window.alert("Your files could not be saved to the cloud, so nothing was removed and you are still signed in.");
-        return;
-      }
+    if (cloudState.syncEnabled && !(await syncWithCloud())) {
+      window.alert("Your files could not be saved to the cloud, so nothing was removed and you are still signed in.");
+      return;
     }
-    const savedFiles = JSON.stringify(state.customFiles);
+    const savedFiles = JSON.stringify(currentFiles());
     if (!(await signOut())) {
       window.alert("Signing out failed, so nothing was removed.");
       return;
     }
-    if (getFilesOwner() !== userId || JSON.stringify(state.customFiles) !== savedFiles) {
+    if (getFilesOwner() !== userId || JSON.stringify(currentFiles()) !== savedFiles) {
       window.alert("You are signed out, but your files changed in the meantime and were kept in this browser.");
       return;
     }
     const unowned = readShelf("local").files;
     try {
+      writeSynced(null);
       localStorage.setItem("swtor_custom_files", JSON.stringify(unowned));
       localStorage.removeItem(CLOUD_OWNER_KEY);
-      localStorage.removeItem(CLOUD_LAST_SYNC_KEY);
       localStorage.removeItem(SHELF_PREFIX + userId);
       localStorage.removeItem(SHELF_PREFIX + "local");
     } catch (_e) {
       window.alert("You are signed out, but your files could not be removed from this browser.");
       return;
     }
-    await applyMergedFilesLocally(unowned);
+    await replaceFiles(unowned);
   }
 
-  function makeConflictPath(vPath, existingMap) {
-    const base = vPath.endsWith(".json") ? vPath.slice(0, -5) : vPath;
-    let candidate = `${base}_cloud.json`;
-    let n = 2;
-    while (existingMap[candidate]) {
-      candidate = `${base}_cloud_${n}.json`;
-      n += 1;
-    }
-    return candidate;
-  }
-
-  function mergeLocalAndCloudFiles(localMap, cloudMap, isFirstSync, cloudNewer) {
-    const merged = { ...localMap };
-    let changedLocal = false;
-    let changedCloud = false;
-
-    for (const [k, cloudVal] of Object.entries(cloudMap || {})) {
-      if (!(k in merged)) {
-        merged[k] = cloudVal;
-        changedLocal = true;
-      } else if (merged[k] !== cloudVal) {
-        if (isFirstSync) {
-          // Non-destructive first-login merge: keep local file and preserve cloud copy beside it
-          const conflictKey = makeConflictPath(k, merged);
-          merged[conflictKey] = cloudVal;
-          changedLocal = true;
-          changedCloud = true;
-        } else if (cloudNewer) {
-          merged[k] = cloudVal;
-          changedLocal = true;
-        } else {
-          changedCloud = true;
-        }
+  /**
+   * Joins the files here with the cloud's. A file changed on one side only takes that side's version or deletion.
+   * Changed on both sides, an edit beats a deletion, and two different edits are both kept: the cloud's under
+   * another name. Returns the files and the [path, copy] pairs kept that way.
+   */
+  function mergeFiles(local, cloud, synced) {
+    const files = {};
+    const copies = [];
+    for (const path of new Set([...Object.keys(local), ...Object.keys(cloud)])) {
+      const here = local[path];
+      const there = cloud[path];
+      const base = synced.files[path];
+      const changedHere = here === undefined ? synced.deleted.includes(path) : contentHash(here) !== base;
+      const changedThere = there === undefined ? base !== undefined : contentHash(there) !== base;
+      if (changedHere && changedThere && here !== undefined && there !== undefined && here !== there) {
+        copies.push([path, copyPath(path, there, local, cloud)]);
       }
+      const result = !changedHere ? there : !changedThere ? here : (here ?? there);
+      if (result !== undefined) files[path] = result;
     }
-
-    for (const k of Object.keys(localMap || {})) {
-      if (!(k in (cloudMap || {}))) {
-        changedCloud = true;
-      }
-    }
-
-    return { merged, changedLocal, changedCloud };
+    for (const [path, copy] of copies) files[copy] = cloud[path];
+    return { files, copies };
   }
 
   function formatKb(bytes) {
     const kb = Math.max(0, Number(bytes) || 0) / 1024;
     return kb < 10 ? `${kb.toFixed(1)} KB` : `${Math.round(kb)} KB`;
+  }
+
+  let cloudMenu = null;
+  document.addEventListener("click", () => {
+    if (cloudMenu) cloudMenu.style.display = "none";
+  });
+
+  function setCloudStatus(status, error = "") {
+    cloudState.status = status;
+    cloudState.lastError = error;
+    updateCloudSyncUI();
   }
 
   function updateCloudSyncUI() {
@@ -1513,6 +1604,10 @@
       }
     }
 
+    // Drawn again only when something changed: a check in the background must not take away a button being clicked.
+    const view = JSON.stringify([cloudState.user, cloudState.status, cloudState.lastError, cloudState.syncEnabled, cloudState.byteSize]);
+    if (view === container.shownView) return;
+    container.shownView = view;
     container.textContent = "";
 
     if (!cloudState.signedIn) {
@@ -1635,12 +1730,12 @@
     }
 
     if (cloudState.syncEnabled) {
-      menu.appendChild(makeMenuBtn("Sync Now", async () => {
-        await pullFromCloud();
-        await pushToCloud();
+      menu.appendChild(makeMenuBtn("Sync Now", () => {
+        setCloudStatus("syncing");
+        return syncWithCloud();
       }, false));
     } else {
-      menu.appendChild(makeMenuBtn("Turn Cloud Sync On", () => pushToCloud({ enable: true }), false));
+      menu.appendChild(makeMenuBtn("Turn Cloud Sync On", () => syncWithCloud(true), false));
     }
     menu.appendChild(makeMenuBtn("Delete Cloud Saves", () => deleteCloudData("saves"), true));
     menu.appendChild(makeMenuBtn("Delete All My Data", () => deleteCloudData("all"), true));
@@ -1654,178 +1749,133 @@
       menu.style.display = menu.style.display === "none" ? "flex" : "none";
     });
 
-    document.addEventListener("click", () => {
-      menu.style.display = "none";
-    });
-
+    cloudMenu = menu;
     container.appendChild(trigger);
     container.appendChild(menu);
   }
 
-  async function applyMergedFilesLocally(mergedMap) {
-    state.customFiles = mergedMap;
-    saveCustomFilesToStorage(state.customFiles, { skipCloudPush: true });
-    const activeWorkers = state.workers.filter(w => w.isReady);
-    await Promise.all(activeWorkers.map(w => syncCustomFilesToWorker(w)));
-    if (typeof window.onSwtorCustomFilesChanged === "function") {
-      window.onSwtorCustomFilesChanged();
-    }
+  // Remembers that the cloud has exactly these files. A deletion stays noted while the cloud still has the file.
+  function rememberCloud(files, version) {
+    const local = currentFiles();
+    writeSynced({
+      updated_at: version.updated_at,
+      started_at: version.sync_started_at,
+      files: Object.fromEntries(Object.entries(files).map(([path, content]) => [path, contentHash(content)])),
+      deleted: readSynced().deleted.filter((path) => path in files && !(path in local))
+    });
   }
 
-  async function pullFromCloud() {
-    if (!cloudState.signedIn) return;
-    if (!ownsLocalFiles()) {
-      await handleAccountChange();
-      return;
-    }
-    const userId = cloudState.user.id;
-    cloudState.status = "syncing";
-    updateCloudSyncUI();
-    try {
-      const res = await originalFetch("/api/cloud/files", { cache: "no-store" });
-      if (res.status === 401) {
-        cloudState.signedIn = false;
-        cloudState.user = null;
-        updateCloudSyncUI();
-        return;
-      }
-      if (!res.ok) {
-        cloudState.status = "error";
-        cloudState.lastError = `HTTP ${res.status}`;
-        updateCloudSyncUI();
-        return;
-      }
-      const data = await res.json();
-      if (data.user_id !== userId || !ownsLocalFiles()) {
-        await handleAccountChange();
-        return;
-      }
-      const cloudFiles = (data && data.files && typeof data.files === "object") ? data.files : {};
-      const serverUpdatedAt = Number(data && data.updated_at) || 0;
-      cloudState.byteSize = Number(data && data.byte_size) || 0;
-      if (data && data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
-      cloudState.updatedAt = serverUpdatedAt;
-      if (data.sync_enabled === false) {
-        setSyncOff();
-        return;
-      }
-      cloudState.syncEnabled = true;
-
-      const lastSyncAt = getStoredLastSyncAt();
-      const isFirstSync = lastSyncAt === 0 && serverUpdatedAt > 0 && Object.keys(state.customFiles).length > 0;
-      const cloudNewer = serverUpdatedAt > lastSyncAt;
-      const { merged, changedLocal, changedCloud } = mergeLocalAndCloudFiles(
-        state.customFiles,
-        cloudFiles,
-        isFirstSync,
-        cloudNewer
-      );
-
-      if (changedLocal) {
-        await applyMergedFilesLocally(merged);
-      }
-
-      if (changedCloud && Object.keys(merged).length > 0) {
-        await pushToCloud({ force: isFirstSync });
-      } else {
-        setStoredLastSyncAt(serverUpdatedAt || Date.now());
-        cloudState.status = "synced";
-        updateCloudSyncUI();
-      }
-    } catch (err) {
-      cloudState.status = navigator.onLine ? "error" : "offline";
-      cloudState.lastError = String(err && err.message || err);
-      updateCloudSyncUI();
-    }
+  // Joins the cloud's files with the ones here. Returns what mergeFiles kept twice.
+  async function takeCloudFiles(data) {
+    let synced = readSynced();
+    // The cloud saves were deleted and started again: a file missing there says nothing about the one here.
+    if (synced.started_at !== data.sync_started_at) synced = { files: {}, deleted: [] };
+    const local = currentFiles();
+    const { files, copies } = mergeFiles(local, data.files, synced);
+    const paths = Object.keys(files);
+    const changed = paths.length !== Object.keys(local).length || paths.some((path) => files[path] !== local[path]);
+    if (changed) saveCustomFilesToStorage(files);
+    rememberCloud(data.files, data);
+    if (changed) await publishFiles();
+    return copies;
   }
 
-  // Resolves to true only when the server has stored this browser's files.
-  async function pushToCloud({ force = false, enable = false } = {}) {
-    if (!cloudState.signedIn || cloudState.syncing) return false;
-    if (!cloudState.syncEnabled && !enable) return false;
-    if (!ownsLocalFiles()) {
-      await handleAccountChange();
-      return false;
-    }
-    cloudState.syncing = true;
-    cloudState.status = "syncing";
-    updateCloudSyncUI();
+  const ACCOUNT_CHANGED = "account changed";
+
+  async function runSync(enable) {
+    const copies = [];
+    let checked = false;
+    let refused = null; // why the cloud did not take the files; its own are fetched all the same
     try {
-      const res = await originalFetch("/api/cloud/files", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          user_id: cloudState.user.id,
-          files: state.customFiles,
-          base_updated_at: cloudState.updatedAt,
-          force: Boolean(force),
-          enable_sync: Boolean(enable)
-        })
-      });
+      for (let round = 0; round < 10; round++) {
+        if (!cloudState.signedIn || !(cloudState.syncEnabled || enable)) return false;
+        if (!ownsLocalFiles()) return ACCOUNT_CHANGED;
+        cloudState.checkedAt = Date.now();
+        const userId = cloudState.user.id;
+        const files = currentFiles();
+        const synced = readSynced();
+        const isGone = (path) => path in synced.files && !(path in files);
+        // Files that are gone without having been deleted (damaged storage) come back from the cloud first.
+        const lost = Object.keys(synced.files).some((path) => isGone(path) && !synced.deleted.includes(path));
+        const upload = !lost && !refused && (
+          enable ||
+          synced.deleted.some(isGone) ||
+          Object.entries(files).some(([path, content]) => contentHash(content) !== synced.files[path])
+        );
+        if (checked && !lost && !upload) {
+          if (refused) throw refused;
+          setCloudStatus("synced");
+          return true;
+        }
+        if (upload || cloudState.status !== "synced") setCloudStatus("syncing");
 
-      if (res.status === 401) {
-        cloudState.signedIn = false;
-        cloudState.user = null;
-        cloudState.status = "idle";
-        updateCloudSyncUI();
-        return false;
-      }
-
-      if (res.status === 409) {
-        const conflictData = await res.json();
-        if (conflictData.account_mismatch) {
-          cloudState.syncing = false;
-          await handleAccountChange();
+        const res = upload
+          ? await originalFetch("/api/cloud/files", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: userId, files, base_updated_at: synced.updated_at, enable_sync: enable })
+          })
+          : await originalFetch(`/api/cloud/files?since=${lost ? 0 : synced.updated_at}`, { cache: "no-store" });
+        if (res.status === 401) {
+          cloudState.signedIn = false;
+          cloudState.user = null;
+          setCloudStatus("idle");
           return false;
         }
-        if (conflictData.sync_disabled) {
+        const data = await res.json().catch(() => ({}));
+        if (data.account_mismatch || (data.user_id && data.user_id !== userId) || !ownsLocalFiles()) return ACCOUNT_CHANGED;
+        if (data.sync_disabled || (data.sync_enabled === false && !enable)) {
           setSyncOff();
           return false;
         }
-        const serverFiles = (conflictData && conflictData.files) || {};
-        cloudState.updatedAt = Number(conflictData && conflictData.updated_at) || 0;
-        const { merged, changedLocal } = mergeLocalAndCloudFiles(state.customFiles, serverFiles, false, false);
-        if (changedLocal) {
-          await applyMergedFilesLocally(merged);
+        if (!res.ok && !data.conflict) {
+          const error = new Error(data.error || `HTTP ${res.status}`);
+          if (!upload || checked) throw error;
+          refused = error;
+          continue;
         }
-        cloudState.syncing = false;
-        return await pushToCloud({ force: true, enable });
-      }
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        cloudState.status = "error";
-        cloudState.lastError = (data && data.error) || `HTTP ${res.status}`;
-        updateCloudSyncUI();
-        return false;
+        cloudState.byteSize = data.byte_size;
+        cloudState.maxBytes = data.max_bytes;
+        if (upload && res.ok) {
+          rememberCloud(files, data);
+          cloudState.syncEnabled = true;
+          enable = false;
+        } else if (!data.unchanged) {
+          copies.push(...(await takeCloudFiles(data)));
+        }
+        checked = true;
       }
-
-      cloudState.updatedAt = Number(data.updated_at) || Date.now();
-      cloudState.byteSize = Number(data.byte_size) || 0;
-      if (data.max_bytes) cloudState.maxBytes = Number(data.max_bytes);
-      setStoredLastSyncAt(cloudState.updatedAt);
-      cloudState.syncEnabled = true;
-      cloudState.status = "synced";
-      cloudState.lastError = "";
-      updateCloudSyncUI();
-      return true;
+      throw new Error("Your files keep changing on another device. Press Sync Now to try again.");
     } catch (err) {
-      cloudState.status = navigator.onLine ? "error" : "offline";
-      cloudState.lastError = String(err && err.message || err);
-      updateCloudSyncUI();
+      setCloudStatus(navigator.onLine ? "error" : "offline", String((err && err.message) || err));
       return false;
     } finally {
-      cloudState.syncing = false;
+      if (copies.length) setTimeout(() => reportCopies(copies), 0);
     }
   }
 
-  function scheduleCloudPush() {
-    if (!cloudState.signedIn || !cloudState.syncEnabled || state.mode !== "pyodide") return;
+  let syncRun = null;
+
+  /**
+   * Brings the files here and in the cloud together. Resolves to true only when the cloud has everything this browser
+   * has. There is one run at a time; it also takes along what is saved while it is under way.
+   */
+  function syncWithCloud(enable = false) {
+    syncRun = syncRun || runSync(enable)
+      .finally(() => { syncRun = null; })
+      .then((result) => (result === ACCOUNT_CHANGED ? handleAccountChange().then(() => false) : result));
+    return syncRun;
+  }
+
+  function scheduleSync() {
+    if (!cloudState.signedIn || !cloudState.syncEnabled) return;
     if (cloudState.saveTimer) clearTimeout(cloudState.saveTimer);
     cloudState.saveTimer = setTimeout(() => {
       cloudState.saveTimer = null;
-      pushToCloud({ force: false });
+      syncWithCloud();
     }, 1500);
+    setCloudStatus("syncing");
   }
 
   async function initCloudAuthAndSync() {
@@ -1848,16 +1898,14 @@
       cloudState.signedIn = Boolean(data && data.signed_in);
       cloudState.user = (data && data.user) || null;
       cloudState.syncEnabled = true;
-      updateCloudSyncUI();
+      setCloudStatus(cloudState.signedIn ? "syncing" : "idle");
       if (cloudState.signedIn) {
         if (!(await claimLocalFiles(cloudState.user.id))) {
           cloudState.syncEnabled = false; // never upload files that may be someone else's
-          cloudState.status = "error";
-          cloudState.lastError = "This browser's storage is full, so your files could not be kept apart from another account's. Sync is paused.";
-          updateCloudSyncUI();
+          setCloudStatus("error", "This browser's storage is full, so your files could not be kept apart from another account's. Sync is paused.");
           return;
         }
-        await pullFromCloud();
+        await syncWithCloud();
       }
     } catch (_e) {
       cloudState.available = false;
@@ -1865,9 +1913,7 @@
   }
 
   window.addEventListener("online", () => {
-    if (cloudState.signedIn && cloudState.status === "offline") {
-      pushToCloud({ force: false });
-    }
+    if (cloudState.signedIn) syncWithCloud();
   });
 
   // Set header badge and core selector once DOM is ready
@@ -1884,34 +1930,20 @@
     }
   });
 
-  // Cross-tab synchronization via localStorage events & tab focus
-  async function reloadCrossTabCustomFiles() {
-    state.customFiles = loadCustomFilesFromStorage();
-    const activeWorkers = state.workers.filter(w => w.isReady);
-    const syncPromises = activeWorkers.map(w => syncCustomFilesToWorker(w));
-    await Promise.all(syncPromises);
-
-    if (typeof window.onSwtorCustomFilesChanged === "function") {
-      window.onSwtorCustomFilesChanged();
-    }
-  }
-
+  // Another tab changed the files.
   window.addEventListener("storage", (e) => {
-    if (e.key === "swtor_custom_files") {
-      reloadCrossTabCustomFiles();
-    }
+    if (e.key === "swtor_custom_files") noticeOtherTabs();
   });
+  lastStorageSnapshot = storageSnapshot();
 
-  try { lastStorageSnapshot = localStorage.getItem("swtor_custom_files") || "{}"; } catch (_e) {}
-
-  window.addEventListener("focus", () => {
-    try {
-      const currentSnapshot = localStorage.getItem("swtor_custom_files") || "{}";
-      if (currentSnapshot !== lastStorageSnapshot) {
-        lastStorageSnapshot = currentSnapshot;
-        reloadCrossTabCustomFiles();
-      }
-    } catch (_e) {}
+  // Back at this page: other tabs may have saved without it noticing, and other devices as well.
+  function catchUp() {
+    noticeOtherTabs();
+    if (cloudState.signedIn && Date.now() - cloudState.checkedAt > 30000) syncWithCloud();
+  }
+  window.addEventListener("focus", catchUp);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") catchUp();
   });
 
 })();

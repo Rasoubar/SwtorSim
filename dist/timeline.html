@@ -655,7 +655,7 @@ function renderDetail() {
   const st = m.seq[selected - 1];
   const n = m.stepCount[st.idx] || 0;
   el.innerHTML = `
-    <h2>Step ${st.idx}: ${esc(st.name)} <span class="muted">(${st.type.replace("_", " ")}, ${n ? `${n} cast${n > 1 ? "s" : ""}` : "never fired"})</span></h2>
+    <h2>Step ${st.idx}: ${esc(st.name)} <span class="muted">(${esc(st.type.replace("_", " "))}, ${n ? `${n} cast${n > 1 ? "s" : ""}` : "never fired"})</span></h2>
     <div class="entries">${st.pool.map((p, j) => {
       const c = m.entryCount[`${st.idx}:${j}`] || 0;
       const slug = STATE.slugs[p.ability_id] || p.ability_id;
