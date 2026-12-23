@@ -53,6 +53,7 @@ from src.swtorsim.metrics import (
     format_type_descriptor,
     has_proper_effect_name,
 )
+from src.swtorsim.rotation_builder import checked_rotation_file
 from src.swtorsim.run_config import (
     BUILDS_DIR,
     DISCIPLINES_DIR,
@@ -2396,9 +2397,11 @@ class SimulatorRequestHandler(LocalRequestHandler):
                 content = payload.get("content")
                 class_folder = str(payload.get("class_folder") or "").strip().lower()
                 spec_folder = str(payload.get("spec_folder") or "").strip().lower()
+                warnings: list[str] = []
 
                 if category == "rotations":
                     folder = SWTORSIM_ROOT / custom_rotation_rel_dir(class_folder, spec_folder)
+                    content, warnings = checked_rotation_file(content)
                 elif category == "choices":
                     folder = SWTORSIM_ROOT / custom_rel_dir("data/Choices/custom", class_folder, spec_folder)
                 elif category == "builds":
@@ -2421,7 +2424,7 @@ class SimulatorRequestHandler(LocalRequestHandler):
                 _write_json_crlf(target_file, content)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Imported custom {category} to {rel_saved}")
-                self._send_json({"ok": True, "path": rel_saved, "filename": filename})
+                self._send_json({"ok": True, "path": rel_saved, "filename": filename, "warnings": warnings})
                 return
 
             if route == "/api/custom_file/delete":

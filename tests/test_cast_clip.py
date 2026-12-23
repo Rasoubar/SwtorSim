@@ -358,7 +358,7 @@ class ClipBuilderUiContractTests(unittest.TestCase):
         self.assertIn('key: "channel_min_seconds"', html)
         self.assertIn('label: "after time"', html)
         self.assertIn('clip.channel_min_seconds, "any"', html)
-        self.assertIn("after ${clip.channel_min_seconds}s", html)
+        self.assertIn("after ${escapeHtml(clip.channel_min_seconds)}s", html)
         self.assertNotIn("cast_min_progress", html)
 
 

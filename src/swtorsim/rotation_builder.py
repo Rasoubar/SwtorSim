@@ -990,6 +990,19 @@ def normalize_default_lead(raw: Any) -> dict[str, Any]:
     return {"default_lead_time": value} if value >= 0.0 else {}
 
 
+def loaded_rotation(raw: Any) -> dict[str, Any]:
+    """A rotation file as the builder page gets it: only known fields, numbers as numbers, plus repair ``warnings``."""
+    steps, warnings = normalize_rotation_steps(raw)
+    return {
+        "steps": steps,
+        "pre_combat": normalize_pre_combat_steps(raw),
+        "weave": normalize_weave_steps(raw),
+        **normalize_pull_gate(raw),
+        **normalize_default_lead(raw),
+        "warnings": warnings,
+    }
+
+
 def build_rotation_file_data(
     steps: list[dict[str, Any]],
     pre_combat: list[dict[str, Any]] | None,
@@ -1016,6 +1029,16 @@ def build_rotation_file_data(
         data["weave"] = weave_entries
     data["sequence"] = steps
     return data
+
+
+def checked_rotation_file(raw: Any) -> tuple[Any, list[str]]:
+    """Someone's rotation file as it may be stored: checked like a loaded one (``loaded_rotation``), plus its warnings."""
+    data = loaded_rotation(raw)
+    file_data = build_rotation_file_data(
+        data["steps"], data["pre_combat"], data.get("pull_conditions"), data.get("pull_max_wait"),
+        weave=data["weave"], default_lead_time=data.get("default_lead_time"),
+    )
+    return file_data, data["warnings"]
 
 
 def class_tactical_fqns(class_name: str, env: str = "live") -> list[str]:
@@ -1642,19 +1665,7 @@ class RotationBuilderRequestHandler(LocalRequestHandler):
                     self._send_json({"error": f"Rotation file not found: {rel_path}"}, status=404)
                     return
                 raw_data = load_json_file(str(target_file))
-                steps, warnings = normalize_rotation_steps(raw_data)
-                self._send_json(
-                    {
-                        "path": rel_path,
-                        "filename": target_file.name,
-                        "steps": steps,
-                        "pre_combat": normalize_pre_combat_steps(raw_data),
-                        "weave": normalize_weave_steps(raw_data),
-                        **normalize_pull_gate(raw_data),
-                        **normalize_default_lead(raw_data),
-                        "warnings": warnings,
-                    }
-                )
+                self._send_json({"path": rel_path, "filename": target_file.name, **loaded_rotation(raw_data)})
                 return
 
             if route == "/api/run_config":
@@ -1698,6 +1709,10 @@ class RotationBuilderRequestHandler(LocalRequestHandler):
                     env=env,
                 )
                 self._send_json(result)
+                return
+
+            if route == "/api/rotation/parse":
+                self._send_json(loaded_rotation(payload.get("content")))
                 return
 
             if route == "/api/rotation/save":

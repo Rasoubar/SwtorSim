@@ -32,14 +32,11 @@ from src.swtorsim.web_gui import (
 from src.swtorsim.rotation_builder import (
     _resolve_workspace_path,
     build_rotation_file_data,
+    checked_rotation_file,
     discover_loadout_catalog,
     get_workspace_catalog,
     load_builder_run_config,
-    normalize_default_lead,
-    normalize_pre_combat_steps,
-    normalize_pull_gate,
-    normalize_weave_steps,
-    normalize_rotation_steps,
+    loaded_rotation,
     run_dry_run_preview,
 )
 
@@ -105,17 +102,14 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             if not target_file.is_file():
                 return json.dumps({"error": f"Rotation file not found: {rel_path}"}, ensure_ascii=False)
             raw_data = load_json_file(str(target_file))
-            steps, warnings = normalize_rotation_steps(raw_data)
-            result = {
-                "path": rel_path,
-                "filename": target_file.name,
-                "steps": steps,
-                "pre_combat": normalize_pre_combat_steps(raw_data),
-                "weave": normalize_weave_steps(raw_data),
-                **normalize_pull_gate(raw_data),
-                **normalize_default_lead(raw_data),
-                "warnings": warnings,
-            }
+            result = {"path": rel_path, "filename": target_file.name, **loaded_rotation(raw_data)}
+
+        elif action == "PARSE_ROTATION":
+            result = loaded_rotation(data.get("content"))
+
+        elif action == "CHECK_ROTATION_FILE":
+            content, warnings = checked_rotation_file(data.get("content"))
+            result = {"content": json.dumps(content, indent=4, ensure_ascii=False), "warnings": warnings}
 
         elif action == "DISCOVER_LOADOUT":
             spec_path = data.get("spec_path", "")

@@ -2565,13 +2565,7 @@ async function onSelectExistingRotation(rotPath) {
     showToast(data.error, true);
     return;
   }
-  rotationSteps = data.steps || [];
-  preCombatSteps = Array.isArray(data.pre_combat) ? data.pre_combat : [];
-  weaveSteps = Array.isArray(data.weave) ? data.weave : [];
-  pullConditions = (data.pull_conditions && typeof data.pull_conditions === "object") ? data.pull_conditions : {};
-  pullMaxWait = data.pull_max_wait !== undefined && data.pull_max_wait !== null ? Number(data.pull_max_wait) : 60;
-  defaultLeadTime = parseDefaultLead(data.default_lead_time);
-  lastImportWarnings = data.warnings || [];
+  applyLoadedRotation(data);
   undoResetHistory();
   collapsedSteps.clear();
   activeBlockIndex = rotationSteps.findIndex(s => s.type === "priority_block");
@@ -2594,10 +2588,9 @@ function handleLocalFileImport(ev) {
   const file = ev.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
-      const parsed = JSON.parse(e.target.result);
-      applyRotationFileData(parsed);
+      applyLoadedRotation(await checkRotationData(JSON.parse(e.target.result)));
       undoResetHistory();
       collapsedSteps.clear();
       document.getElementById("saveFilename").value = file.name;
@@ -2605,7 +2598,7 @@ function handleLocalFileImport(ev) {
       renderRightPanel();
       showToast(`Imported ${file.name}`);
     } catch (err) {
-      showToast(`Invalid JSON: ${err.message}`, true);
+      showToast(`Could not import ${file.name}: ${err.message}`, true);
     }
   };
   reader.readAsText(file);
@@ -3070,8 +3063,8 @@ function clipControlsHtml(holder, scope, idx, rIdx) {
     if (!clip) return "";
     // Steps that use clip stay visible with the button off; clicking the badge opens the controls.
     const parts = [];
-    if (clip.channel_min_ticks) parts.push(`after tick ${clip.channel_min_ticks}`);
-    if (clip.channel_min_seconds) parts.push(`after ${clip.channel_min_seconds}s`);
+    if (clip.channel_min_ticks) parts.push(`after tick ${escapeHtml(clip.channel_min_ticks)}`);
+    if (clip.channel_min_seconds) parts.push(`after ${escapeHtml(clip.channel_min_seconds)}s`);
     if (clip.rules && Object.keys(clip.rules).length) parts.push("rules");
     return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleClipOptions()" title="Clip previous: this step may interrupt the channel still in progress. Click to edit.">clip previous${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
   }
@@ -3080,7 +3073,7 @@ function clipControlsHtml(holder, scope, idx, rIdx) {
       <input type="checkbox" ${clip ? "checked" : ""} onchange="updateClip(${args}, 'enabled', this.checked)">Clip previous</label>`;
   if (!clip) return box;
   const input = (field, title, value, step, width, suffix = "") => `<label style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);" onclick="event.stopPropagation()" title="${title}">${field.label}
-      <input type="number" min="0" step="${step}" style="width:${width}px;padding:1px 4px;font-size:11px;" value="${value !== undefined ? value : ""}" placeholder="0" onchange="updateClip(${args}, '${field.key}', this.value)">${suffix}</label>`;
+      <input type="number" min="0" step="${step}" style="width:${width}px;padding:1px 4px;font-size:11px;" value="${escapeHtml(value)}" placeholder="0" onchange="updateClip(${args}, '${field.key}', this.value)">${suffix}</label>`;
   return box
     + input({ label: "after tick", key: "channel_min_ticks" }, "If the previous ability is a channel: clip it only once this many of its ticks have landed (empty = 0)", clip.channel_min_ticks, 1, 44)
     + input({ label: "after time", key: "channel_min_seconds" }, "If the previous ability is a channel: clip it only once this many seconds have passed since it started (at or beyond channel end = never; empty = 0)", clip.channel_min_seconds, "any", 52, "s");
@@ -3144,7 +3137,7 @@ function stopControlsHtml(holder, scope, idx, rIdx) {
     const plural = (STOP_UNITS.find(([k]) => k === unit) || STOP_UNITS[0])[1];
     const unitLabel = Number(amount) === 1 && plural !== "s" ? plural.replace(/s$/, "") : plural; // 1 GCD, 1 tick
     const parts = [];
-    if (amount !== "") parts.push(`after ${amount} ${unitLabel}`);
+    if (amount !== "") parts.push(`after ${escapeHtml(amount)} ${unitLabel}`);
     if (extras) parts.push(`+${extras} in JSON`);
     return `<span class="badge badge-sub30" style="margin-left:6px;cursor:pointer;" onclick="event.stopPropagation(); toggleStopOptions()" title="Stop: this step ends its own channel early. Click to edit.">stop${parts.length ? " · " + parts.join(" · ") : ""}</span>`;
   }
@@ -3153,7 +3146,7 @@ function stopControlsHtml(holder, scope, idx, rIdx) {
   const args = `'${scope}', ${idx}, ${rIdx === null || rIdx === undefined ? "null" : rIdx}`;
   const opts = STOP_UNITS.map(([k, label]) => `<option value="${k}" ${k === unit ? "selected" : ""}>${label}</option>`).join("");
   return `<label style="font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);white-space:nowrap;" onclick="event.stopPropagation()" title="Channel: stop it after this many ticks, seconds or GCDs from its start (1 GCD = the moment the next GCD ability is ready). The stop is exact and free; ticks already dealt stay, the rest are dropped. Empty = the channel runs to its end. Rules and combined thresholds: edit in Raw JSON.">Stop after
-      <input type="number" min="0" step="${unit === "after_ticks" ? 1 : "any"}" style="width:46px;padding:1px 4px;font-size:11px;" value="${amount}" placeholder="-" onchange="updateStop(${args}, 'amount', this.value)">
+      <input type="number" min="0" step="${unit === "after_ticks" ? 1 : "any"}" style="width:46px;padding:1px 4px;font-size:11px;" value="${escapeHtml(amount)}" placeholder="-" onchange="updateStop(${args}, 'amount', this.value)">
       <select style="font-size:11px;padding:1px 2px;" onchange="updateStop(${args}, 'unit', this.value)">${opts}</select>
       ${extras ? `<span class="badge badge-sub30" title="More stop conditions are set in the Raw JSON">+${extras} in JSON</span>` : ""}</label>`;
 }
@@ -3169,26 +3162,30 @@ function rotationFileData() {
   return data;
 }
 
-function applyRotationFileData(parsed) {
-  if (Array.isArray(parsed)) {
-    rotationSteps = parsed;
-    preCombatSteps = [];
-    weaveSteps = [];
-    pullConditions = {};
-    pullMaxWait = 60;
-    defaultLeadTime = null;
-    return;
+// Puts rotation data from the server (a loaded file, or the answer of checkRotationData) into the editor.
+function applyLoadedRotation(data) {
+  rotationSteps = data.steps || [];
+  preCombatSteps = Array.isArray(data.pre_combat) ? data.pre_combat : [];
+  weaveSteps = Array.isArray(data.weave) ? data.weave : [];
+  pullConditions = (data.pull_conditions && typeof data.pull_conditions === "object") ? data.pull_conditions : {};
+  pullMaxWait = data.pull_max_wait !== undefined && data.pull_max_wait !== null ? Number(data.pull_max_wait) : 60;
+  defaultLeadTime = parseDefaultLead(data.default_lead_time);
+  lastImportWarnings = data.warnings || [];
+}
+
+// An imported file or edited JSON gets the same checks as a saved rotation: only known fields, numbers as numbers.
+async function checkRotationData(parsed) {
+  if (!Array.isArray(parsed) && !Array.isArray(parsed?.sequence || parsed?.steps)) {
+    throw new Error("Rotation JSON must be an array of steps or an object with 'sequence' (and optional 'pre_combat' / 'weave' / 'default_lead_time').");
   }
-  if (parsed && typeof parsed === "object" && Array.isArray(parsed.sequence || parsed.steps)) {
-    rotationSteps = parsed.sequence || parsed.steps;
-    preCombatSteps = Array.isArray(parsed.pre_combat) ? parsed.pre_combat : [];
-    weaveSteps = Array.isArray(parsed.weave) ? parsed.weave.filter(w => w && w.ability_id) : [];
-    pullConditions = (parsed.pull_conditions && typeof parsed.pull_conditions === "object") ? parsed.pull_conditions : {};
-    pullMaxWait = parsed.pull_max_wait !== undefined ? Number(parsed.pull_max_wait) : 60;
-    defaultLeadTime = parseDefaultLead(parsed.default_lead_time);
-    return;
-  }
-  throw new Error("Rotation JSON must be an array of steps or an object with 'sequence' (and optional 'pre_combat' / 'weave' / 'default_lead_time').");
+  const res = await fetch("/api/rotation/parse", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: parsed })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
 }
 
 function tacticalDisplayName(fqn) {
@@ -4588,7 +4585,7 @@ function renderTimeline() {
         <span class="badge badge-offgcd" title="Off-GCD: Casts early before next GCD">Off-GCD (Early Weave)</span>
         ${leadControlHtml(step.lead_time, leadInputAttrs(step.lead_time, effectiveDefaultLead()), `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes (empty = rotation default lead, 0 to disable)", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
       ` : `
-        ${leadControlHtml(step.lead_time, `value="${step.lead_time !== undefined ? step.lead_time : 0}"`, `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
+        ${leadControlHtml(step.lead_time, `value="${escapeHtml(step.lead_time ?? 0)}"`, `updateStepLeadTime(${idx}, this.value)`, "Seconds to pre-cast before next GCD finishes", "font-size:11px;margin-left:6px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);", "width:52px;padding:2px 4px;font-size:11px;border-radius:4px;border:1px solid var(--border-color);background:var(--bg-input);color:var(--text-main);")}
       `;
 
       const sub30HelperRowHtml = isSub30Mode ? `
@@ -5803,12 +5800,11 @@ function copyJsonToClipboard() {
   showToast("Copied rotation JSON to clipboard.");
 }
 
-function applyEditedJson() {
+async function applyEditedJson() {
   const el = document.getElementById("rawJsonEditor");
   if (!el) return;
   try {
-    const parsed = JSON.parse(el.value);
-    applyRotationFileData(parsed);
+    applyLoadedRotation(await checkRotationData(JSON.parse(el.value)));
     renderTimeline();
     renderRightPanel();
     showToast("Applied JSON changes to timeline.");

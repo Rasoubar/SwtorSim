@@ -7189,7 +7189,7 @@
             <td>${run._timestamp}</td>
             <td><span class="tab-badge">${modeLabel}</span></td>
             <td style="font-weight:600;">${escapeHtmlAttr(run.class_name)} / ${escapeHtmlAttr(run.spec)}</td>
-            <td style="color:var(--text-muted);">${run._rotationLabel}</td>
+            <td style="color:var(--text-muted);">${escapeHtmlAttr(run._rotationLabel)}</td>
             <td class="num-col">${(run.dummy_hp / 1000000).toFixed(1)}M</td>
             <td class="num-col" style="font-weight:700;color:var(--accent);">${run.dps.toLocaleString()}</td>
             <td class="num-col">${execDpsStr}</td>
@@ -7210,7 +7210,7 @@
               <span class="m-row-right" style="font-weight:800;color:var(--accent);">${run.dps.toLocaleString()} DPS</span>
             </div>
             <div class="m-row-sub">
-              <span>${run._rotationLabel} &middot; ${(run.dummy_hp / 1000000).toFixed(1)}M</span>
+              <span>${escapeHtmlAttr(run._rotationLabel)} &middot; ${(run.dummy_hp / 1000000).toFixed(1)}M</span>
               <span>Exec ${execDpsStr} &middot; Crit ${run.overall_crit_pct.toFixed(1)}% &middot; ${run._timestamp}</span>
             </div>
             <div class="m-row-actions">
@@ -7720,6 +7720,7 @@
 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Import failed");
+        if (data.warnings?.length) alert(`Imported ${file.name} with changes:\n${data.warnings.join("\n")}`);
 
         await loadCatalog(true);
 

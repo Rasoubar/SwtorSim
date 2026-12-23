@@ -927,6 +927,16 @@
         });
       }
 
+      if (pathname === "/api/rotation/parse") {
+        const payload = JSON.parse(options.body || "{}");
+        const result = await callPrimaryWorker("PARSE_ROTATION", payload);
+        const isError = result && (result.error !== undefined);
+        return new Response(JSON.stringify(result), {
+          status: isError ? 400 : 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
       if (pathname === "/api/rotation/save") {
         const payload = JSON.parse(options.body || "{}");
         const classFolder = String(payload.class_folder || "assassin").trim().toLowerCase();
@@ -1059,8 +1069,10 @@
         if (!filename.endsWith(".json")) filename += ".json";
         filename = filename.replace(/^.*[\\\/]/, "");
 
-        const classFolder = String(payload.class_folder || "").trim().toLowerCase();
-        const specFolder = String(payload.spec_folder || "").trim().toLowerCase();
+        // These come from the imported file: a plain folder name, never a path.
+        const folderName = (value) => String(value || "").trim().toLowerCase().replace(/^.*[\\/]/, "").replace(/^\.+$/, "");
+        const classFolder = folderName(payload.class_folder);
+        const specFolder = folderName(payload.spec_folder);
 
         let relFolder = "data/rotations/custom";
         if (category === "choices") relFolder = "data/Choices/custom";
@@ -1079,13 +1091,21 @@
         }
 
         const vPath = `${relFolder}/${filename}`;
-        const contentStr = typeof importContent === "string" ? importContent : JSON.stringify(importContent, null, 2);
+        let contentStr = typeof importContent === "string" ? importContent : JSON.stringify(importContent, null, 2);
+        let warnings = [];
+        if (category === "rotations") {
+          const checked = await callPrimaryWorker("CHECK_ROTATION_FILE", { content: importContent });
+          if (checked.error !== undefined) {
+            return new Response(JSON.stringify({ error: checked.error }), { status: 400, headers: { "Content-Type": "application/json" } });
+          }
+          ({ content: contentStr, warnings } = checked);
+        }
 
         state.customFiles[vPath] = contentStr;
         saveCustomFilesToStorage(state.customFiles);
         await pushFileToWorkers(vPath, contentStr);
 
-        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename }), {
+        return new Response(JSON.stringify({ ok: true, path: vPath, filename: filename, warnings }), {
           status: 200,
           headers: { "Content-Type": "application/json" }
         });
