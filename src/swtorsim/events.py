@@ -1265,6 +1265,12 @@ class CastFinishEvent(Event):
         if getattr(sim, "verbose", True):
             sim_log(sim, f"{self.caster.name} finished casting {self.ability.name}")
 
+        # A timed cast's cooldown starts when its bar finishes, not at the press [log] (user's Marksmanship dummy log,
+        # 2026-12-24, docs/engine_mechanics.md 6.5). Set before the entry effects and post-activate, so what they do
+        # to cooldowns applies to this one [choice].
+        if hasattr(self.ability, "start_cooldown"):
+            self.ability.start_cooldown(self.caster, sim.current_time)
+
         activation = object()
         prev_activation = getattr(sim, "current_activation", None) if sim is not None else None
         if sim is not None:

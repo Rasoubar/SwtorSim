@@ -1921,6 +1921,10 @@ class Ability:
           sooner than after a run-out when (frame - due time) + (GCD frame - exact GCD) reaches 0.1 s.
         - a cast bar's GCD (``scaled_cast_time``), cooldowns and recharge count from the channel's normal end frame, as
           before: cast bars that end a channel run a step longer in the logs (8.3); cooldowns are [choice] (no evidence).
+
+        A timed cast (``scaled_cast_time`` > 0) only locks the GCD here: its cooldown starts when the bar finishes
+        (start_cooldown, called by events.py :: CastFinishEvent) [log], so a cancelled cast spends none. Charge
+        abilities still spend their charge at the press [choice] (no evidence).
         """
         start = early_end_clock_start(caster, sim.current_time)
         pulled_gcd_from = None if scaled_cast_time > 0.0 else early_end_gcd_start(caster, sim.current_time)
@@ -1945,7 +1949,12 @@ class Ability:
 
         if self.has_charges:
             self.consume_charge(caster, sim, start=start)
-        elif self.cooldown > 0.0:
+        elif scaled_cast_time <= 0.0:
+            self.start_cooldown(caster, start)
+
+    def start_cooldown(self, caster, start: float):
+        """Puts the ability on cooldown from ``start``. Charge abilities recharge instead (consume_charge)."""
+        if self.cooldown > 0.0 and not self.has_charges:
             caster.cooldowns[self.name] = round(start + caster.calculate_cooldown(self.cooldown, ability=self), 4)
 
     def cast(self, caster, target, sim, allow_clip: bool = False):

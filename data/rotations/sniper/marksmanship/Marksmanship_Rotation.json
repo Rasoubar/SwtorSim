@@ -2,6 +2,12 @@
     "pre_combat": [
         {
             "ability": "crouch"
+        },
+        {
+            "ability": "double_tap_target"
+        },
+        {
+            "ability": "ambush"
         }
     ],
     "weave": [
@@ -13,19 +19,30 @@
                     "comparison": "lt"
                 }
             }
+        },
+        {
+            "ability_id": "double_tap_target",
+            "rules": {
+                "caster_does_not_have_buff": "Double Tap Target",
+                "ability_cooldown": {
+                    "name": "Ambush",
+                    "value": 3,
+                    "comparison": "lt"
+                }
+            }
+        },
+        {
+            "ability_id": "sniper_volley",
+            "rules": {
+                "ability_cooldown": {
+                    "name": "Penetrating Blasts",
+                    "value": 2.5,
+                    "comparison": "gt"
+                }
+            }
         }
     ],
     "sequence": [
-        {
-            "type": "optional",
-            "ability_id": "double_tap_target",
-            "rules": {},
-            "lead_time": 0.1
-        },
-        {
-            "type": "fixed",
-            "ability_id": "ambush"
-        },
         {
             "type": "fixed",
             "ability_id": "corrosive_dart"
@@ -35,109 +52,89 @@
             "ability_id": "penetrating_blasts"
         },
         {
-            "type": "optional",
-            "ability_id": "sniper_volley",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "penetrating_blasts"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "snipe"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "followthrough"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "snipe"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "snipe"
-        },
-        {
-            "type": "fixed",
-            "ability_id": "followthrough"
-        },
-        {
-            "type": "optional",
-            "ability_id": "double_tap_target",
-            "rules": {},
-            "lead_time": 0.1
-        },
-        {
             "type": "loop_anchor"
         },
         {
-            "type": "fixed",
-            "ability_id": "ambush"
-        },
-        {
             "type": "priority_block",
-            "name": "Priority Window 14",
+            "name": "First available button wins",
             "pool": [
+                {
+                    "ability_id": "corrosive_dart",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Corrosive Dart"
+                    }
+                },
+                {
+                    "ability_id": "penetrating_blasts",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "ambush",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Ambush",
+                            "value": 3,
+                            "comparison": "gt"
+                        },
+                        "caster_energy": {
+                            "value": 70,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "takedown",
+                    "rules": {
+                        "all": [
+                            {
+                                "ability_cooldown": {
+                                    "name": "Ambush",
+                                    "value": 3,
+                                    "comparison": "gt"
+                                }
+                            },
+                            {
+                                "ability_cooldown": {
+                                    "name": "Adrenaline Probe",
+                                    "value": 0,
+                                    "comparison": "lte"
+                                }
+                            }
+                        ]
+                    }
+                },
                 {
                     "ability_id": "followthrough",
                     "rules": {}
                 },
                 {
                     "ability_id": "snipe",
-                    "rules": {}
-                }
-            ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "penetrating_blasts"
-        },
-        {
-            "type": "optional",
-            "ability_id": "sniper_volley",
-            "rules": {},
-            "lead_time": 0.1
-        },
-        {
-            "type": "optional",
-            "ability_id": "penetrating_blasts",
-            "rules": {}
-        },
-        {
-            "type": "fixed",
-            "ability_id": "followthrough"
-        },
-        {
-            "type": "optional",
-            "ability_id": "snipe",
-            "rules": {}
-        },
-        {
-            "type": "priority_block",
-            "name": "Priority Window 21",
-            "pool": [
-                {
-                    "ability_id": "takedown",
-                    "rules": {}
+                    "rules": {
+                        "caster_energy": {
+                            "value": 70,
+                            "comparison": "gte"
+                        }
+                    }
                 },
                 {
                     "ability_id": "snipe",
+                    "rules": {
+                        "ability_cooldown": {
+                            "name": "Adrenaline Probe",
+                            "value": 0,
+                            "comparison": "lte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "rifle_shot",
                     "rules": {}
                 }
             ]
-        },
-        {
-            "type": "fixed",
-            "ability_id": "followthrough"
-        },
-        {
-            "type": "optional",
-            "ability_id": "double_tap_target",
-            "rules": {
-                "caster_does_not_have_buff": "Double Tap Target"
-            }
         }
     ]
 }

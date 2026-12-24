@@ -45,3 +45,7 @@
 ## Found while repairing tests (2026-12-22)
 - [ ] **`is_class` passes for every player:** the raw data lists the classes (`effIdListParams.effParam_Classes`), the extractor drops them and `requirements.py` returns true. 12 live files: Stealth Scan (2), 8 legacy class-unlock abilities, the Decelerate set bonus and the Second Contract tactical (their branches for both factions' classes run together). Same kind of bug as the `IsDiscipline` list. Needs an extractor change and a re-extract.
 - [ ] **Untargeted conditional accuracy always applies:** `Player.recalculate_stats` ignores `conditional_tag` on accuracy stats, and `accuracy_roll` skips them. No live ability uses this today. Frozen formula files, so it needs the user's go-ahead.
+
+## After the cast-bar cooldown fix (2026-12-24)
+- [ ] **Lightning preset is timed for the old cooldowns:** it lost 3.8% DPS. Rework the rotation.
+- [ ] **Cooldown start is measured on Ambush only:** check another cast bar (Thundering Blast), a channel and a charge ability in a log. Channels and charges still start at the press.
