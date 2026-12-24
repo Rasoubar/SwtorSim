@@ -5178,3 +5178,8 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Step menu:** new "Optional priority block" choice that keeps every row; "Priority block" makes it mandatory again. On a block with several abilities, "Fixed step" and "Optional step" say which one is kept. Works from any step type, as one undo step (`rotation_builder_ui.html :: vizMapApplyCommand` "type", `changeStepType(idx, newType, optional)`).
 - **Tests:** `tests/test_optional_priority_block.py` (21, +2). Checked in the browser: on, off, undo, and an optional step turned into an optional block. No engine or combat-math change.
 - **Web release:** `dist/` was rebuilt in commit `bad95c1` with the first version of the feature; this map change is not in it yet.
+
+## 2026-12-24 - Rotation Renderer: an icon that fails to download is retried
+- **Problem (user report):** Affliction showed the "PRIORITY" fallback badge instead of its icon. The catalog entry and `lifedrain.png` are correct, locally and on the live site. `loadImageCached` cached a failed download, so one network error kept the badge until the page was reloaded. That this is what the reporter hit is inferred, not confirmed.
+- **Fix (`tools/rotation_chart_ui.html :: loadImageCached`):** a failed icon is retried twice (after 250 and 750 ms) and failures are no longer cached, so later renders try again (one try each).
+- **Tests:** `tests/test_mobile_ui.py` covers the page's layout only; the retry was checked in the browser with simulated failures. No engine or combat-math change. `dist/` was rebuilt (live only).
