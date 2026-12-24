@@ -3571,7 +3571,8 @@ function moveStep(idx, delta) {
   renderRightPanel();
 }
 
-function changeStepType(idx, newType) {
+// optional: only for newType "priority_block"; the new block is skipped when nothing in it can cast.
+function changeStepType(idx, newType, optional = false) {
   const step = rotationSteps[idx];
   if (!step || step.type === newType) return;
   if (step.type === "loop_anchor" || newType === "loop_anchor") return;
@@ -3588,8 +3589,9 @@ function changeStepType(idx, newType) {
       name: `Priority Window ${idx + 1}`,
       pool: [poolRow]
     };
+    if (optional) rotationSteps[idx].optional = true;
     activeBlockIndex = idx;
-    showToast(`Converted Step #${idx + 1} to Priority Block.`);
+    showToast(`Converted Step #${idx + 1} to ${optional ? "Optional " : ""}Priority Block.`);
   } else if (newType === "fixed") {
     let ablId;
     if (step.type === "priority_block") {
@@ -5550,8 +5552,14 @@ function vizMapApplyCommand(msg) {
     }
     case "type":
       if (!isStep(msg.step) || !["priority_block", "fixed", "optional"].includes(msg.newType)) return false;
-      if (rotationSteps[msg.step].type === msg.newType) return false;
-      changeStepType(msg.step, msg.newType);
+      if (rotationSteps[msg.step].type === msg.newType) {
+        // Same type: the only thing left to change is whether a priority block is optional.
+        if (msg.newType !== "priority_block" || typeof msg.optional !== "boolean") return false;
+        if ((rotationSteps[msg.step].optional === true) === msg.optional) return false;
+        setBlockOptional(msg.step, msg.optional);
+        return true;
+      }
+      changeStepType(msg.step, msg.newType, msg.optional === true);
       return true;
     case "dup":
       if (!isStep(msg.step) || rotationSteps[msg.step].type === "loop_anchor") return false;

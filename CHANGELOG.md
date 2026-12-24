@@ -4,6 +4,11 @@
 
 ## Completed Fixes
 
+### 144. Deterministic stat estimator: recursive Phase 1 Fortune detection & per-hit Bonus Damage modifiers (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Upgraded `_measure_bonus_damage_multiplier` and the `engine_base_damage_normal_hits` fallback in `tools/estimate_stats.py` to evaluate per-hit `evaluate_hit_modifiers(eng, ...)` (accounting for active buffs/debuffs such as `Deathmark`, `Penetrating Death`, and `sub30` per hit instead of static `fixed_damage_meta`).
+- Added recursive Phase 1 Fortune (`+5%` Crit Chance guild perk) detection in `tools/estimate_stats.py`: direct supercrit sheet-crit residual (`measured_fortune_5pct`) when `Mastery Surge` pins Mastery, and recursive `max_feasible_mastery(budget)` cap-overflow detection (`inferred_fortune_5pct`) when no `Mastery Surge` is present, respecting mutual exclusion with `with_zeal_5pct`.
+- Added unit tests `test_phase1_recursive_fortune_without_mastery_surge` and `test_engine_normal_hit_bd_uses_per_hit_active_modifiers` in `tests/test_estimate_stats.py` (28/28 passing). No combat-math change.
+
 ### 143. Active buffs showcase overhaul (`src/swtorsim/metrics.py`, `src/swtorsim/abilities.py`, `src/swtorsim/effects.py`, `src/swtorsim/entities.py`, `src/swtorsim/setup.py`, `src/swtorsim/class_buffs.py`, `src/swtorsim/web_gui.py`, `src/swtorsim/cast_timeline.py`, `src/swtorsim/rotation_builder.py`, `tools/simulator_ui.html`, `tools/rotation_timeline_ui.html`)
 - Added `is_hidden` to `Effect` (`abilities.py`) and `is_hidden` + `icon` to `ActiveEffect` (`effects.py`); added `extract_effect_meta`, `effect_meta`, stack-segment tracking (`stack_segments`, time-weighted `avg_stacks`, `avg_window`), `build_buff_rows`, and `build_timeline_buff_windows` in `metrics.py`.
 - Wired metadata logging across `entities.py`, `abilities.py`, `setup.py`, and `class_buffs.py` so dynamic buffs/procs, target DoTs, target debuffs, permanent passives/class buffs/dummy debuffs, lockouts, and hidden helpers are classified cleanly.
@@ -5166,3 +5171,10 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Builder:** "Skip if nothing can cast" on each priority block, with an Optional badge and dashed outline. The linter does not ask an optional block for a filler ability. `normalize_rotation_steps` keeps `true` and warns about any other non-empty value. The Rotation Map and the Share Image mark optional blocks. The debugger records a skipped block as no action, not as a stall.
 - **DPS** (same seeds, 23 configs): all identical, +0.00%. Shieldtech has no rotation and was not run.
 - **Tests:** new `tests/test_optional_priority_block.py` (19). Full suite: 1,171 tests, 33 failing, the same 33 as before the change. Checked in the builder: checkbox, undo / redo, JSON, preview, map and both image styles. No combat-math change. `dist/` was not rebuilt.
+
+## 2026-12-23 - Rotation Map: optional priority blocks can be read and edited
+- **Problem (user report):** the map did not handle optional blocks well. The Optional tag cut off the block's name, the dashed outline looked like the off-GCD one and was not in the legend, and the step menu could not switch a block between optional and mandatory. Its only "Optional" choice turned the block into a single-ability step and dropped the other rows without saying so.
+- **Card and legend:** "Skip if nothing can cast" is a line of its own under the block's name, on normal and off-GCD cards. The legend lists it.
+- **Step menu:** new "Optional priority block" choice that keeps every row; "Priority block" makes it mandatory again. On a block with several abilities, "Fixed step" and "Optional step" say which one is kept. Works from any step type, as one undo step (`rotation_builder_ui.html :: vizMapApplyCommand` "type", `changeStepType(idx, newType, optional)`).
+- **Tests:** `tests/test_optional_priority_block.py` (21, +2). Checked in the browser: on, off, undo, and an optional step turned into an optional block. No engine or combat-math change.
+- **Web release:** `dist/` was rebuilt in commit `bad95c1` with the first version of the feature; this map change is not in it yet.

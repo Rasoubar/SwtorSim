@@ -133,13 +133,15 @@
   .step.optional { width: 140px; border-style: dashed; }
   .step.fixed { width: 140px; }
   .step.skippable { border-style: dashed; border-color: var(--accent); }
-  .opt-tag { font-size: 9.5px; font-weight: 700; line-height: 1.3; padding: 0 4px; border-radius: 3px; background: var(--amber-bg); color: var(--amber); white-space: nowrap; }
+  /* Optional priority block: a line of its own under the header, so the block's name is not cut short */
+  .skip-note { font-size: 10px; font-weight: 600; line-height: 1.3; padding: 2px 8px; background: var(--amber-bg); color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .step.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
   /* off-GCD steps: smaller cards on the lower row */
   .step.mini { width: 128px; border: 1px solid var(--amber); border-style: dashed; }
   .step.mini .step-head { padding: 3px 6px; gap: 4px; }
   .step.mini .num { font-size: 10px; padding: 0 4px; }
   .step.mini .name { font-size: 10.5px; }
+  .step.mini .skip-note { font-size: 9px; padding: 1px 5px; }
   .step.mini .entries { padding: 2px; }
   .step.mini .entry { grid-template-columns: 22px minmax(0, 1fr); gap: 4px; padding: 2px 3px; }
   .step.mini .entry img, .step.mini .entry .noicon { width: 22px; height: 22px; }
@@ -205,6 +207,8 @@
   .mitem:hover { background: var(--accent-bg); }
   .mitem.cur { font-weight: 700; }
   .mitem.danger { color: var(--red); }
+  .mitem .num { flex: none; width: 20px; padding: 1px 0; text-align: center; }
+  .mnote { font-weight: 400; color: var(--text-muted); }
   .msep { border-top: 1px solid var(--border-subtle); margin: 4px 0; }
   #rulePop { width: 380px; max-width: calc(100vw - 16px); padding: 10px 12px; }
   .pop-title { font-weight: 700; font-size: 12.5px; margin-bottom: 8px; }
@@ -227,6 +231,7 @@
   .wchip .noicon { border: 1px dashed var(--border); font-size: 10px; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11.5px; color: var(--text-muted); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+  .legend i.skip-key { width: auto; height: auto; padding: 0 3px; font-style: normal; font-weight: 700; line-height: 1.2; vertical-align: 0; background: var(--amber-bg); color: var(--amber); }
   @media (max-width: 720px) {
     header { padding: 6px 10px; gap: 6px; flex-wrap: wrap; }
     header h1 { font-size: 13px; gap: 6px; }
@@ -361,8 +366,8 @@ function stepHtml(st, mini = false) {
     <div class="step-head" role="button" tabindex="0" data-step="${st.seq}" title="${esc(label)}: ${esc(st.name)} (click to open in the editor; drag to move)">
       <span class="num ${esc(st.type)}" data-menu title="Change type, duplicate or delete">${st.seq} &#9662;</span>
       <span class="name">${esc(st.name)}</span>
-      ${st.optional ? '<span class="opt-tag" title="Skipped when nothing in it can cast">Optional</span>' : ""}
     </div>
+    ${st.optional ? '<div class="skip-note" title="Optional block: when nothing in it can cast, the rotation moves on to the next step">&#8631; Skip if nothing can cast</div>' : ""}
     <div class="entries">${entries || '<div class="empty-pool">Empty block</div>'}</div>
   </div>`;
 }
@@ -504,7 +509,8 @@ function render() {
     ${laneHtml("loop", loopTracks)}
     <div class="legend">
       <span><i style="background:var(--accent)"></i>Priority block</span>
-      <span><i style="background:var(--amber)"></i>Optional</span>
+      <span><i class="skip-key">&#8631;</i>Optional priority block (skipped if nothing in it can cast)</span>
+      <span><i style="background:var(--amber)"></i>Optional step (one ability)</span>
       <span><i style="background:var(--cyan)"></i>Fixed</span>
       <span><i style="border:1.5px dashed var(--amber)"></i>Off-GCD (below the arrow where it fires)</span>
       <span><i style="background:var(--red-bg);border:1px solid var(--red)"></i>Target HP rule</span>
@@ -551,14 +557,22 @@ function placePop(pop, anchorEl) {
 function openStepMenu(card, anchorEl) {
   closePops();
   const idx = +card.dataset.idx;
-  const type = card.dataset.type;
+  const st = stepByIdx(idx);
+  if (!st) return;
   const menu = document.getElementById("menu");
-  const typeItem = (t, label) => `<button type="button" class="mitem${t === type ? " cur" : ""}" role="menuitem" data-op="type" data-type="${t}"><span class="num ${t}">&nbsp;</span>${label}${t === type ? " (current)" : ""}</button>`;
+  // Fixed and Optional steps hold one ability: say which one stays when a block has more.
+  const losesRows = st.type === "priority_block" && st.entries.length > 1;
+  const typeItem = (t, label, optional = false) => {
+    const cur = t === st.type && optional === Boolean(st.optional);
+    const note = cur ? " (current)" : losesRows && t !== "priority_block" ? ` <span class="mnote">keeps only ${esc(st.entries[0].name)}</span>` : "";
+    return `<button type="button" class="mitem${cur ? " cur" : ""}" role="menuitem" data-op="type" data-type="${t}" data-optional="${optional}"><span class="num ${t}">${optional ? "&#8631;" : "&nbsp;"}</span><span>${label}${note}</span></button>`;
+  };
   menu.dataset.idx = idx;
   menu.innerHTML = `
     ${typeItem("priority_block", "Priority block")}
-    ${typeItem("fixed", "Fixed")}
-    ${typeItem("optional", "Optional")}
+    ${typeItem("priority_block", "Optional priority block", true)}
+    ${typeItem("fixed", "Fixed step")}
+    ${typeItem("optional", "Optional step")}
     <div class="msep"></div>
     <button type="button" class="mitem" role="menuitem" data-op="dup">Duplicate</button>
     <button type="button" class="mitem danger" role="menuitem" data-op="del">Delete step</button>`;
@@ -570,7 +584,7 @@ document.getElementById("menu").addEventListener("click", (e) => {
   if (!item) return;
   const step = +document.getElementById("menu").dataset.idx;
   const op = item.dataset.op;
-  if (op === "type") send({ op: "type", step, newType: item.dataset.type });
+  if (op === "type") send({ op: "type", step, newType: item.dataset.type, optional: item.dataset.optional === "true" });
   else send({ op, step });
   closePops();
 });
@@ -940,7 +954,7 @@ if (window.SwtorTutorial) {
         target: "#main",
         placement: "top",
         title: "Step Types, Off-GCDs & Step Menu",
-        body: "<p>Steps are color-coded: <b>Fixed</b> (must fire), <b>Optional</b> (skip if not ready/rules fail), and <b>Priority Block</b> (first matching row wins).</p><p><b>Off-GCD</b> steps hang below the arrow where they fire. Click a step's menu button to switch type, duplicate, or delete.</p>",
+        body: "<p>Steps are color-coded: <b>Fixed</b> (must fire), <b>Optional</b> (skip if not ready/rules fail), and <b>Priority Block</b> (first matching row wins). An <b>Optional priority block</b> is skipped when nothing in it can cast; a normal one waits.</p><p><b>Off-GCD</b> steps hang below the arrow where they fire. Click a step's menu button to switch type, duplicate, or delete.</p>",
       },
       {
         target: "#main",
