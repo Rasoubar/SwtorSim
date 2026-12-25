@@ -21,6 +21,7 @@ from src.swtorsim.events import (
 from src.swtorsim.requirements import owner_effect_stacks, validate_all
 from src.swtorsim.engine import sim_log
 from src.swtorsim.metrics import has_proper_effect_name
+from src.swtorsim.unlocks import note_cooldown_reset, unlock_wait
 from src.swtorsim.triggers import _LIFECYCLE_TRIGGERS, _collect_trigger_mods, effective_proc_chance
 
 
@@ -824,7 +825,9 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
     hand = action.get("hand", "main")
     if hand == "off" and getattr(caster, "stats", {}).get("Off_hand_max", 0) <= 0:
         return True
-    is_periodic = bool((context or {}).get("is_periodic", False)) or any(
+    # A weapon hit on an effect tick (Ravage, Mad Dash, Blade Barrage, Blade Blitz) is a direct hit unless the effect is
+    # tagged as periodic damage: it fires melee / ranged hit triggers such as Deadly Saber.
+    is_periodic = (bool((context or {}).get("is_periodic", False)) and "hand" not in action) or any(
         t.endswith(".periodic_damage") or t == "tag.abl.debuff.damage_over_time"
         for t in (context or {}).get("effect_tags", ())
     )
@@ -1124,8 +1127,10 @@ def handle_cooldown_modification(sim, caster, action):
             if cooldown_dict[cd_key] <= sim.current_time:
                 del cooldown_dict[cd_key]
                 continue
+            ready_anyway_at = cooldown_dict[cd_key]
             if is_reset:
                 del cooldown_dict[cd_key]
+                note_cooldown_reset(caster, sim, abl, ready_anyway_at)
             else:
                 if is_pct:
                     scaled_cd = (
@@ -1139,6 +1144,7 @@ def handle_cooldown_modification(sim, caster, action):
                 new_cd = max(sim.current_time, cooldown_dict[cd_key] + delta)
                 if new_cd <= sim.current_time:
                     del cooldown_dict[cd_key]
+                    note_cooldown_reset(caster, sim, abl, ready_anyway_at)
                 else:
                     cooldown_dict[cd_key] = new_cd
 
@@ -1858,6 +1864,9 @@ class Ability:
         if cd_rem > 1e-4:
             return False
 
+        if unlock_wait(caster, self, sim.current_time) > 0.0:
+            return False
+
         modified_cost = caster.calculate_resource_cost(self.name, self.energy_cost, apply=False)
         if not caster.resource.can_afford(modified_cost):
             return False
@@ -1889,6 +1898,10 @@ class Ability:
         cd_rem = caster.cooldowns.get(self.name, 0.0) - sim.current_time
         if cd_rem > 1e-4:
             return False, f"On cooldown ({cd_rem:.2f}s remaining)"
+
+        wait = unlock_wait(caster, self, sim.current_time)
+        if wait > 0.0:
+            return False, f"Just unlocked (usable in {wait:.2f}s)"
 
         modified_cost = caster.calculate_resource_cost(self.name, self.energy_cost, apply=False)
         if not caster.resource.can_afford(modified_cost):
@@ -1946,6 +1959,7 @@ class Ability:
                 caster.next_gcd = round(gcd_end + _gcd_stall_delay(caster), 4)
             else:
                 caster.next_gcd = round(start + gcd + _gcd_stall_delay(caster), 4)
+            caster.gcd_ends_at = caster.next_gcd
 
         if self.has_charges:
             self.consume_charge(caster, sim, start=start)
@@ -2750,6 +2764,7 @@ def handle_global_cooldown(sim, caster, action):
     else:
         gcd = base_gcd
     caster.next_gcd = max(getattr(caster, "next_gcd", 0.0), round(sim.current_time + gcd, 4))
+    caster.gcd_ends_at = caster.next_gcd
 
 
 def handle_custom_action(sim, caster, target, action, context=None):

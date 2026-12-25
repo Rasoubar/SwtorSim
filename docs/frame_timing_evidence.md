@@ -819,3 +819,29 @@ on the usual pattern.
 
 **Log timestamps.** Events land on 0.1 s steps with about +-15 ms of scatter, and the phase drifts within a fight;
 these checks use tolerances of 0.02-0.035 s.
+
+### 8.4 Recasting the same channel (2026-12-24)
+
+4.7 counted early ends without separating the next press by ability. Checked on 128 of the user's raw logs (every group
+member): Force Lightning, Maddening Torrent and Telekinetic Throw casts with all 4 hits where the next GCD press
+came right at the last tick. "Early" = a cancel line within 0.006 s of the last tick; "no cancel" = none, and the
+press within 0.05 s of the last tick.
+
+| Next press | Early | No cancel | Early share |
+|---|---|---|---|
+| Another ability | 1,004 | 1,833 | 35% |
+| The same channel | 19 | 2,208 | 1% |
+
+Recounted the same day: the first count (47% against 1%) took the next cast's own first hit for the old channel's last
+tick when a channel was recast into itself. Only hits written before the next press count now. Penetrating Blasts is
+left out: recast into itself it comes about 0.4 s after its last tick, so it says nothing about this rule.
+
+Without Polarity Shift, Torrent into Torrent (2 players, 3 logs, 1.4 s GCD, so a 1.87 s channel that ends on the 1.9 s
+step) came at about 1.8 s in 5 of 271 casts; the most common short gap is 1.9 s. Why the same ability does not end its
+channel is not known. The players' exact Alacrity is not known.
+
+### 8.5 Unlock delay (2026-12-24)
+
+An ability unlocked by a buff goes off about 0.2 s after the buff is gained; one whose cooldown is reset goes off at once if the
+GCD or a cast bar was still running, else about 0.2 s later. Tests, counts, the check against logging delay and the open points:
+`docs/unlock_delay_case.md`.

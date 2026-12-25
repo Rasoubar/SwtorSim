@@ -22,6 +22,7 @@ flowchart LR
 
 1. **Hash Dictionary & GOM Symbol Cache** (`hashlist.py`, `gom_cache.py`, `stable_ids.py`):
    - Downloads and caches the Jedipedia filename hash dictionary (`hashes.bin`), `gom.js` symbol map, and `fnv1a64.js` tag dictionary in `data/extractor/`.
+   - A download only replaces the saved list when it contains readable names and is at least half the saved size. Otherwise, and when Jedipedia is offline, the extractor prints `[WARN]` and keeps the saved list. The previous list stays as `<name>.bak`.
    - **FNV-1a 64-bit Tag Hashing (`stable_ids.py :: fnv1a64`)**: SWTOR stores tag references (`tag.abl.*`, `tag.cbt.*`) as 64-bit FNV-1a hashes computed over uppercase UTF-16LE code units. `parse_tag_hashes()` precomputes `uint64 -> tag_string` so every numeric tag ID in GOM nodes resolves to its canonical string name.
 2. **MYP Archive Unpacking** (`myp_archive.py`, `extract.py`):
    - Scans `Assets/*.tor` (`swtor_main_*.tor` or `swtor_test_*.tor` when `--pts` is passed).

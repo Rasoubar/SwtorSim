@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from extractor.config import FNV1A64_JS_URL
-from extractor.hashlist import hash_list_is_stale
+from extractor.hashlist import hash_list_is_stale, refresh_or_keep, replace_saved_list
 
 FNV1A64_JS_FILENAME = "fnv1a64.js"
 FNV1A64_OFFSET_BASIS = 0xCBF29CE484222325
@@ -53,8 +53,14 @@ def ensure_jedipedia_fnv1a64_js(
         force_download or not js_path.exists() or hash_list_is_stale(js_path, url)
     )
     if should_download:
-        with urllib.request.urlopen(url, timeout=120) as response:
-            js_path.write_bytes(response.read())
+
+        def refresh() -> None:
+            new_path = js_path.with_name(js_path.name + ".new")
+            with urllib.request.urlopen(url, timeout=120) as response:
+                new_path.write_bytes(response.read())
+            replace_saved_list(new_path, js_path, has_names=bool(parse_tag_hashes(new_path)))
+
+        refresh_or_keep(js_path, refresh)
 
     return js_path
 

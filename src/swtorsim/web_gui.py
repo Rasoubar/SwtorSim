@@ -87,6 +87,8 @@ from src.swtorsim.settings import (
     set_default_combat_distance,
     set_default_discipline,
     set_frame_timing,
+    set_channel_early_end,
+    set_unlock_delay,
     set_in_flashpoint_operation,
     is_projectile_flight_time_enabled,
     set_projectile_flight_time,
@@ -720,6 +722,9 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     starting_buffs = normalize_starting_buffs(payload.get("starting_buffs"))
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_frame_timing = bool(payload.get("enable_frame_timing", True))
+    enable_channel_early_end = bool(payload.get("enable_channel_early_end", True))
+    raw_unlock_delay = payload.get("unlock_delay")
+    unlock_delay = 0.2 if raw_unlock_delay is None else min(1.0, max(0.0, float(raw_unlock_delay)))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))
     gcd_stall = min(1.0, max(0.0, float(payload.get("gcd_stall") or 0.0)))
@@ -768,6 +773,8 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         starting_buffs=starting_buffs,
         enable_stem_matching=enable_stem_matching,
         enable_frame_timing=enable_frame_timing,
+        enable_channel_early_end=enable_channel_early_end,
+        unlock_delay=unlock_delay,
         in_flashpoint_operation=in_flashpoint_operation,
         combat_distance=combat_distance,
         gcd_stall=gcd_stall,
@@ -784,6 +791,8 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(True)  # always on; the page and saved configs no longer carry the option
     set_frame_timing(config.enable_frame_timing)
+    set_channel_early_end(config.enable_channel_early_end)
+    set_unlock_delay(config.unlock_delay)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
@@ -1370,6 +1379,8 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
     set_stem_matching(settings_dict["enable_stem_matching"])
     set_projectile_flight_time(settings_dict["enable_projectile_flight_time"])
     set_frame_timing(settings_dict.get("enable_frame_timing", True))
+    set_channel_early_end(settings_dict.get("enable_channel_early_end", True))
+    set_unlock_delay(settings_dict.get("unlock_delay", 0.2))
     set_default_combat_distance(settings_dict["combat_distance"])
     set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
@@ -1504,6 +1515,8 @@ def _run_batch_monte_carlo_detailed(
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
+        "enable_channel_early_end": getattr(config, "enable_channel_early_end", True),
+        "unlock_delay": getattr(config, "unlock_delay", 0.2),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
@@ -1530,6 +1543,8 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["enable_stem_matching"],
         settings_dict["enable_projectile_flight_time"],
         settings_dict["enable_frame_timing"],
+        settings_dict["enable_channel_early_end"],
+        settings_dict["unlock_delay"],
         settings_dict["combat_distance"],
         settings_dict["in_flashpoint_operation"],
         settings_dict["environment"],
@@ -1809,6 +1824,8 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
+        "enable_channel_early_end": getattr(config, "enable_channel_early_end", True),
+        "unlock_delay": getattr(config, "unlock_delay", 0.2),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,

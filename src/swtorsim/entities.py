@@ -18,6 +18,7 @@ from src.swtorsim.settings import get_default_combat_distance, get_default_disci
 from src.swtorsim.run_config import is_target_state_effect
 from src.swtorsim.modifiers import LIMIT_MAX
 from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
+from src.swtorsim.unlocks import blocked_by_missing_buff, note_buff_unlocks
 
 # Crowd-control tags the operation training dummy's in-game buff grants immunity to (Grant Immunity actions).
 DUMMY_IMMUNITY_TAGS = frozenset({
@@ -233,6 +234,12 @@ class Entity:
             effect_instance.expires_at = expires_at
         stack_charge = getattr(effect, "stack_charge", None) or {}
         is_by_tag = bool(stack_charge.get("is_by_tag", False))
+        # Asked before a same-tag effect is replaced below: Snipe's Followthrough buff swapped for Penetrating Blasts'
+        # unlocks nothing new.
+        newly_unlocked = (
+            blocked_by_missing_buff(self, sim, getattr(effect_instance, "tags", ()), effect_instance.fqn)
+            if isinstance(self, Player) else ()
+        )
         nr_occurances = int(stack_charge.get("nr_occurances", 1) or 1)
         rel_tags_raw = stack_charge.get("relevant_tags")
 
@@ -322,6 +329,8 @@ class Entity:
         if initial_stacks_override is not None:
             effect_instance.set_stacks(max(1, int(initial_stacks_override)))
         self.consider_recalculation(effect_instance)
+        if newly_unlocked:
+            note_buff_unlocks(self, sim, newly_unlocked)
 
         if sim is not None:
             self._sim_ref = sim
@@ -491,6 +500,9 @@ class Player(Entity):
     def __init__(self, name: str, abilities: dict = None, passives: dict = None, resource: str = "Force"):
         super().__init__(name)
         self.next_gcd = 0.0
+        self.gcd_ends_at = 0.0  # end of the last GCD an on-GCD ability started (unlocks.py)
+        self.cast_finished_at = 0.0  # end of the last completed cast bar
+        self.unlock_waits: dict[str, float] = {}  # ability name -> when its unlock lets it be cast (unlocks.py)
         self.cooldowns = {}
         self.procs = {}
         self.proc_registry: dict[str, dict[str, Any]] = {}

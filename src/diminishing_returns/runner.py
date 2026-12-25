@@ -267,6 +267,8 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
             "enable_stem_matching": rc.enable_stem_matching,
             "enable_projectile_flight_time": is_projectile_flight_time_enabled(),  # always on; no run-config option
             "enable_frame_timing": rc.enable_frame_timing,
+            "enable_channel_early_end": rc.enable_channel_early_end,
+            "unlock_delay": rc.unlock_delay,
             "combat_distance": rc.combat_distance,
             "in_flashpoint_operation": rc.in_flashpoint_operation,
             "environment": rc.environment,

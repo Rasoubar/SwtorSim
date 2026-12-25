@@ -1,6 +1,8 @@
 """Sequential and priority-based ability rotation evaluator."""
 
 from src.swtorsim.requirements import validate_all
+from src.swtorsim.settings import is_channel_early_end_enabled
+from src.swtorsim.unlocks import unlock_wait
 
 DEFAULT_OFF_GCD_LEAD_TIME: float = 0.1
 
@@ -89,16 +91,44 @@ def clip_allowed(policy, player, target, sim) -> bool:
 def early_end_open(player, sim, ability=None) -> bool:
     """True when the player's channel has reached its early-end moment (events.py :: channel_pull_time): a GCD press
     now ends it and still fires its last tick [log], so every step with an on-GCD ability may clip it, with or
-    without a clip policy. Off-GCD abilities are left out: the logs show the early end only with GCD presses."""
-    if ability is None or not getattr(ability, "triggers_gcd", True):
+    without a clip policy. Off-GCD abilities are left out: the logs show the early end only with GCD presses. So is
+    the running channel's own ability (recast_waits_for_end) [log]."""
+    if ability is None or not getattr(ability, "triggers_gcd", True) or recast_waits_for_end(player, ability):
         return False
     return early_end_reached(player, sim)
 
 
+def recast_waits_for_end(player, ability) -> bool:
+    """True when ``ability`` is the running channel's own ability: a recast lets the channel run its full length.
+
+    Logs: a press right at the last tick ended the channel early in 35% of casts for another ability, 1% for the same
+    one [log] (docs/engine_mechanics.md 6.6). A step's own clip policy still clips.
+    """
+    running = getattr(getattr(player, "active_channel", None), "ability", None)
+    if running is None or ability is None:
+        return False
+    fqn = getattr(ability, "fqn", None)
+    return running is ability or (bool(fqn) and getattr(running, "fqn", None) == fqn)
+
+
+def _hold_for_recast(player, target, sim, ability, allow_clip: bool) -> bool:
+    """True when a priority option recasts the running channel and only waits for its end: the early-end moment has
+    come, and lower options must not take the press from it."""
+    return (
+        not allow_clip
+        and ability is not None
+        and getattr(ability, "triggers_gcd", True)
+        and early_end_reached(player, sim)
+        and recast_waits_for_end(player, ability)
+        and ability.can_cast(player, target, sim, allow_clip=True)
+    )
+
+
 def early_end_reached(player, sim) -> bool:
-    """True when the player's channel has reached its early-end moment (events.py :: channel_pull_time)."""
+    """True when the player's channel has reached its early-end moment (events.py :: channel_pull_time). Never when the
+    run config turns the early end off (``enable_channel_early_end``): every channel then runs out."""
     channel = getattr(player, "active_channel", None)
-    if channel is None or sim is None:
+    if channel is None or sim is None or not is_channel_early_end_enabled():
         return False
     from src.swtorsim.events import channel_pull_time
     pull_at = channel_pull_time(channel)
@@ -108,7 +138,7 @@ def early_end_reached(player, sim) -> bool:
 def early_end_wake(player, sim) -> float | None:
     """Time the player's channel reaches its early-end moment, if that is still ahead; else ``None``."""
     channel = getattr(player, "active_channel", None)
-    if channel is None or sim is None:
+    if channel is None or sim is None or not is_channel_early_end_enabled():
         return None
     from src.swtorsim.events import channel_pull_time
     pull_at = channel_pull_time(channel)
@@ -437,7 +467,11 @@ class Rotation:
             for ability_id, policy in candidates:
                 wake = clip_wake_time(policy, player, sim)
                 ability = player.ability_db.get(ability_id) if ability_id else None
-                presses = ability is not None and getattr(ability, "triggers_gcd", True)
+                presses = (
+                    ability is not None
+                    and getattr(ability, "triggers_gcd", True)
+                    and not recast_waits_for_end(player, ability)
+                )
                 if early_end is not None and (presses or getattr(step, "optional", False)) and (
                     wake is None or early_end < wake
                 ):
@@ -612,6 +646,8 @@ class PriorityBlockStep:
                     if is_early and (not ability or getattr(ability, "triggers_gcd", True)):
                         continue
                     allow_clip = _is_busy(player) and (clip_allowed(clip, player, target, sim) or early_end_open(player, sim, ability))
+                    if _hold_for_recast(player, target, sim, ability, allow_clip):
+                        return False
                     if ability and ability.cast(player, target, sim, **_clip_kw(allow_clip)):
                         arm_channel_stop(stop, ability, player, sim)
                         return True
@@ -642,6 +678,8 @@ class PriorityBlockStep:
                     "accepted": False,
                 })
                 continue
+            if _hold_for_recast(player, target, sim, ability, allow_clip):
+                return False  # recorded once the channel has ended and the block decides
             if ability:
                 can_cast, reason = (
                     ability.check_cast_eligibility(player, target, sim, **_clip_kw(allow_clip))
@@ -776,6 +814,8 @@ class OptionalAbilityStep:
                 else:
                     self.skipped = True
                 return True
+            if ability and unlock_wait(player, ability, sim.current_time) > 0.0:
+                return False  # unlocked a moment ago: castable within the unlock delay, so wait for it
             if tracer is not None and not should_wait:
                 if ability and hasattr(ability, "check_cast_eligibility"):
                     reason = ability.check_cast_eligibility(player, target, sim)[1]

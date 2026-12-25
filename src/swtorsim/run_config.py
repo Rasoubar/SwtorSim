@@ -11,6 +11,8 @@ from src.swtorsim.settings import (
     set_stem_matching,
     set_projectile_flight_time,
     set_frame_timing,
+    set_channel_early_end,
+    set_unlock_delay,
     set_default_combat_distance,
     set_default_discipline,
     set_in_flashpoint_operation,
@@ -228,6 +230,10 @@ class RunConfig:
     enable_stem_matching: bool = False
     # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
     enable_frame_timing: bool = True
+    # Another ability may end a channel one frame early, last tick included (on by default [log]).
+    enable_channel_early_end: bool = True
+    # Wait in seconds before an ability unlocked while the player is free to act can be cast (0 = off) [log].
+    unlock_delay: float = 0.2
     in_flashpoint_operation: bool = True
     combat_distance: float = 30.0
     gcd_stall: float = 0.0
@@ -413,6 +419,8 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
             raw, "enable_stem_matching", False
         ),
         enable_frame_timing=_optional_config_bool(raw, "enable_frame_timing", True),
+        enable_channel_early_end=_optional_config_bool(raw, "enable_channel_early_end", True),
+        unlock_delay=_require_non_negative_float(raw, "unlock_delay", 0.2),
         in_flashpoint_operation=_optional_config_bool(
             raw, "in_flashpoint_operation", True
         ),
@@ -435,6 +443,8 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     # Projectile flight time is always on; an old `enable_projectile_flight_time` key in a saved config is ignored.
     set_projectile_flight_time(True)
     set_frame_timing(config.enable_frame_timing)
+    set_channel_early_end(config.enable_channel_early_end)
+    set_unlock_delay(config.unlock_delay)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)

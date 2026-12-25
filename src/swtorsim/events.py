@@ -1238,6 +1238,7 @@ class CastFinishEvent(Event):
 
         self.caster.active_cast = None
         self.caster.is_casting = False
+        self.caster.cast_finished_at = sim.current_time  # a held press goes off now (unlocks.py)
 
         # Timed casts pay their resource cost on completion (cost modifiers evaluated now).
         # If the pool can no longer cover the cost, the cast fails without executing effects.
