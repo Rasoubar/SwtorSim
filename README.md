@@ -121,7 +121,7 @@ To package the simulator and all game data into a static `dist/` folder that run
 .\tools\pyclean.exe tools\node_viewer.py
 ```
 
-Pick a class and discipline to see everything it loads, what each entry does and what changes it. Search opens any other node. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
+Pick a class and discipline to see everything it loads, what each entry does and what changes it. The class map shows what acts on what, and each entry has a diagram of its effects. Search opens any other node. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
 
 ## Repository Structure
 
