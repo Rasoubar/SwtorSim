@@ -3075,7 +3075,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1798126175"></script>
+  <script src="pyodide_client.js?v=1798160951"></script>
 </head>
 <body>
 
@@ -3531,6 +3531,11 @@
           <span class="sig-help" title="Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, as combat logs show (e.g. Blazing Bolts gaps 1.0 / 0.9 / 0.9 s). A press one step before a channel's last tick ends it and fires that tick at once. A DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time.">?</span>
         </label>
         <label class="checkbox-row">
+          <input type="checkbox" id="toggleChannelEarlyEnd" checked>
+          <span>Early Channel End (0.1 s)</span>
+          <span class="sig-help" title="Lets a different ability end a channel one 0.1 s step early without losing its last tick, as the game allows. The rotation does this every time; logged players manage it in about 35% of casts. Turn it off to let every channel run its full length. Recasting the same channel always waits for the full length. Needs Server Step Timing.">?</span>
+        </label>
+        <label class="checkbox-row">
           <input type="checkbox" id="toggleInOperation" checked>
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
@@ -3589,6 +3594,17 @@
             </div>
           </div>
           <input type="number" id="gcdStallInput" value="0" min="0" max="100" step="1">
+        </div>
+
+        <div class="form-row" style="margin-top:4px;">
+          <div class="form-label">
+            <span>Unlock Delay (s) <span class="sig-help" title="How long after an unlock an ability can be cast: your game has to hear about it before it accepts the press. Applies when you gain the buff an ability needs (e.g. Followthrough after Ambush), and when a cooldown is reset while you are free to act or channeling (e.g. Dual Saber Throw after Pulverize). Combat logs show about 0.2 s. 0 turns it off.">?</span></span>
+            <div class="chip-row">
+              <span class="chip" onclick="setUnlockDelay(0)">0 s</span>
+              <span class="chip" onclick="setUnlockDelay(0.2)">0.2 s</span>
+            </div>
+          </div>
+          <input type="number" id="unlockDelayInput" value="0.2" min="0" max="1" step="0.1">
         </div>
 
         <div class="form-row" style="margin-top:4px;">
@@ -4010,7 +4026,7 @@
       stats: [`Mastery ${stat("Mastery")}`, `Power ${stat("Power")}`, `Crit ${stat("Critical Rating")}`,
               `Alacrity ${stat("Alacrity Rating")}`, `Accuracy ${stat("Accuracy Rating")}`].join(" \u00b7 "),
       engine: (() => {
-        const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
+        const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleChannelEarlyEnd", "toggleInOperation"];
         const on = toggles.filter(id => $(id)?.checked).length;
         const ddTotal = document.querySelectorAll("#dummyDebuffsList button[data-dd]").length;
         const ddOn = readDummyDebuffs().length;
@@ -4138,7 +4154,7 @@
       .filter(([k, v]) => k && v && v !== "--");
     const stats = row("Build", sel("buildSelect")) + ratings.map(([k, l]) => row(l, fmt(stat(k)))).join("")
       + (sheet.length ? '<div class="sp-sub">Sheet</div>' + sheet.map(([k, v]) => row(k, v)).join("") : "");
-    const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
+    const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleChannelEarlyEnd", "toggleInOperation"];
     const engine = toggles.map(id => {
       const name = ($(id)?.closest("label")?.querySelector("span")?.textContent || id).replace(/\s*\(.*$/, "").trim();
       if (id === "toggleArmorDebuff") {
@@ -4493,6 +4509,10 @@
 
   function setGcdStall(pct) {
     document.getElementById("gcdStallInput").value = pct;
+  }
+
+  function setUnlockDelay(seconds) {
+    document.getElementById("unlockDelayInput").value = seconds;
   }
 
   function setIncomingAttackInterval(seconds) {
@@ -5450,10 +5470,12 @@
       }
       document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
+      document.getElementById("toggleChannelEarlyEnd").checked = rc.enable_channel_early_end !== undefined ? Boolean(rc.enable_channel_early_end) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       setTargetStates(rc.target_states || []);
       setStartingBuffs(rc.starting_buffs || {});
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
+      document.getElementById("unlockDelayInput").value = rc.unlock_delay !== undefined ? Number(rc.unlock_delay) : 0.2;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;
       document.getElementById("incomingAttackInput").value = rc.incoming_attack_interval !== undefined ? Number(rc.incoming_attack_interval) : 0;
       document.getElementById("incomingAvoidInput").value = rc.incoming_avoid_chance !== undefined ? Number(rc.incoming_avoid_chance) : 0;
@@ -5513,8 +5535,10 @@
         starting_buffs: readStartingBuffs(),
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
+      enable_channel_early_end: document.getElementById("toggleChannelEarlyEnd").checked,
       in_flashpoint_operation: document.getElementById("toggleInOperation").checked,
       combat_distance: parseFloat(document.getElementById("combatDistanceInput").value) || 30.0,
+      unlock_delay: (v => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.2)(parseFloat(document.getElementById("unlockDelayInput").value)),
       gcd_stall: Math.min(1, Math.max(0, (parseFloat(document.getElementById("gcdStallInput").value) || 0) / 100)),
       incoming_attack_interval: Math.max(0, parseFloat(document.getElementById("incomingAttackInput").value) || 0),
       incoming_avoid_chance: Math.min(100, Math.max(0, parseFloat(document.getElementById("incomingAvoidInput").value) || 0)),
@@ -7165,8 +7189,10 @@
       ...(p.starting_buffs && Object.keys(p.starting_buffs).length ? { starting_buffs: p.starting_buffs } : {}),
       enable_stem_matching: p.enable_stem_matching,
       enable_frame_timing: p.enable_frame_timing,
+      enable_channel_early_end: p.enable_channel_early_end,
       in_flashpoint_operation: p.in_flashpoint_operation,
       combat_distance: p.combat_distance,
+      unlock_delay: p.unlock_delay,
       gcd_stall: p.gcd_stall,
       incoming_attack_interval: p.incoming_attack_interval,
       incoming_avoid_chance: p.incoming_avoid_chance,
