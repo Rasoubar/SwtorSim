@@ -4,11 +4,74 @@
 
 ## Completed Fixes
 
-### 148. Deterministic stat estimator: engine-evaluated modifier pairing for multi-player raid logs & 48-discipline GOM slug resolution (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+### 154. Deterministic stat estimator: authentic 2-pass engine setup, `validate_all` branch selection, passive implant discovery & dual-tier Engine Hit Solver (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Upgraded `build_engine_context` and `evaluate_hit_modifiers` to match `setup.py :: prepare_simulation`:
+  - Discovers tacticals and legendary implants by both item name and internal effect names (`_fqn_name_in_observed`, e.g. `Quick Escalation` from `Hungering Blade`, `Shock Trooper` from `Combat Tech's Damage Bonus`), scoped by class via `CLASS_FQN_KEYWORDS`.
+  - Populates `player.ability_db` and `player.passive_db`, preserves `EffectCollection`, skips `called_ability_fqns`, applies `dummy.recalculate_stats()` on `Operation Debuffs`, and dynamically maps live raid debuffs (`Sundered`, `Armor Reduced`, `Vulnerable`, `Assailable`, `Beat Down`, `Marked`, `Susceptible`, `Overwhelmed`) per hit in multi-player Operation logs.
+  - Resolves conditional multi-branch fixed-damage actions per hit via `requirements.py :: validate_all` (e.g. `Deathmark` `+15%` DoT `coeff` branches on `Crushed`, `Discharge`, `Creeping Terror`, `Thrashing Terror`) and honors `scales_with_stack_charge` on stacking DoTs (`Bleeding (Deadly Saber)`).
+- Added `_discover_passive_legendary_candidates` to automatically test purely-invisible offensive passive legendary implants (`Force Training`, `Locked and Loaded`, `Berserker's`, `Dying Precision`, `Stationary Grit`) across open implant slots.
+- Upgraded `solve_builds_with_engine` into a dual-tier raw-hit solver:
+  - Tier A brute-forces discrete IR 380 + Aug 318 `(guild_perk x stim x augment_split x crystal_split)` builds (+ passive implants and L85/L80 dummy armor modes) directly against raw zero-variance hits, cutting `Swag` from `13.7%` median / `41.7%` p90 error down to **`0.18%` median / `0.71%` p90** (automatically inferring `Force Training`), and achieving **`0.02%` median error** on `Sa'vash` in a live 8-man Operation log.
+  - Tier B (`custom_ir_fit`) fits sub-380 / mixed-IR logs continuously against raw hits (`0.01%` median error on `Femboy Thighs` IR 342 Virulence, `0.00%` on `Ladykip` IR 290 and `Swampert` IR 343, `0.26%` on `Fléash` IR 343).
+- Added supercrit/proc exclusion and physical bounds on `adrenal_pairs` (`[1.006, 1.050]`, fixing `Naama`'s `BD 870 -> 13855`), multi-ability cluster preservation on `valid_ms`/`valid_cs`, and removed false `extra_cc` re-addition on tag-filtered crit buffs (`Recklessness` on DoTs).
+- Added 3 unit tests in `tests/test_estimate_stats.py` (50/50 passing). No combat-math change.
+
+### 153. Deterministic stat estimator: engine-scored raw-hit build brute-forcer (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Added `solve_builds_with_engine`: precomputes each clean zero-variance hit's SwtorSim engine modifiers once (`mit * total_multiplier`, `bonus_crit_modifier`, `bonus_crit_chance`, active relic procs/Adrenals) and brute-forces every legal discrete IR 380 + Aug 318 `(guild_perk x stim x augment_split x crystal_split)` build directly against actual combat log hit damage (normals, crits, supercrits).
+- Exposed under `stage2_budget_check.engine_build_solver` and printed as `[INFO] Engine Hit Solver:` in `format_report`.
+- Running it on `Swag` surfaced that `Creeping Terror` (`-34.2%`), `Discharge` (`-16.9%`), and `Thrashing Terror` (`-24.2%`) carried initial-hit vs DoT-tick `coeff` mismatches in `fixed_damage_meta`.
+- Updated `build_engine_context` to track all distinct `(coeff, shp, is_tick)` branches in `fixed_damage_meta` and prefer `on_tick` branches over `on_apply` for periodic DoTs. This collapsed `Swag`'s per-ability residuals into a **uniform `+14%` offset** (`Creeping Terror +17.6%`, `Crushed +13.9%`, `Discharge +14.0%`, `Lightning Charge +14.9%`), revealing a shared unmodeled `~1.14x–1.15x` Force multiplier/mitigation factor across `Swag`'s hits.
+- Added `test_engine_build_solver_scores_raw_hits_directly` (47/47 passing). No combat-math change.
+
+### 152. Deterministic stat estimator: target-debuff marker separation & Critical Surge outlier guards (`tools/estimate_stats.py`)
+- Fixed silent ON/OFF merging of marker target debuffs (e.g. `Deathmark` 15..1 charges, `Befall`) in `_buff_sig`: when using the SwtorSim engine, preserves presence (not stack count) of every target debuff except `hit.ability` and dummy `* Health` markers, so marker/scripted debuffs whose multiplier isn't directly visible to `evaluate_hit_modifiers` can never merge ON and OFF into one bucket.
+- Fixed `Swag`'s `Shadowcraft` ratio (`1.20096` -> true `1.38226`, `pre_cc 100.92%`, `sheet_cc_from_supercrit 35.92%` instead of `-12.61%`), allowing `solve_joint_build` to actively eliminate `fortune` (`perks=none,zeal`, `BD err 0.62%`, `CC err 0.67%`).
+- Added the `>= 25%` cluster-weight support check to `valid_cs` (matching `cn_pairs` and `ms_clusters`) and guarded Crit reconciliation against physically impossible DR slopes (`implied_bonus_surge < -1%` or exceeds tertiary cap when `C0` is feasible). No combat-math change.
+
+### 151. Deterministic stat estimator: constraint-guided joint discrete IR 380 build solver (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Added `solve_joint_build` to use Stage 1 constraints (`Crit Rating` / integer window, `Alacrity` no-Zeal vs Zeal, `Accuracy` floor, `Bonus Damage`, and physically valid `sheet_crit_from_supercrit`) to jointly prune all discrete IR 380 + Aug 318 `(guild_perk x stim x augment_split x crystal_split)` builds.
+- Distinguishes `matched`, `no_ir380_match` (sub-380 / noisy BD / unmodeled buff), and `skipped` (tank or missing tertiary constraints); guards against physically impossible `sheet_crit_from_supercrit` values outside `[15%, 70%]` (caught `-12.61%` on `Swag`).
+- Exposed under `stage2_budget_check.joint_build_solver` and summarized as `[INFO] Joint Build Solver:` in `format_report`.
+- Added 2 unit tests (`TestJointBuildSolver`) verifying Fortune/stim/augment recovery, `no_ir380_match`, and impossible supercrit-CC safety (46/46 passing). No combat-math change.
+
+### 150. Deterministic stat estimator: Tier 3 invisible skill-tree passive residual matching (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Added unresolved skill-tree tier tracking in `build_engine_context(..., extra_tree_fqns=...)` and lazy passive blueprint inspection (`_load_tree_choice_passive_effects`, `_eval_with_choice_effects`).
+- Added `_infer_invisible_tree_choices` with 3 strictly ordered, unique-winner residual channels (never guessing on ambiguous ties):
+  - Channel A (`crit_damage_residual`): detects cross-ability `C0` spread collapse (`>= 4%` -> `< 1.5%`) or `C0` overflow resolution (e.g., automatically infers `T43 Hungering Force` on Hatred Assassin in live raid logs, collapsing a `10.0%` `C0` spread to `0.04%`).
+  - Channel B (`passive_alacrity_residual`): infers passive Alacrity choices only when both `no_zeal` and `with_zeal` overflow the legal tertiary cap and subtracting the candidate's passive Alacrity uniquely restores feasibility.
+  - Channel C (`normal_hit_damage_residual`): when Bonus Damage is independently pinned by Adrenal / Power Surge / Mastery Surge, tests ability-scoped `%` damage / armor-pen passives against observed zero-variance normal hits (`<= 1.2%` error vs `>= 3.0%` baseline and `>= 2.5%` alternatives).
+- Re-runs estimation once with inferred tree FQNs enabled, records them under `meta.inferred_tree_choices`, and prints `[INFO] Inferred Skill Tree:` in `format_report`.
+- Added `_estimate_crit_from_predicted_normals` fallback: when no direct `Crit/Normal` pairs exist (e.g. 100% crit rate on zero-variance abilities or disjoint buff states) and Bonus Damage is independently pinned by Adrenal / Power Surge / Mastery Surge, predicts clean normal damage via the engine (cross-checking against any observed clean normals within 1.5%) to recover `Crit Rating` (`method: engine_predicted_normal_crit_ratio`).
+- Added 4 unit tests (`TestTier3InvisibleTreeInference`) covering Channels A, B, C, ambiguous-tie guard, and zero-normal-hit predicted-normal Crit recovery (44/44 passing). No combat-math change.
+
+### 149. Node viewer: raid bosses and which defensive cooldowns work on their attacks (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `src/extractor/viewer_server.py`, `tools/node_viewer_ui.html`)
+- New "Raid bosses" page: pick a fight and a discipline to see every attack that deals damage (how it hits, damage type, area, cooldown, who uses it) and what each defensive cooldown does against it. 68 fights; a fight is a folder of ability paths, the same for every difficulty. API: `/api/bosses`, `/api/boss`.
+- Rules use the game files only **[data]**: weapon slots, `cbtSpellTypeEnum`, `cbtDamageType`, tags, the stats a cooldown changes, and the filters on its `on_pre_damage_taken` trigger. So Saber Reflect does nothing against melee and `is_aoe` attacks, and Saber Ward's 25% absorb is Force / tech only. Protections that need a talent or implant say so. "Not known" where the files do not say (hits that store no kind).
+- All 48 disciplines, grouped by `disDisciplineRole` (`ViewerData.players`); the first version had only the six tanks. Listed is every active ability that protects you when used: defense, damage reduction, damage taken, shield chance / absorption, absorbs, reflects, healing, max health, or lower boss accuracy, with its stacks, ticks and what it needs. Those under 10% even with every stack and tick are behind "Show minor effects" **[choice]**. The first version listed only cooldowns of 30 s or more and 10% or more, without shield and healing.
+- What the game tags `tag.abl.utility.is_dcd` comes first and is never folded away **[data]**. "Show minor effects" also holds plain heals and, for healers and damage dealers, attacks that protect a little (`folded`) **[choice]**.
+- Area damage reduction (`modify_meta_stat` 46 on `is_aoe`) counts on area attacks only: Entrench, Hunker Down, Evasion, Chaff Flare and others.
+- Corrected: Advanced Terminator Droid / Suppression Droid were shown as -10% boss accuracy, but like Diversion (Sniper) they leave out `tag.abl.npc.raid_boss` **[data]**.
+- A shield for an ally (Static Barrier, Force Armor) is listed with "if you cast it on yourself"; the files do not say you can **[choice]**.
+- Other protection that goes to an ally (Guard, Intercede) is not listed: `target_overrides` and the ability's target rule say who gets an effect **[data]**. Two rules are not in the files and come from the user **[choice]**: a shield stops only kinetic, energy and weapon damage, and nothing stops `cbtDamageGod`. Healing is still shown there, since it does not depend on the attack.
+- Protection that a passive or talent adds when an ability is used is counted and named (`set_off_part`): Overcharge Saber's 25% damage reduction for Darkness is stored in Premonition. Not counted: gear, talents that change the ability itself, and what follows from the damage an ability deals.
+- Fights are grouped by operation and carry the game's own fight names, in the order the raid lists them **[data]**: a raid (`phsRaidPrototype`) lists each fight with a name and an NPC, and that NPC belongs to an ability folder; the operation is the one the achievement texts name with those fights. So Hutt Palace and Karaggas Palace are both Karagga's Palace. Raids whose texts name no operation are under "Single-boss raids" **[choice]**. A folder the raid does not list keeps the names of its bosses.
+- Every answer says why: under each cooldown what it works on (`rule_text`), in a cell the property of the hit that decided it (`reason`), such as "kinetic damage" for a shield or "Force attack" for a "No" on Deflection. Stacks, ticks and triggers are small print (`protection_detail`). Two fights carry the user's names instead of the raid list's: Soa ("The Infernal One") and Dread Council ("The Dread Masters") **[choice]** (`OUR_NAMES`).
+- An attack inside a folder of adds that no enemy lists belongs to the add the folder names (`adds_of_folder`: `adds.beam` is the NPC `add_beam`, Lance).
+- Newer raids (Dxun, R4 Anomaly, Children of Nul) start their attacks by script, so those are marked "Not in a boss's list": they may also be unused. Not checked against combat logs.
+- Tests: `FightTests`, `CooldownTests`, `ServerTests` in `tests/test_node_viewer.py`. No engine or combat-math change; no database rebuild needed.
+
+### 149. Deterministic stat estimator: Tier 1 polish (`--player` / `--all-players`, tank guard, zero-var Crit safety & same-ms buff tracking) (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
+- Added `list_txt_players`, `parse_raw_txt_log(..., player_name=...)`, and CLI flags `--player NAME` and `--all-players` for inspecting any or all players directly in raw `.txt` Operation logs.
+- Added tank-discipline guard (`_is_tank_discipline`) to suppress bogus DPS Crit budget fallbacks / DPS Zeal inference on tank specs (`Darkness`, `Immortal`, `Shield Tech`, `Kinetic Combat`, `Defense`, `Shield Specialist`), fixed the `alac == 0%` Zeal tie-break (`unknown` instead of `likely_with_zeal_5pct`), and required `>= 3` pairs when `zero_var` is empty to prevent noisy single-pair weapon-variance Crit ratings.
+- Added same-millisecond (`<= 0.001s`) buff-consumption carryover (excluding duration-based stat procs/adrenals) in both `parse_parsely_html` and `parse_raw_txt_log` so consumed buffs like `Hungering Blade` keep their pre-removal stack count on the triggering hit.
+- Added 3 unit tests in `tests/test_estimate_stats.py` (40/40 passing). No combat-math change.
+
+### 148. Deterministic stat estimator: engine-evaluated modifier pairing, 48-discipline resolution & Stage 2 discrete Mastery/Power solver (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
 - Upgraded `_buff_sig` and `_collect_matched_ratios` to key hits by their exact `evaluate_hit_modifiers` tuple `(mit * total_multiplier, bonus_crit_modifier, bonus_crit_chance)` + ticking DoT self-stacks + active stat-proc/canonical raid debuffs when `eng` is available, collapsing unrelated raid HoTs, boss markers, and other players' DoTs (plus dominant tight mode extraction `_dominant_tight_hits` on interleaved zero-variance `Crit/Normal` buckets).
-- Extended `build_engine_context` to fall back to matching `tab_name` and `package_name` inside discipline JSONs, resolving all 48 disciplines including GOM slug aliases (`Powertech / Pyrotech` -> `firebug.json`, `Vanguard / *` -> `specialist/*.json`, `Shadow / Kinetic Combat` -> `combat.json`, `Operative / Medicine` -> `medic.json`).
-- Added a guard against supercrit-contaminated `Critical Surge` clusters when high active bonus crit chance (`>= 40%`) pushes `Critical Surge` past `100%` crit chance while `crit_from_c0` is budget-legal.
-- Added unit tests `test_engine_modifier_pairing_collapses_irrelevant_raid_buffs_and_separates_stacking_dots` and `test_gom_slug_alias_disciplines_resolve_in_engine` in `tests/test_estimate_stats.py` (36/36 passing). No combat-math change.
+- Extended `build_engine_context` to fall back to matching `tab_name` and `package_name` inside discipline JSONs, resolving all 48 disciplines including GOM slug aliases (`Powertech / Pyrotech` -> `firebug.json`, `Vanguard / *` -> `specialist/*.json`, `Shadow / Kinetic Combat` -> `combat.json`, `Operative / Medicine` -> `medic.json`), and checked crit-chance buff discovery per branch so `Berserk` and `Zen` are discovered automatically.
+- Added multi-path autocrit `ms_super_ratio` fallthrough when a non-autocrit `ms_super_ratio` cluster is absent or rejected by `MIN_PLAUSIBLE_MASTERY_UNBUFFED`, added `ms_clean` `[1.05, 1.15]` modal-support filtering, and added a supercrit-contaminated `Critical Surge` guard.
+- Added Stage 2 discrete IR 380 brute-force solver `solve_discrete_mastery_power` as a clearly labeled fallback (`stage2_discrete_gear_solver`) for non-supercritting IR 380 specs when Stage 1 has no Mastery signal (gated on `min_tertiary >= 9500` and `±3%` Bonus Damage match).
+- Added unit tests in `tests/test_estimate_stats.py` (37/37 passing). No combat-math change.
 
 ### 147. Deterministic stat estimator: analytic DR inversion, Crit rounding windows, calibrated relics & Mastery guard (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
 - Replaced 70-step bisection in `invert_dr_delta` with the exact closed-form analytic inverse (`d * ln(delta_pct / (cap * (1 - exp(delta_rating / d))))`).
@@ -24,9 +87,14 @@
 - Every effect has an "Applied by" line: using the ability or having the passive, the effect that calls it (linked by name, with its trigger, limit, chance and conditions), or another ability that fires it (`effect_callers`, `ability_casters`). Trigger numbers confirmed by the engine or `docs/engine_mechanics.md` are written in words (melee / ranged, "at most once every 1s", "at least 3 stacks"); unconfirmed ones stay as stored.
 - Effects set off by hits or ability use list the class's own abilities that can do it (`damage_hits`, `sets_off`: kind of hit, tags, named ability), and an attack's Interactions list what its hits set off. Checked on Deadly Saber (Annihilation) in 8 December 2026 combat logs: Vicious Slash, Dual Saber Throw, Ravage, Vicious Throw, Rupture, Annihilate, Battering Assault and Force Charge all apply the bleed; no bleed belongs to a Force attack. The log prints an attack's damage up to 0.8 s after the hit counts, so bleeds have to be matched to the button press as well.
 - Visual views (2026-12-25): a class map (grid of what acts on what, filtered by kind, `class_links`, `/api/map`); a "Diagram" tab per node (which effect applies which, what sets each off, and bars for effect lengths with their ticks); a web of connections above the Interactions tables; and an icon view of the class list. Interactions now also list the kinds of hit a node reacts to under what it acts on (`node_links`); before, that link only showed on the attack's page.
+- "In short" on every ability / talent, pair pages and reasons (2026-12-25, `src/extractor/viewer_effects.py`): what it does, by how much, and which of the class's abilities get it. Rules use the game files only: stat paths and number formats from `modStatData`, weapon slots (`cbtSlotEnum`), `cbtSpellTypeEnum`, `cbtDamageType`, positive / negative effect slots. A change that names no ability (Force Training: +3% melee and Force damage) now lists every attack of that kind; before, it had no links. Two abilities open as a pair with the reason, trigger and conditions, also beside the class map; clicking a name on the map shows only its connections, and the way back keeps the map's place.
+- Links name what they need (2026-12-25, `requirements`): the talents, abilities and gear that every way of starting an effect checks for ("+10% damage done per stack, only with the Reckless Slaughter set bonus"), on pair pages, the Interactions table and beside the class map. Pair pages also show each way the effect starts, from using the ability on. Stat changes of effects that scale with their charges say "per stack". Alternatives with details of their own each get a line, with "or" between them, and the other side's version of an ability is only in the tooltip.
+- Cooldowns read the same however the game stores them (2026-12-26, `viewer_effects.py :: cooldowns`): "At most once every 15s" on the trigger, for the trigger's own limit (`interval_61`) and for an effect that only blocks the next one (Bloodletting, Raze, Mad Dash). An effect counts as a cooldown when it has a duration, neither the decode nor its raw node has an action, and its own ability checks that it is gone; the line is only used where the cooldown starts at the same moment under no further checks, otherwise the check stays ("the 20s cooldown isn't running"). Hidden ones lose their box, visible ones (Satiated) keep it. The line says "per target", "less with Alacrity" (`effIgnoreAlacrity` false) and which other triggers or abilities share it. Striped bars show it under the effect's length. The line names what it limits ("Bloodletting can trigger once every 15s") when that effect starts nowhere else without the cooldown and nothing else shares the line; one cooldown behind several triggers (Raze, Force Strike) is told once, in the box before they split, and each trigger only says "if Raze is ready".
+- The class-name guess for melee / ranged weapon hits is gone: all 1,583 damage hits checked across the 48 disciplines store their kind. Triggers with a tag now also check the kind of hit (Recklessness's melee trigger no longer links to Death Field). Branches that the data limits to another discipline, or to an ability only other disciplines load, are left out (also from the diagram) and marked "Never runs for this discipline" in the effect details (Recklessness's melee critical chance needs Deception's Lightning Critical). `has_ability` with rank 0 is read as "has it", which fits that passive's tooltip.
+- Clearer wording and a new diagram (2026-12-25): "In short" and the "Diagram" tab now come from one outline per ability. Conditions are sentences, and those the discipline settles are gone (`settle`: abilities it always has, its own discipline). Tags show as names that link to the ability, as buttons with its icon (`tag_names`), a repeated effect is written out once, and hidden timers read "0.1s later". Branches stored as "only if the others did not run" (`run_if_none_ran`) now read "Otherwise" (only right after the branches it covers; elsewhere it names the check, "unless the target has your Crushing Darkness", and when it is made; it follows the stored chain: all of if / else if / else on Obliterate, only the last block member on Creeping Terror; a branch counts as never running only if the one before it always goes off on the same event); before, both seemed to run. Weaker and stronger versions of a hit show the difference when every stored part grows by the same share, the weapon part included (`variants`: Discharge with Deathmark, 15%); otherwise "stronger version" with the stored numbers on hover (Leeching Strike: 15% on two parts, 2.9% on the weapon part). Restored energy takes its name from the raw action (`effAction_RestoreForce`). The diagram runs left to right with boxes sized to fit the page; each box says when and what, and clicking one lights up what leads to it. "Effects in detail" and "Raw fields" keep the stored values.
 - The game files are read once into `data/extractor/viewer/live.db` (about 690 MB, git-ignored); `--refresh` reads them again after a patch, and the page warns when the game has been updated since.
 - The Jedipedia name lists (`hashes.bin`, `gom.js`, `fnv1a64.js`) are now checked before they replace the saved copies: an error page, empty or cut-off download, or no connection prints `[WARN]` and keeps the saved list. The previous list stays as `.bak`.
-- Verified on live data: 2,461 decoded abilities / talents identical to `data/extractor/live/parsed`, baseline lists of all 48 disciplines match. Tests: `tests/test_node_viewer.py` (10), `tests/test_extractor_name_lists.py` (4). No engine or combat-math change. `dist/` was not rebuilt.
+- Verified on live data: 2,461 decoded abilities / talents identical to `data/extractor/live/parsed`, baseline lists of all 48 disciplines match. Tests: `tests/test_node_viewer.py` (16), `tests/test_extractor_name_lists.py` (4). No engine or combat-math change. `dist/` was not rebuilt.
 
 ### 145. Deterministic stat estimator: dynamic armor-pen stats & blueprint Alacrity/off-GCD discovery (`tools/estimate_stats.py`, `tests/test_estimate_stats.py`)
 - Updated `evaluate_hit_modifiers` in `tools/estimate_stats.py` to call `player.recalculate_stats()` after attaching active `pbuffs` (and restore base effects/stats in `finally`), so dynamic player-stat buffs such as `Penetrating Death` (`STAT_cbt_armor_penetration`, `+12.5%`/stack) are automatically applied in `handle_mitigation`.
@@ -5250,3 +5318,98 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **DPS, 80 paired seeds, up to 300 s:** Marksmanship -0.38% +/- 0.21, Vengeance -0.09% +/- 0.05, Deception +0.10% +/- 0.24. The other 20 presets that can run are identical on 2 seeds; Shieldtech has no rotation file.
 - **Audit:** 69 fights, 23 presets: all 454 unlocks that should wait did (`docs/unlock_delay_case.md` 9).
 - **Tests:** `tests/test_unlock_delay.py` (18); `tests/test_post_activate_before_instant_hits.py` now skips the wait in its set-up. Full suite: 1232 tests, 32 fail or error, the same 32 as with the committed code. Debug engine regenerated. `dist/` not rebuilt.
+
+## 2026-12-25 - Documentation pilot: plain comments and a findings file (channels, cast bars, unlocks)
+- **Why (user request):** the code was getting hard to follow. Comments mixed the rule, the log counts, the exceptions and the history, and the same evidence stood in up to three files.
+- **Added** `docs/findings.md` (14 rules, each with its test, result and how sure we are) and `docs/start_here.md` (one ability followed through the engine, plus a word list).
+- **Changed:** comments and docstrings for channel, cast bar and unlock timing in `events.py`, `abilities.py`, `rotation.py`, `unlocks.py`, `settings.py` and `entities.py` now say what the code does and why, and point to a finding ID. `docs/engine_mechanics.md` 6.5 to 6.7 keeps every rule in short sentences; its evidence moved to the findings.
+- **Corrected:** a comment in `events.py` marked it as measured that cooldowns count from a channel's normal end after an early end. That is an assumption (CHANNEL-4). The evidence for adding a cast-speed bonus to Alacrity is weaker than noted (CAST-3; `TODO.md`).
+- **No behavior change:** all 46 engine files are identical to before once comments and docstrings are removed. Traced debug engine regenerated (only its fingerprint changed). `dist/` not rebuilt.
+- **Outer folder:** the October copies of `AGENTS.md`, `ENGINE_RULES.md`, `ARCHITECTURE.md` and `TODO.md` next to the repo are now short pointers to the real files.
+
+## 2026-12-25 - Node viewer, raid bosses: every part of an attack has its own row, and enemies from their own lists
+- **Problem (user report):** Shadow Mass was hidden inside Lady Dominique's Energized Shot, and 465 of 1,179 attacks said "enemy not known".
+- **Rows:** a part of an attack that has its own name, or hits in another way, is its own row ("Part of ..."). The names are the ones combat logs use. No attack is named in the code (`viewer_bosses.py :: attack_parts`). 1,179 rows became 1,388; 286 have their own name.
+- **Enemies:** the page read only the attack list of an NPC's class (`npcClassPackage`), not the NPC's own (`npcAbilityPackages`). It now reads both and follows attacks that set off others, if the same enemy casts them (`fired_by`, `casters_of`). Unknown: 465 -> 195 rows.
+- **An NPC belongs to the fight of its own folder** before the one its attacks come from, so adds that borrow attacks stay in their fight.
+- **Check against 704 raw logs (not used by the page):** of the 596 rows that can be compared by name, 583 name an enemy of the same type as the one seen in the logs. Attacks fired "from the target" were left out because only 1 of 6 matched.
+- **Tests:** `tests/test_node_viewer.py` (47).
+
+## 2026-12-25 - Node viewer, raid bosses: no more "Hit strength"; raid modes from the files
+- **Removed (user request):** the "Hit strength" column with its explanation and code. It compared attacks by their stored damage share, but stayed far off for a number of attacks even with the bosses' own damage passives counted. Attacks are now sorted by name within their group.
+- **Raid modes:** "Not in story mode" replaces "Only in difficulty 2, 4". Which modes a raid has comes first from its achievement texts, since 2026-12-26 from the raid entry. Which enemy is in which mode comes from `spnDifficultyLevelFlags`.
+- **Tests:** `tests/test_node_viewer.py` (48).
+
+## 2026-12-25 - Node viewer, raid bosses: damage an enemy does only to itself is no attack
+- **Problem (user report):** The Pack Leader listed an unnamed "Passive" of the Stampeding Bull. It is "god" damage the bull does to itself when Red's Acidic Jet hits it.
+- **Fix:** an effect of a passive is left out if its damage can only land on its owner, by its targets and triggers (`viewer_bosses.py :: reaches_others`). Passives that another ability sets off stay, since they can sit on a player. 1,388 rows became 1,367.
+- **Check:** none of them hits a player in 704 raw logs. Rows without a stored amount are not left out as such: nine of them do hit players there.
+- **Tests:** `tests/test_node_viewer.py` (49).
+
+## 2026-12-25 - Node viewer, raid bosses: no test entries of the makers
+- **User request:** entries such as "Test 25 Health" (Vunsilla Akossa) are gone.
+- **Rule:** an ability no enemy uses is left out if a folder or its name starts with test or debug, or if it is a dev tool (`viewer_bosses.py :: is_leftover`). 1,367 rows became 1,360.
+- **Check with 704 raw logs:** the word alone is not enough. Kenox Oro's `freeze_tag_cast_test` hits players (393 times) although `freeze_tag_cast` exists too, and so does the Huntmaster's `flying_fortress_wip` (419). Both stay.
+- **Tests:** `tests/test_node_viewer.py` (50).
+
+## 2026-12-25 - Node viewer, raid bosses: compact table and a collapsible boss list
+- **Why (user picked these from proposals):** on a 1600 px window only 3 of Darkness's 7 cooldowns and about 8 of Lady Dominique's 29 attacks were visible.
+- **Marks instead of text:** a check for the whole hit, else one mark for each effect with its size and kind (`30% DR`), `?` for not known, a dash for nothing. A click opens a small box about that one cooldown against that one attack. A first version opened a row with every cooldown, which was not intuitive (user).
+- **Several effects:** Mass Mind Control's 30% damage reduction and its 60% against area attacks are two marks, and the box says what the second needs. The same for every ability with more than one effect.
+- **Healing** does not depend on the attack, so it has its own line above the table. A cooldown that only heals has no column.
+- **Conditional answers are dashed**, such as Force Cloak, which only resists with Shroud of Madness.
+- **Boss list:** an open fight gets the full width, with a boss menu. "All bosses" shows the list again (`&list=1`).
+- **Phones:** "How it hits" and the attack's cooldown move into the box, so the marks fit.
+- Page only (`tools/node_viewer_ui.html`); rules and data are unchanged.
+
+## 2026-12-25 - Node viewer, raid bosses: a simple view in plain words
+- **Added (user request):** a Cards / Table switch (`&view=simple` and `&view=detailed` in the address). Table is the view as before. Cards is the first view for new readers; the page remembers the last choice and the last class.
+- **Cards (layout by the user):** a list of raids, each opens its bosses as a dropdown, and the answers for the chosen boss are under it. The class is a dropdown of its own, by faction, then tanks, damage dealers and healers. A first version asked for class, raid and boss in three steps.
+- **Answers:** one card for each attack: what stops it, what helps, what does nothing. "What is each ability good for?" turns it around.
+- **"What hit me?" search:** finds an attack of any boss by name and points out its card. Reading all fights takes minutes, so a second process does it once in the background, at low priority, and saves the names in `data/extractor/viewer/<env>_attacks.json` (git-ignored; `src/extractor/viewer_attacks.py`, `/api/attacks`). The search works with what is there so far. A new database or a change to the rules starts the list over.
+- **Same data:** both views read the same answers (`sayAnswer` and `marksOf`). For all 48 disciplines on two bosses, 19,502 answers, they agree.
+- **Corrected in both views:** an effect that ends before the ability does says so, and no longer hides the rest. Saber Ward was a plain check, but avoids everything only for 2 of its 12 seconds (Blade Turning); then it is 50% defense.
+- Rules and data are unchanged. Tests: `tests/test_node_viewer.py` (53).
+
+## 2026-12-26 - Node viewer, raid bosses: Colossal Monolith, Xenoanalyst II and The Eyeless
+- **Problem (user report):** three single-boss raids were missing. The page only looked in the raid folders; these bosses are stored under events and a daily area.
+- **Fix:** the bosses come from the game's own raid list (`phsRaidBossInfoList`). If no raid folder has one, its own NPC folder is used (`viewer_bosses.py :: lair_folder`).
+- **Operation names:** a single-boss raid shows its name (`phsRaidNameLocId`), such as "Colossal Monolith (Heart of Ruin)".
+- **Raid modes** come from the raid entry (`phsRaidSupportedDifficultiesMask`, `phsRaidNightmareModeDisabled`) instead of achievement texts. The Eternity Vault and Karagga's Palace have master mode switched off there, so their attacks no longer say "Not in master mode".
+- **Also fixed:** folders misspelled `difficulity_1` count as a difficulty, so Operator IX's Data Disk is 2 rows, not 8.
+- **Check:** the other 1,352 rows are the same as before, apart from the modes. Tests: `tests/test_node_viewer.py` (53).
+
+## 2026-12-26 - Node viewer, raid bosses: Hateful Entity and other bosses stored with the trash; "Lair Bosses"
+- **Added (user request for the Hateful Entity), by one rule:** a named NPC of raid boss rank with an attack in a trash folder has a fight too (`viewer_bosses.py :: hidden_folder`, `ViewerData._raid_fights`). That brings the Hateful Entity and Operations Chief (Scum and Villainy), the Dreadful Entity (Terror From Beyond) and the Scyvan Matriarch (Gods from the Machine). 75 fights.
+- **Operations Chief is in the game's raid list** and was missing until now. Of the 71 bosses listed there, only the Ancient Pylons have no fight: a puzzle without a boss.
+- **The enemies a raid lists always count.** So the Eternity Vault's council fight has its name, "Vault of the Infernal Council".
+- **Renamed:** "Single-boss raids" is now "Lair Bosses".
+- **Tests:** `tests/test_node_viewer.py` (54).
+
+## 2026-12-26 - Node viewer, raid bosses: only the table, with the boss list always on the left
+- **Removed (user request):** the Cards view with its switch and "What is each ability good for?". The table is the only view again. Old links with `&view=`, `&by=` or `&list=` still open the fight.
+- **Boss list:** always on the left, narrow, one raid open at a time. It replaces "All bosses" and the boss menu above the table. All of Darkness's 7 cooldowns still fit next to it at 1600 px.
+- **Kept from Cards:** the class dropdown by faction, then tanks, DPS and healers, and the "What hit me?" search, which now marks the row in the table. Both are there before a boss is picked too.
+- Page only (`tools/node_viewer_ui.html`); rules and data are unchanged.
+
+## 2026-12-26 - Node viewer, raid bosses: cooldowns that make the boss deal less damage
+- **Problem (user report):** Deflection (Darkness) did not show its 15% less damage from the boss. It is in the passive Mounting Darkness, as a debuff on enemies within 8 m (`stat_cbt_damage_dealt_scale_channel_force/tech_modifier_percentage`). The page knew no such kind.
+- **Fix:** a debuff that lowers the damage an enemy deals counts as protection, for the kinds of attack it names (`viewer_bosses.py :: _protection`, kind `weaken`). It shows as "-15% boss dmg" on Force and tech attacks.
+- **Also there now, for tanks only:** Awe and Intimidating Roar (15% melee and ranged, under a condition). The 5% debuffs of normal attacks (Wither, Slow Time and others) were listed for a short time and are out again (see below).
+- **Check with 704 raw logs:** these debuffs land on raid bosses (Mounting Darkness 1,293 times). The damage debuffs of stuns and sleeps (Electrocute, Force Stun, Mind Trap, Sleep Dart) never do, and the page does not list them.
+- **Tests:** `tests/test_node_viewer.py` (55).
+
+## 2026-12-26 - Node viewer, raid bosses: what starts when an effect ends
+- **Problem (user question):** Wither was listed for Darkness, Discharge was not. Its "Unsteady" (5% less melee and ranged accuracy, 45 s) starts when a 0.3 s effect ends, and the page did not follow that.
+- **Fix:** what an effect starts when it ends or its time is up counts too (`viewer_bosses.py :: protections`, `_AT_THE_END`). If that is a second or more after you press the ability, the page says "once it ends", and it does not count for how long the ability lasts.
+- **Boss immunity:** an effect with a tag from the game's `boss_immunity` (stun, sleep, blind, root, snare...) never lands on a raid boss, nor what follows from it. So Flash Bang's accuracy debuff is not listed.
+- **New:** Shield Probe and Defense Screen (15% damage reduction or a heal), Reactive Shield, Energy Shield, Energy Yield and Infused Kolto Packs (heals), Force Barrier (absorb).
+- **Left out again (user: "a bit too far")**, by two rules (`viewer_bosses.py :: worth_listing`): debuffs on the boss under 10%, which come with a tank's normal attacks (Discharge, Force Breach, Wither, Slow Time, Crushing Blow, Guardian Slash, Heavy Flamethrower, Pulse Cannon), and abilities you cannot use in combat (`is_not_in_combat`: Stealth).
+- **Tests:** `tests/test_node_viewer.py` (57).
+
+## 2026-12-26 - Node viewer, raid bosses: implants and tacticals that protect when you use an ability
+- **Problem (user report):** Energy Yield did not show the shield of the Supercommando implant. Gear was not counted.
+- **Fix:** what an implant or tactical adds when you use an ability counts like a talent's, as "only with <item>" (`ViewerData._cooldowns`). Not if it is under 10% [choice], such as Hord's Makashi Strike.
+- **New:** Supercommando on Energy, Thermal and Power Yield, Infused Kolto Packs, Balmorran Advanced Weaponry and Durasteel Armor; Hotswap on Translocate and Transpose (50% damage reduction).
+- **"Huge absorb":** Supercommando stores 21 times the standard health, every other shield less than 1. No number is shown: 21 x 19,335 is 407,000, but 603 uses in 40 raw logs absorbed up to 769,000 in 3 s (other shields included) **[log]**.
+- **Tests:** `tests/test_node_viewer.py` (58).

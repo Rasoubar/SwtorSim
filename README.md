@@ -30,6 +30,8 @@ Unlike spreadsheet calculators or hardcoded rotation scripts, SwtorSim extracts 
 | Guide | Description |
 | :--- | :--- |
 | **[User Guide](docs/user_guide.md)** | Installing, running simulations (Web GUI & CLI), configuring `run_config.json`, character builds, skill-tree choices, and using the Rotation Builder. |
+| **[Start Here](docs/start_here.md)** | One ability followed through the engine from key press to damage, and what the words mean |
+| **[Findings](docs/findings.md)** | How we know what the game does: each rule with its test, the result and how sure we are (pilot: channels, cast bars, unlocks) |
 | **[Engine Mechanics](docs/engine_mechanics.md)** | The game rules the engine assumes, in the order it applies them, each tagged with its evidence (combat log, game data, or engine choice). The current behavior reference. |
 | **[Architecture Guide](docs/architecture.md)** | Deep dive into the discrete-event loop, entity hydration, ability/effect/branch execution, active effect stacking, proc triggers, and resource pools. |
 | **[Combat Math Reference](docs/combat_math.md)** | Complete mathematical formulas for bonus damage, diminishing returns, accuracy, base damage, armor mitigation, the 6 multiplicative damage buckets, and critical hits. |
@@ -121,7 +123,7 @@ To package the simulator and all game data into a static `dist/` folder that run
 .\tools\pyclean.exe tools\node_viewer.py
 ```
 
-Pick a class and discipline to see everything it loads, what each entry does and what changes it. The class map shows what acts on what, and each entry has a diagram of its effects. Search opens any other node. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
+Pick a class and discipline to see everything it loads, what each entry does and what changes it. Each entry starts with what it does and which of your abilities it affects. The class map shows what acts on what; click a mark to read why, and each entry has a diagram of its effects. Search opens any other node. "Raid bosses" shows the attacks of each raid boss and which defensive cooldowns of any class work on them, by the rules in the game files. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
 
 ## Repository Structure
 

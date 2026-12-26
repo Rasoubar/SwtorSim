@@ -940,36 +940,33 @@ class DotTick(Event):
             if getattr(sim, "verbose", True):
                 sim_log(sim, f"DoT expired and cleared: {dot_name}")
 
-# The channel's length is rounded to 4 decimals (calculate_channel_duration) and its effect's tick is not, so the
-# tick that lands on the channel's end can come out up to 0.00005 s after it. A tick within this margin of the end
-# still counts. The first tick that must NOT count lands at least ~0.3 s after the end (every channel in the data).
+# A tick this close after the channel's end still counts. The channel's length is rounded to 4 decimals and the tick
+# time is not, so the last tick can come out a hair (up to 0.00005 s) late. This never saves a tick that should be
+# lost: the nearest one in the game data is about 0.3 s past the end.
 CHANNEL_END_MARGIN = 1e-4
 
-# Frame timing (run config enable_frame_timing): the game's server works in 0.1 s frames. A channel's tick k lands on
-# the first frame at or after its exact time, counted from the channel's start [log] (combat logs: Blazing Bolts at a
-# 0.93 s tick logs gaps of 1.0 / 0.9 / 0.9 s), and so does the channel's end [log]: in channels that run out on their
-# own the last tick lands on its frame, after the exact end where the two can be told apart (Marksmanship: 28 of 42),
-# and no press ever comes before it (docs/frame_timing_evidence.md 4.5). The start itself is not moved: the server's
-# frame phase is unknown, so frames are counted from each channel's own start. Only placement changes; the duration,
-# tick interval and tick count come from the same formulas.
+# The game's server only acts every 0.1 s. We call such a moment a step (the code says "frame"). Something due between
+# two steps happens on the next one. We count steps from the channel's own start, because the logs don't show when the
+# server's steps fall. Only the moment moves: lengths and tick counts stay the same.
+# How we know: STEP-1, CHANNEL-1 and CHANNEL-2 in docs/findings.md. Switch: run config enable_frame_timing.
 SERVER_FRAME = 0.1
 
 
 def frame_ceil(seconds: float) -> float:
-    """``seconds`` rounded up to a whole number of server frames (a time within 1e-6 frame of a frame stays on it)."""
+    """Rounds ``seconds`` up to the next step. A time already on a step (give or take float noise) stays there."""
     return math.ceil(seconds / SERVER_FRAME - 1e-6) * SERVER_FRAME
 
 
 def frame_time(anchor: float, offset: float) -> float:
-    """Frame on which something due ``offset`` seconds after ``anchor`` lands, frames counted from ``anchor``.
+    """The step on which something lands when it is due ``offset`` seconds after ``anchor``. Steps count from ``anchor``.
 
-    Rounded to 9 decimals only to clean float noise, so the same frame reached another way compares equal.
+    Rounded to 9 decimals so that the same step, reached by two different sums, compares as equal.
     """
     return round(anchor + frame_ceil(offset), 9)
 
 
 def frame_effect_end(instance, anchor: float, exact_end: float | None) -> float | None:
-    """Puts an effect's end on its frame: keeps the exact end in ``due_at``, sets and returns ``expires_at``."""
+    """Moves an effect's end to its step. ``due_at`` keeps the exact end; ``expires_at`` gets the step, also returned."""
     instance.frame_anchor = anchor
     instance.due_at = exact_end
     instance.expires_at = None if exact_end is None else frame_time(anchor, exact_end - anchor)
@@ -977,42 +974,35 @@ def frame_effect_end(instance, anchor: float, exact_end: float | None) -> float 
 
 
 def channel_frame_time(channel, offset: float) -> float:
-    """Sim time of the frame on which something due ``offset`` seconds after the channel's start lands.
+    """The step on which something lands when it is due ``offset`` seconds after the channel started.
 
-    Rounded to 9 decimals only to clean float noise (35.400000000000006 -> 35.4), so a frame time compares equal to
-    the same frame reached another way.
+    Rounded to 9 decimals so that 35.400000000000006 and 35.4 count as the same moment.
     """
     return round(channel.started_at + frame_ceil(offset), 9)
 
 
 def cast_finish_time(started_at: float, cast_time: float, on_frames: bool) -> float:
-    """Sim time a cast bar started at ``started_at`` finishes.
+    """When a cast bar that started at ``started_at`` finishes.
 
-    With frame timing the bar ends on the first frame at or after its exact cast time, counted from its start [log]:
-    queued cast bars run step + exact cast time rounded up to the step (Lethal Shot 1.3886 s -> 1.4 s in 20 of 21,
-    Tracer Missile 1.1574 s -> 1.2 s in 5 of 5; docs/frame_timing_evidence.md 8.3). Only the finish moves; the cast
-    time comes from the same formula (entities.py :: Player.calculate_cast_time). Without frame timing: start + cast time.
+    The bar ends on the first step at or after its exact cast time, so a 1.389 s cast takes 1.4 s. The cast time itself
+    doesn't change. With step timing off, the bar ends at its exact time. How we know: CAST-2 in docs/findings.md.
     """
     if on_frames:
         return round(started_at + frame_ceil(cast_time), 9)
     return started_at + cast_time
 
 
-# Early end of a channel (frame timing) [log]: a press this many frames before a channel's last tick ends the channel
-# and fires that tick at once, so nothing is lost but the wait for the end. In the logs the pulled last tick lands one
-# frame before its frame in 151 of 185 casts (two frames in 7, lost in 3; docs/frame_timing_evidence.md 4.7), and the
-# user's in-game test pulled Depredating Volts one frame early (8.1). An earlier press cuts the channel and loses it.
-# The GCD of an instant the press starts counts from the later of the press and the last tick's exact due time, and ends
-# on the first frame after it; cast bars, cooldowns and recharge count from the channel's normal end
-# (abilities.py :: Ability.apply_cooldown_locks) [log] (8.3).
-EARLY_END_FRAMES = 1
+# Ending a channel early. Press your next ability up to 0.1 s before a channel's last tick, and the game ends the
+# channel at once but still gives you that tick. The sim presses at that moment whenever it can. It treats any earlier
+# press as losing the tick: two steps early kept the tick in some of our tests and lost it in others.
+# How we know: CHANNEL-3 in docs/findings.md.
+EARLY_END_FRAMES = 1  # steps of 0.1 s
 
 
 def channel_normal_end(channel) -> float | None:
-    """Frame on which ``channel`` ends if left to run out (frame timing only), or ``None``.
+    """When ``channel`` ends if nothing cuts it short: the step of its last tick, or its own end if that comes first.
 
-    That is the frame of its last counted tick, or its end if that comes first. ``None`` without frame timing or
-    before the channel's ticks are known.
+    ``None`` when step timing is off or the channel's ticks aren't known yet.
     """
     if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
         return None
@@ -1028,10 +1018,10 @@ def channel_normal_end(channel) -> float | None:
 
 
 def channel_exact_end(channel) -> float | None:
-    """Exact time ``channel``'s last counted tick is due (frame timing only), before rounding to a frame, or ``None``.
+    """The exact time ``channel``'s last tick is due, before it is moved to a step.
 
-    The start plus total ticks x tick interval. The GCD of an instant that ends the channel early counts from the later
-    of the press and this time [log] (abilities.py :: Ability.apply_cooldown_locks).
+    After an early end, an instant's GCD can't start counting before this time (CHANNEL-4 in docs/findings.md).
+    ``None`` when step timing is off or the channel's ticks aren't known yet.
     """
     if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
         return None
@@ -1043,10 +1033,9 @@ def channel_exact_end(channel) -> float | None:
 
 
 def channel_pull_time(channel) -> float | None:
-    """Earliest time a press ends ``channel`` and still fires its last tick (frame timing only), or ``None``.
+    """The earliest moment a press can end ``channel`` and still get its last tick (CHANNEL-3 in docs/findings.md).
 
-    That is EARLY_END_FRAMES frames before ``channel_normal_end``. ``None`` without frame timing, before the
-    channel's ticks are known, or when that moment would not come after the channel's start.
+    ``None`` when step timing is off, the ticks aren't known yet, or that moment isn't after the channel's start.
     """
     last = channel_normal_end(channel)
     if last is None:
@@ -1056,11 +1045,11 @@ def channel_pull_time(channel) -> float | None:
 
 
 class ChannelEffectTick(Event):
-    """One tick of a channel's own effect: the passive ("during channel") effect with a tick interval.
+    """One tick of a channel.
 
-    The effect ticks itself on the channel's clock (abilities.py :: channel_tick_interval) while it is on its holder
-    and the channel is active. It never removes itself: the channel's end does (finish_channel). Its branches hit the
-    channel's target, so ground / self channels whose effect sits on the caster still hit the enemy.
+    In the game data a channel is only a timer. The ticks belong to an effect that the channel puts on someone and that
+    lasts exactly as long as the channel ("during channel"). This event repeats for as long as both are active. The
+    tick always hits the channel's target, even when the effect sits on the caster, as it does for ground channels.
     """
     same_due_rank = 0  # as DotTick
 
@@ -1091,8 +1080,10 @@ class ChannelEffectTick(Event):
         )
 
     def run_early(self, sim) -> None:
-        """Runs the pending tick now: ChannelEndEvent does this for a tick due within CHANNEL_END_MARGIN after the
-        end. The queued copy of that tick then finds nothing pending and does nothing."""
+        """Runs the waiting tick now instead of at its own time. The copy still in the queue then does nothing.
+
+        Used when the channel ends a hair before its last tick, and when a press ends the channel early.
+        """
         self._early = True
         try:
             self.resolve(sim)
@@ -1130,8 +1121,8 @@ class ChannelEffectTick(Event):
                 tick_number=self.ticks_done,
             )
 
-        # ability_cancel during the tick (e.g. a failed resource check) ended the channel; it already removed the
-        # channel's effects. Resume the rotation on the caster's enemy target, as after any channel.
+        # The tick itself cancelled the channel, for example because the resource ran out. Clear up what is left and let
+        # the rotation go on, aimed at the caster's enemy as after any other channel.
         if getattr(self.channel, "is_finished", False) or getattr(self.source, "active_channel", None) is not self.channel:
             self.channel.is_finished = True
             from src.swtorsim.abilities import cleanup_channel_effects
@@ -1141,9 +1132,8 @@ class ChannelEffectTick(Event):
 
         ends_at = getattr(self.channel, "ends_at", None)
         if getattr(self.channel, "on_frames", False):
-            # Tick k is due k intervals after the start (exact), and lands on its frame; it counts when its exact
-            # time is within the channel's exact length, as without frames. The end is on a frame too, so a counted
-            # tick never lands after it; a tick on the end's frame runs before the channel ends (ChannelEndEvent).
+            # The exact time decides whether a tick counts: it has to fit in the channel's exact length. Only then is it
+            # moved to its step. The channel's end is on a step too, so it never cuts off a tick that counts.
             offset = (self.ticks_done + 1) * self.interval
             if offset <= self.channel.duration + CHANNEL_END_MARGIN:
                 self.schedule(sim, min(channel_frame_time(self.channel, offset), ends_at))
@@ -1154,7 +1144,7 @@ class ChannelEffectTick(Event):
 
 
 class ChannelEndEvent(Event):
-    """The channel's time is up: runs a tick of its effect that is due now, then ends the channel (successful)."""
+    """The channel ran its full length: a tick that is due now still lands, then the channel ends as completed."""
 
     def __init__(self, channel):
         super().__init__(f"Channel End: {getattr(channel, 'name', 'Channel')}")
@@ -1176,12 +1166,13 @@ class ChannelEndEvent(Event):
         finish_channel(channel, sim, successful=True, schedule_next=True)
 
 class ChannelStopEvent(Event):
-    """A channel step's ``stop`` policy ends its own channel (rotation.py :: parse_stop_policy, arm_channel_stop).
+    """Ends a channel on purpose, because the rotation step has a ``stop`` setting (rotation.py :: parse_stop_policy).
 
-    Exact and free [choice: the user's call; stopping a channel in game is a key press with no cost]: at the stop time
-    a tick due now lands first (as at a normal end), then the channel ends unsuccessfully through ``finish_channel``
-    and the next decision runs. With ``rules`` the stop waits until they pass, checked every 0.1 s until the channel's
-    own end. A channel already ended (clipped, cancelled, interrupted) makes this a no-op.
+    A tick due at that moment still lands. Then the channel ends as not completed and the rotation goes on. If the
+    setting has rules, the stop waits until they pass, checking every 0.1 s until the channel ends by itself. If the
+    channel is already over, this does nothing.
+
+    Stopping is exact and costs nothing. That is our choice: in game it is just a key press.
     """
 
     def __init__(self, channel, rules=None):
@@ -1266,9 +1257,9 @@ class CastFinishEvent(Event):
         if getattr(sim, "verbose", True):
             sim_log(sim, f"{self.caster.name} finished casting {self.ability.name}")
 
-        # A timed cast's cooldown starts when its bar finishes, not at the press [log] (user's Marksmanship dummy log,
-        # 2026-12-24, docs/engine_mechanics.md 6.5). Set before the entry effects and post-activate, so what they do
-        # to cooldowns applies to this one [choice].
+        # The cooldown starts now, when the bar finishes, not at the press (CAST-1 in docs/findings.md). It starts before
+        # the cast's own effects run, so an effect that changes cooldowns also changes this one. That order is our
+        # choice; we have no log that shows it.
         if hasattr(self.ability, "start_cooldown"):
             self.ability.start_cooldown(self.caster, sim.current_time)
 

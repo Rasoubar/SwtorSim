@@ -234,8 +234,8 @@ class Entity:
             effect_instance.expires_at = expires_at
         stack_charge = getattr(effect, "stack_charge", None) or {}
         is_by_tag = bool(stack_charge.get("is_by_tag", False))
-        # Asked before a same-tag effect is replaced below: Snipe's Followthrough buff swapped for Penetrating Blasts'
-        # unlocks nothing new.
+        # Ask this before the new buff replaces an old one below. If Penetrating Blasts' Followthrough buff only takes the
+        # place of the one from Snipe, nothing new was unlocked and there is no delay (unlocks.py).
         newly_unlocked = (
             blocked_by_missing_buff(self, sim, getattr(effect_instance, "tags", ()), effect_instance.fqn)
             if isinstance(self, Player) else ()

@@ -1921,23 +1921,20 @@ class Ability:
 
 
     def apply_cooldown_locks(self, caster, sim, converted_cast_time: float = 0.0, scaled_cast_time: float = 0.0):
-        """Deducts charges or sets cooldown, and sets GCD lockouts.
+        """Starts the timers that a press sets off: the GCD, and the cooldown or the recharge of a spent charge.
 
-        converted_cast_time: the data cast time of a cast whose cast time an effect reduced to 0 (see calculate_gcd).
-        scaled_cast_time: the scaled cast time of a timed cast (> 0), capping the GCD at ceil_0.1(scaled_cast_time)
-        when shorter than the ordinary GCD (see calculate_gcd).
+        Normally they all count from the press. There are two exceptions:
 
-        After an early end (finish_channel, ``caster.pulled_channel_end``):
-        - an instant's GCD counts from the later of now and the last tick's exact due time, and ends on the first frame
-          of the channel's frame grid at or after that time + the unrounded GCD [log] (docs/frame_timing_evidence.md
-          8.3: the user's Arsenal casts at 8.08% / 10.5%, Takedown at 8.02%, 13 of 13 parse cases). So it ends a frame
-          sooner than after a run-out when (frame - due time) + (GCD frame - exact GCD) reaches 0.1 s.
-        - a cast bar's GCD (``scaled_cast_time``), cooldowns and recharge count from the channel's normal end frame, as
-          before: cast bars that end a channel run a step longer in the logs (8.3); cooldowns are [choice] (no evidence).
+        - **An ability with a cast bar.** Its cooldown starts when the bar finishes (start_cooldown), so a cancelled cast
+          costs no cooldown. Only the GCD starts here. See CAST-1 in docs/findings.md. A charge is still spent at the
+          press; that is an assumption.
+        - **A press that ended a channel early.** An instant's GCD counts from the press, or from the moment the channel's
+          last tick was due if that is later. Everything else counts from the moment the channel would have ended. See
+          CHANNEL-4 in docs/findings.md; for cooldowns and recharges that is an assumption.
 
-        A timed cast (``scaled_cast_time`` > 0) only locks the GCD here: its cooldown starts when the bar finishes
-        (start_cooldown, called by events.py :: CastFinishEvent) [log], so a cancelled cast spends none. Charge
-        abilities still spend their charge at the press [choice] (no evidence).
+        ``converted_cast_time``: the normal cast time of an ability that an effect made instant.
+        ``scaled_cast_time``: the cast time of an ability with a cast bar. A bar shorter than the GCD shortens the GCD.
+        For both, see Player.calculate_gcd.
         """
         start = early_end_clock_start(caster, sim.current_time)
         pulled_gcd_from = None if scaled_cast_time > 0.0 else early_end_gcd_start(caster, sim.current_time)
@@ -1951,6 +1948,7 @@ class Ability:
             else:
                 gcd = caster.calculate_gcd(self.base_gcd, ability=self)
             if pulled_gcd_from is not None and gcd > 0.0:
+                # After an early end: add the exact GCD first, then move the result to a step of that channel.
                 exact = caster.calculate_gcd(
                     self.base_gcd, ability=self, converted_cast_time=converted_cast_time, unrounded=True
                 )
@@ -1967,7 +1965,7 @@ class Ability:
             self.start_cooldown(caster, start)
 
     def start_cooldown(self, caster, start: float):
-        """Puts the ability on cooldown from ``start``. Charge abilities recharge instead (consume_charge)."""
+        """Puts the ability on cooldown from ``start``. Abilities with charges recharge instead (consume_charge)."""
         if self.cooldown > 0.0 and not self.has_charges:
             caster.cooldowns[self.name] = round(start + caster.calculate_cooldown(self.cooldown, ability=self), 4)
 
@@ -1979,13 +1977,12 @@ class Ability:
         if getattr(caster, "active_channel", None) is not None:
             old_channel = caster.active_channel
             sim_log(sim, f"{caster.name} interrupted channel to cast {self.name}!")
-            finish_channel(old_channel, sim, successful=False, pull_last_tick=True)  # a press: may end it early [log]
+            finish_channel(old_channel, sim, successful=False, pull_last_tick=True)  # a press can keep the last tick
             caster.active_channel = None
             caster.is_channeling = False
-            # Frame timing: the channel's last tick (pulled by this press, or due now) can spend resource or change
-            # state, and the check above came before it: check the press again, as when the channel runs out and the
-            # next decision comes after its last tick [choice]. Without this the cast went ahead unpaid
-            # (resource.spend's False was ignored). Refused, the channel stays ended and the rotation decides again.
+            # The channel's last tick may just have spent the resource this press needs, so check the press again. If it
+            # can't be cast any more, the channel stays ended and the rotation decides anew. That is our choice.
+            # Without this check the ability was cast without being paid for.
             if getattr(old_channel, "on_frames", False) and not self.can_cast(caster, target, sim):
                 sim_log(sim, f"{caster.name} cannot cast {self.name} after {getattr(old_channel, 'name', 'the channel')}'s last tick")
                 return False
@@ -2154,13 +2151,12 @@ class Ability:
         return True
 
     def _start_channel(self, caster, ability_target, sim, channel_duration: float):
-        """Starts a channel: a timer of the channel's length (ablChannelingTime after talents and Alacrity).
+        """Starts a channel. ``channel_duration`` is its length in the game data, before talents and Alacrity.
 
-        The channel does not tick. Its entry effects apply its passive effects ("during channel" in the game data:
-        effIsPassive, no duration); Effect.execute attaches every effect this ability applies while the channel is
-        active, apply_effect gives a passive effect no timer of its own, and the channel's end removes the passive
-        ones (finish_channel -> cleanup_channel_effects). A passive effect with a tick interval ticks itself on the
-        channel's clock (channel_tick_interval, ChannelEffectTick) until the channel ends.
+        In the game data a channel is only a timer. What you see ticking is an effect the ability puts on someone, marked
+        "during channel" (passive, with no duration of its own). Effect.execute links every effect the ability applies
+        to the running channel. The one with a tick interval then ticks by itself (ChannelEffectTick), and all of the
+        "during channel" ones are removed when the channel ends (finish_channel).
         """
         from src.swtorsim.effects import ActiveChannel
         from src.swtorsim.events import ChannelEffectTick, ChannelEndEvent, CHANNEL_END_MARGIN, channel_frame_time
@@ -2184,14 +2180,14 @@ class Ability:
         )
         channel.started_at = sim.current_time if sim is not None else None
         channel.ends_at = (channel.started_at + scaled_duration) if channel.started_at is not None else None
-        # Frame timing: every tick and the channel's end land on their 0.1 s server frame counted from the start
-        # [log] (events.py :: channel_frame_time); the channel's length itself is unchanged.
+        # The ticks and the channel's end land on 0.1 s steps, counted from the channel's start. Its length stays the
+        # same (CHANNEL-1 and CHANNEL-2 in docs/findings.md).
         channel.on_frames = bool(getattr(sim, "frame_timing", False)) and channel.started_at is not None
         if channel.on_frames:
             channel.ends_at = channel_frame_time(channel, scaled_duration)
-        # The length and the tick rate are both fixed here, before anything the channel causes (confirmed in game):
-        # Blazing Bolts' first hit adds a Supercharged Velocity stack (channel speed, stat 257) that must not touch
-        # this channel's length or ticks.
+        # Fix the length and the tick speed now, before the channel does anything. Blazing Bolts' first hit gives a speed
+        # buff (Supercharged Velocity), and in game that buff doesn't change the channel that gave it (CHANNEL-8 in
+        # docs/findings.md).
         tick_by_effect = {
             number: channel_tick_interval(caster, self, eff)
             for number, eff in self.effects.items()
@@ -2213,9 +2209,8 @@ class Ability:
                 schedule_next_decision(caster, getattr(caster, "current_target", ability_target), sim)
             return
 
-        # The channel's ticking effect(s): passive, with a tick interval, still on their holder. The data has exactly
-        # one per channel (none for Force Choke / Force Stasis); each ticks itself, the first one feeds the
-        # channel's tick record (clipping, timeline).
+        # Find the effect that ticks. The game data has exactly one per channel, and none for Force Choke and Force
+        # Stasis. Should there ever be more, they all tick, and the first one is used for the channel's tick count.
         ticking = [
             (holder, key, inst)
             for holder, key, inst in channel.attached_effects
@@ -2539,8 +2534,8 @@ CHANNEL_TIME_STATS = frozenset({"63", "STAT_abl_time_channeling"})
 def _is_channel_bound(eff_inst) -> bool:
     """True for an effect that lasts exactly as long as the channel that applied it.
 
-    In the game data that is a passive effect (effIsPassive, shown as "during channel"); none of them has a duration
-    of its own. Instances without a blueprint fall back to "no duration of its own".
+    In the game data these are the passive effects (effIsPassive, shown as "during channel"). None of them has a
+    duration of its own. For an effect without game data we go by that: no duration means it belongs to the channel.
     """
     blueprint = getattr(eff_inst, "effect_blueprint", None)
     if blueprint is not None:
@@ -2549,11 +2544,11 @@ def _is_channel_bound(eff_inst) -> bool:
 
 
 def channel_tick_interval(caster, ability, effect) -> float:
-    """Tick interval of a channel's own effect: its tick after tick talents (stat 67), on the channel's clock.
+    """Seconds between a channel's ticks, after talents (stat 67) and speed bonuses.
 
-    The channel's clock is the one Player.calculate_channel_duration uses: the Alacrity stat plus the channel-speed
-    bonus (stat 257), or no scaling when the ability ignores Alacrity. So a channel-speed bonus speeds the ticks
-    with the channel: Penetrating Blasts keeps its 5 ticks under Sniper Volley's 10% **[log]**.
+    The ticks use the same speed as the channel itself: Alacrity plus the channel-speed bonus (stat 257), or neither if
+    the ability ignores Alacrity. So a buff that shortens the channel never costs a tick: Penetrating Blasts keeps its 5
+    ticks under Sniper Volley (CHANNEL-8 in docs/findings.md).
     """
     raw_tick = float(getattr(effect, "tick_interval", 0.0) or 0.0)
     if raw_tick <= 0.0:
@@ -2571,37 +2566,40 @@ def channel_tick_interval(caster, ability, effect) -> float:
 
 
 def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, pull_last_tick: bool = False) -> bool:
-    """Ends a channel however it ends: time up (successful), clipped by a cast, ability_cancel, or interrupt.
+    """Ends a channel, whatever ended it: its time ran out, another cast, a cancel or an interrupt.
 
-    Order: clear the caster's channel state; dispatch on_channeling_ended (the channel's own effect is still on and
-    subscribed, so its channel-end branches run, e.g. Kolto Waves' is_successful: false branch); remove the
-    channel's passive effects (cleanup_channel_effects, which runs their on_pre_remove); then, if asked, schedule
-    the caster's next decision. Returns False (and does nothing) if the channel already ended.
+    In this order:
 
-    ``pull_last_tick``: the channel is ended by a press (a cast clipping it, or a replayed cancel). With frame timing,
-    from ``events.channel_pull_time`` on, its last tick fires first (the early end) [log].
+    1. Ticks that still count land.
+    2. The caster is free again.
+    3. Everything that waits for "a channel ended" runs (on_channeling_ended). The channel's own effect is still on, so
+       it can react too, as Kolto Waves does when it is cut short.
+    4. The channel's "during channel" effects are removed.
+    5. If ``schedule_next``, the rotation is asked what to do next.
+
+    ``successful``: the channel ran its full length.
+    ``pull_last_tick``: a press ended it. If the press came late enough, the last tick still lands and the channel
+    counts as completed (CHANNEL-3 and CHANNEL-6 in docs/findings.md).
+
+    Returns False if the channel was already over, or if one of those last ticks ended it.
     """
     if channel is None or getattr(channel, "is_finished", False):
         return False
     early_end = False
     if not successful and sim is not None and getattr(channel, "on_frames", False):
-        # Frame timing: a clip / cancel / interrupt on the very frame a tick is due lets that tick land first [log]
-        # (logs show the last tick, the cancel and the next press on the same millisecond). Only a tick due now:
-        # every later tick is dropped as before. ChannelEndEvent does the same at a successful end.
-        # A press from one frame before the last tick's frame also fires that last tick (the early end, [log],
-        # events.py :: EARLY_END_FRAMES); an earlier press cuts the channel and loses it.
+        # Which ticks still land? One that is due at this very moment always does (CHANNEL-7 in docs/findings.md). The
+        # last tick also does if a press ended the channel at most one step before it (CHANNEL-3). All others are lost.
         from src.swtorsim.events import CHANNEL_END_MARGIN, channel_exact_end, channel_normal_end, channel_pull_time
         pull_at = channel_pull_time(channel) if pull_last_tick else None
         pulling = pull_at is not None and sim.current_time >= pull_at - CHANNEL_END_MARGIN
         early_end = pulling
         if pulling and getattr(channel, "caster", None) is not None:
-            # Early end: what the press starts counts its clocks from the channel's normal end, an instant's GCD from
-            # the later of the press and the last tick's exact due time (apply_cooldown_locks).
+            # Remember when this channel would have ended: the timers of the next ability need it (apply_cooldown_locks).
             channel.caster.pulled_channel_end = (
                 sim.current_time, channel_normal_end(channel), channel_exact_end(channel)
             )
         for tick_event in list(getattr(channel, "tick_events", ())):
-            # A tick run here may schedule the next one (still due now, or the last one to pull): check again.
+            # Running a tick can queue the next one, and that one may have to land now as well. So look again each time.
             while tick_event.due_at is not None:
                 due_now = tick_event.due_at <= sim.current_time + CHANNEL_END_MARGIN
                 is_last = (
@@ -2614,13 +2612,10 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
                 if getattr(channel, "is_finished", False):
                     return False  # that tick cancelled the channel itself
     if early_end:
-        # An early end (a press inside the early-end window, last tick fired) counts as a completed channel: its
-        # is_successful = true end branches run (Maddening Torrent's Deathmark hit, Force Torrent's Force).
-        # [choice: no log shows an early-ended channel's end effect either way; the press and the last tick share
-        # one server step, so the channel ran its full length]. A press before the window, a cancel off the window
-        # and an interrupt stay unsuccessful.
+        # The channel counts as completed, so effects that need a full channel still happen (Maddening Torrent's
+        # Deathmark, Force Torrent's Force). This is an assumption: no log shows it (CHANNEL-6 in docs/findings.md).
         successful = True
-        channel.early_ended = True  # read by the Cast Timeline (cast_timeline.py): complete, not cut short
+        channel.early_ended = True  # tells the cast timeline (cast_timeline.py) that the channel was not cut short
     caster = getattr(channel, "caster", None)
     channel.is_finished = True
     if caster is not None and getattr(caster, "active_channel", None) is channel:
@@ -2709,7 +2704,10 @@ GCD_STALL_SECONDS = 0.1
 
 
 def _gcd_stall_delay(caster) -> float:
-    """Models client/server lag: with probability caster.gcd_stall the GCD is 0.1s longer (no RNG draw when 0)."""
+    """Lag model: sometimes makes the GCD 0.1 s longer. ``caster.gcd_stall`` is the chance.
+
+    At 0 no random number is drawn, so a fight with a fixed seed stays exactly the same.
+    """
     chance = getattr(caster, "gcd_stall", 0.0)
     if chance > 0.0 and random.random() < chance:
         return GCD_STALL_SECONDS
@@ -2717,12 +2715,14 @@ def _gcd_stall_delay(caster) -> float:
 
 
 def early_end_clock_start(caster, now: float) -> float:
-    """Time the clocks (GCD, cooldown, recharge) of something ``caster`` starts at ``now`` count from.
+    """When the timers of something ``caster`` starts at ``now`` begin to count.
 
-    ``now``, except right after an early end (finish_channel, pull_last_tick): from the press until the frame the
-    channel would have ended on, they count from that frame [log] (Ability.apply_cooldown_locks). The record is
-    ``caster.pulled_channel_end = (press time, normal end, exact due time of the last tick)``; a time before the press
-    (a new run) ignores it. An instant's GCD uses early_end_gcd_start instead.
+    Normally that is ``now``. Right after a channel was ended early, it is the moment that channel would have ended
+    (CHANNEL-4 in docs/findings.md; for cooldowns and recharges this is an assumption). An instant's GCD uses
+    early_end_gcd_start instead.
+
+    ``caster.pulled_channel_end`` holds the last early end: (press, normal end, exact time the last tick was due). One
+    left over from an earlier fight is ignored, because its press lies after ``now``.
     """
     record = getattr(caster, "pulled_channel_end", None)
     if not record or record[1] is None:
@@ -2734,11 +2734,10 @@ def early_end_clock_start(caster, now: float) -> float:
 
 
 def early_end_gcd_start(caster, now: float):
-    """``(time, frame anchor)`` the GCD of an instant ``caster`` starts at ``now`` counts from, right after an early end.
+    """When an instant's GCD begins to count right after a channel was ended early. ``None`` at any other time.
 
-    The time is the later of ``now`` and the pulled last tick's exact due time; the anchor is the channel's normal end
-    frame, on the channel's frame grid, from which the GCD's end is rounded up to a frame [log]
-    (Ability.apply_cooldown_locks). ``None`` when not right after an early end, as early_end_clock_start.
+    Returns ``(start, step)``. ``start`` is ``now``, or the exact time the last tick was due if that is later. ``step`` is
+    one of that channel's steps; the GCD ends on a step counted from there (CHANNEL-4 in docs/findings.md).
     """
     record = getattr(caster, "pulled_channel_end", None)
     if not record or len(record) < 3 or record[1] is None or record[2] is None:

@@ -49,3 +49,7 @@
 ## After the cast-bar cooldown fix (2026-12-24)
 - [ ] **Lightning preset is timed for the old cooldowns:** it lost 3.8% DPS. Rework the rotation.
 - [ ] **Cooldown start is measured on Ambush only:** check another cast bar (Thundering Blast), a channel and a charge ability in a log. Channels and charges still start at the press.
+
+## Found while writing docs/findings.md (2026-12-25)
+- [ ] **Retest how a cast-speed bonus adds up** (`docs/findings.md` CAST-3, CHANNEL-8): the 2026-12-06 numbers can't be reproduced and don't settle adding against multiplying. Test: 10 Chain Lightnings queued behind another ability, 10.52% Alacrity, Polarity Shift up. Bars of 2.0 s mean adding (what the sim does), 1.9 s multiplying. The formula is frozen, so a change needs the user's go-ahead.
+- [ ] **`tests/test_early_end_success.py` is missing:** the 2026-12-13 CHANGELOG entry and the early-end item above name it, but it was never in git. Nothing tests that a channel ended early counts as completed (CHANNEL-6).

@@ -89,20 +89,21 @@ def clip_allowed(policy, player, target, sim) -> bool:
 
 
 def early_end_open(player, sim, ability=None) -> bool:
-    """True when the player's channel has reached its early-end moment (events.py :: channel_pull_time): a GCD press
-    now ends it and still fires its last tick [log], so every step with an on-GCD ability may clip it, with or
-    without a clip policy. Off-GCD abilities are left out: the logs show the early end only with GCD presses. So is
-    the running channel's own ability (recast_waits_for_end) [log]."""
+    """True if ``ability`` can end the running channel now and still get its last tick (CHANNEL-3 in docs/findings.md).
+
+    A step needs no clip setting for this. Two kinds of ability can't do it: the channel's own ability (CHANNEL-5), and
+    abilities off the GCD, because no log shows one ending a channel early.
+    """
     if ability is None or not getattr(ability, "triggers_gcd", True) or recast_waits_for_end(player, ability):
         return False
     return early_end_reached(player, sim)
 
 
 def recast_waits_for_end(player, ability) -> bool:
-    """True when ``ability`` is the running channel's own ability: a recast lets the channel run its full length.
+    """True if ``ability`` is the channel that is running now. Casting it again waits for the channel's full length.
 
-    Logs: a press right at the last tick ended the channel early in 35% of casts for another ability, 1% for the same
-    one [log] (docs/engine_mechanics.md 6.6). A step's own clip policy still clips.
+    In the logs, casting the same channel again ended it early in only 1% of casts, against 35% for another ability. We
+    don't know why. How we know: CHANNEL-5 in docs/findings.md. A step's own clip setting still cuts the channel.
     """
     running = getattr(getattr(player, "active_channel", None), "ability", None)
     if running is None or ability is None:
@@ -112,8 +113,10 @@ def recast_waits_for_end(player, ability) -> bool:
 
 
 def _hold_for_recast(player, target, sim, ability, allow_clip: bool) -> bool:
-    """True when a priority option recasts the running channel and only waits for its end: the early-end moment has
-    come, and lower options must not take the press from it."""
+    """True if a priority list should wait, because this option casts the running channel again and could go next.
+
+    Without this, an option lower on the list would take the press at the early-end moment.
+    """
     return (
         not allow_clip
         and ability is not None
@@ -125,8 +128,10 @@ def _hold_for_recast(player, target, sim, ability, allow_clip: bool) -> bool:
 
 
 def early_end_reached(player, sim) -> bool:
-    """True when the player's channel has reached its early-end moment (events.py :: channel_pull_time). Never when the
-    run config turns the early end off (``enable_channel_early_end``): every channel then runs out."""
+    """True once a press could end the running channel and still get its last tick.
+
+    Always False when the run config turns this off (``enable_channel_early_end``): every channel then runs out.
+    """
     channel = getattr(player, "active_channel", None)
     if channel is None or sim is None or not is_channel_early_end_enabled():
         return False
@@ -136,7 +141,7 @@ def early_end_reached(player, sim) -> bool:
 
 
 def early_end_wake(player, sim) -> float | None:
-    """Time the player's channel reaches its early-end moment, if that is still ahead; else ``None``."""
+    """When the running channel reaches its early-end moment. ``None`` if that has passed or will not come."""
     channel = getattr(player, "active_channel", None)
     if channel is None or sim is None or not is_channel_early_end_enabled():
         return None
@@ -258,8 +263,8 @@ def _is_busy(player) -> bool:
 def _must_wait(player, sim) -> bool:
     """True while a step that may be skipped has to wait instead: the GCD, a cast or a channel is still running.
 
-    From a channel's early-end moment the player is ready for the next GCD press [log], so a skipped step moves on
-    then instead of holding the rotation until the channel's end (early_end_open).
+    A channel stops counting as busy at its early-end moment, because the next press can end it then. So a step that is
+    skipped moves on at that moment, instead of holding up the rotation until the channel ends.
     """
     if getattr(player, "next_gcd", 0.0) > sim.current_time:
         return True
@@ -450,8 +455,8 @@ class Rotation:
     def next_clip_wake(self, player, sim) -> float | None:
         """Earliest time a clip window of the step being evaluated opens, or ``None``.
 
-        Lets the busy-poll in ``PlayerReady`` wake exactly at that moment instead of up to 0.1s later.
-        With frame timing this includes a channel's early-end moment for on-GCD steps (``early_end_wake``).
+        ``PlayerReady`` then wakes exactly at that moment, instead of up to 0.1 s later. For on-GCD steps this includes
+        the moment a channel can be ended early (``early_end_wake``).
         """
         if self.current_step >= len(self.sequence):
             return None
@@ -475,8 +480,8 @@ class Rotation:
                 if early_end is not None and (presses or getattr(step, "optional", False)) and (
                     wake is None or early_end < wake
                 ):
-                    # an on-GCD step may end the channel at its early-end moment [log]; an optional step or block
-                    # resolves then
+                    # From this moment on an on-GCD step can end the channel. An optional step or block also makes its
+                    # decision then.
                     wake = early_end
                 if wake is None:
                     continue
@@ -815,7 +820,7 @@ class OptionalAbilityStep:
                     self.skipped = True
                 return True
             if ability and unlock_wait(player, ability, sim.current_time) > 0.0:
-                return False  # unlocked a moment ago: castable within the unlock delay, so wait for it
+                return False  # just unlocked: it can be cast in a moment, so wait for it (unlocks.py)
             if tracer is not None and not should_wait:
                 if ability and hasattr(ability, "check_cast_eligibility"):
                     reason = ability.check_cast_eligibility(player, target, sim)[1]

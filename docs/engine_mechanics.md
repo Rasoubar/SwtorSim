@@ -12,6 +12,8 @@ Where to find the code for each part: `ARCHITECTURE.md`. The damage formulas are
 
 Rules without a label are plain engine mechanics (how the clock or the event queue works).
 
+**Evidence.** For the rules in sections 6.5 to 6.7, the tests and log counts are in [`findings.md`](findings.md), under IDs such as `CHANNEL-3`. The other sections still carry their evidence inline. New to the engine? Start with [`start_here.md`](start_here.md).
+
 ---
 
 ## Contents
@@ -297,48 +299,162 @@ Two separate questions:
 
 ### 6.5 Cast bars
 
-- **Cast time** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + cast-speed bonus)`, rounded to 4 decimals (stat 62 for cast-time mods, stat 256 for the cast-speed bonus). The bonus is extra Alacrity, the same way the GCD adds stat 274 **[log]** (confirmed in game 2026-12-06 on `Mudk'ip` at `10.52%` Alacrity under `Polarity Shift` `+20%`: `Chain Lightning` `2.5s` / `1.3052 = 1.92s`, not multiplicative `1.89s`; log delta `2.415 - 2.045 = 0.370s` vs `0.361s` additive / `0.393s` multiplicative). `ablIgnoreAlacrity` skips the division, bonus included. The instant-reduction bonus (274) does not apply.
-- During the bar the player can do nothing else.
-- **At the end of the bar** the cost is computed again (modifiers as they are now) and paid. If it cannot be paid the cast fails: no effects, no post-activate, and the next decision is scheduled. If it can, the entry effects execute, `on_ability_post_activate` fires, and the next decision is scheduled.
-- **The cooldown starts when the bar finishes**, not at the press **[log]** (`abilities.py :: Ability.start_cooldown`, called by `events.py :: CastFinishEvent`). User's Marksmanship dummy log, 2026-12-24: `Ambush` at 3 `Relentless Ambush` stacks (7.0 s cooldown) was never recast sooner than 7.01 s after its bar finished, 8.61 s after its press (20 gaps). Measured on `Ambush` only; applied to every timed cast. Charge abilities still spend their charge at the press **[choice]**, and channels start their cooldown at the press **[choice]** (neither measured).
-- An interrupted cast (`ability_cancel`) does nothing at the end of the bar. Its GCD was spent at the press; its cooldown is not spent **[log]** (same log: `Ambush` cancelled and pressed again 0.9 s later).
-- **Step timing** (section 6.6): the bar ends on the first 0.1 s step at or after its exact cast time, counted from its start **[log]** (`events.py :: cast_finish_time`). Queued cast bars in the user's tests: Lethal Shot 1.3886 s ran 1.4 s in 20 of 21, Tracer Missile 1.1574 s ran 1.2 s in 5 of 5 (`docs/frame_timing_evidence.md` 8.3). Only the finish moves: the cast time and the GCD use the exact cast time. A cast bar that cuts a channel short starts at the press here; in the logs it mostly starts inside the next step (open, `TODO.md`).
+How we know these rules: `CAST-1` to `CAST-3` in [`findings.md`](findings.md).
+
+**Length.** `(base x (1 + %mods) + flat mods) / (1 + Alacrity + cast-speed bonus)`, rounded to 4 decimals.
+- Cast-time mods are stat 62 and the cast-speed bonus is stat 256. The instant-reduction bonus (274) does not apply.
+- The bonus counts as extra Alacrity **[log]**, but that evidence is unclear and needs a retest (`CAST-3`).
+- `ablIgnoreAlacrity` skips the division, bonus included.
+
+**During the bar** the player can do nothing else.
+
+**The bar ends** on the first 0.1 s step at or after its exact cast time, counted from its start **[log]** (`CAST-2`;
+`events.py :: cast_finish_time`). Only the finish moves. The GCD still uses the exact cast time.
+
+**When the bar finishes**, in this order (`events.py :: CastFinishEvent`):
+1. The cost is worked out again, with the modifiers of that moment, and paid. If it can't be paid, the cast fails: no effects, no
+   cooldown, no post-activate, and the next decision is scheduled.
+2. The cooldown starts **[log]** (`CAST-1`; `abilities.py :: Ability.start_cooldown`). It comes before the effects, so an effect
+   that changes cooldowns also changes this one **[choice: no log shows the order]**.
+3. The entry effects run.
+4. `on_ability_post_activate` fires.
+5. The next decision is scheduled.
+
+**A cancelled cast** (`ability_cancel`) does nothing at the end of the bar. Its GCD was spent at the press. Its cooldown is not
+spent **[log]** (`CAST-1`).
+
+**Not measured:**
+- Abilities with charges spend the charge at the press **[choice]**.
+- Channels start their cooldown at the press **[choice]**.
+- A cast bar that cuts a channel short starts at the press here. In the logs it mostly starts inside the next step (`CHANNEL-4`;
+  open in `TODO.md`).
 
 ### 6.6 Channels
 
-- **Duration** = `(base x (1 + %mods) + flat mods) / (1 + Alacrity + channel-speed bonus)` (stat 63 for channel mods, stat 257 for the channel-speed bonus), rounded to 4 decimals. The bonus is extra Alacrity, as for cast time **[log]** (confirmed in game 2026-12-06 on `Mudk'ip` at `10.52%` Alacrity under `Polarity Shift` `+20%`: `Force Lightning` `3.0s` / `1.3052 = 2.30s`, not multiplicative `2.26s`).
-- **The channel is a timer** of that length. It does not tick itself **[data]**: the ability only gives the length (`ablChannelingTime`); ticks belong to effects.
-- **At channel start** the entry effects run immediately (the initial hit, usually the `on_apply` branch that the ticks repeat). If they cancel the channel, nothing more follows.
-- **Channel effects ("during channel").** Effects the channelling ability applies while its channel is active are attached to the channel. The **passive** ones (`effIsPassive`, no duration; Jedipedia shows "during channel") get no timer of their own and last exactly as long as the channel **[data]** (every channel effect with no duration is passive, and no passive one has a duration). Effects with their own duration (e.g. Force Lightning's Immobilized) keep their own clock.
-- **Ticks.** A passive channel effect with a tick interval ticks itself (`ChannelEffectTick`), first tick one interval after the start. Its interval = the effect's tick after stat 67 mods, on the channel's clock: `/ (1 + Alacrity + channel-speed bonus)` (none if the ability ignores Alacrity), read at the same moment as the length (cast start, before the entry effects). Both are fixed for the whole channel: nothing the channel causes (e.g. a speed buff its own first hit grants, as Blazing Bolts' Supercharged Velocity stack) changes them (confirmed in game, user). So a channel-speed bonus speeds the ticks with the channel: Penetrating Blasts keeps its 5 ticks under Sniper Volley's 10% **[log]**; Lightning Barrage (channel and tick both -33%) gives 3 ticks in 2.01 s. Ticks run while the effect is on its holder and the channel is active; each runs that effect's `on_tick` branches only, with the tick number (a branch with `tick_number` n only runs on tick n; 0 means every tick), against the **channel's target** (ground channels keep the effect on the caster but hit the enemy). Ticks are not periodic (no `is_periodic`), as before. Channels without a passive ticking effect (Force Choke, Force Stasis) have no channel ticks; their DoTs tick as DoTs.
-- **Last tick.** The length is rounded to 4 decimals and the tick is not, so the tick that lands on the end can come up to 0.00005 s after it; a tick within 0.0001 s of the end runs first, then the channel ends. The first tick that must not count is at least ~0.3 s after the end for every channel in the data. Side effect with step timing off: the last tick can also run up to 0.00005 s *before* its exact time, which is enough to fail a proc rate limit equal to the tick (section 11.2, step 8); measured on the Arsenal run config, Blazing Bolts loses about 12 Burning procs per fight this way.
-- **Step timing** (run config `enable_frame_timing`, on by default since 2026-12-09; the case: `docs/frame_timing_case.md`; change by change with in-game tests: `docs/frame_timing_changes.md`; `events.py :: frame_ceil, channel_frame_time`). The game's server works in 0.1 s steps. Tick k lands at `start + ceil(k x interval / 0.1) x 0.1`, counted from the channel's own start **[log]** (full evidence for and against: `docs/frame_timing_evidence.md`). The channel's end lands on its step too, `start + ceil(length / 0.1) x 0.1` **[log]** (*End* below), so a counted tick never lands after it. Only the placement changes: length, interval and tick count come from the same formulas, and a tick counts when its exact time is within the length (as above).
-  - *Clip, cancel or interrupt on a tick's step:* the tick due at that same time (within 0.0001 s) lands first, then the channel ends; every later tick is dropped, as without steps **[log]** (`abilities.py :: finish_channel`). In the logs the last tick, the cancel and the next press share the same millisecond (Dirty Fighting Wounding Shots, Virulence Cull). Without this rule the order in which the two events were queued would decide.
-  - *Early end (queued press) [log]:* a press from `EARLY_END_FRAMES` (1) step before the step of a channel's last counted tick ends the channel and fires that tick at once (`events.py :: channel_pull_time`, `abilities.py :: finish_channel` with `pull_last_tick`). It applies to a cast that clips the channel (`Ability.cast`) and to a replayed cancel; an interrupt or `ability_cancel` does not pull. **The early end counts as a completed channel [choice: 2026-12-13; no log shows an early-ended channel's end effect either way, but the press and the last tick share one server step, so the channel ran its full length; the Infidel Castro Madness log shows Maddening Torrent applying Deathmark at a full-length channel's end]:** `finish_channel` dispatches `on_channeling_ended` with `is_successful = true`, so the channel's success-only end branches run (PTS: Maddening Torrent's Deathmark hit, Force Torrent / Force Channel's Force, Lightning Torrent / Kinetic Channel's next-hit buff, Psychokinetic Channel's end hit). Only a press inside this window does it: an earlier press, a cancel that is not a press and an interrupt stay unsuccessful. An earlier press cuts the channel and loses the tick, as before. Evidence: in the logs the pulled last tick lands one step before its step in 151 of 185 casts (on its step in 27, two steps early in 7, lost in 3), (`docs/frame_timing_evidence.md` 4.7). A press can fire the tick up to about 0.1 s before its exact due time (34 of 186 parse pulls; the user's pulls two steps early keep it, 8.3). The GCD of an instant the press starts counts from the later of the press and the last tick's exact due time, and ends on the first step (of the channel's step grid) at or after that time plus the unrounded GCD (`events.py :: channel_exact_end`; `abilities.py :: early_end_gcd_start`, used by `Ability.apply_cooldown_locks`; `Player.calculate_gcd(unrounded=True)`, same formula before its round-up) [log]: so it ends a step sooner than after a run-out when (step - due time) + (GCD step - exact GCD) reaches 0.1 s (the user's Arsenal casts at 8.08% and 10.5%, Takedown early ends at 8.02%, 13 of 13 strict parse cases against 7 for a clock from the normal end; one Snap Shot Lethal Shot against, 8.3). A cast bar's GCD, and every cooldown and recharge, still count from the channel's normal end, the step its last tick would have landed on (`events.py :: channel_normal_end`; `abilities.py :: early_end_clock_start`) **[choice for cooldowns and recharge: no evidence either way; cast bars: in the logs a cast bar that ends a channel runs about a step longer, 11 of 13, 8.3]**. The pressed ability's own cast bar or channel still starts at the press. The press is checked again after the tick it pulled, or a tick due at the same moment (`Ability.cast`, channels on steps) **[choice: the tick can spend resource the press needed (Depredating Volts 10 Force); as when the channel runs out, a press that can no longer be cast is refused, the channel stays ended and the rotation decides again at once: a priority block tries its next option, an optional step moves on, a fixed step retries 0.1 s later]**.
-  - *Recasting the same channel [log]:* a recast of the running channel never ends it early (`rotation.py :: recast_waits_for_end`; no switch): it waits for the channel's full length, and a priority block holds the press for it instead of giving it to a lower option. Evidence: `docs/frame_timing_evidence.md` 8.4. A step's own clip policy still clips, and inside the window still fires the last tick **[choice]**.
-  - *Switch:* run config `enable_channel_early_end` (on by default) off = no ability ends a channel early, every channel runs its full length. The sim uses the early end every time it can; logged players do in 35% of the presses right at a channel's last tick.
-  - *Early end in rotations [log]:* from that moment a rotation step with an on-GCD ability may clip the channel without a `clip` policy (`rotation.py :: early_end_open`), and the busy-poll wakes exactly then (`Rotation.next_clip_wake`), so a rotation presses at the earliest moment that keeps the tick. Off-GCD abilities do not pull (the logs show it only with GCD presses) **[choice: no log shows an off-GCD press ending a channel early]**. An optional step treats the player as ready then (`early_end_reached`): it casts if it can, skips if its rules fail or its ability could not be cast anyway, and waits for the channel's end only when its off-GCD ability could be cast then **[choice: before, an optional step held the rotation until the channel's end even when it would skip]**.
-  - *End:* in channels that run out on their own, the last tick lands on its step in 171 of 186, and where the step and the exact end can be told apart (Marksmanship / Sharpshooter, 5 ticks pin the interval) it lands after the latest possible exact end in 28 of 42, never before; no press ever comes before a channel's last tick (308 channels). Replays with each player's Alacrity matched to the log fit ticks better with the end on a step (77% vs 55% within 0.02 s). An exact end was tried first (2026-12-09) and made replayed presses earlier than the step end only because the replay did not do the early end (bullet above); with it, presses differ little. Evidence: `docs/frame_timing_evidence.md` 4.5.
-  - *Evidence:* 63 live parses, 2,020 channel ticks: 88% fit this rule within 0.02 s, counted from each cast's start. At a 0.93 s tick the logs show gaps of 1.0 / 0.9 / 0.9 s; rounding each tick to the nearest step would give 0.9 / 1.0 / 0.9. In the raw log clock the step phase is not fixed over a fight (and the client adds tens of ms of jitter), so steps are counted from each channel's start rather than from a global grid **[choice]**: the logs support only that.
-  - *Effect:* proc rate limits stay on exact time (section 11.2, step 8), so a 0.9 s gap fails a 0.93 s limit: Blazing Bolts procs Burning on about 3 of 4 ticks, as in the Arsenal logs (replayed casts with the logged proc pattern: 33 of 109 without steps, 70 with). Each channel that runs to its end ends up to 0.1 s later. A clipped or cancelled channel ends when it is clipped, as without steps.
-  - *Not covered:* DoT and buff ticks, expiries, presses and cooldowns stay on exact times (section 7.5). Cast bars end on steps (section 6.5).
-- **Every ending** (time up, clipped by a cast, `ability_cancel`, interrupt) goes through `abilities.py :: finish_channel`: the event-bus `on_channeling_ended` fires (`is_successful = true` when the time ran out or when a press ends it inside the early-end window (section 6.6, *Early end*); the channel effect is still on and subscribed, so its channel-end branches run once), then the channel's passive effects are removed (their `on_pre_remove` runs once), then (time up only, or after a cancel during a tick) the next decision is scheduled.
-- **Channel-time cap of 0 = no channel.** Force Grip (Force Choke) and Stasis Mastery (Force Stasis) carry a channel-time talent entry of type `modStatType_LimitMax` with no value (the only `LimitMax` entries in the game data), read as a cap of 0; the same talents turn off the ability's "during channel" effect 1 and turn on effect 2, a 4 s DoT ticking every 2 s **[data]**. `Ability.cast` casts such an ability as an instant (instant order: post-activate, then entry effects; no channel, no `on_channeling_ended`). A cap above 0 is not modelled (`[WARN]`; none in the data).
-- Channels have no per-tick cost.
+How we know these rules: `STEP-1` and `CHANNEL-1` to `CHANNEL-8` in [`findings.md`](findings.md).
+
+#### What a channel is
+
+- **A channel is only a timer [data].** The ability gives the length (`ablChannelingTime`). The ticks belong to effects.
+- **Length:** `(base x (1 + %mods) + flat mods) / (1 + Alacrity + channel-speed bonus)`, rounded to 4 decimals. Channel mods are stat
+  63 and the channel-speed bonus is stat 257. The bonus counts as extra Alacrity **[log]**, as for cast bars and with the same doubt
+  (`CHANNEL-8`).
+- **At the start** the entry effects run at once. This is the first hit, usually the `on_apply` branch that the ticks repeat. If they
+  cancel the channel, nothing more follows.
+- **"During channel" effects** are passive (`effIsPassive`) and have no duration. They last exactly as long as the channel **[data]**:
+  every channel effect without a duration is passive, and no passive one has a duration. Effects with their own duration, such as
+  Force Lightning's Immobilized, keep their own clock.
+- **No cost per tick.**
+
+#### Ticks
+
+- **Which effect ticks:** the passive channel effect with a tick interval (`events.py :: ChannelEffectTick`). The first tick comes one
+  interval after the start. Ticks go on while the effect is on its holder and the channel is active.
+- **Interval:** the effect's tick after stat 67 mods, divided by `1 + Alacrity + channel-speed bonus` (not divided if the ability
+  ignores Alacrity). So a speed bonus shortens the ticks together with the channel **[log]** (`CHANNEL-8`). Lightning Barrage, for
+  example, has -33% on both and gives 3 ticks in 2.01 s.
+- **Fixed at the start:** length and interval are read when the cast starts, before the entry effects. Nothing the channel causes
+  changes them **[log]** (`CHANNEL-8`).
+- **What a tick does:** it runs only that effect's `on_tick` branches, with the tick number. A branch with `tick_number` n runs only on
+  tick n, and 0 means every tick.
+- **Who it hits:** the channel's target. Ground channels keep the effect on the caster but hit the enemy.
+- **Channel ticks are not periodic damage** (no `is_periodic`).
+- **Channels without a ticking effect** (Force Choke, Force Stasis) have no channel ticks. Their DoTs tick as DoTs.
+
+#### Step timing
+
+Run config `enable_frame_timing`, on by default (`events.py :: frame_ceil, channel_frame_time`).
+
+- **Ticks:** tick k lands at `start + ceil(k x interval / 0.1) x 0.1` **[log]** (`CHANNEL-1`).
+- **End:** the channel ends at `start + ceil(length / 0.1) x 0.1` **[log]** (`CHANNEL-2`), so a tick that counts never lands after the
+  end.
+- **Only the moment moves.** Length, interval and number of ticks come from the same formulas. A tick counts when its *exact* time
+  fits in the *exact* length.
+- **Steps count from the channel's own start [choice]:** the logs don't show when the server's steps fall (`STEP-1`).
+- **Rounding margin:** the length is rounded and the tick time is not, so the last tick can come out up to 0.00005 s after the end. A
+  tick within 0.0001 s of the end still counts and runs first.
+- **Proc rate limits stay on exact time** (section 11.2, step 8). A 0.9 s gap therefore fails a 0.93 s limit, and Blazing Bolts
+  triggers Burning on about 3 of 4 ticks, as in the Arsenal logs.
+- **Not covered here:** DoT and buff ticks and effects ending (section 7.5), and cast bars (section 6.5). Presses and cooldowns stay
+  on exact times.
+- **With step timing off,** the last tick can run up to 0.00005 s *before* its exact time. That is enough to fail a rate limit equal to
+  the tick, and costs the Arsenal run config about 12 Burning procs per fight.
+
+#### Cutting a channel short
+
+- **A tick due at that same moment** (within 0.0001 s) lands first, then the channel ends. All later ticks are lost **[log]**
+  (`CHANNEL-7`; `abilities.py :: finish_channel`).
+- **Early end [log]** (`CHANNEL-3`): a press from one step (`EARLY_END_FRAMES`) before the step of the last tick ends the channel
+  and fires that tick at once. This holds for a cast that cuts the channel (`Ability.cast`) and for a replayed cancel. An interrupt
+  or `ability_cancel` does not do it. An earlier press loses the tick.
+- **It counts as completed [choice]** (`CHANNEL-6`): `on_channeling_ended` fires with `is_successful = true`, so branches that need a
+  full channel run. On PTS these are Maddening Torrent's Deathmark hit, the Force from Force Torrent and Force Channel, the next-hit
+  buff from Lightning Torrent and Kinetic Channel, and Psychokinetic Channel's end hit. An earlier press, a cancel that is not a
+  press, and an interrupt stay unsuccessful.
+- **The press is checked again after that last tick [choice]:** the tick can spend resource the press needed (Depredating Volts, 10
+  Force). If the press can no longer be cast, the channel stays ended and the rotation decides again at once. A priority block tries
+  its next option, an optional step moves on, and a fixed step retries 0.1 s later.
+- **Timers after an early end** (`CHANNEL-4`):
+  - *GCD of an instant* **[log]**: counts from the press or the last tick's exact due time, whichever is later. It ends on the first
+    step of that channel at or after that time plus the unrounded GCD (`events.py :: channel_exact_end`; `abilities.py ::
+    early_end_gcd_start`; `Player.calculate_gcd(unrounded=True)`).
+  - *GCD of a cast bar* **[log]**, *cooldowns and recharges* **[choice: no evidence]**: count from the step the channel would have
+    ended on (`events.py :: channel_normal_end`; `abilities.py :: early_end_clock_start`).
+  - The pressed ability's own cast bar or channel starts at the press.
+
+#### What the rotation does with it
+
+- **Early end:** from that moment on, a step with an on-GCD ability may cut the channel without a `clip` policy
+  (`rotation.py :: early_end_open`). The rotation wakes exactly then (`Rotation.next_clip_wake`), so it presses at the earliest moment
+  that keeps the tick. It does this every time it can.
+- **Off-GCD abilities** never end a channel early **[choice: no log shows one doing it]**.
+- **Recasting the same channel [log]** (`CHANNEL-5`; `rotation.py :: recast_waits_for_end`) waits for the full length. A priority block
+  holds the press for it instead of giving it to a lower option. A step's own clip policy still cuts the channel, and inside the
+  early-end window it still fires the last tick **[choice]**.
+- **An optional step** treats the player as ready at the early-end moment (`early_end_reached`). It casts if it can and is skipped if
+  its rules fail or its ability could not be cast anyway. It waits for the channel's end only when its off-GCD ability could be cast
+  then **[choice: before, it held up the rotation even when it was going to be skipped]**.
+- **Switch:** run config `enable_channel_early_end` (on by default). Off means every channel runs its full length.
+
+#### Every ending
+
+All endings go through `abilities.py :: finish_channel`: time up, cut by a cast, `ability_cancel`, or interrupt.
+1. `on_channeling_ended` fires on the event bus, with `is_successful = true` when the time ran out or after an early end. The channel's
+   own effect is still on and listening, so its channel-end branches run once.
+2. The channel's passive effects are removed, and their `on_pre_remove` runs once.
+3. The next decision is scheduled, but only when the time ran out or a tick cancelled the channel.
+
+#### A channel-time cap of 0 means no channel
+
+Force Grip (Force Choke) and Stasis Mastery (Force Stasis) have a channel-time talent entry of type `modStatType_LimitMax` without a
+value. We read it as a cap of 0. These are the only `LimitMax` entries in the game data, and the same talents turn off the ability's
+"during channel" effect 1 and turn on effect 2, a 4 s DoT that ticks every 2 s **[data]**. `Ability.cast` then casts the ability as an
+instant: post-activate, then entry effects, with no channel and no `on_channeling_ended`. A cap above 0 is not modelled (`[WARN]`;
+there is none in the data).
 
 ---
 
 ### 6.7 Unlock delay
 
-An on-GCD ability that something has just unlocked can often be cast only `unlock_delay` (0.2 s) later **[log]** (`src/swtorsim/unlocks.py`; run config `unlock_delay`, 0 = off).
+An on-GCD ability that something has just unlocked can often be cast only `unlock_delay` (0.2 s) later **[log]**
+(`src/swtorsim/unlocks.py`; run config `unlock_delay`, 0 = off). How we know: `UNLOCK-1` and `UNLOCK-2` in
+[`findings.md`](findings.md), and the full story in `docs/unlock_delay_case.md`.
 
-- **It needed a buff on the caster:** always, from the moment the buff is gained, also during the GCD or as a cast bar ends. A buff that unlocks nothing (another condition already allowed the ability, or a same-tag buff is replaced) starts no wait.
-- **Its cooldown was reset or cut to zero:** only when that comes after the GCD and any cast bar have ended (`gcd_ends_at`, `cast_finished_at`); by then a held press would have gone off. A channel holds no press, so its last tick is late. This wait never goes past the moment the cooldown would have ended by itself.
-- **Its cooldown ran out by itself:** no wait.
-- **Rotations:** a fixed step waits, a priority block takes its next option, an optional step waits instead of being skipped **[choice]**.
+| What unlocked it | Wait |
+|---|---|
+| A buff it needed | Always, from the moment the buff is gained, also during the GCD or as a cast bar ends |
+| Its cooldown was reset or cut to zero | Only if that comes after the GCD and any cast bar have ended (`gcd_ends_at`, `cast_finished_at`). Never past the moment the cooldown would have ended by itself |
+| Its cooldown ran out by itself | None |
+
+- **A buff that unlocks nothing** starts no wait: another condition already allowed the ability, or the buff replaces one with the same
+  tag.
+- **A channel holds no press,** so a reset on its last tick is late.
+- **Rotations [choice]:** a fixed step waits, a priority block takes its next option, and an optional step waits instead of being
+  skipped.
 - **Not covered [choice]:** off-GCD abilities, resource gains, charges, and health thresholds.
-- **How the engine does it:** `abilities.py :: handle_cooldown_modification` calls `note_cooldown_reset`; `entities.py :: Entity.apply_effect` asks before and after a gained buff which abilities its absence blocked. Both put the time the ability becomes castable into `player.unlock_waits`, and `Ability.can_cast` refuses it until then.
-- **Evidence and open points:** `docs/unlock_delay_case.md`.
+- **How the engine does it:** `abilities.py :: handle_cooldown_modification` calls `note_cooldown_reset`. `entities.py ::
+  Entity.apply_effect` asks before and after a gained buff which abilities its absence blocked. Both write the time the ability becomes
+  castable into `player.unlock_waits`, and `Ability.can_cast` refuses the ability until then.
 
 ## 7. Effects: application, refresh, ticks, expiry
 
