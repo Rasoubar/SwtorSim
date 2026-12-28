@@ -139,7 +139,7 @@ def build_web_release(
     mode_label = "Live + PTS" if include_pts else "Live only"
     print(f"[INFO] Starting SwtorSim Web Release Build (v{build_version}, {mode_label}, Patch {active_patch})...")
     if not check_debug_engine_is_current():
-        print("[FAIL] The generated debug engine is stale: run tools/gen_debug_engine.py (with pyclean), then build again.")
+        print("[FAIL] The generated debug engine is stale: run tools/gen_debug_engine.py, then build again.")
         raise SystemExit(1)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
 

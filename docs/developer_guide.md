@@ -100,7 +100,7 @@ Because all disciplines, abilities, talents, tacticals, and legendary implants a
 3. **Write a run config** (`data/run_config/<spec>.json`):
    - Inline `choices` (`"23"` through `"73"`, each `1`, `2`, or `3`), plus `main_hand` (`{"min", "max"}`) and `off_hand` (`null`, or a range when the spec dual-wields).
 4. **Build a Rotation (`data/rotations/<spec>_rotation.json`)**:
-   - Launch `.\tools\pyclean.exe src/swtorsim/rotation_builder.py`, select the new discipline and choices, and construct the opener and priority list.
+   - Launch `python src/swtorsim/rotation_builder.py`, select the new discipline and choices, and construct the opener and priority list.
 5. **Validate Against a Live Combat Log**:
    - Run a single `TEST` simulation (`run_sim.py --config ...`) and compare hit sizes, tick counts, and buff uptimes against a live StarParse log. (The log tools `tools/parse_combat_log.py` and `tools/validate_modifiers_vs_log.py` are currently missing from the repo.)
 
@@ -108,11 +108,13 @@ Because all disciplines, abilities, talents, tacticals, and legendary implants a
 
 ## 4. Testing & Verification Protocol
 
+> Activate the virtual environment first (see [Quickstart](../README.md#quickstart)).
+
 Run the full test suite before finalizing any change:
 
-```powershell
+```bash
 # Run all unit and integration tests (unittest; pytest is not installed)
-.\tools\pyclean.exe -m unittest discover -s tests -p "*test*.py"
+python -m unittest discover -s tests -p "*test*.py"
 ```
 
 ### Test Suite Overview (`tests/`)

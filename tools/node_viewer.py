@@ -1,9 +1,9 @@
 r"""Game node viewer: browse what each class loads, and any other node, from your own game files.
 
 Usage:
-    .\tools\pyclean.exe tools\node_viewer.py
-    .\tools\pyclean.exe tools\node_viewer.py --refresh           (after a game patch)
-    .\tools\pyclean.exe tools\node_viewer.py --pts --assets "D:\Games\SWTOR PTS\Assets"
+    python tools/node_viewer.py
+    python tools/node_viewer.py --refresh           (after a game patch)
+    python tools/node_viewer.py --pts --assets "D:\Games\SWTOR PTS\Assets"
 
 The first start reads the game files into data/extractor/viewer/, later starts reuse that.
 """

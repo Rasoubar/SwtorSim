@@ -6764,7 +6764,7 @@
         url = target.href;
       } catch (e) {
         if (w) w.close();
-        alert("Could not start the Debugger: " + e.message + "\n\nYou can start it by hand:\n  .\\tools\\pyclean.exe tools\\debugger.py");
+        alert("Could not start the Debugger: " + e.message + "\n\nYou can start it by hand:\n  python tools/debugger.py");
         return;
       }
       if (w) w.location.href = url;
@@ -6802,7 +6802,7 @@
       w.location.href = `${data.url}?sim=${encodeURIComponent(window.location.origin)}${hash}`;
     } catch (e) {
       w.close();
-      alert("Could not start the Node Viewer: " + e.message + "\n\nYou can start it by hand:\n  .\\tools\\pyclean.exe tools\\node_viewer.py");
+      alert("Could not start the Node Viewer: " + e.message + "\n\nYou can start it by hand:\n  python tools/node_viewer.py");
     }
   }
   // data/extractor/live/disciplines/assassin/hatred.json -> dis.assassin.hatred

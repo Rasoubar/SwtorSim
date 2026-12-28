@@ -231,12 +231,11 @@ def _to_workspace_rel(path: str | Path) -> str:
         return p.as_posix()
 
 
-def _write_json_crlf(target_path: Path, data: Any) -> None:
-    """Writes JSON to disk with canonical Windows CRLF line endings (Rule #6)."""
+def _write_json(target_path: Path, data: Any) -> None:
+    """Writes JSON to disk with this OS's line endings (Rule #6)."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
     formatted = json.dumps(data, indent=2, ensure_ascii=False)
-    formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
-    target_path.write_bytes(formatted_crlf.encode("utf-8"))
+    target_path.write_text(formatted + "\n", encoding="utf-8")
 
 
 def _annotate_run_configs(items: list[dict[str, Any]]) -> None:
@@ -2608,7 +2607,7 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
                 prune_unchanged_stats_override(rc_obj)
 
                 target_file = RUN_CONFIG_DIR / filename
-                _write_json_crlf(target_file, rc_obj)
+                _write_json(target_file, rc_obj)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Saved run config to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
@@ -2642,7 +2641,7 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
 
                 builds_dir = _resolve_workspace_path(BUILDS_DIR)
                 target_file = builds_dir / filename
-                _write_json_crlf(target_file, clean_stats)
+                _write_json(target_file, clean_stats)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Saved build stats to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
@@ -2681,7 +2680,7 @@ class SimulatorRequestHandler(BaseHTTPRequestHandler):
 
                 folder.mkdir(parents=True, exist_ok=True)
                 target_file = folder / filename
-                _write_json_crlf(target_file, content)
+                _write_json(target_file, content)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Imported custom {category} to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
@@ -2833,7 +2832,7 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
             if not rot_name.endswith(".json"):
                 rot_name += ".json"
             rot_out_file = rot_dir / Path(rot_name).name
-            _write_json_crlf(rot_out_file, rot_res.data)
+            _write_json(rot_out_file, rot_res.data)
             rot_saved_rel = rot_out_file.relative_to(root).as_posix()
             mirrored_cfg["rotation_path"] = rot_saved_rel
         else:
@@ -2847,7 +2846,7 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
     custom_cfg_dir = root / "data" / "run_config" / "custom"
     custom_cfg_dir.mkdir(parents=True, exist_ok=True)
     target_cfg_file = custom_cfg_dir / filename
-    _write_json_crlf(target_cfg_file, mirrored_cfg)
+    _write_json(target_cfg_file, mirrored_cfg)
 
     cfg_saved_rel = target_cfg_file.relative_to(root).as_posix()
     dedup_warnings = list(dict.fromkeys(warnings))

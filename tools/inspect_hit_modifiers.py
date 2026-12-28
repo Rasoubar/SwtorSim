@@ -16,13 +16,13 @@ printing full telemetry on:
 
 Usage Examples:
   # Vengeance Juggernaut Vicious Slash
-  .\\tools\\pyclean.exe tools/inspect_hit_modifiers.py --discipline juggernaut/vengeance --ability abl.sith_warrior.vicious_slash
+  python tools/inspect_hit_modifiers.py --discipline juggernaut/vengeance --ability abl.sith_warrior.vicious_slash
 
   # Advanced Prototype Powertech Magnetic Blast
-  .\\tools\\pyclean.exe tools/inspect_hit_modifiers.py --discipline powertech/advanced_prototype --ability abl.bounty_hunter.skill.advanced_prototype.magnetic_blast --mastery 16570 --power 13126 --tech-power 9332 --crit 3577 --weapon-min 1832 --weapon-max 3403
+  python tools/inspect_hit_modifiers.py --discipline powertech/advanced_prototype --ability abl.bounty_hunter.skill.advanced_prototype.magnetic_blast --mastery 16570 --power 13126 --tech-power 9332 --crit 3577 --weapon-min 1832 --weapon-max 3403
 
   # Using an existing run_config file:
-  .\\tools\\pyclean.exe tools/inspect_hit_modifiers.py --config data/run_config/Carnage.json --ability abl.sith_warrior.skill.carnage.massacre
+  python tools/inspect_hit_modifiers.py --config data/run_config/Carnage.json --ability abl.sith_warrior.skill.carnage.massacre
 """
 
 import argparse

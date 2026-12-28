@@ -1,12 +1,12 @@
 """SwtorSim Unified Game Data Extractor.
 
 Launch by double-clicking, or run from terminal:
-    py run_extractor.py
-    py run_extractor.py --live
-    py run_extractor.py --pts
-    py run_extractor.py --both
-    py run_extractor.py --source launcher --live
-    py run_extractor.py --live-assets "D:\\Games\\SWTOR\\Assets" --live
+    python run_extractor.py
+    python run_extractor.py --live
+    python run_extractor.py --pts
+    python run_extractor.py --both
+    python run_extractor.py --source launcher --live
+    python run_extractor.py --live-assets "D:\\Games\\SWTOR\\Assets" --live
 
 Every run also extracts the ability and talent icons the web GUI serves
 from data/extractor/live/icons and data/extractor/pts/icons.
@@ -19,41 +19,18 @@ from pathlib import Path
 import subprocess
 import sys
 
+from src.extractor.find_game import find_game
 
-def _steam_common() -> Path:
-    """Default Steam library root for this OS."""
-    if sys.platform == "win32":
-        return Path(r"C:\Program Files (x86)\Steam\steamapps\common")
-    return Path.home() / ".steam" / "steam" / "steamapps" / "common"
-
-
-_STEAM_COMMON = _steam_common()
-STEAM_LIVE_ASSETS = _STEAM_COMMON / "Star Wars - The Old Republic" / "Assets"
-STEAM_PTS_ASSETS = _STEAM_COMMON / "Star Wars - The Old Republic - PTS" / "Assets"
-
-LAUNCHER_LIVE_ASSETS = Path(
-    r"C:\Program Files (x86)\Electronic Arts\BioWare\Star Wars - The Old Republic\Assets"
-)
-LAUNCHER_PTS_ASSETS = Path(
-    r"C:\Program Files (x86)\Electronic Arts\BioWare\Star Wars - The Old Republic - PTS\Assets"
-)
-
-DEFAULT_LIVE_ASSETS = STEAM_LIVE_ASSETS
-DEFAULT_PTS_ASSETS = STEAM_PTS_ASSETS
+STEAM_LIVE_ASSETS = Path(find_game(source="steam")) / "Assets"
+STEAM_PTS_ASSETS = Path(find_game(pts=True, source="steam")) / "Assets"
+LAUNCHER_LIVE_ASSETS = Path(find_game(source="launcher")) / "Assets"
+LAUNCHER_PTS_ASSETS = Path(find_game(pts=True, source="launcher")) / "Assets"
 
 LIVE_ITEM_RATING = 380
 PTS_ITEM_RATING = 380
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EXTRACTOR_MAIN = PROJECT_ROOT / "src" / "extractor" / "main.py"
-PYCLEAN_EXE = PROJECT_ROOT / "tools" / "pyclean.exe"
-
-
-def get_runner() -> list[str]:
-    """Returns the preferred runner executable."""
-    if PYCLEAN_EXE.exists():
-        return [str(PYCLEAN_EXE)]
-    return [sys.executable]
 
 
 def normalize_assets_path(raw: str | Path) -> Path:
@@ -127,7 +104,8 @@ def extractor_command(
 ) -> list[str]:
     """Build the extractor argv, including web-GUI icon extraction."""
     item_rating = PTS_ITEM_RATING if is_pts else LIVE_ITEM_RATING
-    cmd = get_runner() + [
+    cmd = [
+        sys.executable,
         str(EXTRACTOR_MAIN),
         "--assets",
         str(assets_path),

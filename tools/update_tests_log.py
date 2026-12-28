@@ -3,6 +3,7 @@ to explicitly include the hypothesis of additive pooling in BUCKET_2 (with Overw
 and mathematically document how the observed hits disprove it.
 """
 
+import os
 from pathlib import Path
 
 LOG_PATH = Path("docs/modifier_bucketing_log.md")
@@ -109,8 +110,8 @@ def update_log():
 
     text = text[:t16_opt_start] + new_test_16 + text[t16_end:]
 
-    # Convert to CRLF
-    text = text.replace("\n", "\r\n")
+    # This OS's line endings: CRLF on Windows, LF on Linux
+    text = text.replace("\n", os.linesep)
     with open(LOG_PATH, "wb") as f:
         f.write(text.encode("utf-8"))
     print("[OK] Successfully updated docs/modifier_bucketing_log.md (Test 7, 12, 16)")
@@ -132,7 +133,7 @@ def update_checklist():
         "[Test 7 — Target-State Conditional: Accuracy Reduced vs BUCKET_1 & BUCKET_2](modifier_bucketing_log.md#test-7--target-state-conditional-accuracy-reduced-torment--389-vs-bucket_1--bucket_2)"
     )
 
-    text = text.replace("\n", "\r\n")
+    text = text.replace("\n", os.linesep)
     with open(CHECKLIST_PATH, "wb") as f:
         f.write(text.encode("utf-8"))
     print("[OK] Successfully updated docs/modifier_bucketing_master_checklist.md")

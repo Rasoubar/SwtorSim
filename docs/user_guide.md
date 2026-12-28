@@ -6,14 +6,16 @@ This guide covers how to configure, run, and customize simulations in **SwtorSim
 
 ## 1. Running Simulations
 
+> Activate the virtual environment first (see [Quickstart](../README.md#quickstart)).
+
 SwtorSim provides three ways to run simulations:
 
 ### A. Local Web GUI Dashboard (Recommended)
 
 Launch the interactive browser interface:
 
-```powershell
-.\.venv\Scripts\python.exe main.py --web
+```bash
+python main.py --web
 ```
 
 - Starts a local multi-threaded HTTP server on `http://127.0.0.1:8787` (automatically increments the port if `8787` is busy) and opens your default web browser.
@@ -33,12 +35,12 @@ Launch the interactive browser interface:
 
 To run headlessly using a JSON configuration file:
 
-```powershell
+```bash
 # Runs using run_config.json in the project root
-.\.venv\Scripts\python.exe run_sim.py
+python run_sim.py
 
 # Or pass a custom run configuration path to main.py
-.\.venv\Scripts\python.exe main.py --config path/to/my_run_config.json
+python main.py --config path/to/my_run_config.json
 ```
 
 - In **`TEST`** mode, the terminal prints every ability cast, damage hit, DoT tick, and buff expiration, followed by an overall DPS summary, execute-phase (`<30% HP`) DPS summary, and an active buff/debuff uptime report.
@@ -48,8 +50,8 @@ To run headlessly using a JSON configuration file:
 
 If you prefer a guided terminal menu that prompts you step-by-step for discipline, stats, rotation, choices, tactical, legendaries, and relics:
 
-```powershell
-.\.venv\Scripts\python.exe main.py --interactive
+```bash
+python main.py --interactive
 ```
 
 At the end of the prompts, you can optionally save your selections back to `run_config.json`.
@@ -180,8 +182,8 @@ At runtime, `resolve_skill_tree_fqns()` resolves these selections against the di
 
 You can create and edit rotations visually in your browser:
 
-```powershell
-.\.venv\Scripts\python.exe src/swtorsim/rotation_builder.py
+```bash
+python src/swtorsim/rotation_builder.py
 ```
 
 The Rotation Builder automatically inspects your selected Discipline, Skill Tree Choices, Tactical, Legendaries, and Relics to discover:
@@ -334,22 +336,22 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 
 Sweeps a stat through the simulator and plots diminishing returns. The default config is `data/diminishing_returns/dr_config.json`.
 
-```powershell
-.\tools\pyclean.exe src/diminishing_returns/main.py
+```bash
+python src/diminishing_returns/main.py
 ```
 
 ### 4.2 Combat Log Parser (`tools/parse_combat_log.py`)
 
 Parses live SWTOR combat logs (StarParse format) to inspect ability hit counts, crit rates, tick intervals, and average hit sizes:
 
-```powershell
-.\.venv\Scripts\python.exe tools/parse_combat_log.py
+```bash
+python tools/parse_combat_log.py
 ```
 
 ### 4.3 Live Log vs. Simulator Modifier Validator (`tools/validate_modifiers_vs_log.py`)
 
 Compares simulated ability damage, critical hit multipliers, and active buff/debuff buckets directly against a live SWTOR combat log to verify mathematical parity:
 
-```powershell
-.\.venv\Scripts\python.exe tools/validate_modifiers_vs_log.py
+```bash
+python tools/validate_modifiers_vs_log.py
 ```

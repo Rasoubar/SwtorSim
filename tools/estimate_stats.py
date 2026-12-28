@@ -14,8 +14,8 @@ Uses pure log-timeline reconstruction and combat-math curve inversion (no AI):
       has no direct signal in the log — never overriding direct Stage 1 measurements.
 
 Usage:
-    .\\tools\\pyclean.exe tools\\estimate_stats.py "path\\to\\Parsely - Log View.htm"
-    .\\tools\\pyclean.exe tools\\estimate_stats.py "path\\to\\combat_log.txt" --fight 1 --json
+    python tools/estimate_stats.py "path/to/Parsely - Log View.htm"
+    python tools/estimate_stats.py "path/to/combat_log.txt" --fight 1 --json
 """
 
 from __future__ import annotations

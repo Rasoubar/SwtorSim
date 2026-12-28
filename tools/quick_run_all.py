@@ -2,7 +2,7 @@ r"""Run every DR-listed spec's run_config and print Spec / DPS.
 
 Usage:
     python3 tools/quick_run_all.py
-    .\tools\pyclean.exe tools\quick_run_all.py
+    python tools/quick_run_all.py
 """
 
 from __future__ import annotations

@@ -45,21 +45,23 @@ flowchart LR
 
 ## 2. Running the Extractor
 
+> Activate the virtual environment first (see [Quickstart](../README.md#quickstart)).
+
 ### Interactive Wrapper
 
-```powershell
-.\.venv\Scripts\python.exe run_extractor.py
+```bash
+python run_extractor.py
 ```
 
 ### Direct CLI (`src/extractor/main.py`)
 
-```powershell
-.\.venv\Scripts\python.exe src/extractor/main.py "<PATH_TO_SWTOR_ASSETS>" [options]
+```bash
+python src/extractor/main.py --assets "<PATH_TO_SWTOR_ASSETS>" [options]
 ```
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `assets_path` | *(Positional)* | Path to SWTOR's `Assets` folder containing `.tor` files (optional if `--skip-extract` is used). |
+| `--assets` | *(Required)* | Path to SWTOR's `Assets` folder containing `.tor` files. |
 | `--pts` | `False` | Reads `swtor_test_*.tor` archives, outputs to `data/extractor/pts/`, and defaults `--item-rating` to `380`. |
 | `--item-rating` | `380` | Item rating used to resolve `cbtStandardRatingInfo` stat budgets for relics and adrenals. Live and PTS both default to `380`. |
 | `--skip-extract` | `False` | Reuses previously unpacked files in `extract_work/` without reading `.tor` archives. |
