@@ -3150,7 +3150,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1798570811"></script>
+  <script src="pyodide_client.js?v=1798581157"></script>
 </head>
 <body>
 
@@ -3343,14 +3343,29 @@
         <div class="mode-switch">
           <button type="button" class="mode-btn active" id="modeTestBtn" onclick="setSimMode('TEST')">TEST (Single Run)</button>
           <button type="button" class="mode-btn" id="modeBatchBtn" onclick="setSimMode('BATCH')">BATCH (Monte Carlo)</button>
-          <button type="button" class="mode-btn" id="modeRangeBtn" onclick="setSimMode('RANGE')">HP RANGE (Compare)</button>
+          <button type="button" class="mode-btn" id="modeRangeBtn" onclick="setSimMode('RANGE')">HP RANGE</button>
         </div>
-        <div class="range-note" id="hpRangeHelp" hidden>Runs a batch at each boss HP, so you can see which rotation wins across kill times.</div>
+        <div class="range-note" id="hpRangeHelp" hidden>Runs a batch at each boss HP, so you can see how kill time changes your DPS. Add Compare to see which rotation wins.</div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="compareToggle" onchange="setCompare(this.checked)">
+          <span>Compare rotations</span>
+          <span class="sig-help" title="Runs up to four rotations of this discipline with the same setup and seeds, in any of the three modes, and shows which one wins and which abilities make the difference.">?</span>
+        </label>
+        <div class="range-box" id="compareBox" hidden>
+          <div class="form-row">
+            <label class="form-label" for="compareAdd"><span>Add rotations to compare (up to 3)</span></label>
+            <select id="compareAdd" onchange="addCompareRotation(this.value)"></select>
+          </div>
+          <div class="chip-row" id="compareChips"></div>
+        </div>
+        <div class="range-note" id="multiRunNote" hidden></div>
 
         <div id="batchIterationsRow" class="form-row" style="display:none;">
           <div class="form-label">
             <span>Monte Carlo Iterations</span>
             <div class="chip-row">
+              <span class="chip" onclick="setIterations(20)">20</span>
               <span class="chip" onclick="setIterations(25)">25</span>
               <span class="chip" onclick="setIterations(50)">50</span>
               <span class="chip" onclick="setIterations(100)">100</span>
@@ -3389,12 +3404,6 @@
               <input type="number" id="hpRangeStep" value="0.25" min="0.01" step="0.05">
             </div>
           </div>
-          <div class="form-row">
-            <label class="form-label" for="hpRangeAdd"><span>Add rotations to compare (up to 3)</span></label>
-            <select id="hpRangeAdd" onchange="addRangeRotation(this.value)"></select>
-          </div>
-          <div class="chip-row" id="hpRangeChips"></div>
-          <div class="range-note" id="hpRangeNote"></div>
         </div>
 
         <div class="form-grid-3">
@@ -3833,7 +3842,7 @@
           <span class="tab-lbl-full">Monte Carlo Distribution</span><span class="tab-lbl-short">Batch</span> <span class="tab-badge" id="badgeBatch">BATCH</span>
         </button>
         <button class="tab-btn" data-tab="tabHpRange" onclick="switchTab('tabHpRange')">
-          <span class="tab-lbl-full">HP Range</span><span class="tab-lbl-short">Range</span> <span class="tab-badge" id="badgeRange">0</span>
+          <span class="tab-lbl-full">Rotations &amp; HP Range</span><span class="tab-lbl-short">Rotas</span> <span class="tab-badge" id="badgeRange">0</span>
         </button>
         <button class="tab-btn" data-tab="tabHealing" onclick="switchTab('tabHealing')">
           <span class="tab-lbl-full">Healing</span><span class="tab-lbl-short">Heal</span> <span class="tab-badge" id="badgeHealing">0</span>
@@ -3893,7 +3902,8 @@
     <!-- BOSS HP RANGE -->
     <div class="tab-content" id="tabHpRange">
       <div id="hpRangeContent">
-        <div class="empty-state">See your DPS at several boss HP values, for one rotation or up to four side by side.<br><br>
+        <div class="empty-state">Put up to four rotations side by side and see which abilities make the difference, or see your DPS at several boss HP values.<br><br>
+          <button type="button" class="btn btn-sm btn-accent" onclick="setCompare(true); openSidebarSection(0);">Compare rotations</button>
           <button type="button" class="btn btn-sm btn-accent" onclick="setSimMode('RANGE'); openSidebarSection(0);">Set up an HP range</button></div>
       </div>
     </div>
@@ -4130,10 +4140,15 @@
     syncSidebarSections();
   }
 
-  // Optional boss HP range (see "Boss HP range" below). Declared here because the sidebar summary reads it at start-up.
+  // Optional boss HP range and rotation compare (see "Boss HP range and rotation compare" below).
+  // Declared here because the sidebar summary reads them at start-up.
   let HP_RANGE_ON = false;
-  let RANGE_ROTATIONS = [];     // extra rotation paths to compare with the selected one
-  let RANGE_RESULT = null;      // the last range run
+  let COMPARE_ON = false;
+  let COMPARE_ROTATIONS = [];   // extra rotation paths to compare with the selected one
+  let RANGE_RESULT = null;      // the last range or compare run
+  // These runs are many batches, so they have their own, smaller fight count. The field shows one of the two counts.
+  let MULTI_ITERATIONS_SHOWN = false;
+  let OTHER_ITERATIONS = "20";  // the count that is not in the field now
   const RANGE_MAX_ROTATIONS = 4;
   const RANGE_MAX_POINTS = 101;
 
@@ -4177,9 +4192,11 @@
     const num0 = v => SECTION_SUMMARY_FMT.format(Number(v) || 0);
     const hp = n => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : n >= 1e3 ? `${Math.round(n / 100) / 10}k` : String(n));
     const batch = CURRENT_MODE === "BATCH";
+    const each = COMPARE_ON ? " each" : "";
     const text = {
-      exec: [HP_RANGE_ON ? `HP range, ${num("iterationsInput")} runs each` : batch ? `Batch ${num("iterationsInput")} runs` : "Test, single run", `${num("durationInput")} s`,
-             HP_RANGE_ON ? `Dummy ${num("hpRangeFrom")}M to ${num("hpRangeTo")}M` : `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].join(" \u00b7 "),
+      exec: [HP_RANGE_ON ? `HP range, ${num("iterationsInput")} runs each` : batch ? `Batch ${num("iterationsInput")} runs${each}` : `Test, single run${each}`,
+             COMPARE_ON ? `Compare ${compareRotations().length} rotation${compareRotations().length === 1 ? "" : "s"}` : "", `${num("durationInput")} s`,
+             HP_RANGE_ON ? `Dummy ${num("hpRangeFrom")}M to ${num("hpRangeTo")}M` : `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].filter(Boolean).join(" \u00b7 "),
       loadout: [sel("classSelect"), sel("specSelect"), sel("rotationSelect"),
                 $("specSelect")?.value && !$("rotationSelect")?.value ? "Rotation none" : "",
                 // the relic names only: the option text also carries a "[Proc] (internal.id)" tail
@@ -4218,8 +4235,8 @@
       });
     });
     // What stops a run, per section: shown as an amber chip (these are the same checks as the Run button and the run itself).
-    syncHpRange();
-    const problems = { loadout: loadoutProblem(), engine: engineProblem(), exec: HP_RANGE_ON ? readHpRange().problem : "" };
+    syncMultiRun();
+    const problems = { loadout: loadoutProblem(), engine: engineProblem(), exec: isMultiRun() ? readMultiRun().problem : "" };
     // Start card (the ability panel before the first run): step 1 ticks when a config is loaded, step 2 when the loadout is
     // complete (the same checks as the amber chip). Step 3 is the run itself, so it never ticks: the first result replaces the card.
     if ($("startCard")) {
@@ -4302,6 +4319,7 @@
     const batch = CURRENT_MODE === "BATCH";
     const hp = Number($("dummyHpInput")?.value) || 0;
     const exec = row("Mode", HP_RANGE_ON ? `HP range, ${fmt($("iterationsInput")?.value)} runs per batch` : batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
+      + (COMPARE_ON ? row("Compare", `${compareRotations().length} rotations`) : "")
       + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", HP_RANGE_ON ? `Dummy ${$("hpRangeFrom")?.value}M to ${$("hpRangeTo")?.value}M` : `Dummy ${fmt(hp)}`)
       + row("Level", String($("levelInput")?.value || "")) + row("Seed", String($("seedInput")?.value || ""));
     const problem = loadoutProblem();
@@ -4632,8 +4650,32 @@
     document.getElementById("dummyHpRow").style.display = HP_RANGE_ON ? "none" : ""; // the range replaces the single value
     document.getElementById("hpRangeBox").hidden = !HP_RANGE_ON;
     document.getElementById("hpRangeHelp").hidden = !HP_RANGE_ON;
+    showMultiRunState();
+  }
+
+  // Compare is a switch of its own: it works in every mode and stays on when the mode changes.
+  function setCompare(on) {
+    COMPARE_ON = !!on;
+    document.getElementById("compareToggle").checked = COMPARE_ON;
+    document.getElementById("compareBox").hidden = !COMPARE_ON;
+    showMultiRunState();
+  }
+
+  function showMultiRunState() {
+    const input = document.getElementById("iterationsInput");
+    if (isMultiRun() !== MULTI_ITERATIONS_SHOWN) {
+      [input.value, OTHER_ITERATIONS] = [OTHER_ITERATIONS, input.value];
+      MULTI_ITERATIONS_SHOWN = !MULTI_ITERATIONS_SHOWN;
+    }
     if (!SIM_RUNNING) document.getElementById("runSimBtn").textContent = idleRunLabel(); // a run sets it again when it ends
     syncSidebarSections();
+  }
+
+  // The fight count of a normal batch: the one that run configs load and save.
+  const normalIterations = () => parseInt(MULTI_ITERATIONS_SHOWN ? OTHER_ITERATIONS : document.getElementById("iterationsInput").value, 10) || 50;
+  function setNormalIterations(val) {
+    if (MULTI_ITERATIONS_SHOWN) OTHER_ITERATIONS = String(val);
+    else document.getElementById("iterationsInput").value = val;
   }
 
   function setIterations(val) {
@@ -5626,7 +5668,7 @@
       updateChoicesBadge();
 
       setSimMode((rc.mode || "TEST").toUpperCase());
-      if (rc.iterations) document.getElementById("iterationsInput").value = rc.iterations;
+      if (rc.iterations) setNormalIterations(rc.iterations);
       if (rc.dummy_hp) document.getElementById("dummyHpInput").value = rc.dummy_hp;
       setTargetStartHpPct(rc.target_start_hp_pct !== undefined ? rc.target_start_hp_pct : 100);
       setTargetEndHpPct(rc.target_end_hp_pct !== undefined ? rc.target_end_hp_pct : 0);
@@ -5697,7 +5739,7 @@
         legendary_fqns: [leg1, leg2].filter(Boolean),
         relic_fqns: relics,
         mode: CURRENT_MODE,
-        iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
+        iterations: normalIterations(),
         dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
         target_start_hp_pct: readTargetStartHpPct(),
         target_end_hp_pct: readTargetEndHpPct(),
@@ -5875,7 +5917,7 @@
 
   async function runSimulation() {
     if (SIM_RUNNING) return; // a run is going (Ctrl+Enter must not start a second one)
-    if (HP_RANGE_ON) return runHpRange();
+    if (isMultiRun()) return runMultiRun();
     const runBtn = document.getElementById("runSimBtn");
     let progressTimer = null;
     const idleLabel = idleRunLabel();
@@ -5974,11 +6016,14 @@
     }
   }
 
-  // ---- Boss HP range -----------------------------------------------------------------------------------------------------
-  // Optional: runs the normal batch once per HP value and rotation, with the same seeds, and shows the results in their own
-  // tab. It does not touch the run history or the other result tabs, and it is not saved in run configs.
+  // ---- Boss HP range and rotation compare --------------------------------------------------------------------------------
+  // Optional: runs the normal TEST or BATCH once per HP value and rotation, with the same seeds, and shows the results in
+  // their own tab. It does not touch the run history or the other result tabs, and it is not saved in run configs.
 
-  const idleRunLabel = () => (HP_RANGE_ON ? "\u25b6 Run HP Range" : "\u25b6 Run Simulation");
+  function isMultiRun() { // a function, not a const: the sidebar summary calls it at start-up
+    return HP_RANGE_ON || COMPARE_ON;
+  }
+  const idleRunLabel = () => (HP_RANGE_ON ? "\u25b6 Run HP Range" : COMPARE_ON ? "\u25b6 Run Comparison" : "\u25b6 Run Simulation");
   const fmtRangeHp = hp => `${Number((hp / 1e6).toFixed(3))}M`;
 
   // Every HP value from `from` to `to` (in millions) in steps of `step`. Whole HP numbers, so 0.1 steps do not drift.
@@ -6005,54 +6050,84 @@
     return { count: done.length, cells: series.map(s => ({ dps: mean(s, "dps"), ci: mean(s, "ci") })) };
   }
 
-  function readHpRange() {
-    const val = id => parseFloat(document.getElementById(id).value);
-    const [from, to, step] = [val("hpRangeFrom"), val("hpRangeTo"), val("hpRangeStep")];
-    const points = rangePoints(from, to, step);
-    const iterations = parseInt(document.getElementById("iterationsInput").value, 10) || 50;
-    let problem = "";
-    if (!(from > 0) || !(step > 0)) problem = "HP and step must be above 0";
-    else if (!(to > from)) problem = "\"To\" must be above \"From\"";
-    else if (points.length > RANGE_MAX_POINTS) problem = `At most ${RANGE_MAX_POINTS} HP values`;
-    else if (iterations < 2) problem = "A range needs at least 2 iterations";
-    return { points, iterations, problem };
+  // Per ability: its DPS, casts and hits per minute with each rotation, averaged over the HP values that every rotation has
+  // finished. Biggest difference first. An ability that a rotation never uses has null there.
+  function abilityDifferences(series, count) {
+    const done = Array.from({ length: count }, (_, i) => i).filter(i => series.every(s => s.cells[i]));
+    const rows = new Map();
+    series.forEach((s, n) => done.forEach(i => s.cells[i].abilities.forEach(a => {
+      if (!rows.has(a.name)) rows.set(a.name, series.map(() => null));
+      const cells = rows.get(a.name);
+      const sum = cells[n] || (cells[n] = { dps: 0, casts: 0, hits: 0 });
+      for (const key of ["dps", "casts", "hits"]) sum[key] += a[key] / done.length;
+    })));
+    const gap = cells => {
+      const dps = cells.map(c => (c ? c.dps : 0));
+      return Math.max(...dps) - Math.min(...dps);
+    };
+    return [...rows].map(([name, cells]) => ({ name, cells, gap: gap(cells) })).sort((x, y) => y.gap - x.gap);
   }
 
-  // The selected rotation first, then the added ones that still exist for this discipline.
-  function rangeRotations() {
+  // What the Run button will do: the HP values, the rotations, the mode and fights of each batch, and what stops it (if anything).
+  function readMultiRun() {
+    const val = id => parseFloat(document.getElementById(id).value);
+    const rotations = compareRotations();
+    const mode = CURRENT_MODE;
+    const iterations = mode === "BATCH" ? parseInt(document.getElementById("iterationsInput").value, 10) || 20 : 1;
+    let points = [parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000];
+    let problem = "";
+    if (HP_RANGE_ON) {
+      const [from, to, step] = [val("hpRangeFrom"), val("hpRangeTo"), val("hpRangeStep")];
+      points = rangePoints(from, to, step);
+      if (!(from > 0) || !(step > 0)) problem = "HP and step must be above 0";
+      else if (!(to > from)) problem = "\"To\" must be above \"From\"";
+      else if (points.length > RANGE_MAX_POINTS) problem = `At most ${RANGE_MAX_POINTS} HP values`;
+    }
+    if (!problem && mode === "BATCH" && iterations < 2) problem = "At least 2 iterations are needed";
+    if (!problem && COMPARE_ON && rotations.length === 1) {
+      const others = [...document.getElementById("rotationSelect").options].filter(o => o.value).length > 1;
+      problem = others ? "Add a rotation to compare" : "This discipline has no second rotation";
+    }
+    return { points, rotations, mode, iterations, problem };
+  }
+
+  // The selected rotation first, then (with Compare on) the added ones that still exist for this discipline.
+  function compareRotations() {
     const sel = document.getElementById("rotationSelect");
     const labels = new Map([...sel.options].filter(o => o.value).map(o => [o.value, o.textContent.trim()]));
-    return [...new Set([sel.value, ...RANGE_ROTATIONS])].filter(p => labels.has(p)).slice(0, RANGE_MAX_ROTATIONS)
+    return [...new Set([sel.value, ...(COMPARE_ON ? COMPARE_ROTATIONS : [])])].filter(p => labels.has(p)).slice(0, RANGE_MAX_ROTATIONS)
       .map(path => ({ path, label: labels.get(path) }));
   }
 
-  function addRangeRotation(path) {
-    if (path && !RANGE_ROTATIONS.includes(path)) RANGE_ROTATIONS.push(path);
-    syncHpRange();
+  function addCompareRotation(path) {
+    if (path && !COMPARE_ROTATIONS.includes(path)) COMPARE_ROTATIONS.push(path);
+    syncMultiRun();
   }
 
-  function removeRangeRotation(path) {
-    RANGE_ROTATIONS = RANGE_ROTATIONS.filter(p => p !== path);
-    syncHpRange();
+  function removeCompareRotation(path) {
+    COMPARE_ROTATIONS = COMPARE_ROTATIONS.filter(p => p !== path);
+    syncMultiRun();
   }
 
-  // Keeps the range inputs in step with the form (called with the sidebar summaries). Lists are only rebuilt when they changed.
-  function syncHpRange() {
-    const box = document.getElementById("hpRangeBox");
-    if (!HP_RANGE_ON) return;
+  // Keeps the compare list and the fight count in step with the form (called with the sidebar summaries). Lists are only rebuilt when they changed.
+  function syncMultiRun() {
+    const box = document.getElementById("compareBox");
+    const note = document.getElementById("multiRunNote");
+    note.hidden = !isMultiRun();
+    if (note.hidden) return;
 
-    const chosen = rangeRotations();
+    const { points, rotations: chosen, mode, iterations, problem } = readMultiRun();
     const all = [...document.getElementById("rotationSelect").options].filter(o => o.value);
     const sig = JSON.stringify([chosen, all.map(o => [o.value, o.textContent])]);
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig;
-      const add = document.getElementById("hpRangeAdd");
+      const add = document.getElementById("compareAdd");
       const full = chosen.length >= RANGE_MAX_ROTATIONS;
       add.textContent = "";
       add.disabled = full;
       add.add(new Option(full ? `At most ${RANGE_MAX_ROTATIONS} rotations` : "-- Add a rotation --", ""));
       all.filter(o => !chosen.some(c => c.path === o.value)).forEach(o => add.add(new Option(o.textContent.trim(), o.value)));
-      const chips = document.getElementById("hpRangeChips");
+      const chips = document.getElementById("compareChips");
       chips.textContent = "";
       chosen.forEach((r, i) => {
         const chip = document.createElement(i ? "button" : "span");
@@ -6063,26 +6138,33 @@
         chip.title = i ? `Remove ${r.label}` : `${r.label} (the selected rotation)`;
         if (i) {
           chip.type = "button";
-          chip.onclick = () => removeRangeRotation(r.path);
+          chip.onclick = () => removeCompareRotation(r.path);
         } else {
           chip.style.cursor = "default";
         }
         chips.appendChild(chip);
       });
     }
-    const { points, iterations, problem } = readHpRange();
     const n = Math.max(1, chosen.length);
-    const note = document.getElementById("hpRangeNote");
-    note.textContent = problem || `${points.length} HP values x ${n} rotation${n === 1 ? "" : "s"} x ${iterations} fights = ` +
-      `${(points.length * n * iterations).toLocaleString()} fights`;
+    const total = points.length * n * iterations;
+    const parts = [HP_RANGE_ON ? `${points.length} HP values` : "", `${n} rotation${n === 1 ? "" : "s"}`,
+      mode === "BATCH" ? `${iterations} fights` : "1 fight"].filter(Boolean);
+    note.textContent = problem || `${parts.join(" x ")} = ${total.toLocaleString()} fights` +
+      (mode === "BATCH" ? "" : ". Luck can decide single fights; BATCH is more reliable.");
     note.classList.toggle("is-problem", !!problem);
   }
 
-  async function runHpRange() {
-    const { points, iterations, problem } = readHpRange();
-    const rotations = rangeRotations();
+  // Per minute, because the fights of two rotations do not last equally long.
+  function abilityRates(result) {
+    const perMinute = 60 / Math.max(1, Number(result.duration) || 0);
+    return (result.breakdown || []).map(a => ({ name: a.name, dps: Number(a.dps) || 0,
+      casts: (Number(a.casts) || 0) * perMinute, hits: (Number(a.hits) || 0) * perMinute }));
+  }
+
+  async function runMultiRun() {
+    const { points, rotations, mode, iterations, problem } = readMultiRun();
     const base = buildPayloadFromForm();
-    if (problem) return alert(`HP range: ${problem}.`);
+    if (problem) return alert(`${problem}.`);
     if (!rotations.length) return alert("Please select a rotation before running.");
     if (base.legendary_fqns.length !== 2 || base.legendary_fqns[0] === base.legendary_fqns[1]) {
       return alert("Please select 2 unique Legendary Implants before running.");
@@ -6091,7 +6173,7 @@
     const runBtn = document.getElementById("runSimBtn");
     const total = points.length * rotations.length * iterations;
     const run = {
-      points, iterations, status: "running", spec: `${base.class} / ${base.spec}`,
+      points, mode, iterations, status: "running", spec: `${base.class} / ${base.spec}`,
       series: rotations.map(r => ({ ...r, cells: points.map(() => null) })),
     };
     let finished = 0;  // fights of the batches that are done
@@ -6132,14 +6214,14 @@
           const res = await fetch("/api/simulate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...base, mode: "BATCH", iterations, dummy_hp: points[i], rotation_path: series.path }),
+            body: JSON.stringify({ ...base, mode, iterations, dummy_hp: points[i], rotation_path: series.path }),
           });
           const result = await res.json();
           inBatch = false;
           if (result && result.cancelled) { outcome = "cancelled"; break; }
           if (!res.ok || (result && result.error)) throw new Error(result.error || "Simulation failed");
           if (!result || !Number.isFinite(result.dps)) throw new Error("The engine returned an incomplete result. Please run it again.");
-          series.cells[i] = { dps: result.dps, ci: Number(result.ci_95) || 0, duration: result.duration };
+          series.cells[i] = { dps: result.dps, ci: Number(result.ci_95) || 0, duration: result.duration, abilities: abilityRates(result) };
           finished += iterations;
           showProgress(finished);
           if (RANGE_RESULT !== run) { // the first value: only now replace the last range on screen
@@ -6223,6 +6305,9 @@
     const verdict = cells => {
       if (!many) return "";
       const best = rangeBest(cells);
+      if (best && run.mode === "TEST") {
+        return `<td>${key(best.index)}${escHtml(run.series[best.index].label)}<div class="range-sub">one fight each, luck can decide</div></td><td class="num-col">+${fmt(best.lead)}</td>`;
+      }
       if (!best) return '<td>--</td><td class="num-col">--</td>';
       return `<td>${best.clear ? key(best.index) + escHtml(run.series[best.index].label) : '<span class="range-sub" title="The lead is smaller than the random spread of the two results. More iterations make it clearer.">Too close to call</span>'}</td>` +
         `<td class="num-col">+${fmt(best.lead)}</td>`;
@@ -6230,35 +6315,60 @@
     const cell = (c, sub) => (c ? `<td class="num-col">${fmt(c.dps)}<div class="range-sub">${sub}</div></td>` : '<td class="num-col">--</td>');
     const avg = rangeAverages(run.series, count);
     const rows = run.points.map((hp, i) => `<tr><td>${fmtRangeHp(hp)}</td>` +
-      run.series.map(s => cell(s.cells[i], s.cells[i] ? `\u00b1${fmt(s.cells[i].ci)} \u00b7 ${s.cells[i].duration.toFixed(0)} s` : "")).join("") +
+      run.series.map(s => cell(s.cells[i], s.cells[i] ? `${run.mode === "BATCH" ? `\u00b1${fmt(s.cells[i].ci)} \u00b7 ` : ""}${s.cells[i].duration.toFixed(0)} s` : "")).join("") +
       verdict(run.series.map(s => s.cells[i])) + "</tr>").join("");
     const status = { running: "Running: ", cancelled: "Stopped early: ", error: "Stopped by an error: ", done: "" }[run.status];
-    const chart = rangeChartSvg(run);
+    const progress = `${status}${run.mode === "BATCH" ? `${done} of ${count * run.series.length} batches, ${run.iterations} fights each` : `${done} of ${count * run.series.length} fights`} &middot; ${escHtml(run.spec)}`;
+    const isRange = count > 1; // a single HP value needs no chart and no average
+    const chart = isRange ? rangeChartSvg(run) : null;
 
-    document.getElementById("badgeRange").textContent = String(count);
+    // Why one wins: each ability against the selected rotation (the first column).
+    const rate = c => (c.casts > 0 ? `${c.casts.toFixed(1)} casts/min` : `${c.hits.toFixed(1)} hits/min`);
+    const abilityCell = (c, base, n) => {
+      if (!n) return cell(c, c ? rate(c) : "");
+      const diff = Math.round((c ? c.dps : 0) - (base ? base.dps : 0));
+      return `<td class="num-col"><b style="color:var(--${diff > 0 ? "green" : diff < 0 ? "red" : "text-muted"});">${diff > 0 ? "+" : ""}${fmt(diff)}</b>` +
+        `<div class="range-sub">${c ? `${fmt(c.dps)} DPS \u00b7 ${rate(c)}` : "not used"}</div></td>`;
+    };
+    const abilityRows = many ? abilityDifferences(run.series, count) : [];
+    const abilityCard = !many ? "" : `
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Why: DPS by Ability</div>
+          <div class="range-note">Difference to ${escHtml(run.series[0].label)}, biggest first${isRange ? `, average of ${avg.count} HP values` : ""}. Small differences can be luck.</div>
+        </div>
+        ${abilityRows.length ? `<div style="overflow-x:auto;"><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Ability</th>
+          ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}</tr></thead>
+          <tbody>${abilityRows.map(a => `<tr><td>${escHtml(a.name)}</td>${a.cells.map((c, n) => abilityCell(c, a.cells[0], n)).join("")}</tr>`).join("")}</tbody></table></div>`
+          : '<div class="empty-state">Fills in when every rotation has a result.</div>'}
+      </div>`;
+
+    document.getElementById("badgeRange").textContent = String(done);
     const box = document.getElementById("hpRangeContent");
-    box.innerHTML = `
+    box.innerHTML = `${!isRange ? "" : `
       <div class="panel-card">
         <div class="panel-card-header">
           <div class="panel-card-title">DPS by Boss HP</div>
-          <div class="range-note">${status}${done} of ${count * run.series.length} batches, ${run.iterations} fights each &middot; ${escHtml(run.spec)}</div>
+          <div class="range-note">${progress}</div>
         </div>
         <div style="padding:14px 16px;">
           <div class="range-legend">${run.series.map((s, n) => `<div>${key(n)}${escHtml(s.label)}</div>`).join("")}</div>
           <div class="range-chart">${chart.html}<div class="range-tip" hidden></div></div>
         </div>
-      </div>
+      </div>`}
       <div class="panel-card">
         <div class="panel-card-header">
           <div class="panel-card-title">Results</div>
-          <div class="range-note" title="The true average is within this distance of the shown DPS about 95 times out of 100. More iterations make it smaller." style="cursor:help;">Mean DPS, 95% error (?) and average fight length</div>
+          ${isRange ? "" : `<div class="range-note">${progress}</div>`}
+          <div class="range-note" title="The true average is within this distance of the shown DPS about 95 times out of 100. More iterations make it smaller." style="cursor:help;">${run.mode === "BATCH" ? "Mean DPS, 95% error (?) and average fight length" : "DPS and fight length"}</div>
         </div>
         <div><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Boss HP</th>
           ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}
           ${many ? '<th style="cursor:default;">Best</th><th class="num-col" style="cursor:default;">Lead</th>' : ""}</tr></thead>
-          <tbody><tr class="range-avg"><td>Average<div class="range-sub">${avg.count} of ${count} HP values</div></td>
-          ${avg.cells.map(c => cell(c, c ? `\u00b1${fmt(c.ci)}` : "")).join("")}${verdict(avg.cells)}</tr>${rows}</tbody></table></div>
-      </div>`;
+          <tbody>${!isRange ? "" : `<tr class="range-avg"><td>Average<div class="range-sub">${avg.count} of ${count} HP values</div></td>
+          ${avg.cells.map(c => cell(c, c ? `\u00b1${fmt(c.ci)}` : "")).join("")}${verdict(avg.cells)}</tr>`}${rows}</tbody></table></div>
+      </div>${abilityCard}`;
+    if (!isRange) return;
 
     // Hover: a line at the nearest HP value and the numbers of every rotation there.
     const area = box.querySelector(".range-chart");
@@ -6854,6 +6964,7 @@
     const input = document.getElementById("seedInput");
     if (input) input.value = seedVal;
     if (typeof setSimMode === "function") setSimMode("TEST");
+    setCompare(false); // this looks at one fight of one rotation
     runSimulation();
   }
 
@@ -8508,6 +8619,7 @@
         await new Promise((r) => setTimeout(r, 350));
       }
       if (typeof setSimMode === "function") setSimMode("TEST");
+      if (typeof setCompare === "function") setCompare(false);
       if (typeof runSimulation === "function") await runSimulation();
     };
     const runDemoFirst = () => (ACTIVE_RESULT ? null : {

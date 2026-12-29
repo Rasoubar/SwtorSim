@@ -1,4 +1,4 @@
-"""Boss HP range on the simulator page: its small calculations, and that normal runs do not depend on it."""
+"""Boss HP range and rotation compare on the simulator page: their calculations, and that normal runs do not depend on them."""
 
 import json
 import os
@@ -33,7 +33,7 @@ class HpRangeCalculationTests(unittest.TestCase):
         runtime = _js_runtime()
         if runtime is None:
             self.skipTest("no JavaScript runtime on this computer")
-        source = "\n".join(_function(n) for n in ("rangePoints", "rangeBest", "rangeAverages"))
+        source = "\n".join(_function(n) for n in ("rangePoints", "rangeBest", "rangeAverages", "abilityDifferences", "abilityRates"))
         out = subprocess.run(
             [runtime[0], "-e", f"{source}\nprocess.stdout.write(JSON.stringify({expression}));"],
             env=runtime[1], capture_output=True, text=True, timeout=60, check=True,
@@ -67,18 +67,55 @@ class HpRangeCalculationTests(unittest.TestCase):
         )
         self.assertEqual(avg, {"count": 2, "cells": [{"dps": 15, "ci": 3}, {"dps": 40, "ci": 2}]})
 
+    def test_ability_differences_biggest_first_and_unused_abilities(self):
+        rows = self._run(
+            "abilityDifferences([{cells: [{abilities: [{name: 'A', dps: 100, casts: 4, hits: 8}, {name: 'B', dps: 50, casts: 0, hits: 6}]}]},"
+            " {cells: [{abilities: [{name: 'A', dps: 110, casts: 5, hits: 9}]}]}], 1)"
+        )
+        self.assertEqual([(r["name"], r["gap"]) for r in rows], [("B", 50), ("A", 10)])
+        self.assertIsNone(rows[0]["cells"][1])
+        self.assertEqual(rows[1]["cells"][1], {"dps": 110, "casts": 5, "hits": 9})
+
+    def test_ability_differences_average_only_hp_values_every_rotation_finished(self):
+        cell = "{abilities: [{name: 'A', dps: %d, casts: 2, hits: 2}]}"
+        rows = self._run(
+            f"abilityDifferences([{{cells: [{cell % 10}, {cell % 30}, {cell % 900}]}}, {{cells: [{cell % 20}, {cell % 20}, null]}}], 3)"
+        )
+        self.assertEqual([c["dps"] for c in rows[0]["cells"]], [20, 20])
+        self.assertEqual(self._run(f"abilityDifferences([{{cells: [{cell % 10}]}}, {{cells: [null]}}], 1)"), [])
+
+    def test_ability_rates_are_per_minute(self):
+        rates = self._run("abilityRates({duration: 120, breakdown: [{name: 'Tick', dps: 5, casts: null, hits: 60}]})")
+        self.assertEqual(rates, [{"name": "Tick", "dps": 5, "casts": 0, "hits": 30}])
+
 
 class HpRangeIsOptionalTests(unittest.TestCase):
     def test_range_is_off_until_switched_on(self):
         self.assertIn("let HP_RANGE_ON = false;", HTML)
+        self.assertIn("let COMPARE_ON = false;", HTML)
+        self.assertIn('<div class="range-box" id="compareBox" hidden>', HTML)
         self.assertIn('<div class="range-box" id="hpRangeBox" hidden>', HTML)
 
-    def test_normal_run_only_branches_when_the_range_is_on(self):
-        self.assertIn("if (HP_RANGE_ON) return runHpRange();", _function("runSimulation"))
-        self.assertNotRegex(_function("buildPayloadFromForm"), "hpRange|HP_RANGE")
+    def test_normal_run_only_branches_when_range_or_compare_is_on(self):
+        self.assertIn("if (isMultiRun()) return runMultiRun();", _function("runSimulation"))
+        self.assertIn("return HP_RANGE_ON || COMPARE_ON;", _function("isMultiRun"))
+        self.assertNotRegex(_function("buildPayloadFromForm"), "hpRange|HP_RANGE|COMPARE")
+
+    def test_compare_works_in_every_mode(self):
+        self.assertNotIn("COMPARE_ON", _function("setSimMode"))
+        self.assertNotIn("HP_RANGE_ON", _function("setCompare"))
+        self.assertNotIn("(Compare)", HTML)
+
+    def test_normal_batches_keep_their_own_fight_count(self):
+        self.assertIn('id="iterationsInput" value="50"', HTML)
+        self.assertIn('let OTHER_ITERATIONS = "20";', HTML)
+        self.assertIn("iterations: normalIterations(),", _function("buildPayloadFromForm"))
+
+    def test_looking_at_one_seed_is_never_a_comparison(self):
+        self.assertIn("setCompare(false);", _function("applySeedAndRun"))
 
     def test_range_leaves_the_other_results_alone(self):
-        body = _function("runHpRange")
+        body = _function("runMultiRun")
         for name in ("ACTIVE_RESULT", "RUN_HISTORY", "PINNED_BASELINE", "renderAllResultPanels"):
             self.assertNotIn(name, body)
 

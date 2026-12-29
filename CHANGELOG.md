@@ -5802,3 +5802,11 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 ## 2026-12-29 - Simulator page: HP range is a mode button
 - The small **Range** switch was hard to find. **HP RANGE** is now a third mode next to TEST and BATCH, still optional, with a line of help, clearer field names, and a set-up button in the empty HP Range tab. Loading a run config sets the mode saved in it, so it leaves the range.
 - **Tests:** `tests/test_hp_range.py` updated. No engine or combat-math change. `dist/` rebuilt.
+
+## 2026-12-29 - Simulator page: Compare rotations in every mode, and why one wins
+- **Compare rotations** is now a switch of its own that works in TEST, BATCH and HP RANGE; before, only the range could compare. Up to four rotations of the discipline run with the same setup and seeds. The HP RANGE button no longer says "(Compare)".
+- **Why one wins:** a table of DPS and casts per minute (hits per minute for DoTs and procs) per ability against the selected rotation, biggest difference first. In a range it is the average over the HP values that every rotation finished.
+- **Fight count:** Compare and HP RANGE start at 20 fights per batch instead of 50 and keep their own count. Run configs load and save only the count of a normal batch.
+- The HP Range tab is now **Rotations & HP Range**. Running one seed from the stall warning, or the tour's demo, switches Compare off.
+- Page only: no engine or combat-math change; results still do not enter the run history.
+- **Tests:** `tests/test_hp_range.py` 11 -> 17. Full suite: the same 33 failures as before. In the browser, a compared rotation equals a normal batch with the same number of fights.
