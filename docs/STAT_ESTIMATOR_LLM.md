@@ -66,6 +66,7 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
   3. `Mastery Surge` ratio (`+0.20 * 1.05 * relic_proc`). Pairs with `active_cc <= MS_SAFE_ACTIVE_CC` are preferred; otherwise the supercrit gain `(1 + C0 * max(1, p + dp)) / (1 + C0 * max(1, p))` is divided out (`mastery_surge_supercrit_corrected`), and that ratio is not used to measure Mastery.
   4. `engine_base_damage_normal_hits` fallback: per zero-variance normal hit, uses `evaluate_hit_modifiers` (`denom = hm["mit"] * hm["total_multiplier"]`) to invert $\text{BD} = (D / \text{denom} - \text{shp} \cdot \text{std\_health}) / \text{coeff}$.
 - **Mastery:**
+  0. Order: (2) is preferred. (1) is used when (2) is missing, outside the plausible range, or more than `MASTERY_CONFLICT_RATING` away (`offense.mastery_conflict`, warning in the report). (1) is always reported as `mastery_from_relic_shift`.
   1. `mastery_surge_supercrit_shift`: inverts `Mastery` from the `Mastery Surge` supercrit ratio shift via `invert_dr_delta`.
   2. `supercrit_sheet_crit_inversion` (no `Mastery Surge` needed): $\text{mast\_cc} = p_{\text{sheet}} - (0.05 + 0.05 + \text{comp} + \text{crit\_pct\_from\_rtg} + \text{bonus\_cc})$, then `inv_dr(mast_cc, ...)`.
 - **Recursive Phase 1 Fortune (`+5%` Crit guild perk):**

@@ -5778,3 +5778,23 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Many cooldowns:** counted over all fights and specs, a page has at most 8 columns, 10 with minor effects (Juggernaut and Guardian tanks). Above 10 the marks would split into two lines, each with its icon; no spec gets there now.
 - Wider screens keep the table, and no answer changed. Not yet tried on a real phone.
 - **Tests:** no new ones. Full suite: the same failures as before the change, none in the node viewer. A one-off script opened 182 boss pages of the website version at 375 px: nothing is cut off. In `dist/` only `node_viewer.html` was rebuilt.
+
+## 2026-12-29 - Stat estimator: Mastery from the crit chance first, from the relic second
+- **Found on (user):** Mastery differed by up to 830 between three fights in the same gear. The tool preferred the shift that Mastery Surge gives on crits above 100% crit chance.
+- **Why it was the wrong order:** 1000 Mastery is 0.30% crit chance, but changes the relic's crit gain by only 0.08%. Damage rounding alone moves that reading by several hundred Mastery, the one from the crit chance by about 50-110.
+- **Now:** the crit chance comes first. Its weakness is a crit buff the tool does not know, so the relic reading takes over, with a warning, when the first is impossible or more than 2000 away from it.
+- **Result:** the three fights give 24506, 24504 and 24580.
+- **Checked on 70 player results:** Mastery changed in 9, and wherever the same player had another fight in the same gear the values moved together (one evening 21686 / 23255 / 25097 -> 23235 / 23255 / 23305). The fallback was used twice.
+- **Tests:** 2 new in `tests/test_estimate_stats.py`. No combat-math change. Guides updated.
+
+## 2026-12-29 - Node viewer: two abilities compared, where one switches on part of the other
+- **Bug (user):** Electrify with Lacerate said "The viewer did not answer (can't access property "duration", e is undefined)". A "switches on part of it" link names no part of the first ability (its `place` is a filler), but the page looked for one. It hit all 2,300 pairs with such a link, in every discipline, since those links were added ("passives, tacticals and set bonuses name the abilities they change").
+- **Fix (`tools/node_viewer_ui.html :: oneWay, switchParts`):** these pairs now show the ability with and without the talent, the same as "In other abilities" on the talent's own page.
+- **Checked:** all 36,185 pairs of the website's files open without an error, and each of the 2,300 says what differs.
+- **Tests:** 1 new in `tests/test_node_viewer_switches.py`. In `dist/` only `node_viewer.html` was rebuilt.
+
+## 2026-12-29 - Simulator page: optional boss HP range
+- A **Range** switch next to Target Dummy HP (off by default) runs the normal batch at every HP value from / to / step and can compare up to four rotations of the discipline with the same setup and seeds. Asked for because two Carnage rotations swap places between 7M and 7.5M.
+- Results are in their own **HP Range** tab: a DPS line per rotation, and a table with the 95% error, fight length, best rotation, lead and the average over the range. A lead smaller than the noise reads "Too close to call". A stopped run keeps its finished batches; the average uses only HP values that every rotation finished.
+- Page only: it calls `/api/simulate` once per batch. No engine or combat-math change; a single-HP run, the run history and saved run configs are unaffected (the range is not saved in run configs).
+- **Tests:** new `tests/test_hp_range.py` (11). Full suite: the same 33 failures as before the change. In the browser, the 7M value of a range equals a normal 7M batch; also run on the website build (12 cores, two rotations). `dist/` rebuilt.

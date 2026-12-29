@@ -1040,6 +1040,26 @@
     flex-wrap: wrap;
   }
 
+  /* Boss HP range: the four line colors in fixed order (checked for color blindness on both card backgrounds). */
+  :root { --range-1: #257de0; --range-2: #f47230; --range-3: #00b894; --range-4: #f2a600; }
+  [data-theme="dark"] { --range-1: #338ced; --range-2: #e76624; --range-3: #00a888; --range-4: #d28e05; }
+  .range-box { display: flex; flex-direction: column; gap: 6px; }
+  .range-box[hidden] { display: none; }
+  .range-note { font-size: 11px; color: var(--text-muted); }
+  .range-note.is-problem { color: var(--red); font-weight: 600; }
+  .range-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .range-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .range-key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; flex: none; }
+  .range-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; margin-bottom: 8px; }
+  .range-chart { position: relative; }
+  .range-chart svg { display: block; width: 100%; max-height: 360px; }
+  .range-tip {
+    position: absolute; top: 8px; pointer-events: none; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11.5px; white-space: nowrap; z-index: 5;
+  }
+  .range-sub { font-size: 10.5px; color: var(--text-muted); font-weight: 400; }
+  .range-avg td { background: var(--bg-input); font-weight: 700; }
+
   .chip {
     background: var(--bg-input);
     border: 1px solid var(--border);
@@ -2706,7 +2726,7 @@
     .tabs-list {
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 2px;
       overflow: visible;
     }
@@ -3130,7 +3150,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1798551706"></script>
+  <script src="pyodide_client.js?v=1798569498"></script>
 </head>
 <body>
 
@@ -3343,6 +3363,9 @@
           <div class="form-label">
             <span>Target Dummy HP</span>
             <div class="chip-row">
+              <span class="chip" id="hpRangeToggle" role="switch" aria-checked="false" tabindex="0" onclick="setHpRange(!HP_RANGE_ON)"
+                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHpRange(!HP_RANGE_ON); }"
+                    title="Optional: run the batch at several HP values, and compare rotations over all of them">Range</span>
               <span class="chip" onclick="setDummyHp(1000000)">1M</span>
               <span class="chip" onclick="setDummyHp(2500000)">2.5M</span>
               <span class="chip" onclick="setDummyHp(6000000)">6M</span>
@@ -3351,6 +3374,28 @@
             </div>
           </div>
           <input type="number" id="dummyHpInput" value="10000000" min="10000" step="500000">
+        </div>
+        <div class="range-box" id="hpRangeBox" hidden>
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label class="form-label" for="hpRangeFrom"><span>From (M)</span></label>
+              <input type="number" id="hpRangeFrom" value="5" min="0.01" step="0.5">
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="hpRangeTo"><span>To (M)</span></label>
+              <input type="number" id="hpRangeTo" value="10" min="0.01" step="0.5">
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="hpRangeStep"><span>Step (M)</span></label>
+              <input type="number" id="hpRangeStep" value="0.25" min="0.01" step="0.05">
+            </div>
+          </div>
+          <div class="form-row">
+            <label class="form-label" for="hpRangeAdd"><span>Compare with</span></label>
+            <select id="hpRangeAdd" onchange="addRangeRotation(this.value)"></select>
+          </div>
+          <div class="chip-row" id="hpRangeChips"></div>
+          <div class="range-note" id="hpRangeNote"></div>
         </div>
 
         <div class="form-grid-3">
@@ -3788,6 +3833,9 @@
         <button class="tab-btn" data-tab="tabMonteCarlo" onclick="switchTab('tabMonteCarlo')">
           <span class="tab-lbl-full">Monte Carlo Distribution</span><span class="tab-lbl-short">Batch</span> <span class="tab-badge" id="badgeBatch">BATCH</span>
         </button>
+        <button class="tab-btn" data-tab="tabHpRange" onclick="switchTab('tabHpRange')">
+          <span class="tab-lbl-full">HP Range</span><span class="tab-lbl-short">Range</span> <span class="tab-badge" id="badgeRange">0</span>
+        </button>
         <button class="tab-btn" data-tab="tabHealing" onclick="switchTab('tabHealing')">
           <span class="tab-lbl-full">Healing</span><span class="tab-lbl-short">Heal</span> <span class="tab-badge" id="badgeHealing">0</span>
         </button>
@@ -3840,6 +3888,13 @@
     <div class="tab-content" id="tabMonteCarlo">
       <div id="monteCarloContent">
         <div class="empty-state">Switch execution mode to <b>BATCH (Monte Carlo)</b> and run a simulation to view the DPS distribution histogram and statistical percentiles.</div>
+      </div>
+    </div>
+
+    <!-- BOSS HP RANGE -->
+    <div class="tab-content" id="tabHpRange">
+      <div id="hpRangeContent">
+        <div class="empty-state">Turn on <b>Range</b> next to Target Dummy HP and run it to see DPS at each boss HP.</div>
       </div>
     </div>
 
@@ -4075,6 +4130,13 @@
     syncSidebarSections();
   }
 
+  // Optional boss HP range (see "Boss HP range" below). Declared here because the sidebar summary reads it at start-up.
+  let HP_RANGE_ON = false;
+  let RANGE_ROTATIONS = [];     // extra rotation paths to compare with the selected one
+  let RANGE_RESULT = null;      // the last range run
+  const RANGE_MAX_ROTATIONS = 4;
+  const RANGE_MAX_POINTS = 101;
+
   // Closed sections show a one-line summary of their values (read-only text); the fields are in the opened section.
   const SECTION_SUMMARY_FMT = new Intl.NumberFormat("en-US");
   // Baseline for the "N edited" chips: every field of each section as it was when the last preset finished loading.
@@ -4117,7 +4179,7 @@
     const batch = $("modeBatchBtn")?.classList.contains("active");
     const text = {
       exec: [batch ? `Batch ${num("iterationsInput")} runs` : "Test, single run", `${num("durationInput")} s`,
-             `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].join(" \u00b7 "),
+             HP_RANGE_ON ? `Dummy ${num("hpRangeFrom")}M to ${num("hpRangeTo")}M` : `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].join(" \u00b7 "),
       loadout: [sel("classSelect"), sel("specSelect"), sel("rotationSelect"),
                 $("specSelect")?.value && !$("rotationSelect")?.value ? "Rotation none" : "",
                 // the relic names only: the option text also carries a "[Proc] (internal.id)" tail
@@ -4156,7 +4218,8 @@
       });
     });
     // What stops a run, per section: shown as an amber chip (these are the same checks as the Run button and the run itself).
-    const problems = { loadout: loadoutProblem(), engine: engineProblem() };
+    syncHpRange();
+    const problems = { loadout: loadoutProblem(), engine: engineProblem(), exec: HP_RANGE_ON ? readHpRange().problem : "" };
     // Start card (the ability panel before the first run): step 1 ticks when a config is loaded, step 2 when the loadout is
     // complete (the same checks as the amber chip). Step 3 is the run itself, so it never ticks: the first result replaces the card.
     if ($("startCard")) {
@@ -4239,7 +4302,7 @@
     const batch = $("modeBatchBtn")?.classList.contains("active");
     const hp = Number($("dummyHpInput")?.value) || 0;
     const exec = row("Mode", batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
-      + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", `Dummy ${fmt(hp)}`)
+      + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", HP_RANGE_ON ? `Dummy ${$("hpRangeFrom")?.value}M to ${$("hpRangeTo")?.value}M` : `Dummy ${fmt(hp)}`)
       + row("Level", String($("levelInput")?.value || "")) + row("Seed", String($("seedInput")?.value || ""));
     const problem = loadoutProblem();
     const mh = `${fmt(stat("Main_hand_min"))}–${fmt(stat("Main_hand_max"))}`;
@@ -4563,6 +4626,7 @@
     document.getElementById("modeTestBtn").classList.toggle("active", mode === "TEST");
     document.getElementById("modeBatchBtn").classList.toggle("active", mode === "BATCH");
     document.getElementById("batchIterationsRow").style.display = mode === "BATCH" ? "flex" : "none";
+    if (mode !== "BATCH" && HP_RANGE_ON) setHpRange(false); // a range is a set of batches
   }
 
   function setIterations(val) {
@@ -4571,6 +4635,7 @@
 
   function setDummyHp(val) {
     document.getElementById("dummyHpInput").value = val;
+    if (HP_RANGE_ON) setHpRange(false); // picking one value means one value
   }
 
   // Run config target_start_hp_pct / target_end_hp_pct: default 100% -> 0% (full fight until death).
@@ -5804,9 +5869,10 @@
 
   async function runSimulation() {
     if (SIM_RUNNING) return; // a run is going (Ctrl+Enter must not start a second one)
+    if (HP_RANGE_ON) return runHpRange();
     const runBtn = document.getElementById("runSimBtn");
     let progressTimer = null;
-    const idleLabel = "▶ Run Simulation";
+    const idleLabel = idleRunLabel();
     let runTotal = 1;
     let outcome = null; // stays null when nothing started (for example the implant check below), so the bar keeps its last state
     try {
@@ -5900,6 +5966,330 @@
       runBtn.disabled = false;
       runBtn.textContent = idleLabel;
     }
+  }
+
+  // ---- Boss HP range -----------------------------------------------------------------------------------------------------
+  // Optional: runs the normal batch once per HP value and rotation, with the same seeds, and shows the results in their own
+  // tab. It does not touch the run history or the other result tabs, and it is not saved in run configs.
+
+  const idleRunLabel = () => (HP_RANGE_ON ? "\u25b6 Run HP Range" : "\u25b6 Run Simulation");
+  const fmtRangeHp = hp => `${Number((hp / 1e6).toFixed(3))}M`;
+
+  // Every HP value from `from` to `to` (in millions) in steps of `step`. Whole HP numbers, so 0.1 steps do not drift.
+  function rangePoints(from, to, step) {
+    const a = Math.round(from * 1e6), b = Math.round(to * 1e6), s = Math.round(step * 1e6);
+    if (!(a > 0) || !(b > a) || !(s > 0)) return [];
+    return Array.from({ length: Math.floor((b - a) / s) + 1 }, (_, i) => a + i * s);
+  }
+
+  // The best cell of one row, its lead over the second best, and whether that lead is bigger than the noise of the two means.
+  function rangeBest(cells) {
+    const order = cells.map((c, i) => ({ c, i })).filter(x => x.c).sort((x, y) => y.c.dps - x.c.dps);
+    if (order.length < 2 || order.length < cells.length) return null;
+    const lead = order[0].c.dps - order[1].c.dps;
+    return { index: order[0].i, lead, clear: lead > Math.hypot(order[0].c.ci, order[1].c.ci) };
+  }
+
+  // Average over the HP values that every rotation has finished, so a stopped run still compares like with like.
+  // The same seeds are used at every HP, so the errors do not average out: the mean error is kept.
+  function rangeAverages(series, count) {
+    const done = Array.from({ length: count }, (_, i) => i).filter(i => series.every(s => s.cells[i]));
+    if (!done.length) return { count: 0, cells: series.map(() => null) };
+    const mean = (s, key) => done.reduce((sum, i) => sum + s.cells[i][key], 0) / done.length;
+    return { count: done.length, cells: series.map(s => ({ dps: mean(s, "dps"), ci: mean(s, "ci") })) };
+  }
+
+  function readHpRange() {
+    const val = id => parseFloat(document.getElementById(id).value);
+    const [from, to, step] = [val("hpRangeFrom"), val("hpRangeTo"), val("hpRangeStep")];
+    const points = rangePoints(from, to, step);
+    const iterations = parseInt(document.getElementById("iterationsInput").value, 10) || 50;
+    let problem = "";
+    if (!(from > 0) || !(step > 0)) problem = "HP and step must be above 0";
+    else if (!(to > from)) problem = "\"To\" must be above \"From\"";
+    else if (points.length > RANGE_MAX_POINTS) problem = `At most ${RANGE_MAX_POINTS} HP values`;
+    else if (iterations < 2) problem = "A range needs at least 2 iterations";
+    return { points, iterations, problem };
+  }
+
+  // The selected rotation first, then the added ones that still exist for this discipline.
+  function rangeRotations() {
+    const sel = document.getElementById("rotationSelect");
+    const labels = new Map([...sel.options].filter(o => o.value).map(o => [o.value, o.textContent.trim()]));
+    return [...new Set([sel.value, ...RANGE_ROTATIONS])].filter(p => labels.has(p)).slice(0, RANGE_MAX_ROTATIONS)
+      .map(path => ({ path, label: labels.get(path) }));
+  }
+
+  function setHpRange(on) {
+    HP_RANGE_ON = !!on;
+    if (on && CURRENT_MODE !== "BATCH") setSimMode("BATCH");
+    if (!SIM_RUNNING) document.getElementById("runSimBtn").textContent = idleRunLabel(); // a run sets it again when it ends
+    syncSidebarSections();
+  }
+
+  function addRangeRotation(path) {
+    if (path && !RANGE_ROTATIONS.includes(path)) RANGE_ROTATIONS.push(path);
+    syncHpRange();
+  }
+
+  function removeRangeRotation(path) {
+    RANGE_ROTATIONS = RANGE_ROTATIONS.filter(p => p !== path);
+    syncHpRange();
+  }
+
+  // Keeps the range inputs in step with the form (called with the sidebar summaries). Lists are only rebuilt when they changed.
+  function syncHpRange() {
+    const box = document.getElementById("hpRangeBox");
+    const toggle = document.getElementById("hpRangeToggle");
+    box.hidden = !HP_RANGE_ON;
+    toggle.classList.toggle("active", HP_RANGE_ON);
+    toggle.setAttribute("aria-checked", String(HP_RANGE_ON));
+    document.getElementById("dummyHpInput").style.display = HP_RANGE_ON ? "none" : ""; // the range replaces the single value
+    if (!HP_RANGE_ON) return;
+
+    const chosen = rangeRotations();
+    const all = [...document.getElementById("rotationSelect").options].filter(o => o.value);
+    const sig = JSON.stringify([chosen, all.map(o => [o.value, o.textContent])]);
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      const add = document.getElementById("hpRangeAdd");
+      const full = chosen.length >= RANGE_MAX_ROTATIONS;
+      add.textContent = "";
+      add.disabled = full;
+      add.add(new Option(full ? `At most ${RANGE_MAX_ROTATIONS} rotations` : "-- Add a rotation --", ""));
+      all.filter(o => !chosen.some(c => c.path === o.value)).forEach(o => add.add(new Option(o.textContent.trim(), o.value)));
+      const chips = document.getElementById("hpRangeChips");
+      chips.textContent = "";
+      chosen.forEach((r, i) => {
+        const chip = document.createElement(i ? "button" : "span");
+        chip.className = "chip range-chip";
+        const name = document.createElement("span");
+        name.textContent = i ? `${r.label} \u00d7` : r.label;
+        chip.appendChild(name);
+        chip.title = i ? `Remove ${r.label}` : `${r.label} (the selected rotation)`;
+        if (i) {
+          chip.type = "button";
+          chip.onclick = () => removeRangeRotation(r.path);
+        } else {
+          chip.style.cursor = "default";
+        }
+        chips.appendChild(chip);
+      });
+    }
+    const { points, iterations, problem } = readHpRange();
+    const n = Math.max(1, chosen.length);
+    const note = document.getElementById("hpRangeNote");
+    note.textContent = problem || `${points.length} HP values x ${n} rotation${n === 1 ? "" : "s"} x ${iterations} fights = ` +
+      `${(points.length * n * iterations).toLocaleString()} fights`;
+    note.classList.toggle("is-problem", !!problem);
+  }
+
+  async function runHpRange() {
+    const { points, iterations, problem } = readHpRange();
+    const rotations = rangeRotations();
+    const base = buildPayloadFromForm();
+    if (problem) return alert(`HP range: ${problem}.`);
+    if (!rotations.length) return alert("Please select a rotation before running.");
+    if (base.legendary_fqns.length !== 2 || base.legendary_fqns[0] === base.legendary_fqns[1]) {
+      return alert("Please select 2 unique Legendary Implants before running.");
+    }
+
+    const runBtn = document.getElementById("runSimBtn");
+    const total = points.length * rotations.length * iterations;
+    const run = {
+      points, iterations, status: "running", spec: `${base.class} / ${base.spec}`,
+      series: rotations.map(r => ({ ...r, cells: points.map(() => null) })),
+    };
+    let finished = 0;  // fights of the batches that are done
+    let shown = 0;     // the bar never goes back
+    let inBatch = false;
+    let outcome = "done";
+    SIM_RUNNING = true;
+    SIM_CANCELLING = false;
+    SIM_ETA = null;
+    SIM_STOPPABLE = true;
+    SIM_LAST_COUNT_TEXT = "Idle";
+    document.getElementById("simProgressBox").classList.add("has-run");
+    setStatus("Simulating...", "running");
+    runBtn.textContent = "\u25a0 Stop";
+    updateSimProgressUI(0, total, true);
+    const showProgress = count => {
+      shown = Math.max(shown, count);
+      updateSimProgressUI(shown, total, true);
+      updateStopButton(shown, total);
+    };
+    const timer = setInterval(async () => {
+      const at = finished;
+      try {
+        const p = await (await fetch("/api/progress", { cache: "no-store" })).json();
+        // An answer that belongs to the batch before this one is dropped.
+        if (inBatch && at === finished && p && p.running && p.mode === "BATCH" && p.total === iterations) showProgress(finished + p.completed);
+      } catch (_e) {
+        // Ignore transient polling errors
+      }
+    }, 200);
+
+    try {
+      // One rotation at a time: the worker pool is rebuilt when the rotation changes, not when the HP changes.
+      for (const series of run.series) {
+        for (let i = 0; i < points.length; i++) {
+          if (SIM_CANCELLING) { outcome = "cancelled"; break; }
+          inBatch = true;
+          const res = await fetch("/api/simulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...base, mode: "BATCH", iterations, dummy_hp: points[i], rotation_path: series.path }),
+          });
+          const result = await res.json();
+          inBatch = false;
+          if (result && result.cancelled) { outcome = "cancelled"; break; }
+          if (!res.ok || (result && result.error)) throw new Error(result.error || "Simulation failed");
+          if (!result || !Number.isFinite(result.dps)) throw new Error("The engine returned an incomplete result. Please run it again.");
+          series.cells[i] = { dps: result.dps, ci: Number(result.ci_95) || 0, duration: result.duration };
+          finished += iterations;
+          showProgress(finished);
+          if (RANGE_RESULT !== run) { // the first value: only now replace the last range on screen
+            RANGE_RESULT = run;
+            leaveStartScreen();
+            switchTab("tabHpRange");
+          }
+          renderHpRange();
+        }
+        if (outcome === "cancelled") break;
+      }
+      setStatus(outcome === "done" ? "Complete" : "Cancelled", "ready");
+    } catch (err) {
+      console.error(err);
+      outcome = "error";
+      setStatus("Error", "error");
+      alert("Simulation Error:\n" + err.message);
+    } finally {
+      clearInterval(timer);
+      SIM_RUNNING = false;
+      SIM_STOPPABLE = false;
+      SIM_CANCELLING = false;
+      settleSimProgressUI(outcome, total);
+      runBtn.disabled = false;
+      runBtn.textContent = idleRunLabel();
+      run.status = outcome;
+      if (RANGE_RESULT === run) renderHpRange();
+    }
+  }
+
+  // Round axis steps: 1, 2 or 5 times a power of ten.
+  function rangeTicks(lo, hi, want) {
+    const raw = (hi - lo) / want;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 5, 10].map(m => m * pow).find(s => s >= raw);
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(v);
+    return out;
+  }
+
+  function rangeChartSvg(run) {
+    // Drawn at the width it is shown at (narrow on a phone), so the axis text stays readable.
+    const W = Math.min(860, Math.max(320, (document.getElementById("hpRangeContent").clientWidth || 894) - 34));
+    const H = W < 500 ? 240 : 320, L = 64, R = 18, T = 14, B = 44;
+    const cells = run.series.flatMap(s => s.cells).filter(Boolean);
+    let lo = Math.min(...cells.map(c => c.dps)), hi = Math.max(...cells.map(c => c.dps));
+    const pad = Math.max((hi - lo) * 0.1, hi * 0.002);
+    lo -= pad; hi += pad;
+    const first = run.points[0], last = run.points[run.points.length - 1];
+    const x = hp => L + (last === first ? 0.5 : (hp - first) / (last - first)) * (W - L - R);
+    const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let svg = "";
+    rangeTicks(lo, hi, 5).forEach(v => {
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border-subtle)"/>` +
+        `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--text-muted)">${Math.round(v).toLocaleString()}</text>`;
+    });
+    const every = Math.ceil(run.points.length / Math.floor((W - L - R) / 62));
+    run.points.forEach((hp, i) => {
+      if (i % every === 0) svg += `<text x="${x(hp)}" y="${H - B + 18}" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">${fmtRangeHp(hp)}</text>`;
+    });
+    svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--border)"/>` +
+      `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">Boss HP</text>`;
+    run.series.forEach((s, n) => {
+      const pts = s.cells.map((c, i) => (c ? [x(run.points[i]), y(c.dps)] : null)).filter(Boolean);
+      const color = `var(--range-${n + 1})`;
+      svg += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+      if (run.points.length <= 30) pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${color}" stroke="var(--bg-card)" stroke-width="2"/>`; });
+    });
+    svg += `<line id="hpRangeHair" y1="${T}" y2="${H - B}" stroke="var(--text-muted)" visibility="hidden"/>`;
+    return { x, W, html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="DPS at each boss HP; the same numbers are in the table below">${svg}</svg>` };
+  }
+
+  function renderHpRange() {
+    const run = RANGE_RESULT;
+    if (!run) return;
+    const count = run.points.length;
+    const done = run.series.reduce((n, s) => n + s.cells.filter(Boolean).length, 0);
+    const fmt = v => Math.round(v).toLocaleString();
+    const key = n => `<i class="range-key" style="background:var(--range-${n + 1})"></i>`;
+    const many = run.series.length > 1;
+    const verdict = cells => {
+      if (!many) return "";
+      const best = rangeBest(cells);
+      if (!best) return '<td>--</td><td class="num-col">--</td>';
+      return `<td>${best.clear ? key(best.index) + escHtml(run.series[best.index].label) : '<span class="range-sub" title="The lead is smaller than the random spread of the two results. More iterations make it clearer.">Too close to call</span>'}</td>` +
+        `<td class="num-col">+${fmt(best.lead)}</td>`;
+    };
+    const cell = (c, sub) => (c ? `<td class="num-col">${fmt(c.dps)}<div class="range-sub">${sub}</div></td>` : '<td class="num-col">--</td>');
+    const avg = rangeAverages(run.series, count);
+    const rows = run.points.map((hp, i) => `<tr><td>${fmtRangeHp(hp)}</td>` +
+      run.series.map(s => cell(s.cells[i], s.cells[i] ? `\u00b1${fmt(s.cells[i].ci)} \u00b7 ${s.cells[i].duration.toFixed(0)} s` : "")).join("") +
+      verdict(run.series.map(s => s.cells[i])) + "</tr>").join("");
+    const status = { running: "Running: ", cancelled: "Stopped early: ", error: "Stopped by an error: ", done: "" }[run.status];
+    const chart = rangeChartSvg(run);
+
+    document.getElementById("badgeRange").textContent = String(count);
+    const box = document.getElementById("hpRangeContent");
+    box.innerHTML = `
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">DPS by Boss HP</div>
+          <div class="range-note">${status}${done} of ${count * run.series.length} batches, ${run.iterations} fights each &middot; ${escHtml(run.spec)}</div>
+        </div>
+        <div style="padding:14px 16px;">
+          <div class="range-legend">${run.series.map((s, n) => `<div>${key(n)}${escHtml(s.label)}</div>`).join("")}</div>
+          <div class="range-chart">${chart.html}<div class="range-tip" hidden></div></div>
+        </div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Results</div>
+          <div class="range-note">Mean DPS, 95% error and average fight length</div>
+        </div>
+        <div><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Boss HP</th>
+          ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}
+          ${many ? '<th style="cursor:default;">Best</th><th class="num-col" style="cursor:default;">Lead</th>' : ""}</tr></thead>
+          <tbody><tr class="range-avg"><td>Average<div class="range-sub">${avg.count} of ${count} HP values</div></td>
+          ${avg.cells.map(c => cell(c, c ? `\u00b1${fmt(c.ci)}` : "")).join("")}${verdict(avg.cells)}</tr>${rows}</tbody></table></div>
+      </div>`;
+
+    // Hover: a line at the nearest HP value and the numbers of every rotation there.
+    const area = box.querySelector(".range-chart");
+    const tip = area.querySelector(".range-tip");
+    const hair = area.querySelector("#hpRangeHair");
+    area.onpointermove = ev => {
+      const rect = area.getBoundingClientRect();
+      const svgBox = area.querySelector("svg").getScreenCTM();
+      const px = (ev.clientX - svgBox.e) / svgBox.a;
+      let i = 0;
+      run.points.forEach((hp, n) => { if (Math.abs(chart.x(hp) - px) < Math.abs(chart.x(run.points[i]) - px)) i = n; });
+      const at = chart.x(run.points[i]);
+      hair.setAttribute("x1", at);
+      hair.setAttribute("x2", at);
+      hair.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>${fmtRangeHp(run.points[i])}</b>` + run.series.map((s, n) =>
+        `<div>${key(n)}<b>${s.cells[i] ? fmt(s.cells[i].dps) : "--"}</b> <span class="range-sub">${escHtml(s.label)}</span></div>`).join("");
+      tip.hidden = false;
+      const left = at * svgBox.a + svgBox.e - rect.left;
+      tip.style.left = `${left > rect.width / 2 ? Math.max(0, left - tip.offsetWidth - 12) : left + 12}px`;
+    };
+    area.onpointerleave = () => {
+      tip.hidden = true;
+      hair.setAttribute("visibility", "hidden");
+    };
   }
 
   function formatDeltaBadge(currentVal, baseVal, suffix = "") {
@@ -6067,14 +6457,18 @@
       `${bars}<line x1="${mx.toFixed(1)}" y1="0" x2="${mx.toFixed(1)}" y2="${H}" style="stroke:var(--text-main)" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  function renderAllResultPanels(res) {
-    // The first result replaces the start card with the tabs.
+  // The first result replaces the start card with the tabs.
+  function leaveStartScreen() {
     document.querySelector(".main-panel")?.classList.remove("is-fresh");
     document.getElementById("startArea")?.remove();
     document.getElementById("mobileTabResults")?.classList.add("has-results");
     if (typeof setMobileView === "function" && window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
       setMobileView("results");
     }
+  }
+
+  function renderAllResultPanels(res) {
+    leaveStartScreen();
 
     // 1. Update KPI Strip
     const isBatch = res.mode === "BATCH";

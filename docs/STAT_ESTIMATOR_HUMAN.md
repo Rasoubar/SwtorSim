@@ -64,8 +64,9 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
   3. `Mastery Surge` relic (`+1.05 * 5988` Mastery). On hits at about 100% crit chance the proc also raises crit damage; that part is removed first.
   4. **Engine normal-hit fallback:** Solves Bonus Damage directly from zero-variance normal hits using per-hit `evaluate_hit_modifiers` (so active debuffs and `sub30` execute bonuses are handled accurately).
 - **Mastery:**
-  - If `Mastery Surge` procs during supercrits, the tiny crit-chance shift on supercrits directly pins Mastery via the Mastery DR curve.
-  - Even **without** `Mastery Surge`, if Step 3 gave us `Sheet Crit Chance`, we subtract `5% base + 5% class buff + 1% companion + Crit Rating %` and invert the remaining Mastery Crit % directly to get Mastery.
+  - **First choice:** if Step 3 gave us `Sheet Crit Chance`, we subtract `5% base + 5% class buff + 1% companion + Crit Rating %` (and the +5% crit perk if needed) and invert the rest with the Mastery DR curve. Damage rounding costs about 100 Mastery.
+  - **Second choice:** the extra crit chance `Mastery Surge` gives on supercrits also depends on Mastery, but four times more weakly, so it is several hundred off. It does not care about unknown crit buffs, though.
+  - If both exist and are more than 2000 apart, or the first is impossible, a crit buff is probably missing: the second is used and the report warns that Mastery is uncertain.
 - **Recursive Fortune (+5% Crit Guild Perk) Detection:**
   - At Level 85 IR 380, the entire legal unbuffed Mastery range (`~23.1k–25.7k`) spans less than `0.8%` crit chance.
   - If a player has `+5%` Fortune and no `Mastery Surge`, inverting Mastery without Fortune explodes to `~56k+` (way past the legal cap). The estimator detects this overflow, recurses with `+5%` Fortune, and accepts `inferred_fortune_5pct` if Mastery snaps cleanly back inside the legal box.

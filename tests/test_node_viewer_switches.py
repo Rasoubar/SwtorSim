@@ -211,6 +211,21 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual([link["what"] for link in row["links"]], ["switches on part of it"])
         self.assertIn({"from": hunger, "to": strike, "how": ["changes"]}, self.data.class_map("dis.assassin.hatred")["links"])
 
+    def test_a_link_points_at_a_real_part_or_at_the_switched_ability(self):
+        """The page for two abilities opens the part of the first that a link names. "Switches on part of it" names none."""
+        page = (Path(__file__).resolve().parents[1] / "tools" / "node_viewer_ui.html").read_text(encoding="utf-8")
+        self.assertIn('const SWITCHES = "switches on part of it";', page)
+        for fqn, dis in (("tal.sith_inquisitor.skill.darkness.electrify", "dis.assassin.darkness"), ("tal.sith_inquisitor.skill.hatred.leeching_hunger", "dis.assassin.hatred")):
+            node = self.data.node(fqn, dis)
+            parts, switched = {str(effect["number"]) for effect in node["payload"].get("effects") or []}, {row["fqn"] for row in node["switches"]}
+            self.assertTrue(switched)
+            for row in node["affects"]:
+                for link in row["links"]:
+                    if link["what"] == "switches on part of it":
+                        self.assertIn(row["fqn"], switched)
+                    elif not link["place"].startswith("stat."):
+                        self.assertIn(link["place"].split(".")[0], parts)
+
     def test_talents_to_pick_for_a_diagram(self):
         fqn, dis = "abl.sith_inquisitor.skill.madness.creeping_terror", "dis.sorcerer.madness"
         node = self.data.node(fqn, dis)

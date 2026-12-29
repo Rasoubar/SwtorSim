@@ -1426,12 +1426,15 @@ function reason(l) {
 const only = l => l.needs?.length ? `, only ${l.needs.join(" and ")}` : "";
 /* The same reason with and without a requirement holds without it. */
 const reasons = links => [...new Set(links.filter(l => !only(l) || !links.some(x => !only(x) && reason(x) === reason(l))).map(l => reason(l) + only(l)))];
+const SWITCHES = "switches on part of it";  // `_interactions` in viewer_data.py
 /* Everything `a` does to `b`: the parts of `a` that name it, react to it or check for it. */
 function oneWay(a, b) {
   const links = a.affects.find(r => r.fqn === b.fqn)?.links || [], all = Object.fromEntries((a.payload.effects || []).map(e => [e.number, e]));
   const places = new Map();
   for (const l of links) places.set(l.place, [...(places.get(l.place) || []), l]);
   const cards = [...places].map(([place, ls]) => {
+    /* "switches on part of it": what differs is in `b`, not in a part of `a`. */
+    if (ls.some(l => l.what === SWITCHES)) { const box = el("div", {}, switchParts(a, { ...a.switches.find(s => s.fqn === b.fqn), node: b })); return aim(box, to => box.querySelector(`[data-holds~="${to}"]`) || box); }
     if (place.startsWith("stat.")) return el("ul", {}, result(a, place, b.fqn));
     const [number, i] = place.split("."), e = all[number], whole = ls.some(l => l.how === "reacts to" || l.how === "checks for");
     const body = { lines: [], steps: [] };
@@ -1533,17 +1536,19 @@ function switched(o, places) {
 /* The ability with and without the talent (`with` and `without` hold what differs from the ability's own answer). Without it only
    when something is different there. */
 const sides = s => [["with", s.with, [...s.gained, ...s.changed]], ["without", s.without, [...s.lost, ...s.changed]]].filter(([, own, places]) => s.node?.payload && own && places.length).map(([word, own, places]) => [word, { ...s.node, ...own }, places]).map(([word, o, places]) => ({ word, o, places, ...switched(o, places) }));
+function switchParts(n, s) {
+  return sides(s).map(({ word, o, places, all, hosts }) => {
+    const cards = hosts.map(({ e, root, starts, inside }) => {
+      const name = effectName(o, e), plain = starts.length === 1 && !starts[0].length;
+      return el("div", { class: "in" }, plain ? null : starts.slice(0, 3).map(w => wayText(o, all, w, e.number)), inside && !plain && name && name !== "a hidden timer" ? el("div", { class: "lbl" }, name) : null, told(root, false));
+    });
+    const raw = () => [...new Set(places.map(x => +x.split(".")[0]))].map(x => { const kept = effects; effects = all; try { return effect(all[x], o); } finally { effects = kept; } });  // nothing to tell in words: the effect as stored
+    return [el("div", { class: "side" }, el("span", { class: "lbl" }, word + " "), chip({ fqn: n.fqn, name: n.name, icon: n.payload.icon })), cards.length ? cards : raw()];
+  });
+}
 function switchList(n) {
   return (n.switches || []).map(s => {
-    const parts = sides(s).map(({ word, o, places, all, hosts }) => {
-      const cards = hosts.map(({ e, root, starts, inside }) => {
-        const name = effectName(o, e), plain = starts.length === 1 && !starts[0].length;
-        return el("div", { class: "in" }, plain ? null : starts.slice(0, 3).map(w => wayText(o, all, w, e.number)), inside && !plain && name && name !== "a hidden timer" ? el("div", { class: "lbl" }, name) : null, told(root, false));
-      });
-      const raw = () => [...new Set(places.map(x => +x.split(".")[0]))].map(x => { const kept = effects; effects = all; try { return effect(all[x], o); } finally { effects = kept; } });  // nothing to tell in words: the effect as stored
-      return [el("div", { class: "side" }, el("span", { class: "lbl" }, word + " "), chip({ fqn: n.fqn, name: n.name, icon: n.payload.icon })), cards.length ? cards : raw()];
-    });
-    const box = el("div", { class: "does" }, el("div", { class: "pairhead" }, chip({ fqn: s.fqn, name: s.name, icon: s.icon })), parts);
+    const box = el("div", { class: "does" }, el("div", { class: "pairhead" }, chip({ fqn: s.fqn, name: s.name, icon: s.icon })), switchParts(n, s));
     return aim(box, to => box.querySelector(`[data-holds~="${to}"]`) || box);
   });
 }
