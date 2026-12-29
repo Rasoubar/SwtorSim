@@ -5798,3 +5798,7 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - Results are in their own **HP Range** tab: a DPS line per rotation, and a table with the 95% error, fight length, best rotation, lead and the average over the range. A lead smaller than the noise reads "Too close to call". A stopped run keeps its finished batches; the average uses only HP values that every rotation finished.
 - Page only: it calls `/api/simulate` once per batch. No engine or combat-math change; a single-HP run, the run history and saved run configs are unaffected (the range is not saved in run configs).
 - **Tests:** new `tests/test_hp_range.py` (11). Full suite: the same 33 failures as before the change. In the browser, the 7M value of a range equals a normal 7M batch; also run on the website build (12 cores, two rotations). `dist/` rebuilt.
+
+## 2026-12-29 - Simulator page: HP range is a mode button
+- The small **Range** switch was hard to find. **HP RANGE** is now a third mode next to TEST and BATCH, still optional, with a line of help, clearer field names, and a set-up button in the empty HP Range tab. Loading a run config sets the mode saved in it, so it leaves the range.
+- **Tests:** `tests/test_hp_range.py` updated. No engine or combat-math change. `dist/` rebuilt.

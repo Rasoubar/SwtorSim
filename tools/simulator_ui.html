@@ -1008,7 +1008,7 @@
   /* Mode Switcher */
   .mode-switch {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     background: var(--bg-input);
     padding: 3px;
@@ -3341,7 +3341,9 @@
         <div class="mode-switch">
           <button type="button" class="mode-btn active" id="modeTestBtn" onclick="setSimMode('TEST')">TEST (Single Run)</button>
           <button type="button" class="mode-btn" id="modeBatchBtn" onclick="setSimMode('BATCH')">BATCH (Monte Carlo)</button>
+          <button type="button" class="mode-btn" id="modeRangeBtn" onclick="setSimMode('RANGE')">HP RANGE (Compare)</button>
         </div>
+        <div class="range-note" id="hpRangeHelp" hidden>Runs a batch at each boss HP, so you can see which rotation wins across kill times.</div>
 
         <div id="batchIterationsRow" class="form-row" style="display:none;">
           <div class="form-label">
@@ -3357,13 +3359,10 @@
           <input type="number" id="iterationsInput" value="50" min="1" max="10000" step="10">
         </div>
 
-        <div class="form-row">
+        <div class="form-row" id="dummyHpRow">
           <div class="form-label">
             <span>Target Dummy HP</span>
             <div class="chip-row">
-              <span class="chip" id="hpRangeToggle" role="switch" aria-checked="false" tabindex="0" onclick="setHpRange(!HP_RANGE_ON)"
-                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setHpRange(!HP_RANGE_ON); }"
-                    title="Optional: run the batch at several HP values, and compare rotations over all of them">Range</span>
               <span class="chip" onclick="setDummyHp(1000000)">1M</span>
               <span class="chip" onclick="setDummyHp(2500000)">2.5M</span>
               <span class="chip" onclick="setDummyHp(6000000)">6M</span>
@@ -3376,20 +3375,20 @@
         <div class="range-box" id="hpRangeBox" hidden>
           <div class="form-grid-3">
             <div class="form-row">
-              <label class="form-label" for="hpRangeFrom"><span>From (M)</span></label>
+              <label class="form-label" for="hpRangeFrom"><span>Boss HP from (M)</span></label>
               <input type="number" id="hpRangeFrom" value="5" min="0.01" step="0.5">
             </div>
             <div class="form-row">
-              <label class="form-label" for="hpRangeTo"><span>To (M)</span></label>
+              <label class="form-label" for="hpRangeTo"><span>to (M)</span></label>
               <input type="number" id="hpRangeTo" value="10" min="0.01" step="0.5">
             </div>
             <div class="form-row">
-              <label class="form-label" for="hpRangeStep"><span>Step (M)</span></label>
+              <label class="form-label" for="hpRangeStep"><span>every (M)</span></label>
               <input type="number" id="hpRangeStep" value="0.25" min="0.01" step="0.05">
             </div>
           </div>
           <div class="form-row">
-            <label class="form-label" for="hpRangeAdd"><span>Compare with</span></label>
+            <label class="form-label" for="hpRangeAdd"><span>Add rotations to compare (up to 3)</span></label>
             <select id="hpRangeAdd" onchange="addRangeRotation(this.value)"></select>
           </div>
           <div class="chip-row" id="hpRangeChips"></div>
@@ -3892,7 +3891,8 @@
     <!-- BOSS HP RANGE -->
     <div class="tab-content" id="tabHpRange">
       <div id="hpRangeContent">
-        <div class="empty-state">Turn on <b>Range</b> next to Target Dummy HP and run it to see DPS at each boss HP.</div>
+        <div class="empty-state">See your DPS at several boss HP values, for one rotation or up to four side by side.<br><br>
+          <button type="button" class="btn btn-sm btn-accent" onclick="setSimMode('RANGE'); openSidebarSection(0);">Set up an HP range</button></div>
       </div>
     </div>
 
@@ -4174,9 +4174,9 @@
     const stat = name => num0(document.querySelector(`.stat-input[data-stat="${name}"]`)?.value);
     const num0 = v => SECTION_SUMMARY_FMT.format(Number(v) || 0);
     const hp = n => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : n >= 1e3 ? `${Math.round(n / 100) / 10}k` : String(n));
-    const batch = $("modeBatchBtn")?.classList.contains("active");
+    const batch = CURRENT_MODE === "BATCH";
     const text = {
-      exec: [batch ? `Batch ${num("iterationsInput")} runs` : "Test, single run", `${num("durationInput")} s`,
+      exec: [HP_RANGE_ON ? `HP range, ${num("iterationsInput")} runs each` : batch ? `Batch ${num("iterationsInput")} runs` : "Test, single run", `${num("durationInput")} s`,
              HP_RANGE_ON ? `Dummy ${num("hpRangeFrom")}M to ${num("hpRangeTo")}M` : `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].join(" \u00b7 "),
       loadout: [sel("classSelect"), sel("specSelect"), sel("rotationSelect"),
                 $("specSelect")?.value && !$("rotationSelect")?.value ? "Rotation none" : "",
@@ -4297,9 +4297,9 @@
     const isOpen = idx => !document.querySelectorAll(".sidebar .config-section")[idx]?.querySelector(".section-body.collapsed");
     const card = (idx, title, status, body, problem) =>
       `<div class="sp-card${problem ? " is-problem" : ""}${isOpen(idx) ? " is-open" : ""}" role="button" tabindex="0" data-open="${idx}" title="Open this section on the left to edit it"><div class="sp-card-t"><span>${title}</span>${isOpen(idx) ? '<em class="sp-open">\u25c2 open on the left</em>' : ""}<i>${escHtml(status)}</i></div>${body}</div>`;
-    const batch = $("modeBatchBtn")?.classList.contains("active");
+    const batch = CURRENT_MODE === "BATCH";
     const hp = Number($("dummyHpInput")?.value) || 0;
-    const exec = row("Mode", batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
+    const exec = row("Mode", HP_RANGE_ON ? `HP range, ${fmt($("iterationsInput")?.value)} runs per batch` : batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
       + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", HP_RANGE_ON ? `Dummy ${$("hpRangeFrom")?.value}M to ${$("hpRangeTo")?.value}M` : `Dummy ${fmt(hp)}`)
       + row("Level", String($("levelInput")?.value || "")) + row("Seed", String($("seedInput")?.value || ""));
     const problem = loadoutProblem();
@@ -4619,12 +4619,19 @@
     });
   }
 
+  // "RANGE" is a set of batches (see "Boss HP range" below), so the runs themselves still use the BATCH mode.
   function setSimMode(mode) {
-    CURRENT_MODE = mode;
+    HP_RANGE_ON = mode === "RANGE";
+    CURRENT_MODE = HP_RANGE_ON ? "BATCH" : mode;
     document.getElementById("modeTestBtn").classList.toggle("active", mode === "TEST");
     document.getElementById("modeBatchBtn").classList.toggle("active", mode === "BATCH");
-    document.getElementById("batchIterationsRow").style.display = mode === "BATCH" ? "flex" : "none";
-    if (mode !== "BATCH" && HP_RANGE_ON) setHpRange(false); // a range is a set of batches
+    document.getElementById("modeRangeBtn").classList.toggle("active", HP_RANGE_ON);
+    document.getElementById("batchIterationsRow").style.display = CURRENT_MODE === "BATCH" ? "flex" : "none";
+    document.getElementById("dummyHpRow").style.display = HP_RANGE_ON ? "none" : ""; // the range replaces the single value
+    document.getElementById("hpRangeBox").hidden = !HP_RANGE_ON;
+    document.getElementById("hpRangeHelp").hidden = !HP_RANGE_ON;
+    if (!SIM_RUNNING) document.getElementById("runSimBtn").textContent = idleRunLabel(); // a run sets it again when it ends
+    syncSidebarSections();
   }
 
   function setIterations(val) {
@@ -4633,7 +4640,6 @@
 
   function setDummyHp(val) {
     document.getElementById("dummyHpInput").value = val;
-    if (HP_RANGE_ON) setHpRange(false); // picking one value means one value
   }
 
   // Run config target_start_hp_pct / target_end_hp_pct: default 100% -> 0% (full fight until death).
@@ -6018,13 +6024,6 @@
       .map(path => ({ path, label: labels.get(path) }));
   }
 
-  function setHpRange(on) {
-    HP_RANGE_ON = !!on;
-    if (on && CURRENT_MODE !== "BATCH") setSimMode("BATCH");
-    if (!SIM_RUNNING) document.getElementById("runSimBtn").textContent = idleRunLabel(); // a run sets it again when it ends
-    syncSidebarSections();
-  }
-
   function addRangeRotation(path) {
     if (path && !RANGE_ROTATIONS.includes(path)) RANGE_ROTATIONS.push(path);
     syncHpRange();
@@ -6038,11 +6037,6 @@
   // Keeps the range inputs in step with the form (called with the sidebar summaries). Lists are only rebuilt when they changed.
   function syncHpRange() {
     const box = document.getElementById("hpRangeBox");
-    const toggle = document.getElementById("hpRangeToggle");
-    box.hidden = !HP_RANGE_ON;
-    toggle.classList.toggle("active", HP_RANGE_ON);
-    toggle.setAttribute("aria-checked", String(HP_RANGE_ON));
-    document.getElementById("dummyHpInput").style.display = HP_RANGE_ON ? "none" : ""; // the range replaces the single value
     if (!HP_RANGE_ON) return;
 
     const chosen = rangeRotations();
@@ -6255,7 +6249,7 @@
       <div class="panel-card">
         <div class="panel-card-header">
           <div class="panel-card-title">Results</div>
-          <div class="range-note">Mean DPS, 95% error and average fight length</div>
+          <div class="range-note" title="The true average is within this distance of the shown DPS about 95 times out of 100. More iterations make it smaller." style="cursor:help;">Mean DPS, 95% error (?) and average fight length</div>
         </div>
         <div><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Boss HP</th>
           ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}
@@ -8577,7 +8571,7 @@
             const body = document.querySelector(".sidebar .config-section:nth-child(2) .section-body");
             if (body) body.classList.remove("collapsed");
           },
-          body: "<p><b>TEST (Single Run)</b> runs one deterministic fight using the RNG seed—great for inspecting exact casts and logs.</p><p><b>BATCH (Monte Carlo)</b> runs dozens or hundreds of fights to measure mean DPS, variance, and percentiles across Target Dummy HP presets.</p>",
+          body: "<p><b>TEST (Single Run)</b> runs one deterministic fight using the RNG seed—great for inspecting exact casts and logs.</p><p><b>BATCH (Monte Carlo)</b> runs dozens or hundreds of fights to measure mean DPS, variance, and percentiles.</p><p><b>HP RANGE</b> runs a batch at each boss HP and can compare up to four rotations.</p>",
         },
         {
           target: ".sidebar .config-section:nth-child(3)",
