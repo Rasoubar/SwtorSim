@@ -242,27 +242,146 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
 .hits:empty { display: none; } .hits p { grid-column: 1 / -1; margin: 0; }
 .hits button { text-align: left; } .hits small { display: block; color: var(--muted); }
 .fights tr.mine > td { background: var(--sel); border-top: 1px solid var(--accent); border-bottom-color: var(--accent); }
+.ic { display: none; } .who { display: none; } .tabs { display: contents; } #more { display: contents; }
+/* Phones: one screen at a time. main[data-screen] says which: left (lists), right (pages) or both (the start of the raid bosses). */
 @media (max-width: 820px) {
   html, body { height: auto; }
-  main, main.raidpage { grid-template-columns: minmax(0, 1fr); }
-  #left .scroll { max-height: 46vh; }
+  body { font-size: 15px; -webkit-text-size-adjust: 100%; }
+  button, input, select { min-height: 40px; }
+  input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; vertical-align: -4px; }
+  input[type="search"], select { font-size: 16px; }
+  /* One row: back, where you are, search, menu */
+  header#top { position: sticky; top: 0; z-index: 20; height: 52px; flex-wrap: nowrap; gap: 4px; padding: 0 4px; border-bottom: 1px solid var(--card-line); }
+  #top h1 { flex: 1; min-width: 0; font-size: 17px; padding-left: 8px; }
+  #top h1 a { display: block; line-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; }
+  .ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ic[hidden] { display: none; }
+  #q { display: none; flex: 1; width: auto; min-width: 0; }
+  #top.searching #q { display: block; } #top.searching h1 { display: none; }
+  #more { display: none; position: absolute; right: 4px; top: 50px; width: min(280px, calc(100vw - 8px)); padding: 6px; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, .4); }
+  #more.open { display: block; }
+  #more a, #more button { display: block; width: 100%; margin: 0; padding: 11px 12px; border: 0; background: none; color: var(--ink); text-align: left; font-size: 16px; }
+  #built { display: block; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--muted); }
+  main, main.raidpage { display: block; padding: 0; }
+  section { border-width: 0 0 1px; border-radius: 0; }
+  main[data-screen="left"] #right, main[data-screen="right"] #left { display: none; }
+  main[data-screen="both"] { display: flex; flex-direction: column; } main[data-screen="both"] #right { order: -1; } main[data-screen="both"] #right .empty { display: none; }
+  .scroll { overflow: visible; }
+  /* `tuck` lets the upper part of a bar scroll away and keeps the rest under the header. */
+  .bar.tuck { position: sticky; z-index: 10; background: var(--panel); }
+  /* Classes */
+  .pick { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 18px 10px; padding: 12px; }
+  .pick h3 { font-size: 16px; margin-bottom: 6px; }
+  .pick a { min-height: 44px; display: flex; align-items: center; padding: 4px 12px; margin-bottom: 6px; line-height: 1.2; background: var(--stripe); border: 1px solid var(--line); border-radius: 7px; }
+  /* What a class loads */
+  #left .bar .cname { display: none; } #left .bar h2:has(.cname) { order: 1; flex: none; }
+  #left .bar select { flex: 1 1 55%; min-width: 0; }
+  #maplink { display: flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid var(--card-line); border-radius: 5px; font-size: 15px !important; }
+  #filter { order: 2; flex: 1 1 60%; } #left .bar > .icons { order: 3; }
+  #kinds { order: 4; } #kinds, .tabs { flex: 1 1 100%; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  #kinds button { flex: none; }
+  .group > summary { position: static; padding: 10px 12px; }
+  .row { min-height: 46px; padding: 5px 12px; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; }
+  .row .icon { width: 32px; height: 32px; } .row .sub, .row .kind { font-size: 12.5px; }
+  .tiles { text-align: center; }
+  .tiles .row { width: 84px; height: 88px; } .tiles .row .icon { width: 44px; height: 44px; }
+  /* One node */
+  .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head { flex-wrap: wrap; align-items: center; } .head > div { flex: 1 1 60%; min-width: 0; } .head h2 { font-size: 19px; }
+  .head .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: auto; cursor: pointer; } .head .path.all { white-space: normal; user-select: all; }
+  .nofilter { margin: 0; padding: 8px 12px; }
+  .tabs { gap: 0; margin: 0 -10px -8px; flex-basis: calc(100% + 20px); }
+  .tabs a { flex: none; margin: 0 !important; padding: 11px 12px; border-bottom: 3px solid transparent; } .tabs a[aria-current] { border-color: var(--accent); }
+  .body { padding: 12px 12px 40px; }
+  .chip { min-height: 30px; font-size: 14px; } .srcs a { padding: 4px; }
+  .eff, .flash { scroll-margin-top: 130px; } .fights tr.mine { scroll-margin-top: 200px; }
+  .time { grid-template-columns: minmax(0, 100px) minmax(0, 1fr) minmax(0, 76px); gap: 8px; }
+  /* Diagram: the same boxes in the same order, downwards. What a box leads to is indented under it. */
+  .treewrap { overflow: visible; padding: 2px 0 8px; }
+  .tree, .tree .step { display: block; width: auto; }
+  .tree .box { width: fit-content; max-width: 100%; }
+  .tree .steps { margin: 10px 0 0 18px; }
+  .tree .steps::before { display: none; }
+  .tree .step::before { left: -11px; width: 11px; }
+  .tree .step::after, .tree .step:first-child::after { left: -11px; top: -10px; }
+  .tree .step:last-child::after, .tree .step:only-child::after { display: block; bottom: auto; height: 29px; }
+  /* Interactions: two lists */
+  .flow.web { display: block; width: auto; padding: 0; } .flow.web > svg, .flow.web .selfcol { display: none; }
+  .web .col { gap: 6px; margin-bottom: 18px; } .web .col > .lbl { font-weight: 600; } .web .row { width: auto; }
+  .more-links > summary { padding: 12px 0; font-weight: 600; border-top: 1px solid var(--line); }
+  table.links, .links tbody, .links tr, .links td { display: block; } .links thead { display: none; }
+  .links tr { padding: 8px 0; border-bottom: 1px solid var(--line); } .links td { border: 0; padding: 1px 0; } .links td:nth-child(2) { color: var(--muted); font-size: 12.5px; }
+  /* Class map */
+  .maparea { display: block; }
+  .mapbar { flex: 1 1 100%; display: flex; gap: 6px; align-items: center; } .mapbar h2 { flex: 1; }
+  .kinds { flex: 1 1 100%; } .kinds > summary { padding: 6px 0; color: var(--muted); cursor: pointer; } .kinds > div { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; }
+  .bar .find { flex: 1 1 100%; } #read:empty { display: none; }
+  .conn .line { grid-template-columns: 26px minmax(0, 1fr) 52px 52px; min-height: 38px; padding: 3px 12px; } .conn .line .icon { width: 26px; height: 26px; }
+  .conn .line .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conn .line b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .conn .heads { min-height: 0; padding: 6px 12px; color: var(--muted); font-size: 12px; line-height: 1.15; } .conn .heads span { text-align: right; grid-column: 3; } .conn .heads span + span { grid-column: 4; }
+  .over { position: relative; margin: 3px auto 0; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+  .over i { position: absolute; background: var(--link); border-radius: 2px; } .over i.on { background: var(--accent); outline: 2px solid var(--ink); z-index: 2; }
+  .over .rowline, .over .colline { background: var(--sel); border-radius: 0; }
+  .over .icon { position: absolute; border-radius: 1px; pointer-events: none; } .over .icon.on { outline: 2px solid var(--accent); z-index: 3; }
+  .pairbar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 10px; min-height: 56px; margin-top: 4px; padding: 6px 12px; background: var(--stripe); border-top: 1px solid var(--accent); color: var(--ink); }
+  .pairbar > span { flex: 1; min-width: 0; } .pairbar .icon { flex: none; width: 30px; height: 30px; }
+  .conn h3 { margin: 0; padding: 12px 12px 6px; font-size: 15px; }
+  .conn .row { border-top: 1px solid var(--line); }
+  /* Raid bosses */
+  .raids summary { padding: 13px 12px; } .raids a { padding: 11px 12px 11px 30px; }
+  .topbar { flex-basis: 100%; } #hitme { flex: 1 1 100%; width: 100%; order: 3; }
   .sides { gap: 4px; } .sides .role { grid-template-columns: minmax(0, 1fr); } .sides button { white-space: normal; }
-  .fights th:first-child, .fights td:first-child { min-width: 132px; max-width: 132px; }
-  .topbar { flex-basis: 100%; }
-  .fights .hit, .fights .every { display: none; }  /* both are in the box a mark opens */
-  .fights thead .cd { width: 72px; min-width: 72px; max-width: 72px; font-size: 11px; overflow-wrap: anywhere; }
+  .learn { min-height: 32px; }
+  /* One row per attack: name and kind, and under it one mark per cooldown, below that cooldown's icon. --n = marks in a line. */
+  .bossbar { position: sticky; top: 52px; z-index: 12; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .bossbar > .slim { display: flex; gap: 6px; padding: 6px 8px; align-items: stretch; }
+  .slim .drop { display: flex; flex: 0 1 auto; align-items: center; max-width: 38%; padding: 2px 8px; font-size: 13px; line-height: 1.15; text-align: left; } .slim .drop span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .slim .drop small { display: block; color: var(--muted); font-weight: 400; }
+  .bossbar #hitme { flex: 1 1 0; width: auto; min-width: 0; order: 0; padding: 0 8px; } .slim > button:not(.drop) { flex: none; padding: 0 10px; font-size: 13px; }
+  .slim button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  .bossbar .hits, .options { position: absolute; left: 0; right: 0; top: 100%; max-height: calc(100vh - 170px); overflow: auto; padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, .4); }
+  .options { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .options[hidden] { display: none; } .options .drop { flex: 1 1 100%; text-align: left; }
+  .heals { flex-wrap: nowrap; gap: 12px; padding: 7px 12px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; border-bottom: 1px solid var(--line); }
+  .heals button { display: inline-flex; flex: none; gap: 5px; align-items: center; min-height: 26px; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
+  table.fights, .fights tbody { display: block; width: auto; }
+  .fights thead { display: block; position: sticky; top: 105px; z-index: 8; background: var(--panel); border-bottom: 1px solid var(--accent); }
+  .fights thead tr, .fights tbody tr:not(.grp) { display: flex; flex-wrap: wrap; padding: 5px 8px; }
+  .fights thead th { display: none; }
+  .fights thead th.cd { position: static; display: block; flex: none; box-sizing: border-box; width: calc(100% / var(--n)); min-width: 0; max-width: none; padding: 1px; border: 0; background: none; }
+  .fights thead button { display: grid; place-items: center; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; } .fights thead .cd .icon { width: 32px; height: 32px; margin: 0; }
+  .fights .grp, .fights .grp th { display: block; max-width: none; padding: 0; } .fights .grp th { padding: 4px 10px; font-size: 13px; }
+  .fights tbody tr:not(.grp) { align-items: baseline; border-bottom: 1px solid var(--line); }
+  .fights tbody tr:not(.grp)::after { content: ""; flex: 0 0 100%; order: 1; }
+  .fights tr.mine { background: var(--sel); box-shadow: inset 3px 0 var(--accent); }
+  .fights tbody tr:hover > td, .fights tr.mine > td { background: none; border: 0; }
+  .fights tbody td { position: static; display: block; min-width: 0; max-width: none; padding: 0; border: 0; background: none; }
+  .fights tbody td:first-child { flex: 1 1 0; min-width: 42%; max-width: none; padding: 0 6px 0 2px; font-weight: 600; line-height: 1.25; }
+  .fights tbody td.hit { flex: 0 1 auto; max-width: 48%; min-width: 0; font-size: 12.5px; color: var(--muted); } .fights .learn { min-height: 24px; text-align: right; margin-left: auto; line-height: 1.25; }
+  .fights tbody td.every { flex: none; padding-left: 5px; font-size: 12.5px; color: var(--muted); } .fights td.every:empty { display: none; }
+  .fights tbody td.cd { order: 2; flex: none; align-self: stretch; box-sizing: border-box; width: calc(100% / var(--n)); padding: 2px 1px 0; }
+  .fights .marks { display: flex; width: 100%; height: 100%; min-height: 36px; gap: 1px; justify-content: flex-start; white-space: normal; }
+  .fights .mark { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 1px 0; border-radius: 6px; font-size: 13px; line-height: 1.15; } .mark small { color: inherit; font-size: 10px; font-weight: 400; line-height: 1.05; }
+  .fights.tight .mark { font-size: 11.5px; } .fights.tight .mark small { font-size: 9px; } .fights.tight thead .cd .icon { width: 28px; height: 28px; }
+  .fights.lines .who { display: block; line-height: 0; font-size: 0; } .fights.lines .who .icon { width: 14px; height: 14px; } .fights:not(.lines) .who { display: none; }
+  #why { font-size: 15px; } #why .plain { white-space: pre-line; color: var(--ink); }
 }
 </style>
 <script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "185f8fc2decb3d06";</script>
 </head>
 <body>
-<header>
+<header id="top">
+  <button id="back" class="ic" type="button" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <h1><a href="#/">Node Viewer</a></h1>
   <nav aria-label="Pages"><a href="#/">Classes</a><a href="#/?bosses=1">Raid bosses</a></nav>
   <input id="q" type="search" placeholder="Search name, node path or ID  ( / )" aria-label="Search all nodes">
+  <button id="find" class="ic" type="button" aria-label="Search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+  <button id="menu" class="ic" type="button" aria-label="Menu" aria-expanded="false" aria-controls="more"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div id="more">
   <a id="simulator" target="_blank" title="Open the simulator with the class shown here">Simulator &#8599;</a>
   <button id="theme" type="button">Light / dark</button>
   <span id="built"></span>
+  </div>
 </header>
 <div id="warn" hidden>The game was updated after this data was read. Close the viewer and start it with --refresh.</div>
 <main>
@@ -355,11 +474,20 @@ async function get(name, query) {
    raid bosses &bosses=1&boss=<fight>&tank=<any discipline>&minor=1 (small effects too)&gear=1 (for DPS: also what needs an implant or tactical)&hit=<attack to point out>, for the class map &focus=<fqn>&a=<fqn>&b=<fqn> (kept while a node is open, so the way back shows the same map). Every link is a real address, so back and new tabs work. */
 const state = () => Object.fromEntries(new URLSearchParams(location.hash.replace(/^#\/?\??/, "")));
 const link = change => {
-  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "" } : {}), ...change };
+  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "", map: "" } : {}), ...change };
   for (const k of Object.keys(next)) if (!next[k]) delete next[k];
   const text = new URLSearchParams(next).toString();
   return "#/" + (text ? "?" + text : "");
 };
+/* Phones show one screen at a time; &map=1 is the class map there, which has no list beside it. */
+const PHONE = matchMedia("(max-width: 820px)"), phone = () => PHONE.matches;
+const screenOf = s => s.node ? "right" : s.q ? "left" : s.bosses ? (s.boss ? "right" : "both") : s.dis && s.map ? "right" : "left";
+/* A bar that stays under the header from `keep` on; what is above that scrolls away. */
+function tuck(bar, keep) {
+  bar.classList.add("tuck");
+  new ResizeObserver(() => { bar.style.top = 52 - Math.round(keep.getBoundingClientRect().top - bar.getBoundingClientRect().top) + (keep.matches(".tabs") ? 0 : 6) + "px"; }).observe(bar);
+  return bar;
+}
 /* The class the page is filtered by. &all=1 opens one ability without that, and keeps the class for the way back. */
 const cls = () => { const s = state(); return s.all ? "" : s.dis || ""; };
 const NODE = /^(abl|tal|apc|dis|itm|npc|spn|cnd|class|epp|ipp|sch|schem|qst|cdx|ach|plc|enc|hyd|dyn|mpn|npp|cos|stg|dec|apn|phs|pth|pkg|tac|loot|cnv|spvp|gld|col)\.[\w.\/-]+$/;
@@ -407,7 +535,7 @@ function statusNote(r, nodes) {
   return "";
 }
 let tiles = false; try { tiles = localStorage.getItem("node_viewer_tiles") === "1"; } catch (e) {}
-const tileButton = () => el("button", { type: "button", "aria-pressed": String(tiles), onclick: e => {
+const tileButton = () => el("button", { type: "button", class: "icons", "aria-pressed": String(tiles), onclick: e => {
   tiles = !tiles; e.target.setAttribute("aria-pressed", String(tiles)); $("#left .scroll").classList.toggle("tiles", tiles);
   try { localStorage.setItem("node_viewer_tiles", tiles ? "1" : "0"); } catch (err) {} } }, "Icons");
 const OFF = new Set(["replaced", "class_only", "not_given"]);
@@ -463,13 +591,14 @@ async function drawLeft(s) {
   };
   box.replaceChildren(
     el("div", { class: "bar" },
-      el("h2", {}, `${view.name} ${view.style} `, el("a", { id: "maplink", href: link({ node: "", tab: "" }), style: "font-size:13px;font-weight:400" }, "Class map")),
+      el("h2", {}, el("span", { class: "cname" }, `${view.name} ${view.style} `), el("a", { id: "maplink", href: link({ node: "", tab: "", ...(phone() ? { map: "1" } : {}) }), style: "font-size:13px;font-weight:400" }, "Class map")),
       el("select", { "aria-label": "Change class", onchange: e => { location.hash = link({ dis: e.target.value, node: "" }); } },
         [...home.disciplines].sort((a, b) => (a.style + a.name).localeCompare(b.style + b.name)).map(d => el("option", { value: d.fqn, selected: d.fqn === s.dis }, `${d.style}: ${d.name}`))),
       el("input", { id: "filter", type: "search", placeholder: "Filter this class", "aria-label": "Filter this class", value: filter, oninput: e => { filter = e.target.value.trim(); applyFilter(); } }),
       el("div", { id: "kinds" }, KINDS.map(([k, label]) => el("button", { type: "button", "aria-pressed": String(k === kind), onclick: e => {
         kind = k; for (const b of e.target.parentNode.children) b.setAttribute("aria-pressed", String(b === e.target)); applyFilter(); } }, label))), tileButton()),
     el("div", { class: "scroll" + (tiles ? " tiles" : "") }, view.groups.filter(g => g.entries.length).map(group)));
+  tuck(box.querySelector(".bar"), $("#filter"));
   applyFilter();
 }
 
@@ -653,7 +782,7 @@ function showWhy(mark, ...kids) {
   whyFor = mark;
 }
 /* The browser closes the box before a click arrives, so note which mark it was for. */
-document.addEventListener("pointerdown", e => { closing = whyOpen() && e.target.closest?.(".marks") === whyFor ? whyFor : null; }, true);
+document.addEventListener("pointerdown", e => { closing = whyOpen() && whyFor?.contains(e.target) ? whyFor : null; }, true);
 addEventListener("scroll", e => { if (whyOpen() && !$("#why").contains(e.target)) $("#why").hidePopover(); }, true);
 const MODE_NAMES = { S: "Story", V: "Veteran", M: "Master" };
 const missingModes = (a, modes) => { const gone = Object.keys(MODE_NAMES).filter(m => modes.some(x => x[x.length - 1] === m) && !a.modes.some(x => x[x.length - 1] === m)); return gone.length && gone.length < 3 ? "Not in " + gone.map(m => MODE_NAMES[m].toLowerCase()).join(" or ") + " mode" : ""; };
@@ -667,6 +796,15 @@ function healLine(b, listed, minor, name) {
   const healing = ([c, parts]) => el("span", { title: [c.name, cooldownTime(c), ...parts.map(p => [p.text, p.detail, p.from && "from " + p.from, p.needs.length && "only " + p.needs.join(" and ")].filter(Boolean).join(", "))].join("\n") },
     icon(c.icon), name(c), parts.map((p, n) => [n ? " + " : null, el("span", { class: "amount" }, /^heals$/i.test(p.text) && p.detail ? p.detail : p.text.replace(/^heals /i, "")), p.needs.length ? el("span", { class: "if" }, "only " + p.needs.join(" and ")) : null]));
   return heals.length ? el("div", { class: "heals" }, el("b", {}, "Heals you, whatever the attack:"), heals.map(healing)) : null;
+}
+
+/* Phones: the same line with only the sizes; a tap says the rest. */
+function healChips(b, listed, minor) {
+  const heals = listed.map(i => [b.cooldowns[i], (b.attacks[0]?.answers[i].parts || []).filter(p => p.level === "health" && (minor || !p.minor))]).filter(([, parts]) => parts.length);
+  return heals.length ? el("div", { class: "heals" }, el("b", {}, "Heals:"), heals.map(([c, parts]) => {
+    const sizes = parts.map(p => (p.text + " " + p.detail).match(/\d[\d.]*%/)?.[0]).filter(Boolean);
+    return el("button", { type: "button", onclick: e => showWhy(e.currentTarget, el("h4", {}, c.name), parts.map(p => el("div", { class: "effect" }, [p.text, p.detail, p.from && "from " + p.from, p.needs.length && "only " + p.needs.join(" and ")].filter(Boolean).join(", "))), el("small", {}, cooldownTime(c))) }, icon(c.icon), c.name, el("span", { class: "amount" }, sizes.length ? sizes[0] + (parts.length > 1 ? " +" : "") : "heals"));
+  })) : null;
 }
 
 const SIDES = [["Empire", new Set(["sith_warrior", "sith_inquisitor", "bounty_hunter", "agent"])], ["Republic", new Set(["jedi_knight", "jedi_consular", "trooper", "smuggler"])]];
@@ -704,19 +842,26 @@ function hitSearch(data, go) {
     found.replaceChildren(...rows.slice(0, 24).map(r => el("button", { type: "button", onclick: () => go({ boss: r.fight.key, hit: r.name }) }, r.name, el("small", {}, `${fightName(r.fight)}, ${r.raid.raid || SINGLE}${r.part ? " \u00b7 part of " + r.part : ""}`))),
       ...[rows.length > 24 && `${rows.length - 24} more. Type more of the name.`, !rows.length && !missing && "No boss attack has that name.", missing && `Still reading the attacks: ${ready} of ${list.of || fights.size} bosses so far. This happens once after a game update.`].filter(Boolean).map(x => el("p", { class: "lbl" }, x)));
   };
-  return [el("input", { id: "hitme", type: "search", placeholder: "What hit me? Type an attack", "aria-label": "Find an attack by its name", oninput: look }), found];
+  return [el("input", { id: "hitme", type: "search", placeholder: phone() ? "What hit me?" : "What hit me? Type an attack", "aria-label": "Find an attack by its name", oninput: look }), found];
 }
 /* Above the table, also before a boss is picked: the class by faction and role, and the search. */
-function raidBar(data, player) {
+function raidBar(data, player, options) {
   const go = change => { location.hash = link(change); }, order = (a, b) => (a.style + a.name).localeCompare(b.style + b.name);
   const classes = el("div", { class: "sides" }, SIDES.map(([side, origins]) => el("div", {}, el("h4", {}, side), [["Tank", "Tanks"], ["DPS", "DPS"], ["Healer", "Healers"]].map(([role, label]) => [el("h5", {}, label),
     el("div", { class: "role" }, data.players.filter(p => p.role === role && origins.has(p.origin)).sort(order).map(p => choice(`${p.name} ${p.style}`, p === player, () => { kept("class", p.fqn); go({ tank: p.fqn }); })))]))));
   const [search, hits] = hitSearch(data, go);
   const stats = dropdown("Your stats", { title: "Your defenses, for the estimates when you click a mark" }, statFields(player)), healing = () => stat(player, "healing").have, before = healing();
   stats[1].addEventListener("toggle", e => { if (e.newState === "closed" && healing() !== before) { rightKey = null; draw(); } });  // the marks show how much shields absorb
+  if (options) {  // phones: one bar that stays, everything else behind "Options"
+    const panel = el("div", { class: "options", hidden: !foldOpen }, stats, options);
+    const more = el("button", { type: "button", "aria-expanded": String(foldOpen), onclick: () => { foldOpen = !foldOpen; panel.hidden = !foldOpen; more.setAttribute("aria-expanded", String(foldOpen)); } }, "Options");
+    return el("div", { class: "bossbar" }, el("div", { class: "slim" }, dropdown(el("span", {}, player.name, el("small", {}, player.style)), { title: "Your class" }, classes), search, more), hits, panel);
+  }
   return [el("div", { class: "topbar" }, dropdown(`${player.name} ${player.style}`, { title: "Your class" }, classes), search, stats), hits];
 }
 const playerOf = (data, s) => classOf(data, s) || data.players.find(p => p.role === "Tank");
+let foldOpen = false;
+const SHORT = { "shield abs.": "sh. abs.", "boss dmg": "boss", "dmg taken": "taken", "area taken": "area" };  // under a mark on a phone; a tap says it in full
 async function bossView(s, key) {
   const data = await getBosses();
   const player = playerOf(data, s), tank = player.fqn;
@@ -732,33 +877,35 @@ async function bossView(s, key) {
   const time = cooldownTime;
   const ruleText = c => c.rules.filter(r => minor || !r.minor).map(r => `${r.what}: ${[...r.how, r.on].join("; ")}`);
   const head = el("tr", {}, el("th", { scope: "col" }, "Attack"), el("th", { scope: "col", class: "hit" }, "How it hits"), el("th", { scope: "col", class: "every" }, "Every"),
-    cooldowns.map(c => el("th", { scope: "col", class: "cd", title: [c.name, time(c), ...ruleText(c)].join("\n") }, icon(c.icon), el("a", { href: open(c) }, c.name))));
+    cooldowns.map(c => el("th", { scope: "col", class: "cd", title: [c.name, time(c), ...ruleText(c)].join("\n") }, phone() ? el("button", { type: "button", "aria-label": c.name, onclick: e => showWhy(e.currentTarget, el("h4", {}, c.name), el("small", {}, time(c)), ruleText(c).map(x => el("div", { class: "effect" }, x)), el("a", { href: open(c) }, "Open the ability")) }, icon(c.icon)) : [icon(c.icon), el("a", { href: open(c) }, c.name)])));
   const attack = a => {
     const who = a.users.length ? a.users : a.adds, same = who.length === 1 && who[0].toLowerCase() === a.group.toLowerCase();
     const users = who.length ? (a.users.length ? "Used by " : who.length > 1 ? "Used by one or more adds: " : "Used by an add: ") + who.join(", ") : "No enemy lists it: started by a script, or unused";
-    const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same ? "" : who.length ? users : "user not known"].filter(Boolean).join(" \u00b7 ");
+    const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same || (phone() && who.length === 1 && who[0] === fightName(b)) ? "" : who.length ? users : "user not known"].filter(Boolean).join(" \u00b7 ");
     return el("tr", { class: a.name === s.hit ? "mine" : null }, el("td", { title: users }, nodeLink(a.fqns[0], a.name), notes ? el("small", {}, notes) : null),
-      el("td", { class: "hit" }, a.hits.map(h => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, el("h4", {}, hitText(h)), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it.")) }, hitText(h)))),
-      el("td", { class: "every" }, a.cooldowns.length && !a.part_of ? a.cooldowns.map(num).join(" / ") + "s" : "-"),
+      el("td", { class: "hit" }, a.hits.map(h => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, el("h4", {}, hitText(h)), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it."), phone() && el("small", {}, users)) }, hitText(h)))),
+      el("td", { class: "every" }, a.cooldowns.length && !a.part_of ? a.cooldowns.map(num).join(" / ") + "s" : phone() ? "" : "-"),
       columns.map(i => {
         const c = b.cooldowns[i], marks = marksOf(a.answers[i], minor, c.seconds, player), full = () => answerFull(a.answers[i], minor, c.seconds).filter(Boolean);
         const said = full().map(x => x.childElementCount ? [...x.children].map(n => n.textContent).join(", ").replace(/:, /g, ": ") : x.textContent).concat(marks.filter(m => /^absorb/.test(m.kind) && /^\d/.test(m.text)).map(m => `Absorbs about ${m.text} damage`)).join("\n");
         return el("td", { class: "cd" }, el("button", { type: "button", class: "marks", title: `${c.name} against ${a.name}\n${said}`, "aria-label": `${c.name} against ${a.name}: ${said}`,
-          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, marks.map(m => el("span", { class: "mark " + m.cls }, [m.text, m.kind].filter(Boolean).join(" ")))));
+          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, el("span", { class: "who" }, icon(c.icon), c.name), marks.map(m => el("span", { class: "mark " + m.cls }, phone() ? [m.text.split(/(?=\u00d7|\u2013.)/).flatMap((x, i) => i ? [el("br"), x] : [x]).reduce((box, x) => (box.append(x), box), el("span")), m.kind && el("small", {}, m.kind.replace(/^(shield abs\.|boss dmg|dmg taken|area taken)/, k => SHORT[k]))] : [m.text, m.kind].filter(Boolean).join(" ")))));
       }));
   };
   const legend = [["full", "\u2713", "whole hit"], ["part", "25% DR", "part of it, or a chance"], ["full cond", "\u2713", "dashed: only with a talent or in some cases"], ["unknown", "?", "files do not say"], ["no", "\u2013", "does nothing"]];
-  $("#right").replaceChildren(
-    el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), raidBar(data, player),
+  const options = [
       el("label", {}, el("input", { type: "checkbox", checked: minor, onchange: e => { location.hash = link({ minor: e.target.checked ? "1" : "" }); } }), ` Show minor effects (${small} more ${small === 1 ? "ability" : "abilities"})`),
       player.role === "DPS" && b.with_gear ? el("label", { title: "What only works with a certain implant or tactical. Most damage dealers wear others." }, el("input", { type: "checkbox", checked: gear, onchange: e => { location.hash = link({ gear: e.target.checked ? "1" : "" }); } }), ` Show what needs an implant or tactical (${b.with_gear} more ${b.with_gear === 1 ? "ability" : "abilities"})`) : null,
       el("div", { class: "legend" }, legend.map(([cls, text, means]) => el("span", {}, el("span", { class: "mark " + cls }, text), " " + means)), el("span", {}, "Click a mark to see why")),
       el("div", { class: "legend" }, el("b", {}, `${b.attacks.length} attacks:`), KIND_LESSONS.map(l => [l, b.attacks.filter(a => a.hits.some(h => lessonsOf(h).includes(l))).length]).filter(([, n]) => n)
         .map(([l, n]) => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, lesson(l)) }, `${n} ${l[0]}`))),
-      healLine(b, listed, minor, c => el("a", { href: open(c) }, c.name)),
+      phone() ? null : healLine(b, listed, minor, c => el("a", { href: open(c) }, c.name)),
       el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"),
-        el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))),
-    el("div", { class: "scroll" }, b.attacks.length ? el("table", { class: "fights" }, el("thead", {}, head),
+        el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))];
+  const n = cooldowns.length, across = n > 10 ? Math.ceil(n / 2) : Math.max(n, 1);  // marks in a line on a phone
+  $("#right").replaceChildren(
+    ...(phone() ? [raidBar(data, player, options), healChips(b, listed, minor)].filter(Boolean) : [el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), raidBar(data, player), options)]),
+    el("div", { class: "scroll" }, b.attacks.length ? el("table", { class: "fights" + (across > 8 ? " tight" : "") + (n > across ? " lines" : ""), style: `--n: ${across}` }, el("thead", {}, head),
       [...groups].map(([name, list]) => el("tbody", {}, groups.size > 1 ? el("tr", { class: "grp" }, el("th", { scope: "rowgroup", colspan: 3 + cooldowns.length }, el("span", {}, name || "The fight itself"))) : null, list.map(attack))))
       : el("p", { class: "empty" }, "No ability of this fight deals damage.")));
   $("#right .mine")?.scrollIntoView({ block: "center" });
@@ -1306,11 +1453,11 @@ async function pairView(a, b, dis) {
 async function crumbs(s, name, other) {
   const d = s.dis && (await get("home")).disciplines.find(d => d.fqn === s.dis), sep = " \u203a ";
   return el("nav", { class: "crumbs", "aria-label": "Path" }, el("a", { href: link({ dis: "", node: "", tab: "", q: "" }) }, "All classes"),
-    d && [sep, name ? el("a", { href: link({ node: "", tab: "" }) }, `${d.name} ${d.style} class map`) : el("b", {}, `${d.name} ${d.style} class map`)],
+    d && [sep, name ? el("a", { href: link({ node: "", tab: "", map: "" }) }, `${d.name} ${d.style}${phone() ? "" : " class map"}`) : el("b", {}, `${d.name} ${d.style} class map`)],
     name && [sep, other ? el("a", { href: link({ tab: "changed" }) }, name) : el("b", {}, name)], other && [sep, el("b", {}, `with ${other}`)]);
 }
 function changedBy(rows) {
-  return el("table", {}, el("thead", {}, el("tr", {}, ["What", "From", "How"].map(h => el("th", {}, h)))), el("tbody", {}, rows.map(r => el("tr", {},
+  return el("table", { class: "links" }, el("thead", {}, el("tr", {}, ["What", "From", "How"].map(h => el("th", {}, h)))), el("tbody", {}, rows.map(r => el("tr", {},
     el("td", {}, nodeLink(r.fqn, r.item || r.name || r.fqn)),
     el("td", {}, r.status === "choice" ? `Tree, level ${r.level}` : r.group.replace("Implants and tacticals", "Gear")),
     el("td", {}, r.links.map(l => el("div", {}, reason(l) + only(l), " ", el("span", { class: "tag" }, l.via))))))));
@@ -1539,21 +1686,79 @@ function webView(n, name) {
   const card = r => { const why = reasons(r.links); return el("a", { class: "row", href: link({ with: r.fqn }), title: why.join("\n") }, icon(r.icon), el("span", {}, el("span", { class: "nm" }, nameOf(r)), el("span", { class: "sub" }, why.slice(0, 2).join(" \u00b7 "), why.length > 2 && ` \u00b7 and ${why.length - 2} more`))); };
   const left = n.changed_by.map(card), right = n.affects.map(card), self = el("div", { class: "row self" }, icon(n.payload.icon), el("b", {}, name));
   const col = (title, kids) => kids.length ? el("div", { class: "col" }, el("div", { class: "lbl" }, title), kids) : null;
-  return el("div", { class: "wide" }, connect(el("div", { class: "flow web" }, col("Acts on it", left), el("div", { class: "col" }, self), col("It acts on", right)), [...left.map(a => [a, self]), ...right.map(b => [self, b])]));
+  return el("div", { class: "wide" }, connect(el("div", { class: "flow web" }, col("Acts on it", left), el("div", { class: "col selfcol" }, self), col("It acts on", right)), [...left.map(a => [a, self]), ...right.map(b => [self, b])]));
 }
 /* The whole class: a mark where the thing in the row acts on the thing in the column. */
 const HOWS = ["changes", "reacts to", "checks for", "removes", "boosts its type"];
 const HOW_LABEL = { "boosts its type": "boosts a damage type" };
 const mapShow = { hows: new Set(["changes", "reacts to", "checks for"]), gear: false };
 function mapView(m, title, crumb) {
-  let focus = "", picked = "";
+  let focus = "", picked = "", grid = false, find = "", at2 = null;
   const area = el("div", { class: "scroll" }), why = el("div", { class: "why" }), read = el("div", { id: "read", class: "lbl" });
   const label = f => m.nodes[f].item || m.nodes[f].name || f.split(".").pop();
+  /* Phones: the abilities with their number of connections, then for one of them what it acts on and what acts on it. */
+  const connections = (links, only) => {
+    const line = (f, sub, href, kind) => el("a", { class: "row", href }, icon(m.nodes[f].icon), el("span", {}, el("span", { class: "nm" }, label(f)), sub && el("span", { class: "sub" }, sub)), el("span", { class: "kind" }, kind));
+    const byName = (a, b) => label(a).localeCompare(label(b));
+    if (!only) {
+      const count = new Map(), add = (f, i) => { const c = count.get(f) || [0, 0]; c[i]++; count.set(f, c); };
+      for (const l of links) { add(l.from, 0); add(l.to, 1); }
+      const lines = [...count].sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1] || byName(a[0], b[0])).map(([f, [out, into]]) =>
+        [label(f).toLowerCase(), el("a", { class: "row line", href: link({ focus: f }), "aria-label": `${label(f)}: acts on ${out}, acted on by ${into}` }, icon(m.nodes[f].icon), el("span", { class: "nm" }, label(f)), el("b", {}, out), el("b", {}, into))]);
+      const none = el("p", { class: "empty" }, "No ability here has that name.");
+      sift = () => { let n = 0; for (const [name, a] of lines) { const ok = name.includes(find.toLowerCase()); a.style.display = ok ? "" : "none"; n += ok; } none.style.display = n ? "none" : ""; };
+      sift();
+      return el("div", { class: "conn" }, el("div", { class: "row line heads" }, el("span", {}, "acts on"), el("span", {}, "acted on by")), lines.map(x => x[1]), none);
+    }
+    const side = (title, mine, other) => { const list = links.filter(l => l[mine] === only).sort((a, b) => byName(a[other], b[other])); return [el("h3", {}, `${title} (${list.length})`), list.map(l => line(l[other], l.how.join(", "), pairLink(l), "\u203a"))]; };
+    return el("div", { class: "conn" }, side(`${label(only)} acts on`, "from", "to"), side(`Acts on ${label(only)}`, "to", "from"));
+  };
+  let sift = () => {}, phoneParts = () => {};
+  /* Phones: the whole class on one screen. The mark nearest to the finger is picked; the bar under it names the pair and opens it. */
+  const overview = links => {
+    const order = side => { const c = new Map(); for (const l of links) c.set(l[side], (c.get(l[side]) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || label(a[0]).localeCompare(label(b[0]))).map(x => x[0]); };
+    const rows = order("from"), cols = order("to"), page = document.documentElement, w = Math.min(24, (page.clientWidth - 12) / (cols.length + 1)), h = Math.max(6, Math.min(w, (page.clientHeight - 214) / (rows.length + 1)));
+    /* One icon in front of each row and above each column, as big as the row or column allows. */
+    const left = h + 1, top = w + 1;
+    const wide = left + cols.length * w, high = top + rows.length * h;
+    const put = (cls, x, y, ww, hh) => el("i", { class: cls, style: `left:${x}px;top:${y}px;width:${ww}px;height:${hh}px` });
+    const pic = (f, x, y, s) => { const e = icon(m.nodes[f].icon); e.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; e.loading = "eager"; return e; };
+    const rowPics = rows.map((f, i) => pic(f, 0, top + i * h + .25, h - .5)), colPics = cols.map((f, i) => pic(f, left + i * w + .25, 0, w - .5));
+    const marks = links.map(l => { const c = cols.indexOf(l.to), r = rows.indexOf(l.from); return { l, x: left + (c + .5) * w, y: top + (r + .5) * h, r, c, box: put("", left + c * w + .75, top + r * h + .75, w - 1.5, h - 1.5) }; });
+    const rowline = put("rowline", 0, 0, wide, h), colline = put("colline", 0, 0, w, high), bar = el("div", {});
+    /* k is a mark, or { r } or { c } for an icon at the side or the top. */
+    const heads = [...rows.map((f, r) => ({ f, r, said: `acts on ${links.filter(l => l.from === f).length}` })), ...cols.map((f, c) => ({ f, c, said: `acted on by ${links.filter(l => l.to === f).length}` }))];
+    const show = k => {
+      for (const x of marks) x.box.classList.toggle("on", x === k);
+      const row = k?.r != null, col = k?.c != null;
+      rowline.style.display = row ? "" : "none"; colline.style.display = col ? "" : "none";
+      rowPics.forEach((x, i) => x.classList.toggle("on", row && i === k.r)); colPics.forEach((x, i) => x.classList.toggle("on", col && i === k.c));
+      if (row) rowline.style.top = top + k.r * h + "px";
+      if (col) colline.style.left = left + k.c * w + "px";
+      if (!k) return bar.replaceChildren(el("div", { class: "pairbar lbl" }, "Touch a mark or an icon, or drag across them."));
+      at2 = k.l ? k.l.from + "~" + k.l.to : (row ? "r~" : "c~") + k.f;
+      if (!k.l) return bar.replaceChildren(el("a", { class: "pairbar", href: link({ focus: k.f }) }, icon(m.nodes[k.f].icon), el("span", {}, el("b", {}, label(k.f)), ` ${k.said}`), "\u203a"));
+      bar.replaceChildren(el("a", { class: "pairbar", href: pairLink(k.l) }, icon(m.nodes[k.l.from].icon), el("span", {}, el("b", {}, label(k.l.from)), ` ${k.l.how.join(", ")} `, el("b", {}, label(k.l.to))), icon(m.nodes[k.l.to].icon), "\u203a"));
+    };
+    const box = el("div", { class: "over", role: "img", "aria-label": "All connections of the class. The list names each of them.", style: `width:${wide}px;height:${high}px` }, rowline, colline, rowPics, colPics, marks.map(k => k.box));
+    let last = null;
+    const pick = e => { const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let near = null, far = Infinity;
+      if (x < left + 3 && y >= top) near = heads[Math.max(0, Math.min(rows.length - 1, Math.floor((y - top) / h)))];
+      else if (y < top + 3 && x >= left) near = heads[rows.length + Math.max(0, Math.min(cols.length - 1, Math.floor((x - left) / w)))];
+      else for (const k of marks) { const d = (k.x - x) ** 2 + (k.y - y) ** 2; if (d < far) { far = d; near = k; } }
+      if (near !== last) show(last = near); };
+    box.addEventListener("pointerdown", e => { try { box.setPointerCapture(e.pointerId); } catch (err) {} pick(e); });
+    box.addEventListener("pointermove", e => { if (e.buttons) pick(e); });
+    show(last = marks.find(k => k.l.from + "~" + k.l.to === at2) || heads.find(k => (k.r != null ? "r~" : "c~") + k.f === at2) || null);
+    return [box, bar];
+  };
+  const pairLink = l => phone() ? link({ node: l.from, with: l.to, tab: "" }) : link({ a: l.from, b: l.to });
   const paint = () => {
-    const only = m.nodes[focus] ? focus : "", hint = only ? [`Showing only `, el("b", {}, label(only)), ". ", el("a", { href: link({ node: only }) }, "Open it"), " \u00b7 ", el("a", { href: link({ focus: "" }) }, "Show the whole class")] : ["Click a mark to read why the two are connected. Click a name or icon to show only its connections."];
+    const only = m.nodes[focus] ? focus : "", hint = only ? [`Showing only `, el("b", {}, label(only)), ". ", el("a", { href: link({ node: only }) }, "Open it"), " \u00b7 ", el("a", { href: link({ focus: "" }) }, "Show the whole class")] : phone() ? [] : ["Click a mark to read why the two are connected. Click a name or icon to show only its connections."];
     const links = m.links.map(l => ({ ...l, how: l.how.filter(h => mapShow.hows.has(h)) })).filter(l => l.how.length && (!only || l.from === only || l.to === only) && (mapShow.gear || (m.nodes[l.from].status !== "gear" && m.nodes[l.to].status !== "gear")));
-    read.replaceChildren(...hint);
+    read.replaceChildren(...hint); phoneParts();
     if (!links.length) { area.replaceChildren(el("p", { class: "empty" }, "No connections with these choices.")); return; }
+    if (phone()) return area.replaceChildren(...[grid && !only ? overview(links) : connections(links, only)].flat());
     const order = side => { const c = new Map(); for (const l of links) c.set(l[side], (c.get(l[side]) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || label(a[0]).localeCompare(label(b[0]))); };
     const rows = order("from"), cols = order("to"), at = list => new Map(list.map(([f], i) => [f, i + 2]));
     const rowAt = at(rows), colAt = at(cols), open = f => link({ focus: f === only ? "" : f });
@@ -1565,25 +1770,35 @@ function mapView(m, title, crumb) {
       rows.map(([f, c]) => rowAt.get(f) % 2 ? null : el("div", { class: "band", style: `grid-area:${rowAt.get(f)}/2/auto/-1` })),
       cols.map(([f, c]) => heads["c" + f] = el("a", { class: "ch", href: open(f), "aria-label": label(f), style: `grid-area:1/${colAt.get(f)}`, ...say(f, ` is acted on by ${c}`) }, icon(m.nodes[f].icon))),
       rows.map(([f, c]) => heads["r" + f] = el("a", { class: "rh", href: open(f), style: `grid-area:${rowAt.get(f)}/1`, ...say(f, ` acts on ${c}`) }, el("span", {}, label(f)), icon(m.nodes[f].icon))),
-      links.map(l => el("a", { class: "cell" + (picked === l.from + "~" + l.to ? " picked" : ""), "data-pair": l.from + "~" + l.to, href: link({ a: l.from, b: l.to }), "aria-label": `${label(l.from)} ${l.how.join(", ")} ${label(l.to)}`, style: `grid-area:${rowAt.get(l.from)}/${colAt.get(l.to)}`, onpointerenter: () => hot(l, true), onpointerleave: () => hot(l, false), onfocus: () => hot(l, true), onblur: () => hot(l, false) }))));
+      links.map(l => el("a", { class: "cell" + (picked === l.from + "~" + l.to ? " picked" : ""), "data-pair": l.from + "~" + l.to, href: pairLink(l), "aria-label": `${label(l.from)} ${l.how.join(", ")} ${label(l.to)}`, style: `grid-area:${rowAt.get(l.from)}/${colAt.get(l.to)}`, onpointerenter: () => hot(l, true), onpointerleave: () => hot(l, false), onfocus: () => hot(l, true), onblur: () => hot(l, false) }))));
   };
   const toggle = (text, on, flip) => el("button", { type: "button", "aria-pressed": String(on), class: "pill", onclick: e => { e.target.setAttribute("aria-pressed", String(flip())); paint(); } }, text);
   const show = async s => {
     const pair = s.a && s.b ? s.a + "~" + s.b : "";
     if ((s.focus || "") !== focus || !area.firstChild) { focus = s.focus || ""; picked = pair; paint(); }
-    for (const c of area.querySelectorAll(".cell")) { c.classList.toggle("picked", c.dataset.pair === pair); const [a, b] = c.dataset.pair.split("~"); c.href = link({ a, b }); }
+    for (const c of area.querySelectorAll(".cell")) { c.classList.toggle("picked", c.dataset.pair === pair); const [a, b] = c.dataset.pair.split("~"); c.href = pairLink({ from: a, to: b }); }
     if (pair === (why.dataset.pair || "")) return;
     picked = why.dataset.pair = pair;
     if (!pair) { why.replaceChildren(); return; }
     const cards = await pairView(s.a, s.b, s.dis);
     if (why.dataset.pair === pair) { why.replaceChildren(el("div", {}, el("a", { href: link({ a: "", b: "" }) }, "Close")), ...cards); why.scrollTop = 0; }
   };
-  const parts = [el("div", { class: "bar" }, crumb, el("h2", {}, `Class map: ${title}`), el("span", { class: "lbl" }, "Show"),
+  const kinds = () => [
     HOWS.map(h => toggle(HOW_LABEL[h] || h, mapShow.hows.has(h), () => { if (!mapShow.hows.delete(h)) mapShow.hows.add(h); return mapShow.hows.has(h); })),
-    toggle("gear", mapShow.gear, () => mapShow.gear = !mapShow.gear), read), el("div", { class: "maparea" }, area, why)];
+    toggle("gear", mapShow.gear, () => mapShow.gear = !mapShow.gear)];
+  const phoneBar = () => {
+    const said = el("summary", {}), say = () => said.textContent = "Showing: " + ([...HOWS.filter(h => mapShow.hows.has(h)).map(h => HOW_LABEL[h] || h), mapShow.gear && "gear"].filter(Boolean).join(", ") || "nothing");
+    const field = el("input", { class: "find", type: "search", placeholder: "Find an ability", "aria-label": "Find an ability in the class map", oninput: e => { find = e.target.value.trim(); sift(); } });
+    const views = [["List", false], ["Overview", true]].map(([text, on]) => el("button", { type: "button", "aria-pressed": String(grid === on), onclick: () => { grid = on; views.forEach((b, i) => b.setAttribute("aria-pressed", String(Boolean(i) === on))); if (focus) location.hash = link({ focus: "" }); else paint(); } }, text));
+    phoneParts = () => { field.style.display = grid || focus ? "none" : ""; };
+    say();
+    return el("div", { class: "bar" }, el("div", { class: "mapbar" }, el("h2", {}, "Class map ", el("small", { class: "lbl", style: "font-weight:400" }, "row acts on column")), views), el("details", { class: "kinds" }, said, el("div", { onclick: say }, kinds())), field, read);
+  };
+  const parts = [phone() ? phoneBar() : el("div", { class: "bar" }, crumb, el("h2", {}, `Class map: ${title}`), el("span", { class: "lbl" }, "Show"),
+    kinds(), read), el("div", { class: "maparea" }, area, why)];
   const at = { top: 0, left: 0 };
   area.addEventListener("scroll", () => { if (area.isConnected) { at.top = area.scrollTop; at.left = area.scrollLeft; } });
-  return { parts, show, back: () => area.scrollTo(at.left, at.top) };
+  return { parts, show, turned: () => { if (grid && !focus) paint(); }, back: () => area.scrollTo(at.left, at.top) };
 }
 /* The Diagram tab. It opens with everything drawn; picking talents above it draws the ability as it is with exactly those. */
 async function diagram(n) {
@@ -1674,9 +1889,10 @@ async function drawRight(s) {
   if (tab === "raw") body.append(el("label", {}, el("input", { type: "checkbox", onchange: e => body.classList.toggle("ids", e.target.checked) }), " Show field IDs"), raw(n));
   else if (tab === "flow") body.append(...await diagram(n));
   else if (tab === "changed") {
+    const part = (title, rows) => phone() ? [el("details", { class: "more-links" }, el("summary", {}, `${title}, every link (${rows.length})`), changedBy(rows))] : [el("h3", {}, title), changedBy(rows)];
     body.append(...[webView(n, name)].filter(Boolean));
-    if (n.affects.length) body.append(el("h3", {}, `What ${name} acts on`), changedBy(n.affects));
-    if (n.changed_by.length) body.append(el("h3", {}, `What acts on ${name}`), changedBy(n.changed_by));
+    if (n.affects.length) body.append(...part(`What ${name} acts on`, n.affects));
+    if (n.changed_by.length) body.append(...part(`What acts on ${name}`, n.changed_by));
     if (FILES && n.outside) body.append(el("p", { class: "empty" }, "This class does not load it, so its interactions were not worked out for the website."));
     else if (!n.affects.length && !n.changed_by.length) body.append(el("p", { class: "empty" }, "Nothing else this class loads is linked to this by name or tag."));
   }
@@ -1688,10 +1904,13 @@ async function drawRight(s) {
   }
   box.replaceChildren(
     el("div", { class: "bar" }, path,
-      el("div", { class: "head" }, icon(n.payload?.icon, true), el("div", {}, el("h2", {}, name), el("div", { class: "path" }, n.fqn), el("div", { class: "path" }, `${n.id}  ${n.class}`), parent && el("div", {}, "Part of ", nodeLink(parent))),
+      el("div", { class: "head" }, icon(n.payload?.icon, true), el("div", {}, el("h2", {}, name), [n.fqn, `${n.id}  ${n.class}`].map(x => el("div", { class: "path", onclick: e => phone() && e.currentTarget.classList.add("all") }, x)), parent && el("div", {}, "Part of ", nodeLink(parent))),
         s.dis && n.payload && el("a", { class: "nofilter", href: link({ all: s.all ? "" : "1", tab: s.tab === "changed" ? "" : s.tab || "" }) }, s.all ? `Show for ${dname}` : "Show without class filter")),
-      TABS.map(([k, label]) => el("a", { href: link({ tab: k === "about" ? "" : k }), style: k === tab ? "font-weight:600;color:var(--accent);margin-right:12px" : "margin-right:12px", "aria-current": k === tab ? "page" : null }, label))),
+      el("div", { class: "tabs" }, TABS.map(([k, label]) => el("a", { onclick: swap, href: link({ tab: k === "about" ? "" : k }), style: k === tab ? "font-weight:600;color:var(--accent);margin-right:12px" : "margin-right:12px", "aria-current": k === tab ? "page" : null }, label)))),
     el("div", { class: "scroll" }, body));
+  const tabs = box.querySelector(".tabs"), now = tabs.querySelector("[aria-current]");
+  tuck(box.querySelector(".bar"), tabs);
+  if (now) tabs.scrollLeft = now.offsetLeft - tabs.offsetLeft - 60;
   if (s.eff) showEffect(s.eff);
 }
 /* The simulator: next to this page on the website, on your computer where it said it runs when it opened this page, else its
@@ -1701,8 +1920,38 @@ const simulatorAt = () => {
   const from = new URLSearchParams(location.search).get("sim") || "";
   return new URL(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(from) ? from : "http://127.0.0.1:8787");
 };
+/* Phones: tabs replace each other in the history, so back leaves the node. */
+function swap(e) {
+  if (!phone() || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const bar = e.currentTarget.closest(".bar");
+  history.replaceState(history.state, "", e.currentTarget.getAttribute("href"));
+  scrollTo(0, Math.min(scrollY, Math.max(0, 52 - parseFloat(bar.style.top || 52))));
+  draw();
+}
+/* Every address visited gets a number, to put a list back where it was. */
+let visits = history.state?.n || 0, here = 0;
+const scrolled = new Map();
+addEventListener("scroll", () => { if (here) scrolled.set(here, scrollY); }, { passive: true });
+async function chrome(s) {
+  $("main").dataset.screen = screenOf(s);
+  $("#top").classList.toggle("searching", Boolean(s.q && !s.node) || document.activeElement === $("#q"));
+  $("#more").classList.remove("open"); $("#menu").setAttribute("aria-expanded", "false");
+  $("#back").hidden = !Object.keys(s).length;
+  const title = $("#top h1 a"), at = location.hash;
+  const d = phone() && s.dis && !s.bosses && (await get("home").catch(() => null))?.disciplines.find(d => d.fqn === s.dis);
+  if (phone() && s.bosses) title.textContent = "Raid bosses";  // until the boss's name is read
+  const text = d ? `${d.name} ${d.style}` : phone() && s.bosses ? (s.boss && !s.node && (await getBosses().catch(() => null))?.raids.flatMap(r => r.fights).filter(f => f.key === s.boss).map(fightName)[0]) || "Raid bosses" : "Node Viewer";
+  if (location.hash !== at) return;  // the reader has moved on
+  title.textContent = text;
+  title.href = d ? link({ node: "", tab: "", q: "", map: "" }) : phone() && s.bosses ? "#/?bosses=1" : "#/";
+}
 function draw() {
-  const s = state();
+  const s = state(), seen = history.state?.n, to = seen && scrolled.get(seen) || 0;
+  if (!seen) history.replaceState({ n: ++visits }, "");
+  if (phone() && !seen && here) scrollTo(0, 0);
+  here = 0;
+  chrome(s);
   const sim = simulatorAt(); if (s.dis || s.tank) sim.searchParams.set("spec", s.dis || s.tank);
   $("#simulator").href = sim.href;
   if (document.activeElement !== $("#q")) $("#q").value = s.q || "";
@@ -1714,14 +1963,17 @@ function draw() {
       a.href = link({ node: fqn, tab: "" });
     }
   };
-  drawLeft(s).then(mark).catch(fail("#left"));
-  drawRight(s).catch(fail("#right"));
+  const now = history.state.n, all = [drawLeft(s).then(mark).catch(fail("#left"))];
+  if (phone() && screenOf(s) === "left") rightKey = null; else all.push(drawRight(s).catch(fail("#right")));
+  Promise.all(all).then(() => { if (history.state?.n !== now) return; if (phone() && to) scrollTo(0, to); here = now; });
 }
 let typing;
 $("#q").addEventListener("input", e => { clearTimeout(typing); typing = setTimeout(() => {
   const text = e.target.value.trim();
   if (text.length === 1) return;
-  history.replaceState(null, "", link({ q: text })); draw();
+  if (phone()) { const first = !state().q; if (first && !text) return; history[first ? "pushState" : "replaceState"](first ? null : history.state, "", link({ q: text, node: "", tab: "" })); }
+  else history.replaceState(history.state, "", link({ q: text }));
+  draw();
 }, 180); });
 addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); } });
 $("#theme").addEventListener("click", () => {
@@ -1730,6 +1982,32 @@ $("#theme").addEventListener("click", () => {
   try { localStorage.setItem("swtorsim_theme", dark ? "dark" : "light"); } catch (e) {}
 });
 addEventListener("hashchange", draw);
+$("#back").addEventListener("click", () => {
+  if (history.state?.n > 1) return history.back();
+  const s = state();
+  location.hash = s.with ? link({ with: "", tab: "changed" }) : s.node ? link({ node: "", tab: "" }) : s.q ? link({ q: "" }) : s.boss ? link({ boss: "", hit: "" }) : s.map ? link({ map: "", focus: "" }) : "#/";
+});
+$("#find").addEventListener("click", () => {
+  const open = $("#top").classList.toggle("searching");
+  if (open) $("#q").focus(); else if (state().q) location.hash = link({ q: "" });
+});
+$("#find").addEventListener("pointerdown", e => e.preventDefault());  // keep the focus, so the field does not close first
+$("#q").addEventListener("blur", () => { if (!$("#q").value) $("#top").classList.remove("searching"); });
+$("#menu").addEventListener("click", () => $("#menu").setAttribute("aria-expanded", String($("#more").classList.toggle("open"))));
+document.addEventListener("click", e => { if (!e.target.closest("#menu, #more")) { $("#more").classList.remove("open"); $("#menu").setAttribute("aria-expanded", "false"); } });
+/* What a mouse shows on hover opens with a tap, unless the tap already does something. */
+document.addEventListener("click", e => {
+  const t = phone() && e.target.closest("[title]");
+  if (!t || t.matches("[role=button]") || e.target.closest("a, button, summary, input, label, select")) return;
+  e.stopPropagation();
+  showWhy(t, el("div", { class: "plain" }, t.title));
+}, true);
+const fitScreen = () => { history.scrollRestoration = phone() ? "manual" : "auto"; const nav = $("#top nav"); phone() ? $("#more").prepend(nav) : $("#q").before(nav); };
+fitScreen();
+const pageWidth = () => document.documentElement.clientWidth;  // innerWidth also counts what sticks out
+let across = pageWidth();
+addEventListener("resize", () => { if (phone() && pageWidth() !== across) mapNow?.turned(); across = pageWidth(); });  // a turned phone
+PHONE.addEventListener("change", () => { fitScreen(); leftKey = rightKey = mapNow = null; draw(); });
 get("home").then(h => { $("#built").textContent = `${h.nodes.toLocaleString()} ${FILES ? "abilities, talents and gear effects" : "nodes"}, ${h.pts ? "PTS" : "live"}, read ${h.built}`; $("#warn").hidden = !h.game_changed; }).catch(() => {});
 if (FILES) {
   $("#q").placeholder = "Search abilities, talents and gear  ( / )"; $("#q").setAttribute("aria-label", "Search abilities, talents and gear");

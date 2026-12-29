@@ -126,6 +126,9 @@ class RealFilesTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_page_and_exporter_agree_on_the_file_size(self):
         self.assertIn(f"const NODES_PER_FILE = {viewer_export.CHUNK};", VIEWER_HTML)
+        # Phones: the styles and the script must switch at the same width.
+        self.assertIn("@media (max-width: 820px)", VIEWER_HTML)
+        self.assertIn('const PHONE = matchMedia("(max-width: 820px)")', VIEWER_HTML)
 
     def test_page_only_takes_a_simulator_address_of_this_computer(self):
         self.assertIn(r"/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(from)", VIEWER_HTML)

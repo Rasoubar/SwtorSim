@@ -42,10 +42,16 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
   - Why this matters: weapon hits (`Thrash`, `Execution`, `Leeching Strike`) have built-in RNG damage variance (`±3–4%`), which blurs ratio math. Zero-variance hits produce the **exact same integer** every time the buff state matches, letting us read multipliers down to `0.01%`.
 - If `--no-engine` is used, it falls back to finding zero-variance abilities empirically from repeated identical hits.
 
+### Step 2b: Take Out Unknown Buffs
+- Boss mechanics and some group buffs change your damage but are not in the game data. For each such buff the tool compares hits with and without it, inside the same fight, and divides its effect out (e.g. `Anomalous Entropy +13.2%`). The report lists them.
+- Class buffs that cannot change damage (Kolto Shell) are never blamed. If the hits only match legal IR 380 gear without the correction, it is left out.
+- A buff that is on for the whole fight cannot be measured. Two buffs that always come together cannot be told apart.
+
 ### Step 3: Solve Critical Multiplier, Critical Rating, and Sheet Crit Chance
 - **Base Crit Multiplier ($C_0$):** Pairs normal hits against critical hits of the *same zero-variance ability* under the *exact same active buffs/debuffs* (`Crit / Normal = 1 + C_0`). Any per-ability talent crit-damage bonus (e.g., `+15%` crit damage on one ability) is stripped out using the engine blueprints.
+- **Odd hits:** if this rests on a single normal hit and one or two crits, it is checked against the crits of all other buff states (known modifiers divided out). One odd crit cannot set the Crit Rating.
 - **Critical Surge Relic Slope:** When `Critical Surge` procs (`+5988` Crit Rating at Level 85 IR 380, or `+4220` legacy), it shifts the crit multiplier by $\Delta C = \text{DR}(R + \text{proc}) - \text{DR}(R)$. Because the diminishing-returns curve bends, the size of that jump independently pins your exact base Crit Rating $R$ — even if an unseen passive adds flat crit damage!
-- **Generalized Supercrit Inversion:** Whenever a hit's total crit chance exceeds `100%` (e.g., `Shadowcraft` `+100%` or `Recklessness` `+60%`), SWTOR multiplies crit damage by $p$ instead of `1.0` (`1 + C_0 * p`). Comparing a supercrit hit against a normal crit hit of the same ability under matching buffs solves $p$ directly. Subtracting the active per-hit bonus crit chance (computed by the sim engine) leaves the player's exact **Sheet Crit Chance**.
+- **Generalized Supercrit Inversion:** Whenever a hit's total crit chance exceeds `100%` (e.g., `Shadowcraft` `+100%` or `Recklessness` `+60%`), SWTOR multiplies crit damage by $p$ instead of `1.0` (`1 + C_0 * p`). Comparing a supercrit hit against a normal crit hit of the same ability under matching buffs solves $p$ directly. Subtracting the active per-hit bonus crit chance (computed by the sim engine) leaves the player's exact **Sheet Crit Chance**. A buff is only read from abilities it really affects (Recklessness does nothing for DoTs); otherwise the next buff is tried.
 
 ### Step 4: Solve Alacrity & Accuracy
 - **Alacrity:** Measures the player's instant-cast GCD floor and periodic DoT tick intervals (e.g. `3.0s / (1 + alac)`), subtracts any spec passive Alacrity from blueprints, and inverts the Level 85 Alacrity DR curve twice: once assuming **no Zeal** and once assuming **+5% guild Zeal**.
@@ -55,7 +61,7 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 - **Bonus Damage:** Uses the cleanest available proc ratio on zero-variance hits, in priority order:
   1. `Attack Adrenal` (`+1005` Polybiotic / `+725` Kyrprax Power)
   2. `Power Surge` relic (`+5988` Power)
-  3. `Mastery Surge` relic (`+1.05 * 5988` Mastery)
+  3. `Mastery Surge` relic (`+1.05 * 5988` Mastery). On hits at about 100% crit chance the proc also raises crit damage; that part is removed first.
   4. **Engine normal-hit fallback:** Solves Bonus Damage directly from zero-variance normal hits using per-hit `evaluate_hit_modifiers` (so active debuffs and `sub30` execute bonuses are handled accurately).
 - **Mastery:**
   - If `Mastery Surge` procs during supercrits, the tiny crit-chance shift on supercrits directly pins Mastery via the Mastery DR curve.
@@ -69,8 +75,15 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 
 ### Step 6: Stage 2 Stat-Budget Cross-Check (Level 85 IR 380 + Aug 318)
 - Uses the exact `.tor`-verified Level 85 leaderboard stat budget (`tools/build_leaderboard_rules.py`) to check whether `(Mastery, Power, Crit + Alacrity + Accuracy)` is legally achievable with 14 augments, 2 crystals, and 1 stim.
-- Distinguishes **Zeal vs. no-Zeal** by checking which tertiary total fits the legal cap.
+- Distinguishes **Zeal vs. no-Zeal** by checking which tertiary total fits the legal cap. If the measured crit chance shows the +5% crit perk, that wins over this guess unless the cap is exceeded by more than normal Alacrity noise (300 rating).
 - Never overrides a direct Stage 1 measurement — only flags impossibilities or supplies a clearly labeled fallback when a stat has no direct signal in the log.
+
+### Step 7: Work Out the Hidden Talents, Tactical and Implants
+For each skill-tree tier and the tactical, in one fight, without help from other fights:
+1. **Logged:** if the log names an option, the slot is known.
+2. **Ruled out:** an option that should have been logged but was not is removed. This needs a real chance: at least 3 triggers (e.g. 4 Leeching Strike crits without the buff that Quick Escalation grants on each).
+3. **Brute force:** all options that are left, for all slots and hidden implants together, are tried against the average hit, crit size and crit rate of every ability (weapon hits too). Bonus Damage, weapon damage, crit multiplier and crit chance are fitted anew for each setup.
+4. **Answer:** a slot is only filled when one option is left. Otherwise the report says what is ruled out and what is still possible ("Not visible in this log" = nothing to go on). Hidden implants are still decided by the build solver.
 
 ---
 
@@ -87,10 +100,10 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 
 ## Where It Still Fails (Honest Known Limitations)
 
-1. **Unseen Passive Skill-Tree Choices, Tacticals & Legendary Implants**
-   - `build_engine_context` loads the spec's baseline abilities/passives plus any tree node/implant whose *name* appears in the log (e.g., `Shadowcraft`).
-   - **Where it fails:** Invisible passive tree choices that never emit a named buff/debuff (e.g., a flat `+5%` damage node, a hidden `+10%` crit-damage talent on one ability, or a passive `+3%` Alacrity tree choice) are not automatically discovered yet.
-   - *Symptom:* If an unseen passive adds `+5%` or `+10%` crit damage to all abilities, `C_0` will look artificially high (the estimator catches this as a `passive_surge_candidates` warning if `Critical Surge` is present, or flags `C_0` overflow, but cannot pin the exact Crit Rating if no `Critical Surge` relic was worn).
+1. **Hidden Talents, Tacticals & Legendary Implants**
+   - Step 7 finds only what leaves a trace. Most open tiers stay open: the options left do nothing that can be measured in the log (defensive talents, movement), or their effect is too small for one fight.
+   - The hit test is only used when the fight fits the damage model well (48 of 146 real fights). On bosses with unusual damage modifiers only the elimination by log names is left.
+   - Not used for healers estimated from their heals, and not at level 80.
 
 2. **Specs With Few or No Zero-Variance Force/Tech Hits**
    - Melee/ranged-heavy specs whose damage is mostly white-damage weapon hits (e.g., Carnage, Rage, Marksman, Fury) have fewer zero-variance Force/Tech abilities for exact `Crit/Normal` or proc-ratio pairing.

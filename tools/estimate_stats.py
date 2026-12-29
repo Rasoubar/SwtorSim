@@ -21,13 +21,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
 import re
 import statistics
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -43,6 +44,13 @@ if str(REPO_ROOT) not in sys.path:
 
 DEFAULT_LEVEL = 85
 DEFAULT_RELIC_PROC = 5988.0
+# Two standard deviations of the Alacrity Rating read from DoT ticks (measured: 0.26 percentage points = ~150 rating)
+ALACRITY_NOISE_RATING = 300.0
+# Two Mastery readings further apart than this cannot both be noise: 2000 Mastery = 0.6% crit chance, while the relic
+# shift was at most ~850 off. The sheet crit chance then most likely contains an unknown crit buff.
+MASTERY_CONFLICT_RATING = 2000.0
+# Temporary crit chance up to which a hit stays below 100% even with the best sheet crit chance (~47%) + Mastery Surge
+MS_SAFE_ACTIVE_CC = 0.5001  # game data stores 0.2 as 0.20000000298
 
 # Known relic proc amounts (IR 380 current cap, plus IR 344 legacy relics at Level 85)
 KNOWN_RELIC_PROCS: tuple[float, ...] = (5988.0, 4220.0)
@@ -2679,6 +2687,7 @@ def build_engine_context(
     observed_gear_fqns: list[str] = []
     observed_legendary_fqns: list[str] = []
     candidate_passive_implants: list[dict[str, str]] = []
+    candidate_tacticals: list[dict[str, Any]] = []
     if gear_map_path.exists():
         gear_map = json.loads(gear_map_path.read_text(encoding="utf-8"))
         matched_tacticals: list[tuple[int, str]] = []
@@ -2727,6 +2736,16 @@ def build_engine_context(
                 observed_gear_fqns.append(gfqn)
                 if gfqn.startswith("abl.itm.legendary."):
                     observed_legendary_fqns.append(gfqn)
+        if not any(f.startswith("abl.itm.tactical.") for f in final_gear):
+            tac_names: dict[str, str] = {}
+            for gname, gfqn in sorted(gear_map.items()):
+                if (
+                    gfqn.startswith("abl.itm.tactical.")
+                    and _is_gear_fqn_valid_for_class(gfqn, cls_raw, is_tank=is_tank_spec)
+                    and _load_parsed_dict(gfqn) is not None
+                ):
+                    tac_names.setdefault(gfqn, gname)
+            candidate_tacticals = [{"name": n, "fqns": [f]} for f, n in tac_names.items()]
         candidate_passive_implants = _discover_passive_legendary_candidates(
             gear_map, parsed_dir, cls_raw, is_tank_spec, observed_legendary_fqns
         )
@@ -3367,6 +3386,7 @@ def build_engine_context(
         "observed_gear_fqns": list(observed_gear_fqns),
         "observed_legendary_fqns": list(observed_legendary_fqns),
         "candidate_passive_implants": list(candidate_passive_implants),
+        "candidate_tacticals": candidate_tacticals,
         "_mult_key": mult_key,
         "_parsed_dir": str(parsed_dir),
         "_tree_bp_cache": {},
@@ -4398,6 +4418,72 @@ def _pick_crit_cluster(
     return best["median"] + known, known, best["abilities"]
 
 
+# A single crit / normal pair with fewer hits than this is checked against the crits of all buff states.
+CRIT_PAIR_WEAK_HITS = 4
+
+
+def _crit_buff_names_ability(eng: dict[str, Any], buff: str, ability: str) -> bool:
+    """True when any effect of that name raises the crit chance of a tag / ability the log name belongs to.
+
+    Several effects can share a name (Berserk has five); evaluate_hit_modifiers only attaches the first.
+    """
+    data = (eng.get("_action_data_by_name") or {}).get(ability) or {}
+    own = set(data.get("tags") or ()) | {data.get("ability_fqn")}
+    for _, eff in (eng.get("_effects_by_name") or {}).get(buff.lower()) or ():
+        for br in getattr(eff, "branches", []) or []:
+            for act in getattr(br, "actions", []) or []:
+                stat = str((_action_get(act, "ints", {}) or {}).get("stat", ""))
+                if stat in _CRIT_CHANCE_STAT_KEYS and own & set(_action_get(act, "tags", ()) or ()):
+                    return True
+    return False
+
+
+def _pooled_crit_pairs(fight: ParsedFight, eng: dict[str, Any], abilities: set[str]) -> list[dict[str, Any]]:
+    """Crit / normal pairs across buff states: known modifiers are divided out, so one normal hit meets every crit.
+
+    Only the most common crit size of a state is used (at least 3 hits and half of them), so an odd hit cannot win.
+    Hits that may be above 100% crit chance are left out.
+    """
+    skip = {CRITICAL_SURGE_NAME} | set(CRITICAL_ADRENAL_NAMES) | set(_SETUP_EXTERNAL_BUFFS)
+    fixed = eng.get("fixed_damage_meta") or {}
+    states: dict[tuple, dict[bool, list[tuple[float, HitRecord]]]] = defaultdict(lambda: {False: [], True: []})
+    for h in fight.hits:
+        if h.is_miss or h.dmg <= 0 or h.ability not in abilities or h.ability not in fixed or skip & set(h.pbuffs):
+            continue
+        hm = evaluate_hit_modifiers(
+            eng, h.ability, h.sub30, h.pbuffs, h.tdebuffs,
+            carried_pbuffs=h.carried_pbuffs, pbuff_ids=h.pbuff_ids, synthetic_effects=h.synthetic_effects,
+        )
+        if hm is None or float(hm["bonus_crit_chance"]) - 0.05 > MS_SAFE_ACTIVE_CC:
+            continue
+        coeff = float(hm.get("coeff") or fixed[h.ability]["coeff"])
+        scale = float(hm["mit"]) * float(hm["total_multiplier"]) * coeff
+        if scale <= 0.0:
+            continue
+        shp = float(hm.get("shp") or fixed[h.ability]["shp"])
+        procs = tuple(sorted(({MASTERY_SURGE_NAME, POWER_SURGE_NAME} | set(ADRENAL_POWER)) & set(h.pbuffs)))
+        key = (h.ability, round(shp / coeff, 3), procs, round(float(hm["bonus_crit_modifier"]), 4))
+        states[key][h.is_crit].append((h.dmg / scale, h))
+    pairs: list[dict[str, Any]] = []
+    for sides in states.values():
+        crits = sorted(v for v, _ in sides[True])
+        best: list[float] = []
+        for i, low in enumerate(crits):
+            group = [v for v in crits[i:] if v <= low * 1.001]
+            if len(group) > len(best):
+                best = group
+        if len(best) < 3 or len(best) < 0.5 * len(crits):
+            continue
+        for value, h in sides[False]:
+            ratio = statistics.median(best) / value
+            pairs.append({
+                "ability": h.ability, "sub30": h.sub30, "pbuffs": dict(h.pbuffs), "pbuff_ids": h.pbuff_ids,
+                "synthetic_effects": h.synthetic_effects, "tdebuffs": tuple(sorted(h.tdebuffs)),
+                "ratio": ratio, "a_val": float(h.dmg), "b_val": h.dmg * ratio, "n_a": 1, "n_b": len(best),
+            })
+    return pairs
+
+
 def _cluster_ratios(pairs: list[dict[str, Any]], tol: float = 0.0025) -> list[dict[str, Any]]:
     """Groups ratio observations within `tol` into sorted clusters (ascending by median ratio)."""
     if not pairs:
@@ -5065,6 +5151,698 @@ def _estimate_healer_stats(
     }
 
 
+# ---------------------------------------------------------------------------
+# Buffs the game data does not explain (boss mechanics, group buffs), measured inside the fight
+# ---------------------------------------------------------------------------
+UNKNOWN_BUFF_MIN_EFFECT = 0.008
+UNKNOWN_BUFF_TOLERANCE = 0.008
+UNKNOWN_BUFF_MIN_HITS = 4
+UNKNOWN_BUFF_MIN_AGREEMENT = 0.6
+UNKNOWN_BUFF_MAX_COUNT = 8
+
+
+_PLAYER_CLASS_DIRS = (
+    "agent", "bounty_hunter", "jedi_consular", "jedi_knight", "sith_inquisitor", "sith_warrior", "smuggler", "trooper",
+)
+_OFFENSIVE_STAT_RE = re.compile(r"damage_done|damage_bonus|bonus_damage|critical|att_mastery|att_power|_power|penetration", re.I)
+
+
+@lru_cache(maxsize=2)
+def _class_ability_texts(parsed_dir: str) -> tuple[str, ...]:
+    """Raw JSON text of every ability of the player classes (read once per run)."""
+    return tuple(
+        p.read_text(encoding="utf-8")
+        for c in _PLAYER_CLASS_DIRS for p in sorted((Path(parsed_dir) / "abl" / c).rglob("*.json"))
+    )
+
+
+@lru_cache(maxsize=4096)
+def _class_buff_damage_sign(parsed_dir: str, name: str) -> Optional[int]:
+    """What the game files say a class buff does to damage: 1 raises, -1 lowers, 0 nothing; None = not a class buff."""
+    seen = False
+    signs: set[int] = set()
+    for text in _class_ability_texts(parsed_dir):
+        if json.dumps(name) not in text:
+            continue
+        data = json.loads(text)
+        for eff in data.get("effects", []):
+            if eff.get("is_hidden") or (eff.get("name") or data.get("name")) != name:
+                continue
+            seen = True
+            for br in eff.get("branches", []):
+                for act in br.get("actions", []):
+                    stat = str(act.get("stat") or (act.get("ints") or {}).get("stat") or "")
+                    if not (stat in _DMG_OR_CRIT_DMG_STAT_KEYS or stat in _CRIT_CHANCE_STAT_KEYS or _OFFENSIVE_STAT_RE.search(stat)):
+                        continue
+                    amount = act.get("amount_percent") or act.get("amount_min") or (act.get("floats") or {}).get("amount") or 0.0
+                    signs.add(-1 if float(amount) < 0.0 else 1)
+    if not seen:
+        return None
+    return 0 if not signs else (signs.pop() if len(signs) == 1 else None)
+
+
+def measure_unknown_buffs(fight: ParsedFight, eng: dict[str, Any]) -> list[dict[str, Any]]:
+    """Damage factor of every buff on the player that the engine does not know, from this fight alone.
+
+    The known modifiers are divided out of every fixed-damage hit. Hits in the same crit and relic-proc state then differ
+    only by unknown buffs, so with / without gives the factor directly; no stat has to be assumed. The buff that explains most is taken
+    out first, then the rest is measured again, so buffs that merely overlap with it are not blamed as well.
+    """
+    fixed = eng.get("fixed_damage_meta") or {}
+    known = eng.get("_effects_by_name") or {}
+    stat_buffs = (
+        {CRITICAL_SURGE_NAME, MASTERY_SURGE_NAME, POWER_SURGE_NAME}
+        | set(ADRENAL_POWER) | set(CRITICAL_ADRENAL_NAMES) | set(AUTOCRIT_BUFFS) | set(IGNORED_PBUFFS)
+        | set(eng.get("crit_chance_buffs") or {})
+    )
+    hits: list[HitRecord] = []
+    value: list[float] = []
+    state: list[tuple] = []
+    for h in fight.hits:
+        if h.is_miss or h.dmg <= 0 or h.ability not in fixed:
+            continue
+        hm = evaluate_hit_modifiers(
+            eng, h.ability, h.sub30, h.pbuffs, h.tdebuffs,
+            carried_pbuffs=h.carried_pbuffs, pbuff_ids=h.pbuff_ids, synthetic_effects=h.synthetic_effects,
+        )
+        coeff = float((hm or {}).get("coeff") or fixed[h.ability]["coeff"])
+        scale = float(hm["mit"]) * float(hm["total_multiplier"]) * coeff if hm else 0.0
+        if scale <= 0.0:
+            continue
+        shp = float(hm.get("shp") or fixed[h.ability]["shp"])
+        hits.append(h)
+        value.append(math.log(h.dmg / scale))
+        # Everything known that cannot be divided out: health share, crit terms, relic procs and adrenals
+        state.append((
+            round(shp / coeff, 3), h.is_crit,
+            (round(hm["bonus_crit_modifier"], 4), round(hm["bonus_crit_chance"], 4)) if h.is_crit else None,
+            tuple(sorted(stat_buffs & set(h.pbuffs))),
+        ))
+    features = [
+        {(b, n) for b, n in h.pbuffs.items() if b not in stat_buffs and b.lower() not in known} for h in hits
+    ]
+    counts = Counter(f for fs in features for f in fs)
+    signs = {
+        f: _class_buff_damage_sign(eng["_parsed_dir"], f[0]) for f, n in counts.items()
+        if UNKNOWN_BUFF_MIN_HITS <= n <= len(hits) - UNKNOWN_BUFF_MIN_HITS
+    }
+    candidates = sorted(f for f, sign in signs.items() if sign != 0)
+    if not candidates:
+        return []
+    cells: dict[tuple, list[int]] = defaultdict(list)
+    for i, key in enumerate(state):
+        cells[key].append(i)
+    groups = [ix for ix in cells.values() if len(ix) >= 2]
+
+    def _spread() -> float:
+        total = 0.0
+        for ix in groups:
+            mid = statistics.median(value[i] for i in ix)
+            total += sum(min(abs(value[i] - mid), 0.05) for i in ix)
+        return total
+
+    found: list[dict[str, Any]] = []
+    while len(found) < UNKNOWN_BUFF_MAX_COUNT:
+        before = _spread()
+        best: Optional[tuple[float, tuple[str, int], float, int]] = None
+        for feat in candidates:
+            if any(f["name"] == feat[0] and f["stacks"] == feat[1] for f in found):
+                continue
+            diffs: list[tuple[float, int]] = []
+            for ix in groups:
+                on = [value[i] for i in ix if feat in features[i]]
+                off = [value[i] for i in ix if not any(b == feat[0] for b, _ in features[i])]
+                if on and off:
+                    mid = statistics.median(off)
+                    # At most as many votes as hits without the buff to compare against
+                    diffs += [(v - mid, 1) for v in sorted(on)[:: max(1, math.ceil(len(on) / len(off)))]]
+            weight = sum(w for _, w in diffs)
+            if weight < UNKNOWN_BUFF_MIN_HITS:
+                continue
+            effect = statistics.median(d for d, _ in diffs)
+            agree = sum(w for d, w in diffs if abs(d - effect) <= max(UNKNOWN_BUFF_TOLERANCE, 0.15 * abs(effect)))
+            if abs(effect) < UNKNOWN_BUFF_MIN_EFFECT or agree < UNKNOWN_BUFF_MIN_AGREEMENT * weight:
+                continue
+            if signs[feat] is not None and signs[feat] * effect < 0.0:
+                continue
+            on_all = [i for i in range(len(hits)) if feat in features[i]]
+            for i in on_all:
+                value[i] -= effect
+            gain = before - _spread()
+            for i in on_all:
+                value[i] += effect
+            if best is None or gain > best[0]:
+                best = (gain, feat, effect, weight)
+        # The gain has to be more than the odd hit: at least the buff's own size on the hits that proved it.
+        if best is None or best[0] < 0.5 * UNKNOWN_BUFF_MIN_HITS * abs(best[2]):
+            break
+        _, feat, effect, weight = best
+        for i, fs in enumerate(features):
+            if feat in fs:
+                value[i] -= effect
+        found.append({
+            "name": feat[0], "stacks": feat[1], "factor": round(math.exp(effect), 4),
+            "hits_with": counts[feat], "hits_compared": weight,
+        })
+    return found
+
+
+def remove_unknown_buffs(fight: ParsedFight, buffs: list[dict[str, Any]]) -> ParsedFight:
+    """Copy of the fight with the measured factors divided out of every hit (the original stays as logged)."""
+    factors = {(b["name"], b["stacks"]): float(b["factor"]) for b in buffs}
+    out: list[HitRecord] = []
+    for h in fight.hits:
+        on = [k for k in h.pbuffs.items() if k in factors]
+        if on:
+            scale = math.prod(factors[k] for k in on)
+            gone = {b for b, _ in on}
+            h = replace(
+                h, dmg=round(h.dmg / scale), raw_dmg=round(h.raw_dmg / scale),
+                pbuffs={b: n for b, n in h.pbuffs.items() if b not in gone},
+            )
+        out.append(h)
+    return replace(fight, hits=out)
+
+
+# ---------------------------------------------------------------------------
+# Hidden setup search: rule out what the log would have shown, then brute-force what is left
+# ---------------------------------------------------------------------------
+# A slot is only decided when the best setup beats every rival by SETUP_MIN_RATIO x the fit's own error level and that
+# error level (chi2 per degree of freedom) is at most SETUP_MAX_MISFIT. Measured on 154 real player fights (2026-12-29):
+# the known talent was never thrown out in 64 tests; of 64 talents planted into real hits 12 were found, 1 was dropped.
+SETUP_MIN_RATIO = 6.0
+SETUP_MAX_MISFIT = 6.0
+SETUP_MAX_COMBOS = 400
+# An effect that must show in the log counts as absent after this many chances (and < 0.1% odds of no proc).
+SETUP_MIN_CHANCES = 3
+SETUP_MAX_MISS_ODDS = 0.001
+# Hits above this passive crit chance may supercrit; they are left out of the crit evidence for every setup alike.
+SETUP_MAX_BONUS_CC = 0.30
+SETUP_REL_FLOOR = 0.006
+# Average main-hand damage of the level 85 IR 380 weapon, used as a soft guide (+-10%) for the fitted weapon damage.
+SETUP_WEAPON_AVG = 3951.0
+_SETUP_EXTERNAL_BUFFS = frozenset({"Bloodthirst", "Inspiration", "Unlimited Power"})
+
+
+def _load_parsed_ability(eng: dict[str, Any], fqn: str) -> Optional[dict[str, Any]]:
+    """Reads one parsed ability / talent JSON (cached per engine context)."""
+    cache = eng.setdefault("_parsed_json_cache", {})
+    if fqn not in cache:
+        p = Path(eng["_parsed_dir"]) / Path(*fqn.split("."))
+        p = p.parent / (p.name + ".json")
+        try:
+            cache[fqn] = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cache[fqn] = None
+    return cache[fqn]
+
+
+def _loaded_blueprints(eng: dict[str, Any]) -> list[Any]:
+    """Every distinct blueprint loaded on the engine player."""
+    player = eng["_player"]
+    seen: dict[int, Any] = {}
+    for item in list(player.ability_db.values()) + list(player.passive_db.values()):
+        bp = getattr(item, "blueprint", item)
+        seen.setdefault(id(bp), bp)
+    return list(seen.values())
+
+
+def _must_log_rules(data: Optional[dict[str, Any]]) -> list[tuple[dict[str, Any], float, frozenset[str]]]:
+    """(trigger, proc chance, log names) for effects of a passive that have to appear in the log once triggered.
+
+    Anything with a condition, an unusual trigger or a second target is skipped: a skipped rule only means the
+    option stays on the list.
+    """
+    rules: list[tuple[dict[str, Any], float, frozenset[str]]] = []
+    if not data or data.get("type") != "passive" or data.get("conditions"):
+        return rules
+    effects = {e.get("number"): e for e in data.get("effects", [])}
+
+    def _names(eff: dict[str, Any]) -> tuple[set[str], bool]:
+        """Names the called effect writes, and whether it is written on the player (a buff)."""
+        if eff.get("conditions") or eff.get("is_hidden"):
+            return set(), False
+        slot = eff.get("slot_type")
+        if slot not in ("conSlotEffectPositive", "conSlotEffectNegative") or not eff.get("name"):
+            return set(), False
+        out = {str(eff["name"]).lower()}
+        for br in eff.get("branches", []):
+            if br.get("conditions") or any(str(o.get("type", "")).startswith("aoe") for o in br.get("target_overrides") or []):
+                continue
+            if any(t.get("trigger") == "on_apply" for t in br.get("triggers", [])) and any(
+                a.get("action_type") == "damage" for a in br.get("actions", [])
+            ):
+                return out | {str(data.get("name", "")).lower()}, False
+        return (out, slot == "conSlotEffectPositive") if float(eff.get("duration") or 0.0) > 0.0 else (set(), False)
+
+    for eff in effects.values():
+        if not eff.get("entry") or eff.get("conditions"):
+            continue
+        for br in eff.get("branches", []):
+            if br.get("conditions"):
+                continue
+            names: set[str] = set()
+            on_self = True
+            for act in br.get("actions", []):
+                if act.get("action_type") == "call_effect" and not act.get("conditions") and act.get("effect") in effects:
+                    nm, is_self = _names(effects[act["effect"]])
+                    if nm:
+                        names |= nm
+                        on_self = on_self and is_self
+            if not names:
+                continue
+            for trig in br.get("triggers", []):
+                kind = trig.get("trigger")
+                if set(trig) - {"trigger", "ints", "floats", "tags", "intervals", "effResults"}:
+                    continue
+                if trig.get("effResults") not in (None, ["effResultCrit"]):
+                    continue
+                floats = trig.get("floats") or {}
+                chance = float(floats.get("proc_chance_percent", 100.0))
+                if set(floats) - {"proc_chance_percent"} or not 0.0 < chance <= 100.0:
+                    continue
+                ints = trig.get("ints") or {}
+                if kind in ("on_damage_dealt", "on_pre_damage_dealt"):
+                    # 5 / 1 / 1 = any damage type, weapon and spell type
+                    if (ints.get("damage_type"), ints.get("weapon_mode"), ints.get("spell_type")) != (5, 1, 1):
+                        continue
+                elif kind in ("on_ability_post_activate", "on_ability_activate"):
+                    # A cast may go to another target than the parsed one, so only a buff on the player counts.
+                    if not on_self:
+                        continue
+                else:
+                    continue
+                rules.append((trig, chance / 100.0, frozenset(names)))
+    return rules
+
+
+def eliminate_unlogged_options(fight: ParsedFight, eng: dict[str, Any]) -> list[dict[str, Any]]:
+    """For each slot the log does not name, drops the options that would have been logged.
+
+    Returns [{"slot", "choices", "ruled_out"}] for the open skill-tree tiers and, if no tactical was seen, "tactical".
+    """
+    names = {str(k).lower() for k in fight.observed_buffs} | {str(k).lower() for k in fight.observed_debuffs}
+    names |= {str(k).lower() for k in (fight.own_observed_debuffs or {})}
+    hits: Counter = Counter()
+    crits: Counter = Counter()
+    casts: Counter = Counter(a.lower() for _, a in fight.ability_casts)
+    for h in fight.hits:
+        names |= {b.lower() for b in h.pbuffs}
+        if not h.is_miss and h.dmg > 0:
+            hits[h.ability.lower()] += 1
+            crits[h.ability.lower()] += int(h.is_crit)
+    names |= set(hits) | set(casts) | {h.ability.lower() for h in fight.heals}
+
+    # Tags every damage effect behind a log name shares, and the abilities behind a cast name
+    hit_tags: dict[str, set[str]] = {}
+    cast_fqns: dict[str, set[str]] = defaultdict(set)
+    fqn_tags: dict[str, set[str]] = {}
+    for bp in _loaded_blueprints(eng):
+        fqn = str(getattr(bp, "fqn", "") or "")
+        bp_name = str(getattr(bp, "name", "") or "").lower()
+        bp_tags = set(getattr(bp, "tags", ()) or ())
+        if getattr(bp, "type", None) == "active":
+            cast_fqns[bp_name].add(fqn)
+            fqn_tags[fqn] = bp_tags
+        for eff in _blueprint_effects(bp):
+            if not any(
+                _action_get(a, "action_type", None) == "damage"
+                for br in (getattr(eff, "branches", []) or []) for a in (getattr(br, "actions", []) or [])
+            ):
+                continue
+            tags = bp_tags | set(getattr(eff, "tags", ()) or ()) | {fqn}
+            for nm in {bp_name, str(getattr(eff, "name", "") or "").lower()} - {""}:
+                hit_tags[nm] = (hit_tags[nm] & tags) if nm in hit_tags else set(tags)
+
+    def _chances(trig: dict[str, Any]) -> int:
+        tags = set(trig.get("tags") or [])
+        if "damage" in trig["trigger"]:
+            src = crits if trig.get("effResults") else hits
+            return sum(n for a, n in src.items() if tags & hit_tags.get(a, set()))
+        spec = (trig.get("ints") or {}).get("ability_spec")
+        if isinstance(spec, str):
+            return sum(n for a, n in casts.items() if cast_fqns.get(a) == {spec})
+        return sum(n for a, n in casts.items() if cast_fqns.get(a) and all(tags & fqn_tags[f] for f in cast_fqns[a]))
+
+    def _why_ruled_out(fqns: list[str]) -> Optional[str]:
+        for fqn in fqns:
+            for trig, chance, shown in _must_log_rules(_load_parsed_ability(eng, fqn)):
+                if shown & names:
+                    continue
+                n = _chances(trig)
+                if n >= SETUP_MIN_CHANCES and (1.0 - chance) ** n < SETUP_MAX_MISS_ODDS:
+                    return f"{n} chances, never logged"
+        return None
+
+    slots = [(t["tier"], t["choices"]) for t in eng.get("unresolved_tree_tiers") or []]
+    if eng.get("candidate_tacticals"):
+        slots.append(("tactical", eng["candidate_tacticals"]))
+    out: list[dict[str, Any]] = []
+    for slot, choices in slots:
+        left, ruled = [], []
+        for ch in choices:
+            why = _why_ruled_out(ch["fqns"])
+            if why:
+                ruled.append({"name": ch["name"], "reason": why})
+            else:
+                left.append(ch)
+        # All ruled out = our idea of the slot is wrong, so nothing is claimed about it.
+        out.append({"slot": slot, "choices": left or list(choices), "ruled_out": ruled if left else []})
+    return out
+
+
+class _SetupEvidence:
+    """Average hit, crit size and crit rate of every ability, scored against a setup's modifiers.
+
+    Bonus Damage, weapon damage, the crit multiplier and the crit chance are fitted anew for each setup, so a talent is
+    only credited for what those four numbers cannot explain.
+    """
+
+    def __init__(self, fight: ParsedFight, eng: dict[str, Any], curves: dict[str, Any], budget: dict[str, Any]) -> None:
+        self.eng = eng
+        self.std_health = float(curves["std_health"])
+        self.ftp_bd = 0.23 * float(budget.get("max_force_tech_power", 0.0) or 0.0)
+        formulas = self._damage_formulas()
+        known = eng.get("_effects_by_name") or {}
+        crit_procs = {CRITICAL_SURGE_NAME} | set(CRITICAL_ADRENAL_NAMES)
+        raid_prefixes = tuple(p for p, _ in _RAID_DEBUFF_PREFIX_TO_CANONICAL)
+        grouped: dict[tuple, tuple[list[int], list[int]]] = defaultdict(lambda: ([], []))
+        for h in fight.hits:
+            if h.is_miss or h.dmg <= 0 or h.ability not in formulas or _SETUP_EXTERNAL_BUFFS & set(h.pbuffs):
+                continue
+            crit_proc = bool(crit_procs & set(h.pbuffs))
+            if crit_proc and h.is_crit:
+                continue
+            pb = tuple(sorted((k, v) for k, v in h.pbuffs.items() if k.lower() in known and k not in ADRENAL_POWER))
+            td = tuple(sorted((k, v) for k, v in h.tdebuffs.items() if k.lower() in known or k.startswith(raid_prefixes)))
+            procs = (
+                MASTERY_SURGE_NAME in h.pbuffs,
+                POWER_SURGE_NAME in h.pbuffs,
+                sum(p for n, p in ADRENAL_POWER.items() if n in h.pbuffs),
+            )
+            key = (h.ability, h.sub30, pb, td, h.carried_pbuffs, h.pbuff_ids, h.synthetic_effects, procs, crit_proc)
+            grouped[key][int(h.is_crit)].append(h.dmg)
+        # Off-hand hits share the main-hand log name but are only a few percent of its size.
+        top: Counter = Counter()
+        for key, (normals, crits) in grouped.items():
+            top[key[0]] = max([top[key[0]], *normals, *crits])
+        self.groups: list[tuple[tuple, tuple, list[int], list[int]]] = []
+        for key, (normals, crits) in grouped.items():
+            formula = formulas[key[0]]
+            if formula[0] in (1, 2):
+                cut = 0.15 * top[key[0]]
+                normals, crits = [v for v in normals if v >= cut], [v for v in crits if v >= cut]
+            self.groups.append((key, formula, normals, crits))
+        spread: dict[str, list[float]] = defaultdict(list)
+        for key, _, normals, crits in self.groups:
+            for vals in (normals, crits):
+                if len(vals) >= 3:
+                    mean = statistics.mean(vals)
+                    spread[key[0]] += [(v / mean - 1.0) * math.sqrt(len(vals) / (len(vals) - 1)) for v in vals]
+        self.rel_sd = {
+            a: max(0.002, math.sqrt(sum(x * x for x in v) / len(v))) for a, v in spread.items() if len(v) >= 5
+        }
+        self.base = self._modifiers()
+        self.base_mult = self._bd_mult()
+        # A few unlike states per ability (first, most / fewest buffs, most debuffs, execute range), tried before all
+        by_ability: dict[str, list[int]] = defaultdict(list)
+        for i, (key, *_) in enumerate(self.groups):
+            if self.base[i] is not None:
+                by_ability[key[0]].append(i)
+        self.by_ability = dict(by_ability)
+        self.samples = {
+            a: sorted({
+                ix[0],
+                max(ix, key=lambda i: len(self.groups[i][0][2])),
+                min(ix, key=lambda i: len(self.groups[i][0][2])),
+                max(ix, key=lambda i: len(self.groups[i][0][3])),
+                max(ix, key=lambda i: self.groups[i][0][1]),
+            })
+            for a, ix in self.by_ability.items()
+        }
+
+    def _damage_formulas(self) -> dict[str, tuple[int, float, float, bool, float]]:
+        """log name -> (attack type, coefficient, average health part, varies, weapon part) for one-formula abilities."""
+        found: dict[str, set[tuple[int, float, float, bool, float]]] = defaultdict(set)
+        for bp in _loaded_blueprints(self.eng):
+            bp_name = str(getattr(bp, "name", "") or "")
+            for eff in _blueprint_effects(bp):
+                for br in getattr(eff, "branches", []) or []:
+                    for act in getattr(br, "actions", []) or []:
+                        if _action_get(act, "action_type", None) != "damage" or _action_get(act, "hand", "main") == "off":
+                            continue
+                        num = {
+                            k: float(_action_get(act, k, 0.0) or 0.0) for k in ("coeff", "shp_min", "shp_max", "amp")
+                        }
+                        formula = (
+                            int(_action_get(act, "attack_type", 1) or 1),
+                            round(num["coeff"], 5),
+                            round(0.5 * (num["shp_min"] + num["shp_max"]), 6),
+                            abs(num["shp_max"] - num["shp_min"]) > 1e-6,
+                            round(num["amp"], 5),
+                        )
+                        for nm in {str(getattr(eff, "name", "") or "") or bp_name, bp_name}:
+                            found[nm].add(formula)
+        out = {n: next(iter(v)) for n, v in found.items() if n and len(v) == 1}
+        # Fixed-damage abilities may have several branches: evaluate_hit_modifiers returns the active one per hit.
+        for n, meta in (self.eng.get("fixed_damage_meta") or {}).items():
+            out[n] = (3, float(meta["coeff"]), float(meta["shp"]), False, 0.0)
+        return {n: f for n, f in out.items() if f[1] > 0.0 or f[4] > -1.0}
+
+    def _bd_mult(self) -> float:
+        return float(self.eng["_player"].stats.get(self.eng.get("_mult_key"), 1.05) or 1.05)
+
+    def _modifiers(self, which: Optional[list[int]] = None) -> list[Optional[tuple]]:
+        out: list[Optional[tuple]] = []
+        for i in range(len(self.groups)) if which is None else which:
+            ability, sub30, pb, td, carried, ids, synthetic, _, _ = self.groups[i][0]
+            hm = evaluate_hit_modifiers(
+                self.eng, ability, sub30, dict(pb), dict(td),
+                carried_pbuffs=carried, pbuff_ids=ids, synthetic_effects=synthetic,
+            )
+            factor = float(hm["mit"]) * float(hm["total_multiplier"]) if hm else 0.0
+            out.append(
+                (factor, float(hm["bonus_crit_modifier"]), float(hm["bonus_crit_chance"]), hm.get("coeff"), hm.get("shp"))
+                if hm and factor > 0.0 else None
+            )
+        return out
+
+    def option_change(self, fqns: list[str]) -> Optional[tuple]:
+        """Per-group (damage factor, crit size, crit chance) change + Bonus Damage factor, or None if nothing changes."""
+        effects: dict[str, Any] = {}
+        for fqn in fqns:
+            effects.update(_load_tree_choice_passive_effects(self.eng, [fqn])["effects"] or {})
+        if not effects:
+            return None
+        unchanged = (1.0, 0.0, 0.0)
+
+        def _changes(which: list[int]) -> dict[int, tuple[float, float, float]]:
+            found = {}
+            for i, m in zip(which, self._modifiers(which)):
+                b = self.base[i]
+                if m and b:
+                    diff = (round(m[0] / b[0], 4), round(m[1] - b[1], 4), round(m[2] - b[2], 4))
+                    if abs(diff[0] - 1.0) >= 1e-3 or abs(diff[1]) >= 1e-3 or abs(diff[2]) >= 1e-3:
+                        found[i] = diff
+            return found
+
+        def _run() -> tuple[dict[int, tuple[float, float, float]], float]:
+            hit = _changes([i for ix in self.samples.values() for i in ix])
+            touched = {self.groups[i][0][0] for i in hit}
+            return _changes([i for a in touched for i in self.by_ability[a]]), self._bd_mult()
+
+        changed, mult = _eval_with_choice_effects(self.eng, effects, _run)
+        change = tuple(changed.get(i, unchanged) for i in range(len(self.groups)))
+        bd_factor = round(mult / self.base_mult, 4)
+        if abs(bd_factor - 1.0) < 1e-3 and not changed:
+            return None
+        return change, bd_factor
+
+    def score(self, changes: list[Optional[tuple]]) -> Optional[tuple[float, float]]:
+        """(score, misfit) of a setup: lower score = better explanation; misfit = chi2 per degree of freedom.
+
+        Every setup is judged on the same hits: which groups count depends on the unchanged modifiers only.
+        """
+        mult = self.base_mult
+        for ch in changes:
+            mult *= ch[1] if ch else 1.0
+        normals: list[tuple[float, float, float, float]] = []  # (value - known part, coeff, weapon share, sigma)
+        crits: list[tuple[float, float, float, float, float, float]] = []
+        rates: list[tuple[int, int, float]] = []
+        has_weapon = False
+        for i, ((ability, *_, procs, crit_proc), formula, n_vals, c_vals) in enumerate(self.groups):
+            base = self.base[i]
+            if base is None:
+                continue
+            factor, crit_add, cc_add = base[0], base[1], base[2]
+            for ch in changes:
+                if ch:
+                    factor *= ch[0][i][0]
+                    crit_add += ch[0][i][1]
+                    cc_add += ch[0][i][2]
+            attack_type, coeff, shp, varies, amp = formula
+            coeff, shp = float(base[3] or coeff), float(base[4] or shp)
+            is_weapon = attack_type in (1, 2)
+            has_weapon = has_weapon or is_weapon
+            rel = self.rel_sd.get(ability) or (0.10 if (is_weapon or varies) else 0.004)
+            proc_bd = 0.20 * DEFAULT_RELIC_PROC * 1.05 * procs[0] + 0.23 * DEFAULT_RELIC_PROC * procs[1] + 0.23 * procs[2]
+            known = shp * self.std_health + coeff * (proc_bd - (self.ftp_bd if is_weapon else 0.0)) * mult
+            weapon = (1.0 + amp) if is_weapon else 0.0
+            if n_vals:
+                val = statistics.mean(n_vals) / factor
+                normals.append((val - known, coeff, weapon, val * math.hypot(rel / math.sqrt(len(n_vals)), SETUP_REL_FLOOR)))
+            if base[2] <= SETUP_MAX_BONUS_CC:
+                if c_vals:
+                    sig = 1.8 * math.hypot(rel / math.sqrt(len(c_vals)), SETUP_REL_FLOOR)
+                    crits.append((statistics.mean(c_vals) / factor, known, coeff, weapon, crit_add, sig))
+                if not crit_proc:
+                    rates.append((len(c_vals), len(n_vals), cc_add))
+        if len(normals) < 3:
+            return None
+        if has_weapon:
+            normals.append((SETUP_WEAPON_AVG, 0.0, 1.0, 0.10 * SETUP_WEAPON_AVG))
+
+        # Bonus Damage and weapon damage: least squares, with far-off groups weighted down
+        weights = [1.0] * len(normals)
+        bonus = weapon_dmg = 0.0
+        resid: list[float] = []
+        for _ in range(8):
+            cc = cw = ww = cy = wy = 0.0
+            for (y, c, w, sig), wt in zip(normals, weights):
+                wt = wt / (sig * sig)
+                cc += wt * c * c
+                cw += wt * c * w
+                ww += wt * w * w
+                cy += wt * c * y
+                wy += wt * w * y
+            det = cc * ww - cw * cw
+            if ww > 0.0 and det > 1e-9 * cc * ww:
+                bonus, weapon_dmg = (cy * ww - cw * wy) / det, (cc * wy - cw * cy) / det
+            else:
+                bonus, weapon_dmg = (cy / cc if cc > 0.0 else 0.0), 0.0
+            resid = [(y - c * bonus - w * weapon_dmg) / sig for y, c, w, sig in normals]
+            weights = [1.0 / max(1.0, abs(z) / 2.0) for z in resid]
+        chi2 = sum(min(z * z, 25.0) for z in resid)
+
+        # Crit multiplier: one shared value
+        sizes = [
+            (val / (known + c * bonus + w * weapon_dmg) - 1.0 - add, sig)
+            for val, known, c, w, add, sig in crits if known + c * bonus + w * weapon_dmg > 0.0
+        ]
+        if sizes:
+            shared = statistics.median(x for x, _ in sizes)
+            for _ in range(6):
+                wts = [1.0 / (sig * sig) / max(1.0, abs(x - shared) / sig / 2.0) for x, sig in sizes]
+                shared = sum(w * x for w, (x, _) in zip(wts, sizes)) / sum(wts)
+            chi2 += sum(min(((x - shared) / sig) ** 2, 25.0) for x, sig in sizes)
+
+        # Crit chance: one shared value, scored by how likely the crit counts are
+        log_like = 0.0
+        if rates:
+            log_like = max(
+                sum(
+                    k * math.log(p) + n * math.log(1.0 - p)
+                    for k, n, p in ((k, n, min(0.995, base_cc / 100.0 - 0.05 + add)) for k, n, add in rates)
+                )
+                for base_cc in range(20, 71)
+            )
+        return chi2 - 2.0 * log_like, chi2 / max(1, len(normals) + len(sizes) - 3)
+
+
+def search_hidden_setup(
+    fight: ParsedFight,
+    eng: dict[str, Any],
+    curves: dict[str, Any],
+    budget: dict[str, Any],
+    known: Optional[dict[str, list[str]]] = None,
+) -> dict[str, Any]:
+    """Elimination first, then a brute-force search over all open tiers, the tactical and hidden implants together.
+
+    `known` maps a slot to the FQNs another check already settled. Never guesses: a slot is "found" only when one
+    option is left; otherwise every option that still fits is listed.
+    """
+    known = known or {}
+    slots = eliminate_unlogged_options(fight, eng)
+    evidence = _SetupEvidence(fight, eng, curves, budget)
+
+    # Options with the same effect on every hit cannot be told apart, so they are tried once, as one class.
+    classes: list[tuple[str, list[tuple[Optional[tuple], list[dict[str, Any]]]]]] = []
+    implants = [
+        {"name": " + ".join(i["name"] for i in combo) or "none", "fqns": [i["fqn"] for i in combo]}
+        for combo in _build_passive_implant_combos(eng)
+    ]
+    for slot, choices in [(s["slot"], s["choices"]) for s in slots] + [("implants", implants)]:
+        if slot in known:
+            choices = [c for c in choices if c["fqns"] == known[slot]] or choices
+        by_change: dict[Optional[tuple], list[dict[str, Any]]] = {}
+        for ch in choices:
+            by_change.setdefault(evidence.option_change(ch["fqns"]), []).append(ch)
+        classes.append((slot, list(by_change.items())))
+    active = [(slot, cls) for slot, cls in classes if len(cls) > 1]
+
+    scores: dict[tuple[int, ...], Optional[tuple[float, float]]] = {}
+
+    def _try(ix: tuple[int, ...]) -> float:
+        if ix not in scores:
+            scores[ix] = evidence.score([cls[i][0] for (_, cls), i in zip(active, ix)])
+        res = scores[ix]
+        return res[0] if res is not None else math.inf
+
+    def _climb(ix: tuple[int, ...], fixed: int = -1) -> tuple[int, ...]:
+        """Changes one slot at a time until nothing improves (slot `fixed` stays)."""
+        for _ in range(4):
+            start = ix
+            for j, (_, cls) in enumerate(active):
+                if j != fixed:
+                    ix = min((ix[:j] + (q,) + ix[j + 1:] for q in range(len(cls))), key=_try)
+            if ix == start:
+                break
+        return ix
+
+    combos = math.prod(len(cls) for _, cls in active)
+    if active and combos <= SETUP_MAX_COMBOS:
+        for ix in itertools.product(*(range(len(cls)) for _, cls in active)):
+            _try(ix)
+    elif active:
+        top = _climb((0,) * len(active))
+        for j, (_, cls) in enumerate(active):
+            for q in range(len(cls)):
+                _climb(top[:j] + (q,) + top[j + 1:], fixed=j)
+    valid = {ix: s for ix, s in scores.items() if s is not None}
+    best = min(valid, key=lambda ix: valid[ix][0]) if valid else None
+    misfit = valid[best][1] if best is not None else None
+    usable = misfit is not None and misfit <= SETUP_MAX_MISFIT
+    margin = SETUP_MIN_RATIO * max(1.0, misfit) if misfit is not None else math.inf
+
+    report: list[dict[str, Any]] = []
+    ruled_by_slot = {s["slot"]: s["ruled_out"] for s in slots}
+    active_ix = {slot: j for j, (slot, _) in enumerate(active)}
+    for slot, cls in classes:
+        left = [ch for _, chs in cls for ch in chs]
+        by_hits: list[str] = []
+        if usable and slot in active_ix:
+            j = active_ix[slot]
+            lead = [min((s[0] for ix, s in valid.items() if ix[j] == q), default=math.inf) - valid[best][0] for q in range(len(cls))]
+            left = [ch for q, (_, chs) in enumerate(cls) if lead[q] < margin for ch in chs]
+            by_hits = [ch["name"] for q, (_, chs) in enumerate(cls) if lead[q] >= margin for ch in chs]
+        report.append({
+            "slot": slot,
+            "status": "settled_elsewhere" if slot in known else ("found" if len(left) == 1 else "open"),
+            "fits": [ch["name"] for ch in left],
+            "fqns": list(left[0]["fqns"]) if len(left) == 1 else [],
+            "ruled_out_by_log": ruled_by_slot.get(slot, []),
+            "ruled_out_by_hits": by_hits,
+            "testable": slot in active_ix,
+        })
+    return {
+        "setups_possible": combos if active else 1,
+        "setups_tried": len(scores),
+        "misfit": round(misfit, 2) if misfit is not None else None,
+        "hits_usable": usable,
+        "slots": report,
+    }
+
+
 def estimate_stats(
     fight: ParsedFight,
     level_override: Optional[int] = None,
@@ -5074,18 +5852,50 @@ def estimate_stats(
     has_companion_bonus: bool = True,
     use_engine: bool = True,
     _extra_tree_fqns: Optional[list[str]] = None,
+    _extra_gear_fqns: Optional[list[str]] = None,
+    _unknown_buffs: Optional[list[dict[str, Any]]] = None,
 ) -> dict[str, Any]:
     """Runs Stage 1 (direct log inversion + optional SwtorSim engine context) + Stage 2 (soft budget check)."""
     all_abilities = {h.ability for h in fight.hits if not h.is_miss and h.dmg > 0}
 
     # Load SwtorSim engine blueprints first so exact fixed-damage abilities (shp_min == shp_max) are known upfront
     eng = (
-        build_engine_context(fight, level=level_override or 85, extra_tree_fqns=_extra_tree_fqns)
+        build_engine_context(
+            fight, level=level_override or 85, extra_tree_fqns=_extra_tree_fqns, extra_gear_fqns=_extra_gear_fqns
+        )
         if use_engine
         else None
     )
     if eng is not None:
         _synthesize_hidden_and_transition_effects(fight, eng)
+    # Boss and group buffs the engine does not know: measured inside this fight and taken out of every hit.
+    # With / without cannot tell "+11% with it" from "-10% without it", so legal gear decides: if only the untouched
+    # hits match an IR 380 build, they are kept.
+    unknown_buffs: list[dict[str, Any]] = list(_unknown_buffs or [])
+    if eng is not None and _unknown_buffs is None:
+        unknown_buffs = measure_unknown_buffs(fight, eng)
+        if unknown_buffs:
+            def _run(which: ParsedFight, buffs: list[dict[str, Any]]) -> tuple[dict[str, Any], bool]:
+                res = estimate_stats(
+                    which,
+                    level_override=level_override,
+                    relic_proc_override=relic_proc_override,
+                    passive_alacrity=passive_alacrity,
+                    bonus_crit_chance=bonus_crit_chance,
+                    has_companion_bonus=has_companion_bonus,
+                    use_engine=use_engine,
+                    _extra_tree_fqns=_extra_tree_fqns,
+                    _extra_gear_fqns=_extra_gear_fqns,
+                    _unknown_buffs=buffs,
+                )
+                solver = (res.get("stage2_budget_check") or {}).get("engine_build_solver") or {}
+                return res, solver.get("status") == "matched"
+
+            corrected, legal = _run(remove_unknown_buffs(fight, unknown_buffs), unknown_buffs)
+            if legal:
+                return corrected
+            untouched, legal = _run(fight, [])
+            return untouched if legal else corrected
     bp_zero_var = (set(eng["fixed_damage_meta"].keys()) & all_abilities) if eng is not None else set()
 
     # Isolated healer fallback path: triggered ONLY on healer disciplines when healing is primary
@@ -5130,6 +5940,22 @@ def estimate_stats(
     if not used_zero_var and len(cn_pairs) < 3:
         cn_pairs = []
     base_crit_mult, engine_passive_crit_dmg, c0_abilities = _pick_crit_cluster(cn_pairs, eng)
+    if eng is not None and is_bp_zv and base_crit_mult is not None:
+        lone = [
+            q for q in cn_pairs
+            if q["ability"] in c0_abilities and abs(q["ratio"] - base_crit_mult) <= 0.004
+        ]
+        # Two pairs that agree are proof enough; one normal and one or two crits are not.
+        if len(lone) == 1 and lone[0]["n_a"] + lone[0]["n_b"] < CRIT_PAIR_WEAK_HITS:
+            pooled = _pooled_crit_pairs(fight, eng, target_abilities)
+            p_mult, p_known, p_abilities = _pick_crit_cluster(pooled, eng)
+            # The ability's own crits come first: other abilities may carry hidden crit damage (Hungering Force on DoTs).
+            own = [abs(q["ratio"] - lone[0]["ratio"]) <= 0.004 for q in pooled if q["ability"] == lone[0]["ability"]]
+            confirmed = bool(own) and sum(own) > 0.5 * len(own)
+            agreeing = sum(q["ability"] in p_abilities and abs(q["ratio"] - (p_mult or 0.0)) <= 0.004 for q in pooled)
+            if p_mult is not None and agreeing >= 2 and not confirmed and abs(p_mult - base_crit_mult) > 0.004:
+                cn_pairs = pooled
+                base_crit_mult, engine_passive_crit_dmg, c0_abilities = p_mult, p_known, p_abilities
     c0: Optional[float] = (base_crit_mult - 1.0) if base_crit_mult is not None else None
 
     # 1b. Critical Surge ON / OFF (on crits, excluding autocrit buffs)
@@ -5180,28 +6006,22 @@ def estimate_stats(
         elig_sc_abilities = set(target_abilities)
         if eng is not None and ac_buff.lower() in eng_eff_map:
             filtered_elig: set[str] = set()
+            judged = False
             for ab_sc in target_abilities:
                 hm_off = evaluate_hit_modifiers(eng, ab_sc, False, {}, {})
                 hm_on = evaluate_hit_modifiers(eng, ab_sc, False, {ac_buff: 1}, {})
                 if hm_off is not None and hm_on is not None:
+                    judged = True
                     if (float(hm_on["bonus_crit_chance"]) - float(hm_off["bonus_crit_chance"])) >= 0.15:
+                        filtered_elig.add(ab_sc)
+                    elif _crit_buff_names_ability(eng, ac_buff, ab_sc):
                         filtered_elig.add(ab_sc)
             if filtered_elig:
                 elig_sc_abilities = filtered_elig
-            else:
-                # If the buff targets specific ability FQNs (e.g. Charged Gauntlets -> rail_shot, Energize -> shock)
-                # and none of them are in `target_abilities`, do not apply it to unrelated DoTs.
-                cands_ac = eng_eff_map.get(ac_buff.lower()) or ()
-                is_single_ability_buff = False
-                for _, eff_ac in cands_ac:
-                    for br_ac in (getattr(eff_ac, "branches", []) or []):
-                        for act_ac in (getattr(br_ac, "actions", []) or []):
-                            if _action_get(act_ac, "action_type", None) == "modify_meta_stat":
-                                tgs_ac = _action_get(act_ac, "tags", ()) or ()
-                                if any(isinstance(tg, str) and tg.startswith("abl.") for tg in tgs_ac):
-                                    is_single_ability_buff = True
-                if is_single_ability_buff:
-                    elig_sc_abilities = set()
+            elif judged:
+                # The engine knows the buff and it changes none of these abilities (Charged Gauntlets -> Rail Shot,
+                # Recklessness -> direct Force attacks, not DoTs): any ratio would be chance, so try the next buff.
+                elig_sc_abilities = set()
         if not elig_sc_abilities:
             continue
         other_ac = (AUTOCRIT_BUFFS | set(cand_cc_buffs.keys())) - {ac_buff}
@@ -5269,6 +6089,18 @@ def estimate_stats(
         exclude_pbuffs=frozenset({MASTERY_SURGE_NAME}),
         eng=eng,
     )
+    # Above 100% crit chance the extra chance becomes crit damage, and Mastery Surge adds crit chance too. Such pairs
+    # overstate the Bonus Damage part, so pairs safely below 100% are used alone whenever there are any.
+    for pair in ms_pairs:
+        hm = evaluate_hit_modifiers(
+            eng, pair["ability"], pair["sub30"], pair["pbuffs"], pair["tdebuffs"],
+            pbuff_ids=pair["pbuff_ids"], synthetic_effects=pair["synthetic_effects"],
+        ) if eng is not None else None
+        pair["active_cc"] = max(0.0, float(hm["bonus_crit_chance"]) - 0.05) if hm is not None else 0.0
+    ms_pairs_all = ms_pairs
+    ms_below = [p for p in ms_pairs if p["active_cc"] <= MS_SAFE_ACTIVE_CC]
+    if any(1.05 <= c["median"] <= 1.15 for c in _cluster_ratios(ms_below, tol=0.002)):
+        ms_pairs = ms_below
     ms_clusters = _cluster_ratios(ms_pairs, tol=0.002)
     valid_ms_band = [c for c in ms_clusters if 1.05 <= c["median"] <= 1.15]
     valid_ms = valid_ms_band if valid_ms_band else [c for c in ms_clusters if c["median"] > 1.02]
@@ -5288,7 +6120,7 @@ def estimate_stats(
     # supercrit Mastery Surge sits +0.2%..+3.0% above clean ratio (pick highest-weight cluster in that band).
     ms_clean_ratio: Optional[float] = valid_ms[0]["median"] if valid_ms else None
     ms_super_candidates = (
-        [c for c in ms_clusters if (ms_clean_ratio + 0.002) < c["median"] <= (ms_clean_ratio + 0.030)]
+        [c for c in _cluster_ratios(ms_pairs_all, tol=0.002) if (ms_clean_ratio + 0.002) < c["median"] <= (ms_clean_ratio + 0.030)]
         if ms_clean_ratio is not None
         else []
     )
@@ -5299,6 +6131,8 @@ def estimate_stats(
         ms_norm_clusters = [c for c in _cluster_ratios(ms_norm_pairs, tol=0.002) if c["median"] > 1.02]
         if ms_norm_clusters:
             ms_clean_ratio = max(ms_norm_clusters, key=lambda c: c["weight"])["median"]
+    ms_clean_active_cc = statistics.median(p["active_cc"] for p in valid_ms[0]["pairs"]) if valid_ms else 0.0
+    ms_supercrit_corrected = False
 
     # 1f. Power Surge (Serendipitous Assault) ON / OFF (normals or crits, for single-fight Bonus Damage)
     ps_pairs = _collect_matched_ratios(
@@ -5615,6 +6449,24 @@ def estimate_stats(
             # No engine context: accept right-branch root only in physically plausible SWTOR band
             p_supercrit_pre_buff = p_ge1 if (1.0 <= p_ge1 <= 1.35) else p_lt1
 
+    # Only Mastery Surge pairs near or above 100% crit chance: take the crit part out of the ratio before it is read as
+    # Bonus Damage. The proc's crit gain barely depends on Mastery, so the middle of the legal range is close enough.
+    if (
+        ms_clean_ratio is not None and ms_clean_active_cc > MS_SAFE_ACTIVE_CC
+        and c0 is not None and sheet_crit_from_supercrit is not None and ms_relic_proc is not None
+    ):
+        lo_mst = float(stat_budget["gear_mastery"]) + float(stat_budget["base_mastery"])
+        mid_mst = 0.5 * (lo_mst + max_feasible_mastery(stat_budget)) * 1.05
+        dp_ms = (
+            calc_dr(mid_mst + ms_relic_proc * 1.05, mast_cap, mast_div, inferred_level)
+            - calc_dr(mid_mst, mast_cap, mast_div, inferred_level)
+        )
+        p_ms = sheet_crit_from_supercrit + ms_clean_active_cc
+        crit_gain = (1.0 + c0 * max(1.0, p_ms + dp_ms)) / (1.0 + c0 * max(1.0, p_ms))
+        if crit_gain > 1.0 and ms_clean_ratio / crit_gain > 1.02:
+            ms_clean_ratio /= crit_gain
+            ms_supercrit_corrected = True
+
     # ------------------------------------------------------------------
     # 4. Bonus Damage, Mastery, and Power + Force/Tech Power
     # ------------------------------------------------------------------
@@ -5688,7 +6540,8 @@ def estimate_stats(
     def _try_ms_super_inversion(ratio_u: Optional[float], from_autocrit: bool) -> bool:
         nonlocal mastery_buffed, mastery_unbuffed, mastery_crit_pct, power_plus_fp, power_est, mastery_method
         if (
-            c0 is None
+            ms_supercrit_corrected  # the clean ratio already assumes a Mastery, so it cannot measure one
+            or c0 is None
             or ms_clean_ratio is None
             or ratio_u is None
             or ratio_u <= ms_clean_ratio + 0.002
@@ -5755,15 +6608,17 @@ def estimate_stats(
                     if _try_ms_super_inversion(mp_ratio, from_autocrit=True):
                         ms_super_ratio = mp_ratio
 
-    if (
-        mastery_buffed is None
-        and sheet_crit_from_supercrit is not None
-        and crit_pct_from_rtg is not None
-    ):
-        # Fallback Mastery inversion directly from supercrit-derived sheet crit chance (no Mastery Surge needed!).
-        # Recursive Phase 1 Fortune check: at L85 IR 380, all legal Mastery spans only ~0.76% crit chance,
-        # so an unmodeled +5% Fortune perk explodes Mastery past max_mst_cap; recursing with +5% snaps it back inside.
+    # Mastery from the sheet crit chance measured on supercrits. It is preferred over the Mastery Surge shift above:
+    # 1000 Mastery is 0.30% crit chance, but only 0.08% of the relic's crit gain, so damage rounding costs ~100 Mastery
+    # here and several hundred there. Its weakness is a crit buff the tool does not know, which the shift is immune to;
+    # so the shift stays in use when this value is impossible or thousands away from it.
+    # Fortune: at L85 IR 380 all legal Mastery spans only ~0.76% crit chance, so an unmodeled +5% perk explodes Mastery
+    # past max_mst_cap; taking 5% off snaps it back inside.
+    ms_shift_mastery = mastery_buffed
+    mastery_conflict: Optional[dict[str, float]] = None
+    if sheet_crit_from_supercrit is not None and crit_pct_from_rtg is not None:
         m_cc_est = sheet_crit_from_supercrit - (0.05 + 0.05 + comp_surge + bonus_crit_chance + crit_pct_from_rtg)
+        sheet_fortune = False
         m_unbuffed_raw = (
             inv_dr(m_cc_est, mast_cap, mast_div, inferred_level) / 1.05
             if (0.03 <= m_cc_est < mast_cap)
@@ -5775,10 +6630,30 @@ def estimate_stats(
                 m_unbuffed_f = inv_dr(m_cc_with_f, mast_cap, mast_div, inferred_level) / 1.05
                 if m_unbuffed_f <= (max_mst_cap + 500.0):
                     m_cc_est = m_cc_with_f
-                    inferred_fortune_bonus = 0.05
-                    phase1_fortune_status = "inferred_fortune_5pct"
-        if 0.03 <= m_cc_est < mast_cap:
-            mastery_buffed = inv_dr(m_cc_est, mast_cap, mast_div, inferred_level)
+                    sheet_fortune = True
+        sheet_mastery = (
+            inv_dr(m_cc_est, mast_cap, mast_div, inferred_level) if 0.03 <= m_cc_est < mast_cap else None
+        )
+        use_sheet = sheet_mastery is not None
+        if ms_shift_mastery is not None:
+            use_sheet = (
+                sheet_mastery is not None
+                and MIN_PLAUSIBLE_MASTERY_UNBUFFED <= sheet_mastery / 1.05 <= max_mst_cap + 500.0
+                and abs(sheet_mastery - ms_shift_mastery) <= MASTERY_CONFLICT_RATING
+            )
+            if not use_sheet:
+                mastery_conflict = {
+                    "sheet_crit_mastery": round(sheet_mastery) if sheet_mastery is not None else None,
+                    "mastery_surge_mastery": round(ms_shift_mastery),
+                }
+        if use_sheet and sheet_mastery is not None:
+            if sheet_fortune:
+                inferred_fortune_bonus = 0.05
+                # The relic shift does not depend on the perk, so its agreement confirms the +5%.
+                phase1_fortune_status = (
+                    "measured_fortune_5pct" if ms_shift_mastery is not None else "inferred_fortune_5pct"
+                )
+            mastery_buffed = sheet_mastery
             mastery_unbuffed = mastery_buffed / 1.05
             mastery_crit_pct = m_cc_est
             mastery_method = "supercrit_sheet_crit_inversion"
@@ -5889,9 +6764,24 @@ def estimate_stats(
 
     # Phase 1 Fortune (+5% guild crit perk) direct residual & recursive feasibility check
     # (Zeal +5% Alacrity and Fortune +5% Crit are mutually exclusive guild set perks.)
+    # "Zeal" from the stat budget is a guess that Alacrity noise alone can cause; a crit chance measured on supercrits
+    # that shows the +5% wins as long as the budget is exceeded by no more than that noise.
+    if (
+        bonus_crit_chance == 0.0
+        and stage2["zeal_inference"] in ("with_zeal_5pct", "likely_with_zeal_5pct")
+        and stage2["tertiary_sum_no_zeal"] is not None
+        and stage2["tertiary_sum_no_zeal"] <= unconstrained_max_tert + ALACRITY_NOISE_RATING
+        and sheet_crit_from_supercrit is not None and crit_pct_from_rtg is not None and mastery_crit_pct is not None
+        and (
+            phase1_fortune_status is not None
+            or 0.04 <= sheet_crit_from_supercrit
+            - (0.05 + 0.05 + comp_surge + mastery_crit_pct + crit_pct_from_rtg) <= 0.06
+        )
+    ):
+        stage2["zeal_inference"] = "no_zeal"
     if bonus_crit_chance == 0.0 and stage2["zeal_inference"] != "with_zeal_5pct":
-        if phase1_fortune_status == "inferred_fortune_5pct":
-            stage2["fortune_inference"] = "inferred_fortune_5pct"
+        if phase1_fortune_status is not None:
+            stage2["fortune_inference"] = phase1_fortune_status
         elif (
             mastery_method == "mastery_surge_supercrit_shift"
             and sheet_crit_from_supercrit is not None
@@ -6033,7 +6923,9 @@ def estimate_stats(
             mastery_method = "engine_raw_hit_custom_ir_fit"
 
     # Tier 3: Invisible skill-tree passive residual matching (runs at most once, never guesses on ties)
-    if eng is not None and _extra_tree_fqns is None and eng.get("unresolved_tree_tiers"):
+    # Tier 4: elimination + brute-force search over all slots the log does not name (level 85 only).
+    hidden_setup: Optional[dict[str, Any]] = None
+    if eng is not None and _extra_tree_fqns is None:
         inferred_tree = _infer_invisible_tree_choices(
             fight=fight,
             eng=eng,
@@ -6057,7 +6949,28 @@ def estimate_stats(
             c0_base=c0,
             bonus_crit_chance_total=bonus_crit_chance + inferred_fortune_bonus,
         )
-        if inferred_tree:
+        inferred_tactical: Optional[str] = None
+        extra_gear: list[str] = []
+        if inferred_level == DEFAULT_LEVEL:
+            hidden_setup = search_hidden_setup(
+                fight, eng, curves, stat_budget, known={i["tier"]: i["fqns"] for i in inferred_tree}
+            )
+            for s in hidden_setup["slots"]:
+                if s["status"] != "found" or s["slot"] == "implants":
+                    continue  # hidden implants are decided by solve_builds_with_engine
+                if s["slot"] == "tactical":
+                    inferred_tactical = s["fits"][0]
+                    extra_gear = list(s["fqns"])
+                    continue
+                tier = next(t for t in eng["unresolved_tree_tiers"] if t["tier"] == s["slot"])
+                pick = next(c for c in tier["choices"] if c["fqns"] == s["fqns"])
+                inferred_tree.append({
+                    "tier": s["slot"], "slot": pick["slot"], "name": pick["name"], "fqns": pick["fqns"],
+                    "channel": "setup_search" if s["ruled_out_by_hits"] else "elimination",
+                    "detail": "only option left; ruled out: "
+                    + ", ".join([x["name"] for x in s["ruled_out_by_log"]] + s["ruled_out_by_hits"]),
+                })
+        if inferred_tree or extra_gear:
             extra_fqns = [f for item in inferred_tree for f in item["fqns"]]
             rerun = estimate_stats(
                 fight,
@@ -6068,8 +6981,12 @@ def estimate_stats(
                 has_companion_bonus=has_companion_bonus,
                 use_engine=use_engine,
                 _extra_tree_fqns=extra_fqns,
+                _extra_gear_fqns=extra_gear,
+                _unknown_buffs=unknown_buffs,
             )
             rerun["meta"]["inferred_tree_choices"] = inferred_tree
+            rerun["meta"]["inferred_tactical"] = inferred_tactical
+            rerun["meta"]["hidden_setup"] = hidden_setup
             return rerun
 
     # Sheet Force/Tech Crit Chance assembly (when both Crit Rating and Mastery are known, or directly from supercrit)
@@ -6108,6 +7025,9 @@ def estimate_stats(
             "observed_tree_choices": eng.get("observed_tree_choices", []) if eng is not None else [],
             "inferred_passive_implants": inferred_passive_implants,
             "inferred_tree_choices": [],
+            "inferred_tactical": None,
+            "hidden_setup": hidden_setup,
+            "unknown_buffs": unknown_buffs,
         },
         "crit": {
             "rating": round(crit_rating_est) if crit_rating_est is not None else None,
@@ -6148,6 +7068,9 @@ def estimate_stats(
             "mastery_surge_clean_ratio": round(ms_clean_ratio, 5) if ms_clean_ratio is not None else None,
             "mastery_surge_super_ratio": round(ms_super_ratio, 5) if ms_super_ratio is not None else None,
             "mastery_method": mastery_method,
+            "mastery_surge_supercrit_corrected": ms_supercrit_corrected,
+            "mastery_from_relic_shift": round(ms_shift_mastery) if ms_shift_mastery is not None else None,
+            "mastery_conflict": mastery_conflict,
         },
         "stage2_budget_check": stage2,
     }
@@ -6300,6 +7223,11 @@ def format_report(result: dict[str, Any]) -> str:
             f"SwtorSim Engine: [OK] loaded {m['engine_discipline_file']} "
             f"(passive alacrity: {m['engine_passive_alacrity_pct']:.1f}%)"
         )
+    if m.get("unknown_buffs"):
+        lines.append("[INFO] Unknown buffs taken out: " + ", ".join(
+            f"{b['name']}{' x' + str(b['stacks']) if b['stacks'] > 1 else ''} {100.0 * (b['factor'] - 1.0):+.1f}%"
+            for b in m["unknown_buffs"]
+        ))
     if m.get("inferred_tree_choices"):
         tree_str = ", ".join(
             f"T{x['tier']} {x['name']} ({x['channel']}: {x['detail']})"
@@ -6308,6 +7236,25 @@ def format_report(result: dict[str, Any]) -> str:
         lines.append(f"[INFO] Inferred Skill Tree: {tree_str}")
     if m.get("inferred_passive_implants"):
         lines.append(f"[INFO] Inferred Implants:   {', '.join(m['inferred_passive_implants'])} (from raw-hit residual fit)")
+    if m.get("inferred_tactical"):
+        lines.append(f"[INFO] Inferred Tactical:   {m['inferred_tactical']} (from the setup search)")
+    if m.get("hidden_setup"):
+        hs = m["hidden_setup"]
+        narrowed = [
+            s for s in hs["slots"]
+            if s["status"] == "open" and s["slot"] != "implants" and (s["ruled_out_by_log"] or s["ruled_out_by_hits"])
+        ]
+        for s in narrowed:
+            label = "Tactical" if s["slot"] == "tactical" else f"T{s['slot']}"
+            left = ", ".join(s["fits"]) if len(s["fits"]) <= 4 else f"{len(s['fits'])} options"
+            out = ", ".join([o["name"] for o in s["ruled_out_by_log"]] + s["ruled_out_by_hits"])
+            lines.append(f"[INFO] {label}: not {out}; still possible: {left}")
+        unknown = [
+            "Tactical" if s["slot"] == "tactical" else f"T{s['slot']}"
+            for s in hs["slots"] if s["status"] == "open" and s["slot"] != "implants" and s not in narrowed
+        ]
+        if unknown:
+            lines.append(f"[INFO] Not visible in this log: {', '.join(unknown)}")
     lines.append(
         f"Zero-variance abilities ({len(m['zero_variance_abilities'])}, {m.get('zero_variance_source', 'empirical_log')}): "
         f"{', '.join(m['zero_variance_abilities']) or 'None'}"
@@ -6413,6 +7360,13 @@ def format_report(result: dict[str, Any]) -> str:
             )
     else:
         lines.append("[INFO] Mastery:             No Mastery Surge supercrit shift found")
+    if of.get("mastery_conflict"):
+        sheet_mst = of["mastery_conflict"]["sheet_crit_mastery"]
+        lines.append(
+            "[WARN] Mastery is uncertain: the measured crit chance gives "
+            + (f"~{sheet_mst}" if sheet_mst is not None else "an impossible value")
+            + f", the relic ~{of['mastery_conflict']['mastery_surge_mastery']} (used). A crit buff may be missing."
+        )
 
     if of["power_plus_force_tech_power"] is not None:
         pwr_split = f" (~{of['power_est']} Power)" if of.get("power_est") is not None else ""

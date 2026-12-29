@@ -5,6 +5,7 @@ import io
 import tempfile
 import unittest
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from tools.estimate_stats import (
@@ -482,23 +483,23 @@ class TestEngineContextDirtyFighting(unittest.TestCase):
         self.assertAlmostEqual(res["crit"]["base_crit_multiplier_pct"], 62.24, delta=0.05)
 
     def test_generalized_crit_buff_supercrit_inversion_recklessness(self):
-        # Verify +60% Recklessness (discovered from Hatred Assassin blueprints, no Shadowcraft!)
+        # Verify +60% Recklessness (from the Madness blueprints: direct Force attacks only)
         # inverts pre-buff crit chance p = 55.0% when p + 0.60 = 115.0% supercrits.
         c0 = 0.65  # base crit mult 1.65x
         base = 10000.0
         crit_no_reck = int(round(base * (1.0 + c0)))                # 16500
         crit_with_reck = int(round(base * (1.0 + c0 * (0.55 + 0.60))))  # 17475
         hits = [
-            HitRecord(t=1.0, ability="Lightning Charge", dmg=int(base), raw_dmg=int(base), is_crit=False, is_miss=False,
+            HitRecord(t=1.0, ability="Force Storm", dmg=int(base), raw_dmg=int(base), is_crit=False, is_miss=False,
                       dtype="energy", hp_pct=0.90, sub30=False, pbuffs={}, tdebuffs={}),
-            HitRecord(t=4.0, ability="Lightning Charge", dmg=crit_no_reck, raw_dmg=crit_no_reck, is_crit=True, is_miss=False,
+            HitRecord(t=4.0, ability="Force Storm", dmg=crit_no_reck, raw_dmg=crit_no_reck, is_crit=True, is_miss=False,
                       dtype="energy", hp_pct=0.89, sub30=False, pbuffs={}, tdebuffs={}),
-            HitRecord(t=7.0, ability="Lightning Charge", dmg=crit_with_reck, raw_dmg=crit_with_reck, is_crit=True, is_miss=False,
+            HitRecord(t=7.0, ability="Force Storm", dmg=crit_with_reck, raw_dmg=crit_with_reck, is_crit=True, is_miss=False,
                       dtype="energy", hp_pct=0.88, sub30=False, pbuffs={"Recklessness": 2}, tdebuffs={}),
         ]
         fight = ParsedFight(
             source_path="<reck>", source_format="synthetic", player_name="Sin",
-            discipline="Assassin / Hatred", duration=10.0, target_name="Dummy",
+            discipline="Sorcerer / Madness", duration=10.0, target_name="Dummy",
             target_max_hp=10_000_000, hits=hits, observed_buffs=Counter({"Recklessness": 1}),
         )
         res = estimate_stats(fight, level_override=85, use_engine=True)
@@ -2044,6 +2045,358 @@ class TestJointBuildSolver(unittest.TestCase):
         self.assertEqual(len(f_gun.hits[0].synthetic_effects), 0)
         self.assertIn(("abl.test.synthetic_hidden", 2), f_gun.hits[1].synthetic_effects)
         self.assertEqual(len(f_gun.hits[2].synthetic_effects), 0)
+
+
+class HiddenSetupSearchTests(unittest.TestCase):
+    """Elimination by missing log names, then the brute-force search over what is left."""
+
+    HUNGERING_BLADE = "abl.itm.tactical.sow.inq_con.sin_shad.hat_sen.dps_burst_01"
+
+    @staticmethod
+    def _hit(t, ability, dmg, crit=False, **kw):
+        return HitRecord(
+            t=t, ability=ability, dmg=dmg, raw_dmg=dmg, is_crit=crit, is_miss=False, dtype="internal",
+            hp_pct=0.8, sub30=False, pbuffs=kw.get("pbuffs", {}), tdebuffs=kw.get("tdebuffs", {}),
+        )
+
+    def _fight(self, discipline, hits, casts=(), buffs=()):
+        from collections import Counter
+        return ParsedFight(
+            source_path="<setup_search>", source_format="synthetic", player_name="Player 1", discipline=discipline,
+            duration=200.0, target_name="Boss", target_max_hp=10_000_000, hits=list(hits),
+            ability_casts=list(casts), observed_buffs=Counter(buffs), gcd_histogram={1.4: 25},
+        )
+
+    def _simulated(self, discipline, abilities, worn=(), per_ability=12):
+        """Fight whose hits come from the engine itself, with the talents / items in `worn` active but not logged."""
+        from tools import estimate_stats as es
+        curves, budget = load_level_curves(85), es.load_stat_budget(85)
+        blank = self._fight(discipline, [self._hit(i, a, 1000) for i, a in enumerate(abilities)])
+        eng = es.build_engine_context(blank)
+        ev = es._SetupEvidence(blank, eng, curves, budget)
+        changes = [ev.option_change([f]) for f in worn]
+        hits, t = [], 0.0
+        for i, (key, (attack, coeff, shp, _, amp), _, _) in enumerate(ev.groups):
+            factor, crit_add, _, c2, s2 = ev.base[i]
+            for ch in changes:
+                factor *= ch[0][i][0]
+                crit_add += ch[0][i][1]
+            weapon = attack in (1, 2)
+            base = (s2 or shp) * ev.std_health + (c2 or coeff) * (12000.0 - (ev.ftp_bd * ev.base_mult if weapon else 0.0))
+            base += (1.0 + amp) * es.SETUP_WEAPON_AVG if weapon else 0.0
+            for n in range(per_ability):
+                t += 1.4
+                crit = n % 5 < 2
+                hits.append(self._hit(t, key[0], round(base * factor * ((1.7 + crit_add) if crit else 1.0)), crit))
+        return self._fight(discipline, hits), eng, curves, budget
+
+    @staticmethod
+    def _slot(result, name):
+        return next(s for s in result if s["slot"] == name)
+
+    def test_option_that_never_showed_up_is_ruled_out(self):
+        from tools.estimate_stats import build_engine_context, eliminate_unlogged_options
+        # Four Leeching Strike crits without the buff the tactical grants on every one of them
+        fight = self._fight("Assassin / Hatred", [self._hit(i, "Leeching Strike", 20000, True) for i in range(4)])
+        slot = self._slot(eliminate_unlogged_options(fight, build_engine_context(fight)), "tactical")
+        self.assertNotIn([self.HUNGERING_BLADE], [c["fqns"] for c in slot["choices"]])
+        self.assertTrue(slot["ruled_out"])
+
+    def test_option_without_a_real_chance_stays(self):
+        from tools.estimate_stats import build_engine_context, eliminate_unlogged_options
+        normals = [self._hit(i, "Leeching Strike", 10000) for i in range(10)]
+        crits = [self._hit(20 + i, "Leeching Strike", 20000, True) for i in range(2)]
+        for hits in (normals, crits):  # needs a crit; two crits are too few
+            fight = self._fight("Assassin / Hatred", hits)
+            slot = self._slot(eliminate_unlogged_options(fight, build_engine_context(fight)), "tactical")
+            self.assertIn([self.HUNGERING_BLADE], [c["fqns"] for c in slot["choices"]])
+
+    def test_effect_that_needs_a_second_target_is_never_missed(self):
+        from tools.estimate_stats import build_engine_context, eliminate_unlogged_options
+        fight = self._fight("Assassin / Darkness", [self._hit(i, "Depredating Volts", 9000) for i in range(80)])
+        slot = self._slot(eliminate_unlogged_options(fight, build_engine_context(fight)), "23")
+        self.assertIn("Chained Volts", [c["name"] for c in slot["choices"]])
+
+    def test_search_finds_a_talent_that_is_never_logged(self):
+        from tools.estimate_stats import search_hidden_setup
+        abilities = ["Corrosive Dart", "Followthrough", "Penetrating Blasts", "Suppressive Fire", "Takedown"]
+        worn = "Energy Barrel"
+        probe, eng, curves, budget = self._simulated("Sniper / Marksmanship", abilities)
+        tier = next(t for t in eng["unresolved_tree_tiers"] if t["tier"] == "39")
+        fqns = next(c["fqns"] for c in tier["choices"] if c["name"] == worn)
+        fight, eng, curves, budget = self._simulated("Sniper / Marksmanship", abilities, worn=fqns)
+        slot = self._slot(search_hidden_setup(fight, eng, curves, budget)["slots"], "39")
+        self.assertEqual((slot["status"], slot["fits"]), ("found", [worn]))
+        self.assertTrue(slot["ruled_out_by_hits"])
+
+    def test_options_that_change_nothing_are_listed_not_guessed(self):
+        from tools.estimate_stats import search_hidden_setup
+        fight, eng, curves, budget = self._simulated(
+            "Assassin / Hatred", ["Creeping Terror", "Discharge", "Thrash", "Execution", "Lightning Charge"]
+        )
+        slot = self._slot(search_hidden_setup(fight, eng, curves, budget)["slots"], "51")
+        self.assertEqual(slot["status"], "open")
+        self.assertFalse(slot["testable"])
+        self.assertEqual(len(slot["fits"]), 3)
+
+    def test_every_setup_is_judged_on_the_same_hits(self):
+        """A talent must not look better by pushing hits over the supercrit cutoff and out of the evidence."""
+        from tools import estimate_stats as es
+        fight, eng, curves, budget = self._simulated("Assassin / Hatred", ["Creeping Terror", "Discharge", "Thrash", "Execution"])
+        ev = es._SetupEvidence(fight, eng, curves, budget)
+        ev.base = [b and (b[0], b[1], 0.25, b[3], b[4]) for b in ev.base]
+        over = tuple((1.0, 0.0, 0.10) for _ in ev.groups)
+        same = ev.score([None])
+        # +10% crit chance on everything is absorbed by the fitted crit chance, so the score cannot move.
+        self.assertAlmostEqual(ev.score([(over, 1.0)])[0], same[0], places=6)
+
+    def test_known_slot_is_kept(self):
+        from tools.estimate_stats import search_hidden_setup
+        fight, eng, curves, budget = self._simulated("Assassin / Hatred", ["Creeping Terror", "Discharge", "Thrash", "Execution"])
+        tier = next(t for t in eng["unresolved_tree_tiers"] if t["tier"] == "43")
+        pick = tier["choices"][1]
+        res = search_hidden_setup(fight, eng, curves, budget, known={"43": pick["fqns"]})
+        slot = self._slot(res["slots"], "43")
+        self.assertEqual((slot["status"], slot["fits"]), ("settled_elsewhere", [pick["name"]]))
+
+    def test_report_lists_what_was_ruled_out_and_what_is_unknown(self):
+        from tools.estimate_stats import estimate_stats, format_report
+        fight, *_ = self._simulated(
+            "Assassin / Hatred", ["Creeping Terror", "Discharge", "Thrash", "Execution", "Lightning Charge"]
+        )
+        fight.hits += [self._hit(300 + i, "Leeching Strike", 20000, True) for i in range(4)]
+        report = format_report(estimate_stats(fight, level_override=85))
+        self.assertIn("Tactical: not ", report)
+        self.assertIn("Not visible in this log: ", report)
+
+
+class UnknownBuffAndSupercritProcTests(unittest.TestCase):
+    """Boss buffs the game data does not know, and Mastery Surge on hits that already sit at 100% crit chance."""
+
+    BD, C0, SHEET = 12000.0, 0.62, 0.42
+
+    def _fight(self, states, buffs=(), debuffs=()):
+        """states: (ability, crit, pbuffs, tdebuffs, factor, repeats); damage comes from the engine's own modifiers."""
+        from collections import Counter
+        from tools import estimate_stats as es
+        curves = load_level_curves(85)
+        div, cap = curves["mastery"]
+        mastery = 24500.0
+
+        def _make(dmg_of):
+            hits, t = [], 0.0
+            for ability, crit, pb, td, factor, repeats in states:
+                for _ in range(repeats):
+                    t += 1.1
+                    d = dmg_of(ability, crit, pb, td, factor)
+                    hits.append(HitRecord(
+                        t=t, ability=ability, dmg=d, raw_dmg=d, is_crit=crit, is_miss=False, dtype="internal",
+                        hp_pct=0.8, sub30=False, pbuffs=dict(pb), tdebuffs=dict(td),
+                    ))
+            return ParsedFight(
+                source_path="<unknown_buffs>", source_format="synthetic", player_name="Player 1",
+                discipline="Assassin / Hatred", duration=t, target_name="Boss", target_max_hp=10_000_000, hits=hits,
+                observed_buffs=Counter(buffs), observed_debuffs=Counter(debuffs), gcd_histogram={1.3: 25},
+            )
+
+        eng = es.build_engine_context(_make(lambda *_: 1000))
+        mult = eng["bonus_damage_multiplier"]
+
+        def _damage(ability, crit, pb, td, factor):
+            hm = es.evaluate_hit_modifiers(eng, ability, False, dict(pb), dict(td))
+            proc = 5988.0 * 1.05 if es.MASTERY_SURGE_NAME in pb else 0.0
+            base = hm["shp"] * curves["std_health"] + hm["coeff"] * (self.BD + 0.20 * proc * mult)
+            if crit:
+                p = self.SHEET + hm["bonus_crit_chance"] - 0.05
+                p += calc_dr(mastery + proc, cap, div, 85) - calc_dr(mastery, cap, div, 85)
+                base *= 1.0 + self.C0 * max(1.0, p)
+            return round(base * hm["mit"] * hm["total_multiplier"] * factor)
+
+        return _make(_damage), eng
+
+    def test_mastery_surge_on_capped_crits_does_not_lower_bonus_damage(self):
+        from tools.estimate_stats import estimate_stats, evaluate_hit_modifiers
+        befall, lashes, surge = {"Befall": 1}, {"Languishing Lashes": 1}, {"Mastery Surge": 1}
+        terror = {**lashes, "Escalating Terror": 1}
+        states = []
+        for ab in ("Creeping Terror", "Discharge"):
+            states += [
+                (ab, False, lashes, befall, 1.0, 6), (ab, True, lashes, befall, 1.0, 6),
+                (ab, True, terror, befall, 1.0, 12), (ab, True, {**terror, **surge}, befall, 1.0, 12),
+            ]
+        fight, eng = self._fight(states, buffs=["Escalating Terror", "Languishing Lashes", "Mastery Surge"], debuffs=["Befall"])
+        hm = evaluate_hit_modifiers(eng, "Creeping Terror", False, terror, befall)
+        self.assertGreater(self.SHEET + hm["bonus_crit_chance"] - 0.05, 1.0)
+        offense = estimate_stats(fight, level_override=85)["offense"]
+        self.assertEqual(offense["bonus_damage_method"], "mastery_surge_ratio")
+        self.assertTrue(offense["mastery_surge_supercrit_corrected"])
+        self.assertAlmostEqual(offense["force_tech_bonus_damage"], self.BD, delta=0.02 * self.BD)
+
+    def test_mastery_surge_below_the_cap_is_left_alone(self):
+        from tools.estimate_stats import estimate_stats
+        states = []
+        for ab in ("Creeping Terror", "Discharge"):
+            for crit in (False, True):
+                states += [(ab, crit, {}, {}, 1.0, 6), (ab, crit, {"Mastery Surge": 1}, {}, 1.0, 6)]
+        fight, _ = self._fight(states, buffs=["Mastery Surge"])
+        offense = estimate_stats(fight, level_override=85)["offense"]
+        self.assertFalse(offense["mastery_surge_supercrit_corrected"])
+        self.assertAlmostEqual(offense["force_tech_bonus_damage"], self.BD, delta=0.01 * self.BD)
+
+    def _mastery_result(self, hidden_crit):
+        """Hatred DoTs with and without Mastery Surge, below and above 100% crit chance; true buffed Mastery is 24500."""
+        from tools.estimate_stats import estimate_stats
+        div, cap = load_level_curves(85)["mastery"]
+        # 5% base + 5% class buff + 1% companion + crit rating (C0 - 0.51) + Mastery + anything the tool cannot know
+        self.SHEET = 0.11 + (self.C0 - 0.51) + calc_dr(24500.0, cap, div, 85) + hidden_crit
+        states, befall, lashes = self._capped_states()
+        surge, terror = {"Mastery Surge": 1}, {"Escalating Terror": 1}
+        for ab in ("Creeping Terror", "Discharge"):
+            states += [
+                (ab, True, lashes, befall, 1.0, 6), (ab, True, {**lashes, **surge}, befall, 1.0, 6),
+                (ab, True, {**lashes, **terror}, befall, 1.0, 6), (ab, True, {**lashes, **terror, **surge}, befall, 1.0, 6),
+            ]
+        fight, _ = self._fight(
+            states, buffs=["Escalating Terror", "Languishing Lashes", "Mastery Surge"], debuffs=["Befall"]
+        )
+        return estimate_stats(fight, level_override=85)
+
+    def test_mastery_comes_from_the_crit_chance_when_both_readings_agree(self):
+        offense = self._mastery_result(0.05)["offense"]  # +5% = guild perk
+        self.assertEqual(offense["mastery_method"], "supercrit_sheet_crit_inversion")
+        self.assertIsNotNone(offense["mastery_from_relic_shift"])
+        self.assertIsNone(offense["mastery_conflict"])
+        self.assertAlmostEqual(offense["mastery_buffed"], 24500, delta=150)
+
+    def test_unknown_crit_buff_falls_back_to_the_relic_reading(self):
+        from tools.estimate_stats import format_report
+        res = self._mastery_result(0.05 - 0.012)  # 1.2% off: ~4000 Mastery
+        offense = res["offense"]
+        self.assertEqual(offense["mastery_method"], "mastery_surge_supercrit_shift")
+        self.assertIsNotNone(offense["mastery_conflict"])
+        self.assertAlmostEqual(offense["mastery_buffed"], 24500, delta=1000)
+        self.assertIn("Mastery is uncertain", format_report(res))
+
+    def _capped_states(self):
+        """Hatred DoTs below and above 100% crit chance; Escalating Terror makes the difference."""
+        befall, lashes = {"Befall": 1}, {"Languishing Lashes": 1}
+        states = []
+        for ab in ("Creeping Terror", "Discharge"):
+            states += [
+                (ab, False, lashes, befall, 1.0, 6), (ab, True, lashes, befall, 1.0, 6),
+                (ab, True, {**lashes, "Escalating Terror": 1}, befall, 1.0, 12),
+            ]
+        return states, befall, lashes
+
+    def test_crit_buff_is_only_read_from_abilities_it_affects(self):
+        """Recklessness (+60%) does nothing for DoTs: a stray ratio must not beat Escalating Terror (+25%)."""
+        from tools.estimate_stats import estimate_stats
+        states, befall, lashes = self._capped_states()
+        stray = {**lashes, "Escalating Terror": 1, "Recklessness": 1}
+        states += [("Creeping Terror", True, stray, befall, 1.0973, 1)]
+        fight, _ = self._fight(states, buffs=["Escalating Terror", "Languishing Lashes", "Recklessness"], debuffs=["Befall"])
+        crit = estimate_stats(fight, level_override=85)["crit"]
+        self.assertEqual(crit["autocrit_buff"], "Escalating Terror")
+        self.assertAlmostEqual(crit["sheet_crit_from_supercrit_pct"], 100.0 * self.SHEET, delta=0.3)
+
+    def test_two_agreeing_pairs_are_not_overruled(self):
+        """A boss mechanic can change the crits of other states; two pairs from different states are proof enough."""
+        from tools.estimate_stats import estimate_stats
+        surge = {"Mastery Surge": 1}
+        states = [
+            ("Creeping Terror", False, {}, {}, 1.0, 1), ("Creeping Terror", True, {}, {}, 1.0, 1),
+            ("Creeping Terror", False, surge, {}, 1.0, 1), ("Creeping Terror", True, surge, {}, 1.0, 1),
+            ("Creeping Terror", True, {"Escalating Terror": 1}, {}, 0.85, 6),
+        ]
+        fight, _ = self._fight(states, buffs=["Escalating Terror", "Mastery Surge"])
+        crit = estimate_stats(fight, level_override=85)["crit"]
+        self.assertAlmostEqual(crit["base_crit_multiplier_pct"], 100.0 * self.C0, delta=0.1)
+
+    def test_several_equal_crits_are_not_overruled_by_other_abilities(self):
+        """Hidden +10% crit damage on some DoTs must not replace a pair that the ability's own crits confirm."""
+        from tools.estimate_stats import estimate_stats
+        terror = {"Escalating Terror": 1}
+        dots = [
+            ("Creeping Terror", False, {}, {}, 1.0, 1), ("Creeping Terror", True, terror, {}, 1.0 + 0.10 / (1.0 + self.C0), 6),
+        ]
+        same_state = [("Lightning Charge", True, {}, {}, 1.0, 3)]
+        other_state = [("Lightning Charge", True, {}, {}, 1.0, 1), ("Lightning Charge", True, terror, {}, 1.0, 3)]
+        for crits in (same_state, other_state):
+            states = [("Lightning Charge", False, {}, {}, 1.0, 1), *crits, *dots]
+            fight, _ = self._fight(states, buffs=["Escalating Terror"])
+            crit = estimate_stats(fight, level_override=85)["crit"]
+            self.assertAlmostEqual(crit["base_crit_multiplier_pct"], 100.0 * self.C0, delta=0.1)
+
+    def test_crit_buff_with_several_effects_of_one_name_is_recognised(self):
+        from collections import Counter
+        from tools.estimate_stats import _crit_buff_names_ability, build_engine_context
+        fight = ParsedFight(
+            source_path="<berserk>", source_format="synthetic", player_name="Player 1", duration=10.0, hits=[],
+            discipline="Marauder / Annihilation", target_name="Boss", observed_buffs=Counter(["Berserk"]),
+        )
+        eng = build_engine_context(fight)
+        self.assertTrue(_crit_buff_names_ability(eng, "Berserk", "Bleeding (Deadly Saber)"))
+        eng = build_engine_context(replace(fight, discipline="Assassin / Hatred", observed_buffs=Counter(["Recklessness"])))
+        self.assertFalse(_crit_buff_names_ability(eng, "Recklessness", "Creeping Terror"))
+
+    def test_one_odd_crit_does_not_set_the_crit_rating(self):
+        from tools.estimate_stats import estimate_stats
+        # The only crit in a normal hit's own state is 3% off; the crits of two abilities in another state agree.
+        terror = {"Escalating Terror": 1}
+        states = [
+            ("Creeping Terror", False, {}, {}, 1.0, 1), ("Creeping Terror", True, {}, {}, 0.97, 1),
+            ("Creeping Terror", True, terror, {}, 1.0, 6),
+            ("Discharge", False, {}, {}, 1.0, 1), ("Discharge", True, terror, {}, 1.0, 6),
+        ]
+        fight, _ = self._fight(states, buffs=["Escalating Terror"])
+        crit = estimate_stats(fight, level_override=85)["crit"]
+        self.assertAlmostEqual(crit["base_crit_multiplier_pct"], 100.0 * self.C0, delta=0.1)
+
+    def _with_buff(self, name, factor, stacks=1):
+        states = []
+        for ab in ("Creeping Terror", "Discharge", "Lightning Charge"):
+            for crit in (False, True):
+                states += [(ab, crit, {}, {}, 1.0, 5), (ab, crit, {name: stacks}, {}, factor, 5)]
+        return self._fight(states, buffs=[name])
+
+    def test_unknown_buff_is_measured_and_taken_out(self):
+        from tools.estimate_stats import measure_unknown_buffs, remove_unknown_buffs
+        fight, eng = self._with_buff("Strange Boss Aura", 1.14, stacks=2)
+        found = measure_unknown_buffs(fight, eng)
+        self.assertEqual([(b["name"], b["stacks"]) for b in found], [("Strange Boss Aura", 2)])
+        self.assertAlmostEqual(found[0]["factor"], 1.14, delta=0.001)
+        clean = remove_unknown_buffs(fight, found)
+        for ab in ("Creeping Terror", "Discharge"):
+            normals = [h.dmg for h in clean.hits if h.ability == ab and not h.is_crit]
+            self.assertLessEqual(max(normals) - min(normals), 2)
+        self.assertGreater(max(h.dmg for h in fight.hits), max(h.dmg for h in clean.hits))  # original untouched
+
+    def test_buff_without_effect_is_not_reported(self):
+        from tools.estimate_stats import measure_unknown_buffs
+        fight, eng = self._with_buff("Strange Boss Aura", 1.0)
+        self.assertEqual(measure_unknown_buffs(fight, eng), [])
+
+    def test_class_buffs_are_only_blamed_for_what_the_game_files_allow(self):
+        from tools.estimate_stats import measure_unknown_buffs
+        for name, factor, expected in (("Kolto Shell", 1.14, 0), ("Bloodthirst", 0.9, 0), ("Bloodthirst", 1.07, 1)):
+            fight, eng = self._with_buff(name, factor)
+            self.assertEqual(len(measure_unknown_buffs(fight, eng)), expected, (name, factor))
+
+    def test_legal_gear_decides_whether_a_buff_is_taken_out(self):
+        from unittest.mock import patch
+        from tools import estimate_stats as es
+        fight, _ = self._with_buff("Strange Boss Aura", 1.14)
+
+        def _solver(untouched_is_legal):
+            def _solve(f, *_, **__):
+                untouched = any("Strange Boss Aura" in h.pbuffs for h in f.hits)
+                return {"status": "matched" if untouched == untouched_is_legal else "no_ir380_match", "candidate_count": 0}
+            return _solve
+
+        for untouched_is_legal, expected in ((False, 1), (True, 0)):
+            with patch.object(es, "solve_builds_with_engine", side_effect=_solver(untouched_is_legal)):
+                res = es.estimate_stats(fight, level_override=85)
+            self.assertEqual(len(res["meta"]["unknown_buffs"]), expected)
 
 
 if __name__ == "__main__":

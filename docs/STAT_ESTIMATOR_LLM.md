@@ -39,12 +39,18 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
 - `build_engine_context(fight, level)` loads discipline base abilities/passives + any skill-tree choice or gear/implant FQN (`gear_abilities_talents.json`) whose name appears in `observed_buffs | observed_debuffs | observed_abilities`.
 - `evaluate_hit_modifiers(eng, ability_name, sub30, pbuffs, tdebuffs)` instantiates active player/dummy effects for that hit, sets `dummy.current_hp` (`0.20` if `sub30` else `0.90`), and calls `combat_math.handle_modifiers` + `combat_math.handle_mitigation` (memoized in `_hit_mod_cache`). Returns `{bonus_crit_chance, bonus_crit_modifier, bonus_armor_pen, total_multiplier, mit}`.
 
+### Stage 1B2: Unknown Buffs (`measure_unknown_buffs`, `remove_unknown_buffs`)
+- Fixed-damage hits, known modifiers divided out, are grouped by health share, crit terms and relic / adrenal state. For each `(buff, stacks)` that `_effects_by_name` lacks, the median log difference with / without is its factor; the buff that explains most is removed first, then the rest is measured again.
+- `_class_buff_damage_sign` reads all player-class abilities: `0` = cannot change damage (skipped), `+1 / -1` = only that direction is accepted, `None` = not a class buff (boss, NPC).
+- Every hit is divided by the factors, then the whole estimate runs on the corrected fight. If the engine build solver matches only the untouched fight, that result is kept (`meta.unknown_buffs` empty).
+
 ### Stage 1C: Critical Multiplier, Crit Rating, and Supercrit Inversion
 1. **Zero-variance selection:** `fixed_damage_meta.keys()` (engine) or `detect_zero_variance_abilities(hits)` (empirical fallback).
 2. **Matched Crit/Normal pairing:** Groups zero-variance hits by `(ability, sub30, canonical_pbuffs, canonical_tdebuffs)` excluding `AUTOCRIT_BUFFS` and `Critical Surge`. Computes per-ability $C_0 = (\text{crit}/\text{normal} - 1) - \text{passive\_crit\_dmg\_by\_name}[ab]$. Guards against stray single pairs (`TestCritPairingAndComparison`) and unseen all-fight crit-damage effects.
+   When a single pair with fewer than `CRIT_PAIR_WEAK_HITS` hits wins, `_pooled_crit_pairs` compares normals with the most common crit size across buff states (known modifiers divided out, `active_cc <= MS_SAFE_ACTIVE_CC`) and replaces it if they disagree by more than 0.4%, unless most of the ability's own pooled pairs confirm it or fewer than two pooled pairs agree.
 3. **Critical Surge DR slope:** Pairs hits with/without `Critical Surge` under identical state to measure $\Delta C = C_{\text{proc}} - C_0$, then solves $R_{\text{crit}}$ via `invert_dr_delta(dC, relic_proc, ...)`.
 4. **C0 overflow guard:** If `crit_from_c0` overflows `max_feasible_tertiary(budget) - other_tert` (indicating an unmodeled passive crit-damage offset), prefers `crit_from_dr_slope` or emits `passive_surge_candidates` (`+5%`, `+10%`, `+15%`, `+30%`).
-5. **Generalized Supercrit inversion:** For any blueprint-discovered crit-chance buff with $\Delta p \ge 0.20$ (e.g. `Shadowcraft` `+1.0`, `Recklessness` `+0.60`), pairs supercrit hits ON vs OFF under identical state:
+5. **Generalized Supercrit inversion:** (a buff the engine knows but that changes none of the fixed-damage abilities is skipped) For any blueprint-discovered crit-chance buff with $\Delta p \ge 0.20$ (e.g. `Shadowcraft` `+1.0`, `Recklessness` `+0.60`), pairs supercrit hits ON vs OFF under identical state:
    $$R_{\text{sc}} = \frac{1 + C_0 (p + \Delta p)}{1 + C_0 \cdot \max(1, p)}$$
    Solves both branches ($p < 1$ and $p \ge 1$) and disambiguates using per-hit `active_above_sheet = hm["bonus_crit_chance"]` so $p_{\text{sheet}} = p - \text{active\_above\_sheet} \in [0.15, 0.65]$.
 
@@ -57,7 +63,7 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
 - **Bonus Damage (`force_tech_bonus_damage`) priority chain:**
   1. `Attack Adrenal` ratio (`+1005` Polybiotic / `+725` Kyrprax Power -> `+0.23 * P_adr`).
   2. `Power Surge` ratio (`+0.23 * relic_proc`).
-  3. `Mastery Surge` ratio (`+0.20 * 1.05 * relic_proc`).
+  3. `Mastery Surge` ratio (`+0.20 * 1.05 * relic_proc`). Pairs with `active_cc <= MS_SAFE_ACTIVE_CC` are preferred; otherwise the supercrit gain `(1 + C0 * max(1, p + dp)) / (1 + C0 * max(1, p))` is divided out (`mastery_surge_supercrit_corrected`), and that ratio is not used to measure Mastery.
   4. `engine_base_damage_normal_hits` fallback: per zero-variance normal hit, uses `evaluate_hit_modifiers` (`denom = hm["mit"] * hm["total_multiplier"]`) to invert $\text{BD} = (D / \text{denom} - \text{shp} \cdot \text{std\_health}) / \text{coeff}$.
 - **Mastery:**
   1. `mastery_surge_supercrit_shift`: inverts `Mastery` from the `Mastery Surge` supercrit ratio shift via `invert_dr_delta`.
@@ -72,13 +78,20 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
 - Resolves `zeal_inference` (`no_zeal` vs `with_zeal_5pct`), flags empirical crit-rate overflow (`possible_fortune_5pct` when no Phase 1 crit signal exists), and supplies clearly labeled budget fallbacks only when Stage 1 has no signal.
 - `compare_fights(results)`: groups fights by player (never pooling raw hits) and warns on Crit Rating (`>75`) or Alacrity (`>0.4%`) disagreements or unseen passive crit-damage offsets.
 
+### Stage 3: Hidden Setup Search (level 85, engine only, runs once)
+- `eliminate_unlogged_options(fight, eng)`: per open tier (`unresolved_tree_tiers`) and the tactical (`candidate_tacticals`, only when none was logged), drops options whose must-log effect (`_must_log_rules`) had `>= SETUP_MIN_CHANCES` triggers and never appeared. Rules with conditions, unusual triggers, extra targets or a cast-triggered debuff are skipped, which only keeps the option.
+- `_SetupEvidence`: groups hits by `(ability, modifier state)`; `score(changes)` fits Bonus Damage + weapon damage (robust least squares, weapon prior `3951 +-10%`), one crit multiplier and one crit chance per setup, and returns `(chi2 - 2 logL, chi2 / dof)`. **Every setup must be scored on the same hits:** the supercrit cutoff uses the unchanged modifiers (otherwise talents that add crit chance win by dropping hits).
+- `search_hidden_setup(...)`: options with the same effect on every hit form one class; full product up to `SETUP_MAX_COMBOS`, else one-slot-at-a-time search. Changes of several options are combined by multiplying damage factors and adding crit terms (approximation).
+- A class is dropped when it is `SETUP_MIN_RATIO x max(1, misfit)` worse than the best and `misfit <= SETUP_MAX_MISFIT`. `found` = one option left. Found talents / tactical go into the usual single rerun; hidden implants are varied but decided by `solve_builds_with_engine`. Tiers settled by `_infer_invisible_tree_choices` come first and are kept.
+- Output: `meta.hidden_setup` (`slots[].fits / ruled_out_by_log / ruled_out_by_hits / testable`), `meta.inferred_tactical`.
+
 ---
 
 ## 4. Known Failure Modes & Root Causes (Extension Backlog)
 
 | # | Failure Mode | Root Cause in Current Code | Exact Hook / Fix Path |
 |---|---|---|---|
-| 1 | **Invisible skill-tree passives / tacticals / implants missed** | `build_engine_context` only selects tree choices & gear FQNs whose name appears in `observed_buffs \| observed_debuffs \| observed_abilities`. Passive nodes with no log-visible effect (e.g. flat `+5%` dmg, `+15%` single-ability crit dmg, passive `+3%` Alacrity) are omitted. | Add residual-matching pass in `build_engine_context` / `estimate_stats`: enumerate candidate tree choices from `disc_data["skill_tree"]` against per-ability `C0` residuals, normal-hit BD residuals, and GCD Alacrity residuals. |
+| 1 | **Hidden talents / tacticals often stay open** | Stage 3 needs a trace: no must-log effect and no measurable change = cannot be told apart. Procs whose own effect is hidden are not simulated for candidates. | Stage 3; a better damage model for boss fights (lower `misfit`) would let the hit test run more often. |
 | 2 | **Dynamic player-stat buffs (e.g. `Penetrating Death` armor pen) ignored in `evaluate_hit_modifiers`** | `evaluate_hit_modifiers` attaches `pbuffs` to `player.effects` and calls `handle_modifiers` + `handle_mitigation`, but does **not** re-run `player.recalculate_stats()` or extract `STAT_cbt_armor_penetration` (`0.125`/stack) from `ActiveEffect` branches into `mods["bonus_armor_pen"]`. | In `evaluate_hit_modifiers`, aggregate `STAT_cbt_armor_penetration` (and any `modify_stat` player-stat buffs) from active `pbuffs` into `mods["bonus_armor_pen"]` before `handle_mitigation`. |
 | 3 | **Same-millisecond buff consumption ordering** | SWTOR logs sometimes emit `RemoveEffect` for a consumed proc (e.g. `Hungering Blade`, `Recklessness`) on the exact same timestamp (`0.000s`) *before* the `Damage` line it buffed, or emit `ApplyEffect` (`Shadowcraft` on stealth-break) before/after the triggering hit. | Track `(prev_stacks, remove_ts)` in parsers; for known on-hit-consumed buffs removed at `t == hit.t`, preserve `prev_stacks` on that hit. |
 | 4 | **White-damage / weapon-heavy specs have sparse zero-variance hits** | `fixed_damage_meta` strictly excludes weapon attacks (`attack_type in (1, 2)`) and variable `shp_min < shp_max` abilities. Specs like Carnage, Rage, Marksman, Fury have few Force/Tech zero-variance ticks. | Add a secondary paired-window median estimator over weapon hits (using IR 380 `Main_hand_min/max` midpoint & variance bounds) gated behind low zero-variance pair count. |

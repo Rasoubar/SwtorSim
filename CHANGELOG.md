@@ -5733,3 +5733,48 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Open:** changes of movement speed are in the files (`effAction_ModifyMovementSpeed`) but the extractor leaves them out.
 - **Compared** on all 5,299 class pages: no link was lost, and the abilities a bonus reaches are the same. `dist/` rebuilt.
 - **Tests:** 2 new in `tests/test_node_viewer_switches.py`.
+
+## 2026-12-29 - Stat estimator: rule out what was never logged, then brute-force the rest
+- **Idea (user):** go through every skill-tree tier, the tactical and the implants. Logged = known. Not logged = remove the options that would have been logged. Then brute-force what is left. One fight only.
+- **Elimination (`eliminate_unlogged_options`):** an option goes when its effect must show in the log, had at least 3 chances and never did. Conditions, second targets, unusual triggers: the option stays.
+- **Brute force (`search_hidden_setup`):** tiers, tactical and hidden implants together, scored on the average hit, crit size and crit rate of all abilities, weapon hits included. Before, talents were tried one at a time after the stats, and tacticals never.
+- **No guessing:** a slot is filled only when one option is left and the fight fits the model well; otherwise the report lists what is ruled out and what is still possible. Hidden implants are still decided by the build solver.
+- **Checked on 154 real player fights:** the known talent was never thrown out in 64 tests. Of 64 talents planted into real hits, 12 were found and 1 was wrongly dropped. The search named 12 talents no earlier check had found, no tactical, and removed options in 105 more slots. The hit test could be used in 48 of 146 fights. One result changed its stats (Virulence, Crit Rating 3160 -> 3343, true value unknown). Median time per player 2.1 -> 3.9 s.
+- **Found on the way:** each setup has to be scored on the same hits. A first version dropped hits above a crit-chance cutoff per setup, which made Hungering Force win on players who wore Maliciousness.
+- **Tests:** 8 new in `tests/test_estimate_stats.py` (`HiddenSetupSearchTests`). No combat-math change. Guides updated.
+
+## 2026-12-29 - Node viewer: phone layout
+- **Reported (user):** on a phone, tapping an ability opened it below the list, out of sight; the diagram, Interactions, class map and boss table were cut off at the side.
+- **Up to 820 px wide, one screen at a time** (`tools/node_viewer_ui.html :: screenOf, chrome`): class, list, ability. Back returns to the same place in the list (`history.state.n`); tabs do not count as steps. One header row with back, search and a menu. `&map=1` is the class map, which has its own screen there.
+- **Diagram** goes downwards instead of sideways, **Interactions** are two lists with the full tables folded under them, each **boss attack** is a card with every cooldown, and the controls above fold into one row.
+- **Class map:** a list with the number of connections, most connected first, and an overview of the whole class on one screen (`mapView :: connections, overview`) with one icon per row and per column. The mark nearest to the finger is picked, and the bar under it names the pair and opens it.
+- What shows on hover with a mouse opens with a tap.
+- Wider screens keep their layout, and no answer changed. Not yet tried on a real phone.
+- **Tests:** `test_page_and_exporter_agree_on_the_file_size` also checks that styles and script switch at the same width. Checked by hand at 375 and 812 px on both the local viewer and the website version. In `dist/` only the node viewer was rebuilt.
+
+## 2026-12-29 - Stat estimator: relic procs above 100% crit chance, buffs the game data does not know
+- **Found on (user):** a Hatred raid fight that gave two different Bonus Damage values, 11379 and 15132.
+- **Relic procs:** on hits at about 100% crit chance (Escalating Terror, Befall), Mastery Surge also raises crit damage. The tool read all of it as Bonus Damage, about 8% too low. It now uses pairs safely below 100%, or takes the crit part out.
+- **Unknown buffs (`measure_unknown_buffs`):** a boss buff (Anomalous Entropy, +13% per stack) was read as gear. Any buff the engine does not know is now measured with / without inside the fight and taken out. Class buffs are checked against the game files: Kolto Shell cannot raise damage, Bloodthirst cannot lower it. If only the untouched hits match legal gear, nothing is taken out.
+- **Result:** Bonus Damage of that fight 12727, of another fight one evening earlier 12771; both now match legal IR 380 builds.
+- **Checked on 67 player results:** buffs taken out in 17, the hits never fit noticeably worse, legal builds 16 -> 18. A made-up buff without effect was blamed in 7 of 390 tries. A planted +12% buff was found in 184 of 390, 171 of them within 1%.
+- **Limits:** buffs that are on all fight long cannot be measured. Buffs on the boss itself are not looked at.
+- **Tests:** 6 new in `tests/test_estimate_stats.py` (`UnknownBuffAndSupercritProcTests`). No combat-math change. Guides updated.
+
+## 2026-12-29 - Stat estimator: crit buffs only where they apply, one odd crit no longer sets the crit rating
+- **Found on (user):** two Hatred fights of one evening in the same gear gave different guild perks, and a third gave half the Crit Rating.
+- **Crit buffs:** the sheet crit chance was read from Recklessness on DoTs, which it does not affect, instead of Escalating Terror. A buff is now only read from abilities it affects; if there are none, the next buff is tried. All effects of the same name are looked at (Berserk has five).
+- **Odd crits:** when one normal hit and one or two crits decide the Crit Rating, they are checked against the crits of all other buff states. The ability's own crits come first, because other abilities may carry hidden crit damage.
+- **Guild perk:** a +5% crit chance measured on crits above 100% now wins over the Alacrity perk guessed from the stat budget, unless the budget is exceeded by more than normal Alacrity noise (300 rating).
+- **Result:** all three fights now give Crit Rating 3045-3054, the +5% crit perk and the same implants.
+- **Checked on 70 other player results:** three more wrong Crit Ratings now match the same player's other fights (845 -> 6080, 1451 -> 6082, 7809 -> 1642); none that agreed before was lost.
+- **Tests:** 5 new in `tests/test_estimate_stats.py`. `test_generalized_crit_buff_supercrit_inversion_recklessness` assumed that Recklessness affects Lightning Charge, which the game files and logs contradict; it now uses Force Storm. No combat-math change. Guides updated.
+
+## 2026-12-29 - Node viewer, raid bosses on a phone: one compact row per attack
+- **Reported (user):** too long on a phone. The attack cards of the phone layout above were about 300 px high; Styrak's 28 attacks took 12 screens, now about 3.
+- **Rows** (`tools/node_viewer_ui.html :: bossView`): name and how it hits on one line, under it one mark per cooldown with a small word for its kind. The cooldown icons stay at the top while scrolling, one above each column. A tap on an icon or a mark explains it. Cooldowns that do nothing still show a dash.
+- **One bar that stays:** class, "What hit me?" and "Options" (your stats, minor effects, legend, how to read this). The boss's name is in the header.
+- **Heals** are one line with only the sizes (`healChips`); a tap says the rest. "Used by" is left out when it only repeats the boss's name; a tap on how the attack hits still says it.
+- **Many cooldowns:** counted over all fights and specs, a page has at most 8 columns, 10 with minor effects (Juggernaut and Guardian tanks). Above 10 the marks would split into two lines, each with its icon; no spec gets there now.
+- Wider screens keep the table, and no answer changed. Not yet tried on a real phone.
+- **Tests:** no new ones. Full suite: the same failures as before the change, none in the node viewer. A one-off script opened 182 boss pages of the website version at 375 px: nothing is cut off. In `dist/` only `node_viewer.html` was rebuilt.
