@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from src.swtorsim.healing_math import calculate_absorb
 from src.swtorsim.modifiers import Modifier, extract_targets
 
 _CHARGE_MAX_STATS = frozenset({"61", "STAT_eff_charges_max"})
@@ -112,6 +113,17 @@ def _branch_parts(branch: Any):
         return branch.get("triggers") or [], branch.get("conditions"), branch.get("actions") or []
     return (getattr(branch, "triggers", None) or [], getattr(branch, "conditions", None),
             getattr(branch, "actions", None) or [])
+
+
+def _absorb_pool(raw_branches, ability, tags, caster, target) -> int:
+    """Size of the absorb bubble an effect puts up, 0 when it has none. Its ``absorb_damage`` action waits for a hit on
+    the owner, so the size is worked out here, when the effect goes up."""
+    for branch in raw_branches:
+        for action in _branch_parts(branch)[2]:
+            if action.get("action_type") == "absorb_damage":
+                all_tags = frozenset(tags) | frozenset(getattr(ability, "tags", None) or ())
+                return calculate_absorb(caster, action, target, getattr(ability, "fqn", None), all_tags)
+    return 0
 
 
 def _mentions_stack_condition(node: Any) -> bool:
@@ -443,6 +455,8 @@ class ActiveEffect:
     effect_blueprint: Any = field(default=None, repr=False, compare=False)
     ability_ref: Any = field(default=None, repr=False, compare=False)
     caster_ref: Any = field(default=None, repr=False, compare=False)
+    absorb_pool: int = 0  # size of the absorb bubble this effect is; 0 = no bubble
+    absorb_counted_at: Optional[float] = None  # when it was added to the totals (entities.py :: _count_absorb)
     # on_pre_remove runs once per instance, whichever path removes the effect (expiry, remove_effect, dispel, 0 stacks)
     pre_remove_fired: bool = field(default=False, repr=False, compare=False)
     # on_timer_expired branches armed by the application that made this instance (caster, ability, context,
@@ -714,6 +728,7 @@ class ActiveEffect:
             is_passive=is_passive,
             is_hidden=bool(getattr(effect, "is_hidden", False)),
             icon=eff_icon,
+            absorb_pool=_absorb_pool(raw_branches, ability, eff_tags, caster, target),
             effect_blueprint=effect,
             ability_ref=ability,
             caster_ref=caster,

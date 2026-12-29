@@ -123,7 +123,9 @@ To package the simulator and all game data into a static `dist/` folder that run
 .\tools\pyclean.exe tools\node_viewer.py
 ```
 
-Pick a class and discipline to see everything it loads, what each entry does and what changes it. Each entry starts with what it does and which of your abilities it affects. The class map shows what acts on what; click a mark to read why, and each entry has a diagram of its effects. Search opens any other node. "Raid bosses" shows the attacks of each raid boss and which defensive cooldowns of any class work on them, by the rules in the game files. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
+Pick a class and discipline to see everything it loads, what each entry does and what changes it. Each entry starts with what it does and which of your abilities it affects. The class map shows what acts on what; click a mark to read why, and each entry has a diagram of its effects. Pick talents above the diagram to see only what applies with them. "Show without class filter" at the top right shows an ability with every part, for all classes. Search opens any other node. "Raid bosses" shows the attacks of each raid boss and which defensive cooldowns of any class work on them, by the rules in the game files. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
+
+The simulator links to it: "Node Viewer" in the settings menu, and the small arrow next to abilities, buffs, gear and picked talents. The website has it too, without raw fields and without nodes outside player abilities, talents and gear effects.
 
 ## Repository Structure
 

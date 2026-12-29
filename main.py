@@ -194,6 +194,7 @@ def run(config):
         target_start_hp_pct=getattr(config, "target_start_hp_pct", 100.0),
         target_end_hp_pct=getattr(config, "target_end_hp_pct", 0.0),
         starting_buffs=getattr(config, "starting_buffs", None) or {},
+        player_max_health=getattr(config, "player_max_health", None),
     )
 
     if config.mode == "TEST":

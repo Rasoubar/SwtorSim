@@ -96,7 +96,8 @@ def _gated_abilities(player) -> list:
 
 
 def _allowed(player, ability, sim) -> bool:
-    target = getattr(player, "current_target", None) if getattr(ability, "targets_enemy", True) else player
+    target = getattr(player, "current_target", None)
+    target = ability.cast_target(player, target) if hasattr(ability, "cast_target") else target
     return target is None or validate_all(_conditions(ability), player, target, sim=sim)
 
 

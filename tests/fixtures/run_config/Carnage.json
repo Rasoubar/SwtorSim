@@ -1,0 +1,56 @@
+{
+  "class": "Marauder",
+  "spec": "Carnage",
+  "spec_path": "data/extractor/live/disciplines/marauder/carnage.json",
+  "stats_path": "data/builds/L85_14gcd_red.json",
+  "environment": "live",
+  "stats_override": {
+    "Critical Rating": 6820,
+    "Alacrity Rating": 1404
+  },
+  "main_hand": {
+    "min": 2634,
+    "max": 3951
+  },
+  "off_hand": {
+    "min": 2634,
+    "max": 3951
+  },
+  "rotation_path": "tests/fixtures/rotations/Carnage_Rotation.json",
+  "choices": {
+    "23": 3,
+    "27": 3,
+    "39": 3,
+    "43": 2,
+    "51": 2,
+    "64": 3,
+    "68": 3,
+    "73": 1
+  },
+  "tactical_fqn": "abl.itm.tactical.sow.generic.offensive.damage_increase_on_damage_dealt_01",
+  "legendary_fqns": [
+    "abl.itm.legendary.war_kni.mar_sen.dispatcher",
+    "abl.itm.legendary.war_kni.mar_sen.berserkers_call"
+  ],
+  "relic_fqns": [
+    "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
+    "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
+  ],
+  "mode": "BATCH",
+  "iterations": 100,
+  "duration": 1000,
+  "level": 85,
+  "dummy_hp": 10000000,
+  "target_start_hp_pct": 100,
+  "seed": 42,
+  "training_dummy_armor_debuff": true,
+  "target_states": [],
+  "enable_stem_matching": false,
+  "enable_frame_timing": true,
+  "in_flashpoint_operation": true,
+  "combat_distance": 4,
+  "gcd_stall": 0.15,
+  "incoming_attack_interval": 0,
+  "incoming_avoid_chance": 0,
+  "incoming_shield_chance": 0
+}

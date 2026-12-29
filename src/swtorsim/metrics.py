@@ -221,6 +221,16 @@ class Metrics:
     def __init__(self):
         self.total_damage = 0.0
         self.breakdown = {}
+        # Healing runs only. Never part of total_damage; heals on the player are kept apart from those on the ally.
+        self.total_healing = 0
+        self.healing_breakdown = {}
+        self.total_self_healing = 0
+        self.self_healing_breakdown = {}
+        # Absorb bubbles at full size, never added to healing or damage.
+        self.total_absorb = 0
+        self.absorb_breakdown = {}
+        self.total_self_absorb = 0
+        self.self_absorb_breakdown = {}
         self.total_execute_damage = 0.0
         self.execute_breakdown = {}
         self.cast_counts = {}
@@ -314,6 +324,48 @@ class Metrics:
 
             self.total_execute_damage += dmg_value
             self._record_hit(self.execute_breakdown, ability_name, dmg_value, is_crit, attack_type, damage_type)
+
+    def log_heal(self, ability_name: str, amount: int, is_crit: bool, on_self: bool = False, kind: str = "heal"):
+        """Counts one heal, on the ally or on the player. ``kind``: "leech", "max_health" or "heal"."""
+        if on_self:
+            self.total_self_healing += amount
+            breakdown = self.self_healing_breakdown
+        else:
+            self.total_healing += amount
+            breakdown = self.healing_breakdown
+        row = breakdown.setdefault(ability_name, {"total_healing": 0, "hit_count": 0, "crit_count": 0, "kinds": set()})
+        row["total_healing"] += amount
+        row["hit_count"] += 1
+        row["crit_count"] += bool(is_crit)
+        row["kinds"].add(kind)
+
+    def _add_absorb(self, on_self: bool, amount: int) -> dict:
+        """Adds to the total of the player or the ally and returns that breakdown."""
+        if on_self:
+            self.total_self_absorb += amount
+            return self.self_absorb_breakdown
+        self.total_absorb += amount
+        return self.absorb_breakdown
+
+    def log_absorb(self, name: str, amount: int, on_self: bool = False):
+        """Counts one absorb bubble at its full size, on the ally or on the player."""
+        breakdown = self._add_absorb(on_self, amount)
+        row = breakdown.setdefault(name, {"total_absorb": 0, "count": 0, "replaced": 0})
+        row["total_absorb"] += amount
+        row["count"] += 1
+
+    def log_absorb_replaced(self, name: str, amount: int, on_self: bool, at_once: bool):
+        """A counted bubble was replaced while still up. It keeps counting in full, unless it was replaced in the moment
+        it went up (``at_once``): then it never existed for a hit and is taken out again."""
+        if not at_once:
+            self._add_absorb(on_self, 0)[name]["replaced"] += 1
+            return
+        breakdown = self._add_absorb(on_self, -amount)
+        row = breakdown[name]
+        row["total_absorb"] -= amount
+        row["count"] -= 1
+        if not row["count"]:
+            del breakdown[name]
 
     def log_cast(self, ability_name: str, target=None):
         """Counts one successful ability cast (the execute split uses the target's HP at cast time)."""

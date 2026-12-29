@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING #yellow warnings annoy me
 from src.swtorsim.combat_math import calculate_hit
 from src.swtorsim.effects import damage_stack_multiplier
 from src.swtorsim.engine import sim_log
+from src.swtorsim.healing_math import calculate_heal, calculate_leech, heal_kind, spell_type_of
 
 
 if TYPE_CHECKING:
@@ -233,17 +234,10 @@ class DamageHit(Event):
         self.from_proc = from_proc
         self.ability_fqn = ability_fqn
         self.is_crit = False
-        # A hit on its own source never lands, at any time (e.g. the DoT of a damaging pre-combat step aimed at
-        # the player, ticking after the pull): it would start the fight clock and count as damage dealt.
-        self.self_hit_dropped = source is target
 
     def resolve(self, sim):
         """Calls damage calculation, determines when to apply damage, calls for damage to land,
         calls for proc evaluation."""
-        if self.self_hit_dropped:
-            if self.group is not None and self.counted:
-                self.group.hit_resolved(sim)
-            return
         action_with_ctx = dict(self.action_data)
         action_with_ctx["tags"] = self.tags
         action_with_ctx["ability_fqn"] = self.ability_fqn
@@ -298,6 +292,12 @@ class DamageHit(Event):
             sim.triggers.dispatch("on_pre_damage_dealt", sim, ctx)
             sim.triggers.dispatch("on_pre_damage_taken", sim, ctx)
 
+        # The leech heal comes before the damage in every log.
+        leech = calculate_leech(self.source, self.target, final_damage, self.action_data, self.ability_fqn, self.tags)
+        if leech > 0:
+            HealHit(self.source, self.source, self.action_data, self.ability_name, self.tags, self.ability_fqn,
+                    is_periodic=is_periodic, amount=leech, spell_type=spell_type).resolve(sim)
+
         instant_land = ApplyDamageLand(
             self.source,
             self.target,
@@ -322,6 +322,64 @@ class DamageHit(Event):
                 sim.triggers.dispatch("on_damage_dealt", sim, ctx)
         if self.group is not None and self.counted:
             self.group.hit_resolved(sim)
+
+class HealHit(Event):
+    """One heal, the healing counterpart of DamageHit: calculates it, logs it and fires the healing triggers.
+
+    Lands on the player or the ally of a healing run. The ally's health never changes, so nothing is overhealing. The
+    first heal on the ally starts the fight; a heal over time does not put the player back in combat.
+    ``amount``: size of a leech heal, already known from the damage; it is never a crit [log].
+    A heal on the player before the fight starts is not counted, because healing per second uses the fight's length
+    [choice]; the leech of the first hit is."""
+
+    def __init__(self, source, target, action, ability_name, tags=frozenset(), ability_fqn=None,
+                 stack_multiplier=1.0, is_periodic=False, amount=None, spell_type=None):
+        super().__init__(f"{ability_name} Heal")
+        self.source = source
+        self.target = target
+        self.action = action
+        self.ability_name = ability_name
+        self.tags = frozenset(tags)
+        self.ability_fqn = ability_fqn
+        self.stack_multiplier = stack_multiplier
+        self.is_periodic = is_periodic
+        self.amount = amount
+        self.spell_type = spell_type_of(action) if spell_type is None else spell_type
+
+    def resolve(self, sim):
+        """Trigger order as for damage: dealt, taken before the heal lands; taken, dealt after it [choice]."""
+        if self.amount is not None:
+            amount, is_crit = self.amount, False
+        else:
+            amount, is_crit = calculate_heal(
+                self.source, self.target, self.action, self.ability_fqn, self.tags, self.stack_multiplier
+            )
+        ctx = {
+            "caster": self.source,
+            "target": self.target,
+            "enemy_target": getattr(self.source, "current_target", None),
+            "tags": self.tags,
+            "is_crit": is_crit,
+            "spell_type": self.spell_type,
+            "is_periodic": self.is_periodic,
+            "final_healing": amount,
+        }
+        sim.triggers.dispatch("on_pre_healing_dealt", sim, ctx)
+        sim.triggers.dispatch("on_pre_healing_taken", sim, ctx)
+
+        on_self = self.target is self.source
+        if not on_self:
+            start_combat(sim, self.source, self.target, can_reenter=not self.is_periodic)
+        if not on_self or self.amount is not None or sim.combat_start_time is not None:
+            kind = "leech" if self.amount is not None else heal_kind(self.action)
+            sim.tracker.log_heal(self.ability_name, amount, is_crit, on_self=on_self, kind=kind)
+        if getattr(sim, "verbose", True):
+            crit_string = " (CRITICAL!)" if is_crit else ""
+            sim_log(sim, f"{self.ability_name} heals {self.target.name} for {amount}{crit_string}")
+
+        sim.triggers.dispatch("on_healing_taken", sim, ctx)
+        sim.triggers.dispatch("on_healing_dealt", sim, ctx)
+
 
 MAX_PRE_COMBAT_SECONDS: float = 300.0
 DEFAULT_PRE_COMBAT_MAX_WAIT: float = 60.0
@@ -1294,9 +1352,8 @@ class CastFinishEvent(Event):
 class ResourceTick(Event):
     """Passive resource regen tick.
 
-    Fires every `regen_tick_base / (1 + Alacrity)` s (pool's base: 1.0 s), with
-    Alacrity read at each tick. Each tick adds `rate x regen_tick_base`, so the rate per second
-    stays `rate x (1 + Alacrity)`.
+    Fires every `regen_tick_base` s (1.0 s for every pool), whatever the Alacrity. Each tick adds
+    `rate x (1 + Alacrity) x regen_tick_base`, with Alacrity read at each tick.
     """
     def __init__(self, player: "Player"):
         super().__init__(f"Resource Passive Tick")
@@ -1304,19 +1361,19 @@ class ResourceTick(Event):
 
     @staticmethod
     def base_interval(player: "Player") -> float:
-        """The pool's tick spacing at 0 Alacrity."""
+        """The pool's tick spacing."""
         return float(getattr(getattr(player, "resource", None), "regen_tick_base", 1.0))
 
     @staticmethod
     def next_interval(player: "Player") -> float:
-        """Seconds until the next tick at the player's current Alacrity."""
-        alacrity_pct = player.stats.get("Alacrity", 0.0)
-        return ResourceTick.base_interval(player) / (1.0 + alacrity_pct)
+        """Seconds until the next tick. Alacrity makes the ticks bigger, not faster."""
+        return ResourceTick.base_interval(player)
 
     def resolve(self, sim):
         """Generates one tick of resource and schedules the next tick."""
         old_val = getattr(self.player.resource, "current", 0.0)
-        self.player.resource.tick_passive_regen(self.base_interval(self.player), 1.0, player=self.player) #generate
+        alacrity_mod = 1.0 + self.player.stats.get("Alacrity", 0.0)
+        self.player.resource.tick_passive_regen(self.base_interval(self.player), alacrity_mod, player=self.player) #generate
         if getattr(sim, "tracer", None) is not None:
             sim.tracer.record_resource_change(
                 timestamp=sim.current_time,

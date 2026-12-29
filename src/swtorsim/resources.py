@@ -5,9 +5,8 @@ from typing import Any, Optional
 class ResourcePool:
     """Base class for resource pools"""
 
-    # Passive regen tick spacing at 0 Alacrity, in seconds. The tick fires every
-    # `regen_tick_base / (1 + Alacrity)` s and each tick adds `rate x regen_tick_base`
-    # (see events.ResourceTick), so the rate per second is `rate x (1 + Alacrity)`.
+    # Passive regen tick spacing in seconds. Alacrity does not change it: the tick fires every
+    # `regen_tick_base` s and adds `rate x (1 + Alacrity) x regen_tick_base` (see events.ResourceTick).
     regen_tick_base: float = 1.0
 
     def __init__(self, pool_type: str, max_value: float = 100.0, base_regen: float = 0.0):

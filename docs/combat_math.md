@@ -182,3 +182,37 @@ Each assignment comes from an empirical test in [`modifier_bucketing_log.md`](mo
    $$\text{FinalDamage} = \lfloor \text{PostModDamage} \times \left(1.0 + \text{Surge} + \text{AutocritBonus}\right) \rfloor$$
    Otherwise (non-crit):
    $$\text{FinalDamage} = \lfloor \text{PostModDamage} \rfloor$$
+
+---
+
+## 9. Healing and Absorbs (`healing_math.py`)
+
+Heals are calculated by `events.py :: HealHit`, absorb bubbles by `effects.py :: ActiveEffect.absorb_pool`. User tests are from 2026-12-26 at level 85.
+
+```
+bonus healing = (0.14 x Mastery + 0.17 x (Power + Force/Tech Power) + flat) x (1 + healing power %)
+heal          = (share x standard healing + coefficient x bonus healing) x done x received
+max-health heal = share x max health x done x received
+done          = 1 + all healing done bonuses
+received      = (1 + all healing received bonuses + 0.01 on players) x (1 - reductions)
+absorb        = share x standard healing + coefficient x bonus healing
+leech         = damage dealt x (own share + fixed bonuses) x (1 + percent bonuses)
+```
+
+- **Standard healing** is `cbtStandardHealing` (140,160 at level 85), not the damage table, although the data calls the share `standard_health_percent` for both. **[log]** Supercommando's tooltip: 21.032705 x 140,160 = 2,947,944.
+- **Bonus healing** **[log]**: a sheet with 13,382 Mastery (5% buff included), 10,464 Power and 4,666 Force Power shows 4,668. The 5% healing power (stats 218 / 219) sits in one of the four class buff effects only **[data]**. One gear set checked.
+- **Heal size** **[log]**: with that sheet a Revivification tick on a companion is 1,868. Amounts are rounded down.
+- **+1% on every player** **[log]**: 1,886 on the player; Thirst for Rage is 1.010% of max health in most of about 4,200 heals. Healers' ticks are the same size on themselves and on others. It adds to other bonuses: with Invigorated (3%) the result is 1.04, not 1.0403 (3,807 pairs of heals of one healer seconds apart, median ratio 1.02972; adding gives 1.02970, multiplying 1.03). It does not add to a reduction: with 20% less healing received the result is 0.808.
+- **Share of max health** **[log]**: Vital Regulators (3%) on a Sniper with 646,193 max health is 19,579, exactly 0.03 x 646,193 x 1.01.
+- **Heals stored as a share of max health** never crit (0 of 1,903) and ignore the coefficient stored next to them **[log]**.
+- **Healing done (83) and received (44)** multiply each other. Several bonuses of the same stat are added **[log]**: Mercenary heals with two or more at once fit adding about 7 times as often as multiplying. Example, Kolto Pods at 7,648 bonus healing: 2,642 with Combat Support Cylinder 3%, Peacekeeper 5%, Supercharge 1% and Bloodthirst 10%, and 2,731 when Supercharged Kolto Gas (5%) takes the place of Supercharge. Several reductions are added **[choice]**.
+- **Compared with 21 logs, 20 of them raid logs with other healers, at level 85 (2026-12-27)** **[log]**, one bonus healing value per healer, relic procs left out:
+  - *Corruption* (7 healers): 7,021 of 7,869 ticks of Innervate, Revivification, Resurgence and Fueled Corruption are exact to the point. Rolled heals stay inside the range of the data: Roaming Mend 572 of 576, Rally 59 of 60, Dark Heal with Dark Concentration (+60%) 92 of 97, Volt Rush 234 of 236 with Energized Healing (+30% per stack) added to Energizing Speed (+10%).
+  - *Bodyguard / Combat Medic* (6 healers): most ticks of Kolto Shell, Kolto Pods, Proactive Medicine and Progressive Scan carry exactly the talent bonuses of the data; about a quarter are off, not explained one by one. Kolto Missile 762 of 781 in range, Kolto Shot 362 of 381, Rapid Scan 84 of 86, Healing Scan 173 of 201.
+  - Progressive Scan carries +10%, Peacekeeper's 5% and another 5%, which fits the SC-4 Treatment Scanner tactical; a log does not show tacticals.
+  - *Medicine*: no healer in the level 85 logs. Three healers in level 80 logs fit: Tactical Advantage 5%, Tactical Medicine 3% and Regenerating Waves 20% are added too.
+  - Crit heals of one Corruption healer have the same multiplier for every ability (1.63 to 1.72, by gear).
+- **Crit** uses the same rule as damage (section 8) with the Force or Tech crit bonuses. Seen: 1.6285 times a normal tick, not compared with a sheet **[choice]**.
+- **Leech** (`calculate_leech`): the own share is `health_steal_percent` on the damage action, the bonuses are stats 391 (fixed) and 392 (percent) **[data]**. Checked in 115 level 85 logs, about 56,000 hits **[log]**: Leeching Strike 100%, Death Field and Force in Balance 20%, Force Leech 70%, Dark Echo 10%, DoTs of Hatred, Madness and Serenity 10% (11% with Hungering Force), of Annihilation and Watchman 15%, Force Rend and Force Melt first hit 50%. The heal follows the damage of the hit, crits included, but is never marked as a crit itself, is rounded down, comes before the damage in the log and does not get the 1% of players. Healing received does not change it: all 6,320 leech heals under Invigorated (+3%) had the normal size **[log]**. A shield on the enemy lowers it: the heal is the share of the damage that got through, not of the full hit. An enemy's own shield roll (`-shield` in the log) does not: the logged damage is already reduced by it, and the heal is the full share of that number. This explains the smaller heals (about 2%, on Children of Nul, Proximity-Shielded Turret, Savrip Warchief, Kenox Oro and others) **[log]**. The training dummy has no shield, so the engine has nothing to subtract. Not checked: healing done bonuses, and Overcharge Saber's +50% for Hatred.
+- **Absorbs in the engine:** a bubble counts at full size when it goes up, apart from heals and damage. The simulated incoming attacks on the player deal no damage and the ally is never hit, so nothing drains it and it ends by time only. Absorbs without a pool are not counted: Saber Ward (25% of each hit), Ballistic Dampers (30%), and the decoys of Chaff Flare and Diversion **[data]**. The relic "Absorb Shield" is not counted either: its pool is stored as a rating share (5.5), and how that becomes an amount is not known.
+- **Absorbs** get no healing bonuses **[choice]**. Shields used up in raid logs fit the coefficient part.

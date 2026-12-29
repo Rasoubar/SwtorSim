@@ -36,6 +36,12 @@ DUMMY_IMMUNITY_TAGS = frozenset({
 })
 
 
+def _bubble_name(bubble) -> str:
+    """The effect's own name when it has a real one (Emergency Power), else its ability's, as for damage and heals."""
+    from src.swtorsim.metrics import has_proper_effect_name
+    return bubble.name.strip() if has_proper_effect_name(bubble.name) else bubble.ability_ref.name
+
+
 class Entity:
     """Base class for combat entities managing active effects and stat recalculation triggers."""
     RECALCULATE_STATS = set()
@@ -119,6 +125,25 @@ class Entity:
                 sim.tracer.record_buff_expired(getattr(sim, "current_time", 0.0), self.name, display_name)
         if getattr(eff, "modifiers", None) and hasattr(self, "recalculate_stats"):
             self.recalculate_stats()
+
+    def _count_absorb(self, sim, caster, bubble, replaced) -> None:
+        """Adds an absorb bubble that just went up on the player, or on the ally of a healing run, to the totals.
+
+        It counts at full size: incoming attacks deal no damage, so nothing drains it. Counted from the start of the
+        fight, like heals [choice]. ``replaced``: the effect it took the place of while that was still up."""
+        if getattr(sim, "loading", False) or sim.combat_start_time is None:
+            return
+        on_self = self is caster
+        if not on_self and self is not getattr(caster, "ally", None):
+            return
+        if replaced is not None and replaced.absorb_counted_at is not None:
+            at_once = replaced.absorb_counted_at == sim.current_time
+            sim.tracker.log_absorb_replaced(_bubble_name(replaced), replaced.absorb_pool, on_self, at_once)
+        bubble.absorb_counted_at = sim.current_time
+        sim.tracker.log_absorb(_bubble_name(bubble), bubble.absorb_pool, on_self)
+        if getattr(sim, "verbose", True):
+            from src.swtorsim.engine import sim_log
+            sim_log(sim, f"{_bubble_name(bubble)} on {self.name} can absorb {bubble.absorb_pool}")
 
     def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None, initial_stacks_override: Optional[int] = None): #can be improved on the refresh
         """Applies or refreshes an extracted ActiveEffect, calculates expiration, and triggers stat updates if needed."""
@@ -212,6 +237,7 @@ class Entity:
         effect_instance.ticks_remaining = total_ticks
 
         existing = self.effects.get(effect_key)
+        replaced = existing if existing is not None and not getattr(existing, "is_expired", False) else None
         if (
             existing is not None
             and not getattr(existing, "is_expired", False)
@@ -267,6 +293,7 @@ class Entity:
                 eff_tags = getattr(existing_eff, "tags", frozenset())
                 if rel_tags & set(eff_tags):
                     if nr_occurances == 1:
+                        replaced = existing_eff
                         self._drop_replaced_effect(existing_k, existing_eff, sim)
                     if is_dummy_debuff or nr_occurances != 1:
                         existing = existing_eff
@@ -324,6 +351,8 @@ class Entity:
         else:
             effect_instance.applied_activation = getattr(sim, "current_activation", None) if sim is not None else None
         self.effects[effect_key] = effect_instance
+        if effect_instance.absorb_pool and sim is not None:
+            self._count_absorb(sim, caster, effect_instance, replaced)
         if _effect_charge_mods(effect_instance):
             reconcile_charge_caps(self)
         if initial_stacks_override is not None:
@@ -1367,6 +1396,24 @@ def _effect_has_stat(effect, stats: frozenset) -> bool:
 # 85: measured in live logs 2026-12-22, 19,051 to 19,058 fits (CHANGELOG). 80: calibrated against logs.
 # Only 80 and 85 are measured; other levels use the nearest entry at or below them (80 for anything lower).
 DUMMY_ARMOR_BY_LEVEL = ((85, 19054), (80, 17225))
+
+
+class Ally(Entity):
+    """The one ally of a healing run: another player who always needs healing. Its health never changes."""
+    MAX_HP = 282_291  # the user's level 85 Sorcerer [log]; only heals that are a share of max health use it
+    HP_PERCENT = 50.0  # [choice] decides which low-health bonuses are active
+
+    def __init__(self, name: str = "Healing Target"):
+        super().__init__(name)
+        self.is_ally = True
+        self.max_hp = self.MAX_HP
+        self.hp = int(self.MAX_HP * self.HP_PERCENT / 100.0)
+        self.creature_type = 4  # player character
+        self.in_combat = True
+
+    @property
+    def hp_ratio(self) -> float:
+        return self.hp / self.max_hp
 
 
 def dummy_base_armor(level: int) -> int:

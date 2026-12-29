@@ -1,0 +1,1740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node Viewer</title>
+<script>
+(function () {
+  let t = "dark"; try { t = localStorage.getItem("swtorsim_theme") || "dark"; } catch (e) {}
+  if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+})();
+</script>
+<style>
+:root {
+  --bg: #c2e4f6; --panel: #ffffff; --ink: #0c2138; --muted: #496885; --line: #c5e2f5; --accent: #c84f00;
+  --stripe: #f0f7fc; --card-line: #388bc2; --header: #1f6f9f; --header-ink: #ffffff; --sel: #ffeada;
+  color-scheme: light; --good: #1f7a49; --warn: #a85d00; --link: #075985;
+}
+[data-theme="dark"] {
+  --bg: #0e121a; --panel: #1c2331; --ink: #f1f5f9; --muted: #93a6bd; --line: #2b374c; --accent: #ff7818;
+  --stripe: #232c3d; --card-line: #2f3c53; --header: #141a24; --header-ink: #f1f5f9; --sel: #3a2a1e;
+  color-scheme: dark; --good: #3ecf86; --warn: #f0a040; --link: #7cc4f5;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 13.5px/1.4 "Segoe UI", system-ui, sans-serif; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, input, select { font: inherit; color: var(--ink); background: var(--stripe); border: 1px solid var(--card-line); border-radius: 5px; padding: 4px 8px; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 14px; background: var(--header); color: var(--header-ink); }
+header h1 { font-size: 15px; margin: 0; }
+header h1 a, #simulator { color: inherit; }
+#q { width: min(420px, 60vw); }
+#built { margin-left: auto; font-size: 12px; opacity: .85; }
+#warn { background: var(--warn); color: #fff; padding: 5px 14px; }
+[data-theme="dark"] #warn { color: #10141d; }
+#warn[hidden] { display: none; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(330px, 34%) minmax(0, 1fr); gap: 10px; padding: 10px; }
+section { background: var(--panel); border: 1px solid var(--card-line); border-radius: 8px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.bar { padding: 8px 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar h2 { font-size: 15px; margin: 0; flex: 1 1 100%; }
+.scroll { overflow: auto; flex: 1; }
+.bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+#filter { flex: 1; min-width: 110px; }
+.pick { padding: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.pick h3 { margin: 0 0 3px; font-size: 13.5px; }
+.pick a { display: block; padding: 2px 0; }
+.group > summary { position: sticky; top: 0; z-index: 1; cursor: pointer; padding: 5px 10px; background: var(--stripe); border-bottom: 1px solid var(--line); font-weight: 600; }
+.group summary small { color: var(--muted); font-weight: 400; }
+.level { padding: 5px 10px 1px; color: var(--muted); font-size: 12px; }
+.row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 3px 10px; color: inherit; border-left: 3px solid transparent; }
+.row:hover { background: var(--stripe); text-decoration: none; }
+.row.sel { background: var(--sel); border-left-color: var(--accent); }
+.row .sub { display: block; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.row .nm { overflow-wrap: anywhere; }
+.row .kind { color: var(--muted); font-size: 11.5px; }
+.row.off .nm { text-decoration: line-through; color: var(--muted); }
+.icon { width: 24px; height: 24px; border-radius: 3px; background: var(--stripe); object-fit: cover; }
+.big { width: 42px; height: 42px; }
+.note { color: var(--warn); }
+.empty { padding: 16px; color: var(--muted); }
+.head { display: flex; gap: 12px; align-items: center; flex: 1 1 100%; }
+.head h2 { margin: 0; font-size: 18px; flex: none; }
+.path { font: 12px/1.4 Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; user-select: all; }
+.body { padding: 10px 14px 30px; }
+.body h3 { font-size: 14px; margin: 18px 0 6px; }
+.body h3:first-child { margin-top: 0; }
+.text { margin: 0 0 10px; max-width: 80ch; white-space: pre-line; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.facts span b { font-weight: 600; }
+.facts span { color: var(--muted); } .facts b { color: var(--ink); }
+.eff { border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
+.eff > header { background: var(--stripe); color: var(--ink); padding: 5px 10px; border-radius: 6px 6px 0 0; gap: 4px 14px; }
+.eff > header b { font-size: 13.5px; } .eff > header span { color: var(--muted); }
+.eff > div { padding: 6px 10px; }
+.eff.hit { border-color: var(--accent); }
+.applied { border-bottom: 1px solid var(--line); }
+.applied ul { margin: 0; padding-left: 18px; }
+.branch + .branch { border-top: 1px dashed var(--line); }
+.branch ul { margin: 2px 0 2px; padding-left: 18px; }
+.lbl { color: var(--muted); }
+.tag { display: inline-block; background: var(--stripe); border-radius: 4px; padding: 0 5px; margin: 1px 3px 1px 0; font: 11.5px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; }
+td, th { text-align: left; vertical-align: top; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.raw { font: 12px/1.5 Consolas, monospace; }
+.raw details { margin-left: 14px; } .raw .leaf { margin-left: 14px; overflow-wrap: anywhere; }
+.raw summary { cursor: pointer; margin-left: -14px; }
+.raw .id { color: var(--muted); display: none; } .ids .raw .id { display: inline; }
+/* Icon view of the class list */
+.tiles .row { display: inline-grid; width: 80px; height: 78px; grid-template-columns: 1fr; justify-items: center; align-content: start; gap: 3px; padding: 6px 3px; border: 1px solid transparent; vertical-align: top; text-align: center; border-radius: 6px; }
+.tiles .row .icon { width: 38px; height: 38px; }
+.tiles .row .sub, .tiles .row .kind { display: none; }
+.tiles .row .nm { font-size: 11px; line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tiles .row.sel { border-color: var(--accent); }
+.tiles .row.off .icon { opacity: .4; }
+/* Diagrams: cards in columns, with lines drawn behind them */
+.wide { overflow-x: auto; }
+.flow { position: relative; display: flex; gap: 72px; width: max-content; min-width: 100%; padding: 4px 4px 12px; }
+.flow > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.flow path { fill: none; stroke: var(--muted); stroke-width: 2; opacity: .65; }
+.flow path.on { stroke: var(--accent); opacity: 1; }
+.flow marker path { fill: var(--muted); stroke: none; opacity: 1; }
+.flow marker.on path { fill: var(--accent); }
+.col { position: relative; display: flex; flex-direction: column; gap: 16px; }
+.card { width: 290px; background: var(--panel); border: 1px solid var(--card-line); border-radius: 7px; }
+.card > .top { padding: 6px 10px; background: var(--stripe); border-radius: 6px 6px 0 0; font-weight: 600; }
+.card > .top small { display: block; font-weight: 400; color: var(--muted); }
+.card.start { width: 170px; } .card.start > .top { border-radius: 6px; }
+.port { padding: 5px 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.port ul { margin: 2px 0; padding-left: 18px; }
+.srcs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.srcs a { display: inline-flex; }
+.web .col { gap: 5px; } .web { gap: 90px; }
+.web .row { width: 220px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.web .row:hover { background: var(--stripe); }
+.web .self { border: 2px solid var(--accent); }
+/* How long effects last */
+.time { display: grid; grid-template-columns: minmax(110px, 200px) minmax(120px, 1fr) minmax(110px, auto); gap: 6px 12px; align-items: center; max-width: 900px; }
+.time .track { position: relative; height: 14px; border-bottom: 1px solid var(--line); }
+.time .fill { position: absolute; left: 0; top: 1px; height: 12px; min-width: 2px; background: var(--link); border-radius: 0 4px 4px 0; }
+.time .fill.wait { background: repeating-linear-gradient(135deg, var(--muted) 0 3px, transparent 3px 7px); opacity: .7; }
+.tree .chips .chip { flex-wrap: wrap; }
+.cool { margin-left: 4px; } .moment .cool { margin-left: 0; }
+.cool svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.moment .cool { display: flex; align-items: baseline; margin-top: 2px; color: var(--ink); } .moment .cool svg { flex: none; align-self: flex-start; margin-top: 3px; } .moment .cool > span { display: block; } .moment .cool > span::first-letter { text-transform: uppercase; }
+.time .tick { position: absolute; top: 1px; height: 12px; width: 2px; background: var(--panel); }
+/* Diagram, left to right. --w is the box width that makes every column fit. */
+.treewrap { overflow-x: auto; padding: 2px 2px 8px; }
+.tree, .tree .step { display: flex; align-items: flex-start; }
+.tree { width: max-content; } .tree .step { position: relative; }
+.tree .steps { position: relative; display: flex; flex-direction: column; gap: 10px; margin-left: 28px; }
+.tree .steps::before, .tree .step::before { content: ""; position: absolute; top: 17px; width: 14px; border-top: 2px solid var(--muted); }
+.tree .steps::before { left: -28px; } .tree .step::before { left: -14px; }
+.tree .step::after { content: ""; position: absolute; left: -14px; top: -10px; bottom: 0; border-left: 2px solid var(--muted); }
+.tree .step:first-child::after { top: 17px; } .tree .step:last-child::after { bottom: auto; height: 29px; } .tree .step:only-child::after { display: none; }
+.tree .box { flex: none; width: max-content; max-width: var(--w, 240px); background: var(--panel); border: 1px solid var(--card-line); border-radius: 7px; padding: 6px 10px; cursor: pointer; overflow-wrap: anywhere; }
+.tree .box.start { background: var(--stripe); }
+.tree .box ul { margin: 2px 0; padding-left: 16px; } .tree .box li:only-child { list-style: none; margin-left: -16px; }
+.tree .moment { display: block; color: var(--accent); font-weight: 600; font-size: 12.5px; line-height: 1.3; margin-bottom: 3px; } .ver { border-bottom: 1px dotted var(--muted); cursor: help; } .moment .tag { font-weight: 400; } .either .or { display: flex; align-items: center; gap: 6px; margin: 3px 0; color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; } .either .or::after { content: ""; flex: 0 1 60px; border-top: 1px solid var(--line); } .either .moment { margin: 0; } .when .either .moment { color: inherit; font: inherit; } a.ref { margin: 1px 0; padding-block: 0; vertical-align: middle; color: var(--ink); font-weight: 400; line-height: 1.35; } a.ref .icon { flex: none; width: 18px; height: 18px; } .tree .moment:last-child { margin-bottom: 0; }
+.tree .box.at { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tree.picked .step > .box { opacity: .35; } .tree.picked .lit > .box { opacity: 1; }
+.tree { position: relative; } .tree .box { position: relative; z-index: 1; }
+.tree > .back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.head { align-items: flex-start; } .nofilter { margin-left: auto; flex: none; border: 1px solid var(--card-line); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; }
+.goes { margin: 2px 0; }
+.talents { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; } .talents button { display: inline-flex; align-items: center; gap: 5px; } .talents button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; } .talents .adds { font-variant-numeric: tabular-nums; font-weight: 600; } .talents .icon { width: 18px; height: 18px; }
+.side .chip { vertical-align: middle; } .side { margin-top: 4px; }
+.none { display: inline-block; vertical-align: top; margin-left: 8px; font-weight: 400; } .none .tab { display: inline-block; list-style: none; font-size: 12px; font-weight: 600; color: #ff8a80; border: 1px solid currentColor; border-radius: 6px; padding: 0 7px; } :root:not([data-theme="dark"]) .none .tab { color: #b3261e; }
+.none summary { cursor: pointer; } .none[open] { display: block; margin: 4px 0; } .none table { margin-top: 4px; width: auto; } .none th { text-align: left; font-weight: 400; color: var(--muted); padding: 2px 14px 2px 0; vertical-align: top; white-space: nowrap; } .none td { padding: 2px 0; } .none .bad { font-weight: 600; }
+.back path { fill: none; stroke: var(--link, #7cc4f5); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .75; } .back .head { fill: var(--link, #7cc4f5); stroke: none; }
+.tree.picked .back path { opacity: .2; } .tree.picked .back .on path { opacity: 1; stroke: var(--accent); stroke-dasharray: none; } .tree.picked .back .on .head { fill: var(--accent); stroke: none; }
+.tree .again { cursor: pointer; } .tree .again.from { color: var(--accent); } .tree .more { color: var(--muted); font-size: 12px; margin-top: 3px; } .tree .at .more { color: var(--accent); }
+.flash { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+/* Class map */
+#read { min-height: 24px; flex: 1 1 100%; }
+.matrix { display: grid; width: max-content; padding: 0 14px 14px 0; }
+.matrix .rh { position: sticky; left: 0; z-index: 1; background: var(--panel); display: flex; gap: 6px; align-items: center; justify-content: flex-end; padding: 0 6px 0 10px; width: 210px; white-space: nowrap; color: inherit; }
+.matrix .rh span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.matrix .ch { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 4px 1px; display: flex; justify-content: center; }
+.matrix .corner { position: sticky; top: 0; left: 0; z-index: 3; background: var(--panel); color: var(--muted); font-size: 11.5px; padding: 8px 6px; text-align: right; }
+.matrix .icon { width: 20px; height: 20px; flex: none; }
+.matrix .band { background: var(--stripe); pointer-events: none; }
+.matrix .cell { margin: 2px; border-radius: 4px; background: var(--link); }
+.matrix .cell:hover, .matrix .cell:focus-visible { background: var(--accent); }
+.matrix .hot { background: var(--sel); }
+/* Where am I, what it does, pairs */
+.crumbs { flex: 1 1 100%; font-size: 12.5px; color: var(--muted); }
+.crumbs b { color: var(--ink); }
+.does { border: 1px solid var(--card-line); border-radius: 7px; padding: 8px 12px; margin: 10px 0; }
+.does .when { margin: 2px 0; } .does ul { margin: 2px 0 4px; padding-left: 18px; } .does li { margin: 3px 0; }
+.does .in { border-left: 2px solid var(--line); padding-left: 10px; margin: 4px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 5px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px 1px 2px; background: var(--stripe); border: 1px solid var(--line); border-radius: 5px; color: inherit; font-size: 12.5px; }
+.chip .icon { width: 20px; height: 20px; }
+.pairhead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 15px; }
+.maparea { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.maparea .why { overflow: auto; max-height: 45%; border-top: 1px solid var(--card-line); padding: 8px 14px; }
+.maparea .why:empty { display: none; }
+@media (min-width: 1300px) { .maparea { flex-direction: row; } .maparea .why { max-height: none; width: 380px; flex: none; border-top: 0; border-left: 1px solid var(--card-line); } }
+.matrix .picked { background: var(--accent); }
+/* Raid bosses */
+header nav a { color: inherit; margin-right: 10px; }
+main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
+.raids details { border-bottom: 1px solid var(--line); }
+.raids summary { padding: 7px 10px; cursor: pointer; font-weight: 600; } .raids summary:hover { background: var(--stripe); }
+.raids details.now > summary { color: var(--accent); }
+.raids a { display: block; padding: 4px 10px 4px 24px; color: inherit; } .raids a:hover { background: var(--stripe); text-decoration: none; }
+.raids a[aria-current] { background: var(--sel); color: var(--accent); font-weight: 600; }
+.raids details[open] { padding-bottom: 5px; }
+.fights { width: max-content; border-collapse: separate; border-spacing: 0; }
+.fights th, .fights td { padding: 3px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.fights thead th { overflow-wrap: normal; word-break: normal; position: sticky; top: 0; z-index: 2; background: var(--panel); vertical-align: bottom; padding-top: 8px; }
+.fights thead .cd { text-align: center; font-size: 12px; line-height: 1.2; width: 102px; min-width: 102px; max-width: 102px; padding: 8px 2px 4px; }
+.fights thead .icon { display: block; margin: 0 auto 3px; }
+.fights th:first-child, .fights td:first-child { position: sticky; left: 0; z-index: 1; background: var(--panel); min-width: 210px; max-width: 300px; }
+.fights thead th:first-child { z-index: 3; }
+.fights .grp th { background: var(--stripe); max-width: none; }
+.fights .grp span { position: sticky; left: 8px; }
+.fights small { display: block; color: var(--muted); font-weight: 400; }
+.fights td:first-child small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fights .hit { min-width: 170px; }
+.fights td.cd { text-align: center; padding: 3px 4px; }
+.fights tbody tr:hover > td { background: var(--stripe); }
+.mark { display: inline-block; text-align: center; min-width: 46px; padding: 0 6px; border: 1px solid transparent; border-radius: 10px; background: none; font-size: 12px; font-weight: 600; line-height: 1.45; }
+.marks { display: inline-flex; flex-direction: column; gap: 2px; align-items: stretch; padding: 0; border: 0; background: none; white-space: nowrap; }
+.marks:hover .mark { border-color: var(--accent); }
+.mark.full { background: var(--good); border-color: var(--good); color: var(--panel); }
+.mark.part { border-color: var(--warn); color: var(--warn); }
+.mark.unknown { border-color: var(--muted); color: var(--ink); }
+.mark.no { color: var(--muted); font-weight: 400; }
+.mark.cond { background: none; border-style: dashed; }
+.mark.full.cond { color: var(--good); }
+.legend { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--muted); }
+.learn { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; } .learn:hover { color: var(--accent); }
+.stats { width: min(330px, calc(100vw - 34px)); padding: 4px 6px; font-size: 13px; } .stats p { margin: 0 0 8px; color: var(--muted); font-size: 12px; } .stats label { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0; } .stats label span:last-child { flex: none; width: 78px; } .stats input { width: 58px; margin-right: 3px; padding: 3px 5px; text-align: right; appearance: textfield; } .stats input::-webkit-inner-spin-button { display: none; } .stats .result { margin: 8px 0; padding-top: 8px; border-top: 1px solid var(--line); } .stats .result div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; } .stats .result span:last-child { text-align: right; }
+#why small.size { color: var(--ink); font-weight: 600; }
+#why small.lesson { margin-top: 3px; padding-left: 7px; border-left: 2px solid var(--accent); color: var(--ink); }
+.heals { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12.5px; }
+.heals > span { display: inline-flex; align-items: center; gap: 5px; }
+.heals .icon { width: 18px; height: 18px; }
+.heals .amount { color: var(--link); font-weight: 600; }
+.heals .if { color: var(--warn); }
+#why { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 9px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 7px; box-shadow: 0 6px 22px rgba(0, 0, 0, .35); font-size: 13px; }
+#why h4 { margin: 0 0 6px; font-size: 13.5px; }
+#why small { display: block; color: var(--muted); }
+#why .full { color: var(--good); font-weight: 600; } #why .part { color: var(--warn); font-weight: 600; }
+#why .if { margin: -5px -8px 5px; padding: 3px 8px; background: var(--sel); color: var(--accent); font-weight: 600; } #why .cond { padding: 5px 8px; border: 1px dashed var(--accent); border-radius: 6px; overflow: hidden; } #why .firm { color: var(--muted); font-size: 12px; } #why .effect + .effect { margin-top: 7px; } #why > small { margin-top: 7px; }
+.topbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; flex: 1; }
+.drop { font-weight: 600; } .drop::after { content: "\25be"; margin-left: 7px; color: var(--muted); }
+.drop[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); background: var(--sel); }
+#hitme { width: min(300px, 100%); }
+.menu { position: fixed; inset: auto; margin: 0; padding: 8px; max-height: 70vh; overflow: auto; background: var(--panel); color: var(--ink); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, .4); }
+.menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 12px; font-size: 14px; white-space: nowrap; }
+.menu button:hover, .menu button:focus-visible { background: var(--stripe); }
+.menu button[aria-current] { color: var(--accent); font-weight: 600; }
+.menu h4 { margin: 0; padding: 4px 12px; font-size: 15px; } .menu h5 { margin: 8px 0 0; padding: 2px 12px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.sides { display: grid; grid-template-columns: repeat(2, auto); gap: 4px 18px; }
+.sides .role { display: grid; grid-template-columns: repeat(2, auto); }
+.hits { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 6px; }
+.hits:empty { display: none; } .hits p { grid-column: 1 / -1; margin: 0; }
+.hits button { text-align: left; } .hits small { display: block; color: var(--muted); }
+.fights tr.mine > td { background: var(--sel); border-top: 1px solid var(--accent); border-bottom-color: var(--accent); }
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  main, main.raidpage { grid-template-columns: minmax(0, 1fr); }
+  #left .scroll { max-height: 46vh; }
+  .sides { gap: 4px; } .sides .role { grid-template-columns: minmax(0, 1fr); } .sides button { white-space: normal; }
+  .fights th:first-child, .fights td:first-child { min-width: 132px; max-width: 132px; }
+  .topbar { flex-basis: 100%; }
+  .fights .hit, .fights .every { display: none; }  /* both are in the box a mark opens */
+  .fights thead .cd { width: 72px; min-width: 72px; max-width: 72px; font-size: 11px; overflow-wrap: anywhere; }
+}
+</style>
+<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "185f8fc2decb3d06";</script>
+</head>
+<body>
+<header>
+  <h1><a href="#/">Node Viewer</a></h1>
+  <nav aria-label="Pages"><a href="#/">Classes</a><a href="#/?bosses=1">Raid bosses</a></nav>
+  <input id="q" type="search" placeholder="Search name, node path or ID  ( / )" aria-label="Search all nodes">
+  <a id="simulator" target="_blank" title="Open the simulator with the class shown here">Simulator &#8599;</a>
+  <button id="theme" type="button">Light / dark</button>
+  <span id="built"></span>
+</header>
+<div id="warn" hidden>The game was updated after this data was read. Close the viewer and start it with --refresh.</div>
+<main>
+  <section id="left" aria-label="Contents"></section>
+  <section id="right" aria-label="Node" aria-live="polite"></section>
+</main>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+/* All game text goes through text nodes, never through HTML. */
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  node.append(...kids.flat(Infinity).filter(k => k != null && k !== false).map(k => k instanceof Node ? k : String(k)));
+  return node;
+}
+/* On the website there is no server: the build sets NODE_VIEWER_FILES to the folder that src/extractor/viewer_export.py wrote,
+   and `answer` puts the same answers together from those files. */
+const FILES = window.NODE_VIEWER_FILES || "";
+const cache = new Map();
+const files = new Map();
+function file(name) {
+  if (!files.has(name)) files.set(name, fetch(`${FILES}${name}.json.gz?v=${window.NODE_VIEWER_VERSION || ""}`).then(async r => {
+    if (!r.ok) throw new Error(`a file of this page is missing (${name})`);
+    const bytes = new Uint8Array(await r.arrayBuffer()), zipped = bytes[0] === 0x1f && bytes[1] === 0x8b;  // some hosts unpack it themselves
+    return JSON.parse(zipped ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(bytes));
+  }).catch(e => { files.delete(name); throw e; }));
+  return files.get(name);
+}
+const NODES_PER_FILE = 40;  // CHUNK in viewer_export.py
+let known = null;  // website only: number of each node in the index, by FQN and by ID
+async function readIndex() {
+  const rows = await file("index");
+  known = new Map(rows.flatMap((row, i) => [[row[0], i], [row[1], i]]));
+}
+const canOpen = fqn => !FILES || !known || known.has(fqn);
+const NOT_HERE = "the website only has the abilities, talents and gear effects of players. The node viewer on your own computer opens every node of the game";
+const notFound = () => { throw new Error("not found"); };
+async function searchFiles(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean), all = text => words.every(w => (text || "").toLowerCase().includes(w));
+  const rows = await file("index"), byPath = (a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+  const hits = new Set(rows.filter(row => words.length === 1 && row[1] === words[0]));
+  for (const row of rows.filter(row => all(row[2])).sort((a, b) => a[2].length - b[2].length || byPath(a, b))) hits.add(row);
+  for (const row of rows) if (all(row[0])) hits.add(row);
+  return [...hits].slice(0, 200).map(([fqn, , name, icon, kind]) => ({ fqn, name, icon, kind }));
+}
+async function answer(name, q) {
+  if (name === "search") return searchFiles(q.q);
+  if (name === "discipline" || name === "map") {
+    const isClass = (await file("home")).disciplines.some(d => d.fqn === q.fqn);
+    return isClass ? (await file("classes/" + q.fqn))[name === "map" ? "map" : "view"] : notFound();
+  }
+  if (name === "node") {
+    const rows = await file("index"), number = known.get(q.key);
+    if (number === undefined) throw new Error(NOT_HERE);
+    const { free, ...node } = (await file("nodes/" + Math.floor(number / NODES_PER_FILE)))[number % NODES_PER_FILE], fqn = rows[number][0];
+    if (!q.dis) return { ...node, ...free };
+    const isClass = q.dis && (await file("home")).disciplines.some(d => d.fqn === q.dis), own = isClass && (await file("classes/" + q.dis)).nodes[fqn];
+    return { ...NOTHING_PER_CLASS, ...node, ...own, outside: !own };
+  }
+  if (name === "picked") return (await file("picks/" + q.dis))[q.key]?.[q.talents] || notFound();
+  if (name === "boss") {
+    const number = (await file("bosses")).files[q.key], set = q.dis + (q.gear === "0" ? "|0" : "");
+    if (number === undefined) notFound();
+    const [cooldowns, { fight, answers, of }] = await Promise.all([file("cooldowns"), file("fights/" + number)]);
+    if (!of[set]) notFound();
+    return { ...fight, ...cooldowns[set], attacks: fight.attacks.map((a, i) => ({ ...a, answers: of[set][i].map(n => answers[n]) })) };
+  }
+  return file(name);
+}
+const NOTHING_PER_CLASS = { changed_by: [], affects: [], set_off_by: {}, results: {}, never: [], when: {}, names: {}, icons: {}, cooldowns: {}, limits: {}, holders: {}, switches: [], choices: [] };
+async function get(name, query) {
+  if (FILES) return answer(name, query || {});
+  const url = "/api/" + name + "?" + new URLSearchParams(query || {});
+  if (!cache.has(url)) {
+    if (cache.size > 300) cache.clear();
+    cache.set(url, fetch(url).then(async r => {
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error || r.status);
+      return body;
+    }).catch(e => { cache.delete(url); throw e; }));
+  }
+  return cache.get(url);
+}
+/* Address: #/?dis=<discipline>&node=<fqn>&q=<search>&tab=<tab>&eff=<effect number>&with=<fqn: pair page>, and for the
+   raid bosses &bosses=1&boss=<fight>&tank=<any discipline>&minor=1 (small effects too)&gear=1 (for DPS: also what needs an implant or tactical)&hit=<attack to point out>, for the class map &focus=<fqn>&a=<fqn>&b=<fqn> (kept while a node is open, so the way back shows the same map). Every link is a real address, so back and new tabs work. */
+const state = () => Object.fromEntries(new URLSearchParams(location.hash.replace(/^#\/?\??/, "")));
+const link = change => {
+  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "" } : {}), ...change };
+  for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+  const text = new URLSearchParams(next).toString();
+  return "#/" + (text ? "?" + text : "");
+};
+/* The class the page is filtered by. &all=1 opens one ability without that, and keeps the class for the way back. */
+const cls = () => { const s = state(); return s.all ? "" : s.dis || ""; };
+const NODE = /^(abl|tal|apc|dis|itm|npc|spn|cnd|class|epp|ipp|sch|schem|qst|cdx|ach|plc|enc|hyd|dyn|mpn|npp|cos|stg|dec|apn|phs|pth|pkg|tac|loot|cnv|spvp|gld|col)\.[\w.\/-]+$/;
+const isNode = v => typeof v === "string" && (NODE.test(v) || /^1614\d{13,16}$/.test(v));
+const nodeLink = (fqn, text) => canOpen(fqn) ? el("a", { href: link({ node: fqn, tab: "" }) }, text || fqn) : el("span", { title: `${fqn}\nNot on the website` }, text || fqn);
+const words = v => String(v).replace(/^modify_(meta_)?stat (?=STAT_)/, "").replace(/STAT_/g, "").replace(/_/g, " ");
+const num = v => typeof v === "number" ? String(+v.toPrecision(6)) : String(v);
+/* An icon that does not load is tried again after 1, 3 and 9 seconds (a busy or restarting server), then left blank. */
+const iconFailed = big => e => {
+  const img = e.target, tries = Number(img.dataset.tries || 0);
+  if (tries >= 3) return img.replaceWith(el("span", { class: "icon" + (big ? " big" : "") }));
+  img.dataset.tries = tries + 1;
+  setTimeout(() => { if (img.isConnected) img.src = img.src; }, 1000 * 3 ** tries);
+};
+const icon = (name, big) => name
+  ? el("img", { class: "icon" + (big ? " big" : ""), src: FILES ? "icons/" + encodeURIComponent(name.toLowerCase()) : "/icons/" + encodeURIComponent(name), alt: "", loading: "lazy", onerror: iconFailed(big) })
+  : el("span", { class: "icon" + (big ? " big" : "") });
+const tags = list => (list || []).map(t => el("span", { class: "tag" }, isNode(t) ? nodeLink(t) : t));
+
+/* ---------- left: class picker, class contents, search ---------- */
+let filter = "", kind = "all", leftKey = null, leftRows = [];
+const KINDS = [["all", "All"], ["active", "Abilities"], ["passive", "Passives"], ["talent", "Talents"], ["choice", "Tree choices"], ["gear", "Gear"]];
+
+function row(fqn, info, sub, extra) {
+  const name = extra?.item || info?.name || fqn;
+  const a = el("a", { class: "row" + (extra?.off ? " off" : ""), title: [name, sub].filter(Boolean).join(" - "), href: link({ node: fqn, tab: "" }), "data-fqn": fqn },
+    icon(info?.icon), el("span", {}, el("span", { class: "nm" }, name), sub && el("span", { class: "sub" }, sub)),
+    el("span", { class: "kind" }, info?.kind || extra?.cls || ""));
+  a._search = (name + " " + fqn + " " + (info?.name || "")).toLowerCase();
+  a._kinds = [info?.kind, extra?.status];
+  leftRows.push(a);
+  return a;
+}
+function statusNote(r, nodes) {
+  const by = (r.by || []).map(f => nodes[f]?.name || f).join(", ");
+  switch (r.status) {
+    case "replaced": return "Replaced by " + by;
+    case "choice_replaced": return `Replaced by ${by} if picked at level ${r.level}`;
+    case "tree": return `Only if picked at level ${r.level}`;
+    case "class_only": return "Listed by the class only, not given in game";
+    case "not_given": return "Listed, but not given";
+    case "hidden": return "Proficiency or legacy entry";
+    case "gear": return r.fqn.split(".").slice(3, -1).join(" / ").replace(/^sow \/ /, "");
+  }
+  return "";
+}
+let tiles = false; try { tiles = localStorage.getItem("node_viewer_tiles") === "1"; } catch (e) {}
+const tileButton = () => el("button", { type: "button", "aria-pressed": String(tiles), onclick: e => {
+  tiles = !tiles; e.target.setAttribute("aria-pressed", String(tiles)); $("#left .scroll").classList.toggle("tiles", tiles);
+  try { localStorage.setItem("node_viewer_tiles", tiles ? "1" : "0"); } catch (err) {} } }, "Icons");
+const OFF = new Set(["replaced", "class_only", "not_given"]);
+
+function applyFilter() {
+  for (const a of leftRows) {
+    const ok = (kind === "all" || a._kinds.includes(kind)) && filter.toLowerCase().split(/\s+/).every(w => a._search.includes(w));
+    a.hidden = !ok; a.style.display = ok ? "" : "none";
+  }
+  for (const g of document.querySelectorAll("#left .group")) {
+    const shown = [...g.querySelectorAll(".row")].filter(a => !a.hidden).length;
+    g.style.display = shown ? "" : "none";
+    g.querySelector("small").textContent = shown;
+    for (const l of g.querySelectorAll(".lvl")) l.style.display = [...l.querySelectorAll(".row")].some(a => !a.hidden) ? "" : "none";
+  }
+}
+async function drawLeft(s) {
+  $("main").classList.toggle("raidpage", Boolean(s.bosses && !s.q));
+  const key = s.q ? "q:" + s.q : s.bosses ? "b:" + (s.boss || "") + (s.tank || "") : "d:" + (s.dis || "");
+  if (key === leftKey) return;
+  leftKey = key; leftRows = [];
+  const box = $("#left");
+  if (s.q) {
+    const hits = await get("search", { q: s.q });
+    if (leftKey !== key) return;
+    box.replaceChildren(
+      el("div", { class: "bar" }, el("h2", {}, `Search: ${s.q}`), el("span", { class: "lbl" }, hits.length >= 200 ? "First 200 matches" : `${hits.length} matches`), el("a", { href: link({ q: "" }) }, s.dis ? "Back to class" : "Clear")),
+      el("div", { class: "scroll" }, hits.length ? hits.map(h => row(h.fqn, h, h.name && h.fqn, { cls: h.class })) : el("p", { class: "empty" }, FILES ? "Nothing matches. This searches the abilities, talents and gear effects of players." : "Nothing matches. Names work for class abilities, talents and implants; everything else is found by its node path.")));
+    return;
+  }
+  if (s.bosses) return drawBossList(s, key);
+  const home = await get("home");
+  if (leftKey !== key) return;
+  if (!s.dis) {
+    const styles = new Map();
+    for (const d of home.disciplines) styles.set(d.style, [...(styles.get(d.style) || []), d]);
+    box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Pick a class")),
+      el("div", { class: "scroll" }, el("div", { class: "pick" }, [...styles].sort((a, b) => a[0].localeCompare(b[0])).map(([style, list]) =>
+        el("div", {}, el("h3", {}, style), list.map(d => el("a", { href: link({ dis: d.fqn, node: "" }) }, d.name)))))));
+    return;
+  }
+  const view = await get("discipline", { fqn: s.dis });
+  if (leftKey !== key) return;
+  const group = g => {
+    const rows = g.entries.map(r => [r, row(r.fqn, view.nodes[r.fqn], statusNote(r, view.nodes), { item: r.item, status: r.status, off: OFF.has(r.status) })]);
+    let body = rows.map(x => x[1]);
+    if (g.entries[0]?.status === "choice") {
+      const levels = new Map();
+      for (const [r, a] of rows) levels.set(r.level, [...(levels.get(r.level) || []), a]);
+      body = [...levels].map(([level, list]) => el("div", { class: "lvl" }, el("div", { class: "level" }, "Level " + level), list));
+    }
+    return el("details", { class: "group", open: !g.title.endsWith("any class") }, el("summary", {}, g.title + " ", el("small", {}, g.entries.length)), body);
+  };
+  box.replaceChildren(
+    el("div", { class: "bar" },
+      el("h2", {}, `${view.name} ${view.style} `, el("a", { id: "maplink", href: link({ node: "", tab: "" }), style: "font-size:13px;font-weight:400" }, "Class map")),
+      el("select", { "aria-label": "Change class", onchange: e => { location.hash = link({ dis: e.target.value, node: "" }); } },
+        [...home.disciplines].sort((a, b) => (a.style + a.name).localeCompare(b.style + b.name)).map(d => el("option", { value: d.fqn, selected: d.fqn === s.dis }, `${d.style}: ${d.name}`))),
+      el("input", { id: "filter", type: "search", placeholder: "Filter this class", "aria-label": "Filter this class", value: filter, oninput: e => { filter = e.target.value.trim(); applyFilter(); } }),
+      el("div", { id: "kinds" }, KINDS.map(([k, label]) => el("button", { type: "button", "aria-pressed": String(k === kind), onclick: e => {
+        kind = k; for (const b of e.target.parentNode.children) b.setAttribute("aria-pressed", String(b === e.target)); applyFilter(); } }, label))), tileButton()),
+    el("div", { class: "scroll" + (tiles ? " tiles" : "") }, view.groups.filter(g => g.entries.length).map(group)));
+  applyFilter();
+}
+
+/* ---------- raid bosses ---------- */
+const SINGLE = "Lair Bosses", fightName = f => bossName(f) + (f.place && f.place !== bossName(f) ? ` (${f.place})` : ""), bossName = f => f.name ? f.name : f.names.length ? f.names.slice(0, 3).join(", ") + (f.names.length > 3 ? "..." : "") : f.title;
+const getBosses = () => get("bosses").then(d => { if (!d.players) throw new Error("not found"); return d; }).catch(e => { throw e.message === "not found" ? new Error("it is running older code than this page. Close it in its terminal and start it again") : e; });
+let openRaid;  // the one raid whose bosses show in the list
+async function drawBossList(s, key) {
+  const box = $("#left");
+  if (!box.querySelector(".raids")) box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Raid bosses")), el("p", { class: "empty" }, "Reading the raid bosses." + (FILES ? "" : " This can take 15 seconds the first time after starting the viewer.")));
+  const data = await getBosses();
+  if (leftKey !== key) return;
+  const at = box.querySelector(".raids")?.scrollTop || 0, now = data.raids.find(r => r.fights.some(f => f.key === s.boss));
+  if (now) openRaid = now;
+  const list = el("nav", { class: "scroll raids", "aria-label": "Raid bosses" }, data.raids.map(r => el("details", { name: "raid", open: r === openRaid, class: r === now ? "now" : null, ontoggle: e => { if (e.target.open) openRaid = r; else if (openRaid === r) openRaid = null; } },
+    el("summary", {}, r.raid || SINGLE), r.fights.map(f => el("a", { href: link({ boss: f.key, node: "", tab: "", hit: "" }), title: [...f.names, f.key].join("\n"), "aria-current": f.key === s.boss ? "page" : null }, fightName(f))))));
+  box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Raid bosses")), list);
+  list.scrollTop = at;
+  list.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+}
+const KIND_TYPES = { weapon: "weapon damage", none: "no damage type", god: "\"god\" damage" };
+const hitText = h => [h.channel ? h.channel[0].toUpperCase() + h.channel.slice(1) : "Not stored", h.type && (KIND_TYPES[h.type] || h.type), h.aoe && "area", h.dot && "over time"].filter(Boolean).join(", ");
+/* Short lessons for players who are new to this: what each kind of protection does, and what an attack's kind means. They say
+   in words what `works` in viewer_bosses.py decides. */
+const LESSONS = {
+  defense: "A chance to avoid the attack completely. A single hit is either avoided or lands in full.",
+  resist: "Defense against Force and tech attacks: a chance to avoid them completely. A single hit is either avoided or lands in full.",
+  shield: "Shield chance: how often your shield blocks part of a hit. Only tanks have a shield.",
+  "shield abs.": "Shield absorption: how much your shield blocks. Only helps on hits you shield.",
+  DR: "Damage reduction adds to the DR you already have, so the more you have, the more it helps: with 50% DR, 25% more halves the hit.",
+  "dmg taken": "Lowers what is left after your damage reduction and armor, by exactly this share.",
+  armor: "Armor gives you damage reduction against kinetic, energy and weapon damage. 40% more armor is less than 40% more DR.",
+  "area taken": "Like damage taken, but only for area attacks: lowers what is left after your damage reduction and armor.",
+  accuracy: "The boss misses more often.",
+  "boss dmg": "Makes the boss weaker, so everyone it hits takes less.",
+  absorb: "Takes damage in your place until it is used up.",
+  reflect: "Sends the attack back instead of letting it hurt you.",
+};
+const KIND_LESSONS = [
+  ["Melee or ranged", h => h.channel === "melee" || h.channel === "ranged", "Defense gives you a chance to avoid it completely. Resist does nothing: it is only for Force and tech attacks."],
+  ["Force or tech", h => h.channel === "force" || h.channel === "tech", "Resist gives you a chance to avoid it completely. Defense that is only for melee and ranged attacks does nothing."],
+  ["Kinetic, energy or weapon", h => ["kinetic", "energy", "weapon"].includes(h.type), "Shields and armor lower it."],
+  ["Internal or elemental", h => ["internal", "elemental"].includes(h.type), "Goes straight through shields and armor. Use resist or defense, damage reduction or an absorb."],
+  ["Area", h => h.aoe, "Can hit others near you too. Cooldowns against area damage help."],
+  ["\"God\" damage", h => h.type === "god", "Nothing lowers or avoids it."],
+];
+const lessonsOf = h => KIND_LESSONS.filter(([, fits]) => h.type === "god" ? h.type === "god" && fits({ type: "god", aoe: false }) : fits(h));
+const lesson = ([name, , text]) => el("div", { class: "effect" }, el("b", {}, name), el("small", {}, text));
+const thisIs = why => why.map(w => / damage$/.test(w) && !/^no /.test(w) ? `this is ${w}` : / attack$/.test(w) ? `this is ${w.startsWith("not ") ? "not " : ""}${/^(not )?an /.test(w) ? "an " : w.startsWith("area") ? "an " : "a "}${w.replace(/^(not )?(an )?/, "")}` : w).join(", ");
+/* What a protection is worth, so that they can be compared. Only an estimate, and never how hard a boss hits. Damage reduction and
+   damage taken make every hit smaller; defense and shields only help on some, so those are averages. All of them add to what you
+   have, except damage taken. The numbers are those of the character sheet, without cooldowns and what builds up in a fight:
+   - RATINGS: what you type in, [name, words]. CURVES: rating to percent, [cap, divisor] at level 85 [data].
+   - `player.base` [data]: the armor of a full set at item rating 380, and what the passives of the spec always add.
+   - BASIC: what every character has. Not in the game files [choice].
+   - Bonus healing: 0.14 per mastery and 0.17 per power [choice], which fits the shields in level 85 raid logs [log].
+   - GEAR, the grey numbers [choice]. Tank ratings: the 318 augment builds of Orkoon's "Gearing-table 8.0"; its defense is added up
+     here from the same pieces. Mastery and power: the builds of our simulator. The same for both factions. */
+const RATINGS = [["defense", "Defense rating"], ["shield", "Shield rating"], ["absorb", "Absorption rating"], ["mastery", "Mastery"], ["power", "Power"], ["spell", "Force / tech power"]];
+const CURVES = { defense: [30, 5], shield: [50, 2.079], absorb: [50, 2.189] }, BASIC = { defense: 10, shield: 5, absorb: 20, resist: 0 }, ARMOR_HALF = 33949;
+const TANK = { mastery: 24976, power: 8482, spell: 9783 }, OTHERS = { mastery: 23098, power: 18498, spell: 11740 };
+const DARKNESS = { defense: 8453, shield: 6498, absorb: 2790, ...TANK }, SHIELD_TECH = { defense: 7388, shield: 6822, absorb: 2238, ...TANK }, IMMORTAL = { defense: 7388, shield: 6432, absorb: 2952, ...TANK };
+const GEAR = { "dis.assassin.darkness": DARKNESS, "dis.shadow.combat": DARKNESS, "dis.powertech.shield_tech": SHIELD_TECH, "dis.specialist.shield_specialist": SHIELD_TECH, "dis.juggernaut.immortal": IMMORTAL, "dis.guardian.defense": IMMORTAL };
+const gearOf = player => GEAR[player.fqn] || OTHERS;
+const DR_KINDS = ["kinetic and energy", "internal and elemental"];
+const drGroup = h => ["kinetic", "energy", "weapon"].includes(h.type) ? 0 : ["internal", "elemental"].includes(h.type) ? 1 : -1;
+const gearKey = (player, name) => `node_viewer_boss_gear_${player.fqn}_${name}`;
+function ownRating(player, name) { try { return localStorage.getItem(gearKey(player, name)) || ""; } catch (e) { return ""; } }
+const rating = (player, name) => Number(ownRating(player, name) || gearOf(player)[name] || 0);
+const fromCurve = (value, [cap, divisor]) => cap * (1 - (1 - 1 / cap) ** (value / (85 * divisor)));
+/* Damage reduction from armor, in %. `more`: what a cooldown adds to the armor, 2 for +200%. */
+const fromArmor = ({ armor, more_armor }, more = 0) => { const all = armor * (1 + more_armor + more); return 100 * all / (all + ARMOR_HALF); };
+/* {have, own}: a percentage, or the bonus healing. `own` if you typed in a rating it comes from; the rest is assumed from the stats of the spec. */
+function stat(player, name) {
+  const { base } = player, uses = name === "healing" ? ["mastery", "power", "spell"] : CURVES[name] ? [name] : [], own = uses.some(n => ownRating(player, n));
+  if (name === "healing") return { have: Math.round((0.14 * rating(player, "mastery") + 0.17 * (rating(player, "power") + rating(player, "spell"))) / 10) * 10, own };
+  const have = 100 * base[name] + (name === "dr0" ? fromArmor(base) : BASIC[name] || 0) + (CURVES[name] ? fromCurve(rating(player, name), CURVES[name]) : 0);
+  return { have: Math.round(have), own };
+}
+/* Where the numbers of an estimate come from: "assuming 46% DR (from stats)". `on`: " (with Dark Ward up)" joins the same parentheses. */
+const basedOn = (own, what, on = "") => `${own ? "with" : "assuming"} ${what} (from ${own ? "your " : ""}stats${on && ", " + on.slice(2, -1)})`;
+function statFields(player) {
+  const gear = gearOf(player), tank = player.role === "Tank", result = el("div", { class: "result", "aria-live": "polite" }), of = name => stat(player, name).have;
+  const show = () => result.replaceChildren(el("b", {}, "This gives you"), ...[["Defense", `${of("defense")}% melee and ranged, ${of("resist")}% Force and tech`],
+    ...(tank ? [["Shield chance", of("shield") + "%"], ["Shield absorption", of("absorb") + "%"]] : []), ["Damage reduction", `${of("dr0")}% kinetic and energy, ${of("dr1")}% internal and elemental`],
+    ["Bonus healing", of("healing").toLocaleString("en-US")]].map(([what, text]) => el("div", {}, el("span", {}, what), el("span", {}, text))));
+  const field = ([name, label]) => el("label", {}, el("span", {}, label), el("span", {}, el("input", { type: "number", min: 0, max: 99999, step: 1, value: ownRating(player, name), placeholder: gear[name],
+    oninput: e => { const v = e.target.value === "" ? "" : String(Math.max(0, Math.min(99999, Math.round(Number(e.target.value)) || 0)));
+      try { v ? localStorage.setItem(gearKey(player, name), v) : localStorage.removeItem(gearKey(player, name)); } catch (err) {} show(); } })));
+  show();
+  return el("div", { class: "stats" }, el("p", {}, `Type the totals from your character sheet, without cooldowns running. Grey numbers are a geared level 85 ${player.name} ${player.style}; empty a field to go back to them. Kept for each spec.`),
+    RATINGS.filter(([name]) => gear[name] !== undefined).map(field), result,
+    el("p", {}, `Damage reduction comes from your spec's armor at item rating 380 and its passives, so there is nothing to type.${tank ? " Buffs that build up in a fight are not counted." : ""}`));
+}
+/* A big number in at most three digits: 950, 28.5k, 1.62M. */
+const short = n => { const r = Number(n.toPrecision(3)); return r >= 1e6 ? Number((r / 1e6).toPrecision(3)) + "M" : r >= 1e3 ? Number((r / 1e3).toPrecision(3)) + "k" : String(r); };
+/* The sizes a shield can have, smallest first: a fixed amount plus some for your bonus healing. */
+const shieldSizes = (p, player) => p.level === "unknown" ? [] : (p.pools || []).map(([fixed, power]) => fixed + power * stat(player, "healing").have).sort((x, y) => x - y);
+const range = (sizes, between) => [...new Set([sizes[0], sizes[sizes.length - 1]].map(short))].join(between);
+/* What the other abilities add that can be up all the time, like Dark Ward (20s, every 15s): the estimates count them as on [choice].
+   Only what needs nothing else, is no minor effect and does not have to build up. */
+function alwaysUp(cooldowns, answers, own) {
+  return cooldowns.flatMap((c, i) => i === own || !c.cooldown ? [] : answers[i].parts.filter(p => p.level === "part" && !p.minor && !p.needs.length && !p.only.length && p.seconds >= c.cooldown && !/per stack/.test(p.detail))
+    .map(p => ({ name: c.name, kind: kindOf(p), amount: parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) })));
+}
+function worth(p, hits, player, up = []) {
+  const now = (name, ...kinds) => { const { have, own } = stat(player, name), more = up.filter(x => kinds.includes(x.kind)); return { have: have + more.reduce((sum, x) => sum + x.amount, 0), own, on: more.length ? ` (with ${more.map(x => x.name).join(" and ")} up)` : "" }; };
+  const kind = kindOf(p), stacks = Number(p.detail.match(/per stack, up to (\d+)/)?.[1] || 1), amount = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) * stacks;
+  if (p.level !== "part" && !(p.pools?.length && p.level !== "unknown")) return [];
+  const at = stacks > 1 ? ` at ${stacks} stacks` : "", groups = [...new Set(hits.map(drGroup))].sort();
+  if (p.pools?.length) {
+    const { have, own } = stat(player, "healing"), sizes = shieldSizes(p, player), scales = p.pools.some(([, power]) => power);
+    return [`Absorbs about ${range(sizes, " to ")} damage` + (scales ? `, ${basedOn(own, have.toLocaleString("en-US") + " bonus healing")}. Talents can raise it` : ", by the game files")];
+  }
+  if (!amount) return [];
+  if (kind === "dmg taken" || kind === "area taken" || kind === "absorb") return stacks > 1 ? [] : [`The hit gets ${num(amount)}% smaller`];
+  if (kind === "armor") {
+    const dr = now("dr0", "DR"), [, top, talent] = p.detail.match(/\((\d+) with ([^)]+)\)/) || [], smaller = more => Math.round(100 * (fromArmor(player.base, more / 100) - fromArmor(player.base)) / (100 - dr.have));
+    return [`A kinetic or energy hit gets about ${smaller(amount)}% smaller${at}${top ? `, ${smaller(amount / stacks * top)}% at ${top} with ${talent}` : ""}, ${basedOn(dr.own, num(dr.have) + "% DR", dr.on)}`];
+  }
+  if (kind === "defense" || kind === "resist") {
+    const ways = [...new Set(hits.map(h => ["melee", "ranged"].includes(h.channel) ? "defense" : ["force", "tech"].includes(h.channel) ? "resist" : ""))].filter(w => w && (kind === "defense" || w === "resist"));
+    if (hits.some(h => !h.channel) || (p.only.length && ways.length > 1)) return [];
+    return ways.map(w => { const { have, own, on: also } = now(w, "defense", ...(w === "resist" ? ["resist"] : [])), on = ways.length > 1 ? ` from ${w === "defense" ? "melee and ranged" : "Force and tech"} hits` : "";
+      return "On average " + (have + amount >= 99 ? `you avoid nearly every hit${on && on.replace(" from", " of the").replace(" hits", " kind")}` : `about ${Math.round(100 * amount / (100 - have))}% less damage${on}${at}`) + `, ${basedOn(own, `${num(have)}% ${w}`, also)}`; });
+  }
+  if ((kind === "shield" || kind === "shield abs.") && player.role === "Tank") {
+    const chance = now("shield", "shield"), block = now("absorb", "shield abs."), cut = (c, b) => Math.min(c, 100) * Math.min(b, 100) / 10000, before = cut(chance.have, block.have);
+    const then = kind === "shield" ? cut(chance.have + amount, block.have) : cut(chance.have, block.have + amount);
+    return before < 1 && then < 1 ? [`On average about ${Math.round(100 * (then - before) / (1 - before))}% less damage${at}, ${basedOn(chance.own && block.own, `${num(chance.have)}% shield chance${chance.on} and ${num(block.have)}% absorption${block.on}`)}`] : [];
+  }
+  if (kind !== "DR" || groups.includes(-1) || (groups.length > 1 && p.why.length)) return [];
+  return groups.map(i => { const { have, own, on } = now("dr" + i, "DR");
+    return have + amount >= 90 ? null : `${groups.length > 1 ? `${DR_KINDS[i][0].toUpperCase()}${DR_KINDS[i].slice(1)} hits get` : "The hit gets"} about ${Math.round(100 * amount / (100 - have))}% smaller${at}, ${basedOn(own, `${num(have)}% DR`, on)}`; }).filter(Boolean);
+}
+/* One answer in full. In the table it is a mark; the words are in its tooltip and in the box a click opens. Healing does not
+   depend on the attack: it has its own line above the table. */
+const onHit = a => a.parts.filter(p => p.level !== "health");
+const effectWords = p => { const area = p.text.match(/^-([\d.]+%) area damage taken$/); return area ? `${area[1]} less damage from area attacks` : p.text[0].toUpperCase() + p.text.slice(1); };
+function answerFull(a, minor, seconds, teach, size = () => []) {
+  if (!onHit(a).length) return [el("div", { class: "no" }, "Does nothing against it"), a.why_not.length ? el("small", {}, teach ? `Because ${thisIs(a.why_not)}.` : a.why_not.join(", ")) : null,
+    ...(teach && !a.why_not.includes("\"god\" damage") ? teach.filter(r => !["Healing", "Max health"].includes(r.what) && (minor || !r.minor)).map(r => el("small", {}, `${r.what} works on: ${r.on}`)) : [])];
+  const shown = onHit(a).filter(p => minor || !p.minor), firm = shown.filter(p => !p.needs.length);
+  if (!shown.length) return [el("div", { class: "no" }, "Only a minor effect")];
+  const mixed = firm.length && firm.length < shown.length, one = p => el("div", { class: "effect" + (p.needs.length ? " cond" : "") }, p.needs.length ? el("div", { class: "if" }, `Only ${p.needs.join(" and ")}`) : mixed ? el("div", { class: "firm" }, "Always") : null,
+    el("div", { class: p.level }, (p.level === "unknown" ? "Not known: " : "") + effectWords(p)),
+    [p.seconds && (p.seconds !== seconds || shown.length > 1) && `for ${num(p.seconds)}s`, p.detail, p.only.length && `${p.only.join(" and ")} hits only`, p.from && !p.needs.includes("with " + p.from) && "from " + p.from, p.why.length && (teach ? `Works because ${thisIs(p.why)}` : "because: " + p.why.join(", "))].filter(Boolean).map(x => el("small", {}, x)), size(p).map(x => el("small", { class: "size" }, x)), teach && LESSONS[kindOf(p)] ? el("small", { class: "lesson" }, LESSONS[kindOf(p)]) : null);
+  return [...firm, ...shown.filter(p => p.needs.length)].map(one);
+}
+const LEVELS = ["full", "part", "unknown"];
+/* An effect that ends before the ability does, like the 2 of 12 seconds in which Saber Ward avoids everything. */
+const isBrief = (p, seconds) => Boolean(p.seconds && seconds && p.seconds < seconds);
+const kindOf = p => KINDS_OF_EFFECT.find(([find]) => find.test(p.text))?.[1];
+const KINDS_OF_EFFECT = [[/armor/, "armor"], [/area damage/, "area taken"], [/damage reduction/, "DR"], [/damage taken/, "dmg taken"], [/shield chance/, "shield"], [/shield absorption/, "shield abs."], [/defense/, "defense"], [/resist/, "resist"], [/accuracy/, "accuracy"], [/^boss deals/, "boss dmg"], [/^absorb/, "absorb"], [/^reflect/, "reflect"]];
+/* The marks of a cell: a check if something always covers the whole hit, else every effect with its size, and dashed the ones
+   that need something. Of two of the same kind the larger. A shield shows how much damage it takes. */
+function marksOf(a, minor, seconds, player) {
+  const shown = onHit(a).filter(p => minor || !p.minor), firm = shown.filter(p => !p.needs.length);
+  if (!shown.length) return [{ cls: "no", text: "\u2013", kind: "" }];
+  if (firm.some(p => p.level === "full" && !isBrief(p, seconds))) return [{ cls: "full", text: "\u2713", kind: "" }];
+  const marks = new Map();
+  for (const p of [...firm, ...shown.filter(p => p.needs.length)]) {
+    const cond = p.needs.length ? " cond" : "", kind = p.level === "part" ? kindOf(p) || "part" : "";
+    const size = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0), stacks = p.detail.match(/per stack, up to (\d+)/)?.[1] || 1, brief = isBrief(p, seconds) ? ` ${num(p.seconds)}s` : "", key = p.level + cond + kind + brief, had = marks.get(key);
+    const takes = shieldSizes(p, player), sum = takes.length ? takes[takes.length - 1] : size * stacks;
+    if (!had || sum > had.sum) marks.set(key, { cls: p.level + cond, sum, kind: kind + brief, text: p.level === "full" ? "\u2713" : p.level === "unknown" ? "?" : takes.length ? range(takes, "\u2013") : size ? `${["accuracy", "boss dmg", "dmg taken", "area taken"].includes(kind) ? "-" : ""}${size}%${stacks > 1 ? "\u00d7" + stacks : ""}` : "" });
+  }
+  return [...marks.values()].sort((x, y) => x.cls.includes("cond") - y.cls.includes("cond") || LEVELS.indexOf(x.cls.split(" ")[0]) - LEVELS.indexOf(y.cls.split(" ")[0]) || y.sum - x.sum);
+}
+let whyFor = null, closing = null;
+const whyOpen = () => Boolean($("#why")?.matches(":popover-open"));
+/* The box for one mark: what this cooldown does against this attack. The same mark again closes it, as do Escape and a click elsewhere. */
+function showWhy(mark, ...kids) {
+  const box = $("#why") || document.body.appendChild(el("div", { id: "why", popover: "auto" }));
+  if (closing === mark || (whyOpen() && whyFor === mark)) { closing = null; if (whyOpen()) box.hidePopover(); return; }
+  box.replaceChildren(...kids.flat().filter(Boolean));
+  box.showPopover();
+  const at = mark.getBoundingClientRect(), below = at.bottom + 6 + box.offsetHeight < innerHeight;
+  box.style.left = Math.max(8, Math.min(at.left + at.width / 2 - box.offsetWidth / 2, innerWidth - box.offsetWidth - 8)) + "px";
+  box.style.top = Math.max(8, below ? at.bottom + 6 : at.top - box.offsetHeight - 6) + "px";
+  whyFor = mark;
+}
+/* The browser closes the box before a click arrives, so note which mark it was for. */
+document.addEventListener("pointerdown", e => { closing = whyOpen() && e.target.closest?.(".marks") === whyFor ? whyFor : null; }, true);
+addEventListener("scroll", e => { if (whyOpen() && !$("#why").contains(e.target)) $("#why").hidePopover(); }, true);
+const MODE_NAMES = { S: "Story", V: "Veteran", M: "Master" };
+const missingModes = (a, modes) => { const gone = Object.keys(MODE_NAMES).filter(m => modes.some(x => x[x.length - 1] === m) && !a.modes.some(x => x[x.length - 1] === m)); return gone.length && gone.length < 3 ? "Not in " + gone.map(m => MODE_NAMES[m].toLowerCase()).join(" or ") + " mode" : ""; };
+/* What the reader chose last, for the next visit. */
+const kept = (name, value) => { try { if (value) localStorage.setItem("node_viewer_boss_" + name, value); return localStorage.getItem("node_viewer_boss_" + name) || ""; } catch (e) { return value || ""; } };
+const classOf = (data, s) => data.players.find(p => p.fqn === s.tank) || data.players.find(p => p.fqn === kept("class"));
+const cooldownTime = c => [c.seconds && `lasts ${num(c.seconds)}s`, c.cooldown ? `every ${num(c.cooldown)}s` : "no cooldown", c.level && `tree, level ${c.level}`].filter(Boolean).join(", ");
+/* What heals does not depend on the attack: one line for the whole fight. */
+function healLine(b, listed, minor, name) {
+  const heals = listed.map(i => [b.cooldowns[i], (b.attacks[0]?.answers[i].parts || []).filter(p => p.level === "health" && (minor || !p.minor))]).filter(([, parts]) => parts.length);
+  const healing = ([c, parts]) => el("span", { title: [c.name, cooldownTime(c), ...parts.map(p => [p.text, p.detail, p.from && "from " + p.from, p.needs.length && "only " + p.needs.join(" and ")].filter(Boolean).join(", "))].join("\n") },
+    icon(c.icon), name(c), parts.map((p, n) => [n ? " + " : null, el("span", { class: "amount" }, /^heals$/i.test(p.text) && p.detail ? p.detail : p.text.replace(/^heals /i, "")), p.needs.length ? el("span", { class: "if" }, "only " + p.needs.join(" and ")) : null]));
+  return heals.length ? el("div", { class: "heals" }, el("b", {}, "Heals you, whatever the attack:"), heals.map(healing)) : null;
+}
+
+const SIDES = [["Empire", new Set(["sith_warrior", "sith_inquisitor", "bounty_hunter", "agent"])], ["Republic", new Set(["jedi_knight", "jedi_consular", "trooper", "smuggler"])]];
+/* A button that opens a list under it. The browser closes it on Escape, a click elsewhere or another list. */
+let menus = 0;
+function dropdown(label, attrs, ...content) {
+  const id = "menu" + ++menus, menu = el("div", { id, class: "menu", popover: "auto" }, content);
+  const button = el("button", { type: "button", popovertarget: id, "aria-expanded": "false", ...attrs, class: "drop " + (attrs.class || "") }, label);
+  menu.addEventListener("beforetoggle", () => { const at = button.getBoundingClientRect(); menu.style.left = at.left + "px"; menu.style.top = at.bottom + 4 + "px"; });  // "toggle" comes after it is drawn
+  menu.addEventListener("toggle", e => {
+    button.setAttribute("aria-expanded", String(e.newState === "open"));
+    if (e.newState !== "open") return;
+    const at = button.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(at.left, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(at.bottom + 4, innerHeight - menu.offsetHeight - 8)) + "px";
+    menu.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  });
+  return [button, menu];
+}
+addEventListener("scroll", e => { const open = document.querySelector(".menu:popover-open"); if (open && !open.contains(e.target)) open.hidePopover(); }, true);
+const choice = (name, now, on) => el("button", { type: "button", "aria-current": now ? "true" : null, onclick: e => { e.currentTarget.closest(".menu").hidePopover(); on(); } }, name);
+/* "What hit me?": the attack names the viewer has read so far, in the background after its start. */
+function hitSearch(data, go) {
+  const found = el("div", { class: "hits", "aria-live": "polite" }), fights = new Map(data.raids.flatMap(r => r.fights.map(f => [f.key, [f, r]])));
+  let typed = 0;
+  const look = async e => {
+    const text = e.target.value.trim().toLowerCase(), now = ++typed;
+    if (text.length < 2) return found.replaceChildren();
+    const list = await (FILES ? file("attacks") : fetch("/api/attacks").then(r => r.json())).catch(() => null);
+    if (now !== typed) return;
+    if (!list?.fights) return found.replaceChildren(el("p", { class: "lbl" }, FILES ? "The list of attacks could not be loaded." : "The search needs the newest viewer. Close it in its terminal and start it again."));
+    const rows = Object.entries(list.fights).flatMap(([key, names]) => fights.has(key) ? names.filter(([name]) => name.toLowerCase().includes(text)).map(([name, part]) => ({ name, part, fight: fights.get(key)[0], raid: fights.get(key)[1] })) : []);
+    rows.sort((a, b) => !a.name.toLowerCase().startsWith(text) - !b.name.toLowerCase().startsWith(text) || a.name.localeCompare(b.name));
+    const ready = Object.keys(list.fights).length, missing = !list.of || ready < list.of;
+    found.replaceChildren(...rows.slice(0, 24).map(r => el("button", { type: "button", onclick: () => go({ boss: r.fight.key, hit: r.name }) }, r.name, el("small", {}, `${fightName(r.fight)}, ${r.raid.raid || SINGLE}${r.part ? " \u00b7 part of " + r.part : ""}`))),
+      ...[rows.length > 24 && `${rows.length - 24} more. Type more of the name.`, !rows.length && !missing && "No boss attack has that name.", missing && `Still reading the attacks: ${ready} of ${list.of || fights.size} bosses so far. This happens once after a game update.`].filter(Boolean).map(x => el("p", { class: "lbl" }, x)));
+  };
+  return [el("input", { id: "hitme", type: "search", placeholder: "What hit me? Type an attack", "aria-label": "Find an attack by its name", oninput: look }), found];
+}
+/* Above the table, also before a boss is picked: the class by faction and role, and the search. */
+function raidBar(data, player) {
+  const go = change => { location.hash = link(change); }, order = (a, b) => (a.style + a.name).localeCompare(b.style + b.name);
+  const classes = el("div", { class: "sides" }, SIDES.map(([side, origins]) => el("div", {}, el("h4", {}, side), [["Tank", "Tanks"], ["DPS", "DPS"], ["Healer", "Healers"]].map(([role, label]) => [el("h5", {}, label),
+    el("div", { class: "role" }, data.players.filter(p => p.role === role && origins.has(p.origin)).sort(order).map(p => choice(`${p.name} ${p.style}`, p === player, () => { kept("class", p.fqn); go({ tank: p.fqn }); })))]))));
+  const [search, hits] = hitSearch(data, go);
+  const stats = dropdown("Your stats", { title: "Your defenses, for the estimates when you click a mark" }, statFields(player)), healing = () => stat(player, "healing").have, before = healing();
+  stats[1].addEventListener("toggle", e => { if (e.newState === "closed" && healing() !== before) { rightKey = null; draw(); } });  // the marks show how much shields absorb
+  return [el("div", { class: "topbar" }, dropdown(`${player.name} ${player.style}`, { title: "Your class" }, classes), search, stats), hits];
+}
+const playerOf = (data, s) => classOf(data, s) || data.players.find(p => p.role === "Tank");
+async function bossView(s, key) {
+  const data = await getBosses();
+  const player = playerOf(data, s), tank = player.fqn;
+  const gear = player.role !== "DPS" || s.gear === "1", b = await get("boss", { key: s.boss, dis: tank, ...(gear ? {} : { gear: "0" }) });
+  if (rightKey !== key) return;
+  document.title = fightName(b) + " - Node Viewer";
+  const minor = s.minor === "1", small = b.cooldowns.filter(c => c.minor).length;
+  const listed = b.cooldowns.map((c, i) => i).filter(i => minor || !b.cooldowns[i].minor);
+  const columns = listed.filter(i => b.attacks.some(a => onHit(a.answers[i]).length) || !b.attacks[0]?.answers[i].parts.length), cooldowns = columns.map(i => b.cooldowns[i]);
+  const groups = new Map();
+  for (const a of b.attacks) groups.set(a.group, [...(groups.get(a.group) || []), a]);
+  const open = c => link({ dis: tank, bosses: "1", boss: s.boss, tank, node: c.fqn, tab: "" });
+  const time = cooldownTime;
+  const ruleText = c => c.rules.filter(r => minor || !r.minor).map(r => `${r.what}: ${[...r.how, r.on].join("; ")}`);
+  const head = el("tr", {}, el("th", { scope: "col" }, "Attack"), el("th", { scope: "col", class: "hit" }, "How it hits"), el("th", { scope: "col", class: "every" }, "Every"),
+    cooldowns.map(c => el("th", { scope: "col", class: "cd", title: [c.name, time(c), ...ruleText(c)].join("\n") }, icon(c.icon), el("a", { href: open(c) }, c.name))));
+  const attack = a => {
+    const who = a.users.length ? a.users : a.adds, same = who.length === 1 && who[0].toLowerCase() === a.group.toLowerCase();
+    const users = who.length ? (a.users.length ? "Used by " : who.length > 1 ? "Used by one or more adds: " : "Used by an add: ") + who.join(", ") : "No enemy lists it: started by a script, or unused";
+    const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same ? "" : who.length ? users : "user not known"].filter(Boolean).join(" \u00b7 ");
+    return el("tr", { class: a.name === s.hit ? "mine" : null }, el("td", { title: users }, nodeLink(a.fqns[0], a.name), notes ? el("small", {}, notes) : null),
+      el("td", { class: "hit" }, a.hits.map(h => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, el("h4", {}, hitText(h)), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it.")) }, hitText(h)))),
+      el("td", { class: "every" }, a.cooldowns.length && !a.part_of ? a.cooldowns.map(num).join(" / ") + "s" : "-"),
+      columns.map(i => {
+        const c = b.cooldowns[i], marks = marksOf(a.answers[i], minor, c.seconds, player), full = () => answerFull(a.answers[i], minor, c.seconds).filter(Boolean);
+        const said = full().map(x => x.childElementCount ? [...x.children].map(n => n.textContent).join(", ").replace(/:, /g, ": ") : x.textContent).concat(marks.filter(m => /^absorb/.test(m.kind) && /^\d/.test(m.text)).map(m => `Absorbs about ${m.text} damage`)).join("\n");
+        return el("td", { class: "cd" }, el("button", { type: "button", class: "marks", title: `${c.name} against ${a.name}\n${said}`, "aria-label": `${c.name} against ${a.name}: ${said}`,
+          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, marks.map(m => el("span", { class: "mark " + m.cls }, [m.text, m.kind].filter(Boolean).join(" ")))));
+      }));
+  };
+  const legend = [["full", "\u2713", "whole hit"], ["part", "25% DR", "part of it, or a chance"], ["full cond", "\u2713", "dashed: only with a talent or in some cases"], ["unknown", "?", "files do not say"], ["no", "\u2013", "does nothing"]];
+  $("#right").replaceChildren(
+    el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), raidBar(data, player),
+      el("label", {}, el("input", { type: "checkbox", checked: minor, onchange: e => { location.hash = link({ minor: e.target.checked ? "1" : "" }); } }), ` Show minor effects (${small} more ${small === 1 ? "ability" : "abilities"})`),
+      player.role === "DPS" && b.with_gear ? el("label", { title: "What only works with a certain implant or tactical. Most damage dealers wear others." }, el("input", { type: "checkbox", checked: gear, onchange: e => { location.hash = link({ gear: e.target.checked ? "1" : "" }); } }), ` Show what needs an implant or tactical (${b.with_gear} more ${b.with_gear === 1 ? "ability" : "abilities"})`) : null,
+      el("div", { class: "legend" }, legend.map(([cls, text, means]) => el("span", {}, el("span", { class: "mark " + cls }, text), " " + means)), el("span", {}, "Click a mark to see why")),
+      el("div", { class: "legend" }, el("b", {}, `${b.attacks.length} attacks:`), KIND_LESSONS.map(l => [l, b.attacks.filter(a => a.hits.some(h => lessonsOf(h).includes(l))).length]).filter(([, n]) => n)
+        .map(([l, n]) => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, lesson(l)) }, `${n} ${l[0]}`))),
+      healLine(b, listed, minor, c => el("a", { href: open(c) }, c.name)),
+      el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"),
+        el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))),
+    el("div", { class: "scroll" }, b.attacks.length ? el("table", { class: "fights" }, el("thead", {}, head),
+      [...groups].map(([name, list]) => el("tbody", {}, groups.size > 1 ? el("tr", { class: "grp" }, el("th", { scope: "rowgroup", colspan: 3 + cooldowns.length }, el("span", {}, name || "The fight itself"))) : null, list.map(attack))))
+      : el("p", { class: "empty" }, "No ability of this fight deals damage.")));
+  $("#right .mine")?.scrollIntoView({ block: "center" });
+}
+
+/* ---------- right: one node ---------- */
+function plain(v) {
+  if (isNode(v)) return nodeLink(v);
+  if (Array.isArray(v)) return v.length ? v.map((x, i) => [i ? ", " : "", plain(x)]) : "none";
+  if (v && typeof v === "object") return Object.entries(v).map(([k, x], i) => [i ? ", " : "", el("span", { class: "lbl" }, words(k) + " "), plain(x)]);
+  return typeof v === "number" ? num(v) : String(v);
+}
+const SKIP = new Set(["action_type", "trigger", "type", "tags", "stat", "id", "excluded_tags"]);
+function params(o) {
+  const out = [];
+  for (const [k, v] of Object.entries(o)) {
+    if (SKIP.has(k) || v === "" || v == null || (typeof v === "object" && !Object.keys(v).length)) continue;
+    if (["ints", "floats", "bools", "strings"].includes(k)) {
+      for (const [k2, v2] of Object.entries(v)) if (v2 !== "" && !(k2 === "stat" && o.stat)) out.push([k2, v2]);
+    } else out.push([k, v]);
+  }
+  return out.map(([k, v]) => [" · ", el("span", { class: "lbl" }, words(k) + " "), plain(v)]);
+}
+const line = (title, o) => [el("b", {}, words(title)), o.stat && [" ", words(o.stat)], params(o), " ", tags(o.tags), o.excluded_tags && [el("span", { class: "lbl" }, " except "), tags(o.excluded_tags)]];
+/* Numbers are only put into words the game files give them (client.gom): weapon mode staCombatModeType, spell type
+   cbtSpellTypeEnum, interval 61 effParam_RateLimitInterval, 72 effParam_InitialDelay. The rest stays as stored. */
+const MODES = { 2: "melee", 3: "ranged" }, SPELLS = { 2: "tech", 3: "force" };
+const WHEN = {
+  on_apply: "when applied", on_refresh: "when refreshed", on_tick: "on every tick", on_pre_remove: "when it ends",
+  on_travel_complete: "when the projectile lands", on_timer_expired: "when its timer runs out",
+  on_stack_charge_increased: "when it gains a stack", on_stack_charge_decreased: "when it loses a stack",
+  on_ability_activate: "when an ability is started", on_ability_post_activate: "after an ability is used",
+};
+function trigger(t, full) {
+  const { weapon_mode, spell_type, damage_type, ability_spec, count, ...ints } = t.ints || {};
+  const { interval_61, interval_72, ...intervals } = t.intervals || {};
+  const kind = [MODES[weapon_mode], SPELLS[spell_type]].filter(Boolean).join(" ");
+  const verb = { on_damage_dealt: "on dealing", on_damage_taken: "on taking", on_pre_damage_dealt: "just before dealing", on_pre_damage_taken: "just before taking" }[t.trigger];
+  const out = [el("b", {}, verb ? `${verb} ${kind ? kind + " " : ""}damage` : WHEN[t.trigger] || words(t.trigger))];
+  if (!verb && kind) out.push(` (${kind})`);
+  if (ability_spec && ability_spec !== "0") out.push(" with ", plain(ability_spec));
+  if (t.tags?.length) out.push(" from ", tags(t.tags));
+  if (t.excluded_tags?.length) out.push(" except ", tags(t.excluded_tags));
+  if (count) out.push(`, at ${count} or more stacks`);
+  const { proc_chance_percent: chance, percent_health_threshold: threshold, ...floats } = t.floats || {};
+  if (chance != null && chance !== 100) out.push(`, ${num(chance)}% chance`);
+  out.push(results(t.effResults));
+  if (interval_61) out.push(`, at most once every ${num(interval_61)}s`);
+  if (interval_72) out.push(`, not in the first ${num(interval_72)}s`);
+  if (full) {
+    const known = { trigger: 1, tags: 1, excluded_tags: 1, ints: 1, intervals: 1, floats: 1, effResults: 1 };
+    const rest = Object.fromEntries(Object.entries(t).filter(([k, v]) => !known[k] && !(v === 0 && ["tick_number", "delay"].includes(k))));
+    if (weapon_mode > 3) ints.weapon_mode = weapon_mode;
+    if (spell_type > 3) ints.spell_type = spell_type;
+    if (damage_type && damage_type !== 5) ints.damage_type = damage_type;
+    if (threshold) floats.percent_health_threshold = threshold;
+    out.push(params({ ...rest, ints, intervals, floats }));
+  }
+  return out;
+}
+function hasEffect(c) {
+  const { type, actor, from_actor, count, tags: list, negated, id, ability_spec, ...rest } = c;
+  const no = negated !== (type === "not_has_effect"), many = count > 1;
+  return [el("b", {}, words(actor), " ", many ? (no ? `has fewer than ${count} stacks of` : `has at least ${count} stacks of`) : no ? "does not have" : "has"),
+    from_actor === "caster" ? " your " : " ", tags(list), ability_spec && ability_spec !== "0" && plain(ability_spec), from_actor && !["caster", "actor_1"].includes(from_actor) ? el("span", { class: "lbl" }, ` from ${words(from_actor)}`) : null, params(rest)];
+}
+let effects = {};
+const effectLink = number => effects[number]
+  ? el("a", { href: link({ eff: String(number), tab: "" }), onclick: () => showEffect(number) }, `${number}. ${effects[number].name || "Effect"}`)
+  : `effect ${number}, which the extractor leaves out`;
+function showEffect(number) {
+  for (const e of document.querySelectorAll("#right .eff")) e.classList.toggle("hit", e.id === "eff-" + number);
+  document.getElementById("eff-" + number)?.scrollIntoView({ block: "start" });
+}
+const LANDED = ["effResultCrit", "effResultGlance", "effResultOk"];
+const results = list => !list?.length ? "" : String([...list].sort()) === String(LANDED) ? ", if the hit lands" : `, if the hit is ${list.map(r => r.replace("effResult", "").toLowerCase().replace(/^ok$/, "normal")).join(", ")}`;
+const joined = list => list.map((t, i) => [i ? " and " : "", trigger(t)]);
+/* The class abilities that can set a trigger off, from the server; only for triggers about hits or ability use. */
+const HITS = /^on_(pre_)?damage_dealt$|^on_ability_(post_)?activate$/;
+function setOffBy(n, place, t, open) {
+  const rows = n.set_off_by[place] || [], named = t.ints?.ability_spec && t.ints.ability_spec !== "0";
+  if (!cls() || named || (!rows.length && !HITS.test(t.trigger))) return null;
+  if (!rows.length) return el("div", { class: "lbl" }, "Nothing this class loads can set this off.");
+  const list = rows.map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.item || r.name || r.fqn), r.status === "choice" ? ` (tree, level ${r.level})` : r.status === "gear" ? " (gear)" : r.kind !== "active" ? " (proc)" : ""]);
+  const label = `Set off by ${rows.length} of this class's ${/activate/.test(t.trigger) ? "abilities" : "attacks and procs"}`;
+  return open ? el("div", { class: "setoff" }, el("span", { class: "lbl" }, label + ": "), list) : el("details", {}, el("summary", { class: "lbl" }, label), list);
+}
+function action(a) {
+  if (a.action_type !== "call_effect") return line(a.action_type, a);
+  const { effect, results: only, from_actor, to_actor, combat_math_only, match_all, action_type, ...rest } = a;
+  return [el("b", {}, "applies "), effectLink(effect), ` to ${words(to_actor)}`, results(only),
+    params({ ...rest, ...(from_actor !== "caster" && { from_actor }), ...(combat_math_only && { combat_math_only }), ...(match_all && { match_all }) })];
+}
+function appliedBy(e, n) {
+  const rows = [], passive = n.payload.type === "passive";
+  if (e.entry) {
+    if (passive) rows.push(["having ", el("b", {}, n.name || "this passive"), " (always on)"]);
+    else rows.push(["using ", el("b", {}, n.name || "this ability")]);
+    for (const c of n.cast_by) rows.push([nodeLink(c.fqn, c.name || c.fqn), ` (${c.effect}. ${c.effect_name || "Effect"}) `, joined(c.branch.triggers || []), conditions(c.branch.conditions)]);
+  }
+  for (const c of n.callers[e.number] || []) {
+    const b = effects[c.effect].branches[c.branch];
+    rows.push([effectLink(c.effect), " ", joined(b.triggers || []), results(c.results), conditions(b.conditions),
+      (b.triggers || []).map((t, i) => setOffBy(n, `${c.effect}.${c.branch}.${i}`, t, true))]);
+  }
+  return el("div", { class: "applied" }, el("span", { class: "lbl" }, "Applied by "),
+    rows.length === 1 ? rows[0] : rows.length ? el("ul", {}, rows.map(r => el("li", {}, r))) : "nothing found in the ability data");
+}
+function logic(node, byId) {
+  if (!node) return null;
+  if (node.condition) {
+    const c = byId[node.condition];
+    if (!c) return node.condition;
+    if (c.type === "has_effect" || c.type === "not_has_effect") return hasEffect(c);
+    const { negated, ...rest } = c;
+    return [negated && el("b", {}, "NOT "), line(c.type, rest)];
+  }
+  const [op, kids] = Object.entries(node).find(([, v]) => Array.isArray(v)) || [];
+  if (kids) return [el("span", { class: "lbl" }, ({ and: "all", or: "any" }[node.op] || op) + " of:"), el("ul", {}, kids.map(k => el("li", {}, logic(k, byId))))];
+  return plain(node);
+}
+function conditions(c) {
+  if (!c?.list?.length) return null;
+  const byId = Object.fromEntries(c.list.map(x => [x.id, x]));
+  return el("div", {}, el("span", { class: "lbl" }, "Only if "), logic(c.logic, byId) || el("ul", {}, c.list.map(x => el("li", {}, logic({ condition: x.id }, byId)))));
+}
+function branch(b, n, place) {
+  const rest = Object.fromEntries(Object.entries(b).filter(([k]) => !["index", "conditions", "actions", "triggers"].includes(k)));
+  return el("div", { class: "branch" },
+    never(n, ...place.split(".")) ? el("div", { class: "note" }, "Never runs for this discipline.") : null,
+    (b.triggers || []).map((t, i) => el("div", {}, el("span", { class: "lbl" }, "Runs "), trigger(t, true), setOffBy(n, `${place}.${i}`, t, false))),
+    conditions(b.conditions),
+    b.actions?.length ? el("ul", {}, b.actions.map(a => el("li", {}, action(a)))) : null,
+    Object.keys(rest).length ? el("div", {}, el("span", { class: "lbl" }, "Also: "), plain(rest)) : null);
+}
+function effect(e, n) {
+  const facts = [];
+  if (e.duration != null) facts.push(`lasts ${num(e.duration)}s`);
+  if (e.tick_interval != null) facts.push(`ticks every ${num(e.tick_interval)}s`);
+  if (e.effIgnoreAlacrity === false && facts.length) facts.push("scales with alacrity");
+  if (e.is_hidden) facts.push("hidden");
+  return el("div", { class: "eff", id: "eff-" + e.number },
+    el("header", {}, el("b", {}, `${e.number}. ${e.name || "Effect"}`), facts.map(f => el("span", {}, f)), e.stack_charge && el("span", {}, "stacks: ", plain(e.stack_charge))),
+    el("div", {}, n.cooldowns[e.number] && el("div", { class: "note" }, `Only a cooldown: it does nothing itself, and ${n.name || "this"} checks that it is gone.`), appliedBy(e, n), conditions(e.conditions), e.branches.map((b, i) => branch(b, n, `${e.number}.${i}`)),
+      e.target_overrides && el("div", {}, el("span", { class: "lbl" }, "Targets: "), plain(e.target_overrides)),
+      e.initializers?.length ? el("div", {}, el("span", { class: "lbl" }, "Set up: "), plain(e.initializers)) : null,
+      e.tags?.length ? el("details", {}, el("summary", { class: "lbl" }, `${e.tags.length} tags`), tags(e.tags)) : null));
+}
+/* ---------- in words: what a node does, and to which abilities ---------- */
+const nameOf = r => r.item || r.name || r.fqn;
+const chip = (r, part) => el("a", { class: "chip", href: link({ node: r.fqn, tab: "" }), title: r.fqn }, icon(r.icon), nameOf(r), part && el("span", { class: "lbl" }, `(${part})`), r.status === "choice" && el("span", { class: "lbl" }, `level ${r.level}`));
+const chips = list => el("div", { class: "chips" }, list.map(t => chip(t, same(t.part, t.name) ? "" : t.part)));
+const same = (a, b) => (a || "").replace(/_\d+$/, "") === (b || "").replace(/_\d+$/, "");
+const QUIET = new Set(["on_apply", "on_refresh"]);
+/* Whether the game reserves this effect or branch for another discipline. */
+const never = (n, number, i) => n.never.includes(String(number)) || (i != null && n.never.includes(`${number}.${i}`));
+/* Who has an effect, worked out by the server: "you", "enemy", "target", "any" or "unsure". */
+const holder = (n, e) => n.holders?.[e.number] || "you";
+function effectFacts(n, e) {
+  return [e.duration != null && `lasts ${num(e.duration)}s`, e.tick_interval != null && `ticks every ${num(e.tick_interval)}s`, e.stack_charge?.max > 1 && `up to ${e.stack_charge.max} stacks`, holder(n, e) === "enemy" && "on the enemy"].filter(Boolean).join(", ");
+}
+const factsOf = (n, e) => effectFacts(n, e) + (n.cooldowns[e.number] ? ", only marks the cooldown" : "");
+/* ---------- one outline per ability, shown as text ("In short") and as a diagram ---------- */
+const force = text => text.replace(/\bforce\b/g, "Force");
+/* A tag or ability as a name. Several names mean any of them; a tag nothing in the class carries keeps its last words. */
+function called(n, key) {
+  const found = n.names[key]?.names || {}, names = Array.isArray(found) ? found : Object.keys(found);
+  return names.length && names.length <= 4 ? { names, fqns: found } : { short: words(String(key).split(".").pop()) };
+}
+const listed = (items, last) => items.map((x, i) => [i ? (i === items.length - 1 ? ` ${last} ` : ", ") : "", x]);
+function refs(n, keys, last = "or") {
+  const names = new Map();
+  for (const key of keys) { const c = called(n, key); for (const t of c.names || [c.short]) names.set(t, { plain: !c.names, fqn: names.get(t)?.fqn || c.fqns?.[t], keys: [...(names.get(t)?.keys || []), key] }); }
+  for (const [t, x] of [...names]) { const twin = x.plain && [...names].find(([u, y]) => !y.plain && t.toLowerCase() === u.toLowerCase()); if (twin) { twin[1].keys.push(...x.keys); names.delete(t); } }
+  /* Shared nodes also name the other side's version (Spinning Strike on an Inquisitor); no ability here carries it, so only the tooltip has it. */
+  const origin = key => ORIGINS.find(o => String(key).split(".")[2] === o || String(key).split(".")[1] === o), mine = origin(n.fqn);
+  const foreign = [...names].filter(([, x]) => x.plain && cls() && mine && x.keys.every(k => origin(k) && origin(k) !== mine && !Object.keys(n.names[k]?.names || {}).length));
+  if (foreign.length < names.size) for (const [t, x] of foreign) { names.delete(t); names.values().next().value.keys.push(...x.keys); }
+  return listed([...names].map(([t, x]) => isNode(x.fqn) && x.fqn !== n.fqn ? el("a", { href: link({ node: x.fqn, tab: "" }), class: "chip ref", title: x.keys.join("\n") }, icon(n.icons?.[x.fqn]), t) : el(x.plain ? "span" : "b", { title: x.keys.join("\n"), class: x.plain ? "tag" : null }, t)), last);
+}
+const ORIGINS = ["sith_inquisitor", "sith_warrior", "agent", "bounty_hunter", "jedi_consular", "jedi_knight", "smuggler", "trooper"];
+const manyNames = (n, keys) => new Set(keys.flatMap(k => called(n, k).names || [k])).size > 1;
+const COMPARE = { gte: "at least", lte: "at most", gt: "more than", lt: "less than", eq: "exactly" };
+const OPPOSITE = { gte: "lt", lte: "gt", gt: "lte", lt: "gte" };
+const TOUGHNESS = ["", "none", "weak", "standard", "strong", "boss 1", "raid boss", "player", "companion", "boss 2", "boss 3", "boss 4", "conqueror", "legendary", "legendary conqueror"];
+const WHO = { caster: "you", target: "the target", primary_target: "the main target" };
+/* A condition as a sentence. Kinds without one here are shown as stored. */
+function condition(n, c, exact) {
+  const who = c._self ? "you" : WHO[c.actor] || (c.actor ? words(c.actor) : "this"), you = who === "you", no = c.negated;
+  const is = text => `${who} ${you ? "are" : "is"}${no ? "n't" : ""} ${text}`, have = you ? "have" : "has";
+  const isNot = text => `${who} ${you ? "are" : "is"}${no ? "" : "n't"} ${text}`;
+  const keys = [...(c.tags || []), ...(c.ability_spec && c.ability_spec !== "0" ? [c.ability_spec] : [])];
+  switch (c.type) {
+    case "has_effect": case "not_has_effect": case "has_effect_at_stack_charge_count": {
+      if (!keys.length) break;
+      const not = no !== (c.type === "not_has_effect"), mine = c.from_actor === "caster" ? (you ? "" : "your ") : "", many = manyNames(n, keys);
+      const compare = c.type === "has_effect_at_stack_charge_count" && c.comparison;
+      const thing = [many ? "an effect from " : "", mine, refs(n, keys)];
+      if (exact || compare || c.count > 1) {
+        const amount = exact ? `exactly ${exact}` : compare ? `${COMPARE[not ? OPPOSITE[compare] || compare : compare]} ${c.count}` : not ? `fewer than ${c.count}` : `at least ${c.count}`;
+        return [`${who} ${have} ${amount} stack${/ 1$/.test(amount) ? "" : "s"} of `, many ? "effects from " : "", mine, refs(n, keys)];
+      }
+      const bonus = keys.length === 1 && /^abl\.itm\.setbonus\./.test(keys[0]);
+      return [`${who} ${not ? (you ? "don't have" : "doesn't have") : have} `, bonus ? ["the ", refs(n, keys), " set bonus"] : thing];
+    }
+    case "has_ability": {
+      const info = n.names[c.ability_spec], rank = c.ints?.rank || 0;
+      if (!["gte", "gt", "eq"].includes(c.comparison) || rank > 1) break;
+      const name = refs(n, [c.ability_spec]);
+      if (info?.status === "choice") return [no ? "you didn't pick " : "you picked ", name, ` (level ${info.level})`];
+      if (info?.status === "gear") return [no ? "you don't wear " : "you wear ", name];
+      return [`${who} ${no ? (you ? "don't have" : "doesn't have") : have} `, name];
+    }
+    case "has_ability_stack_charge": return [`${who} ${have} ${COMPARE[no ? OPPOSITE[c.comparison] : c.comparison] || c.comparison} ${num(c.floats?.amount)} charges of `, refs(n, keys)];
+    case "if_health": if (c.floats?.health) break; return `${who} ${you ? "are" : "is"} at ${COMPARE[no ? OPPOSITE[c.comparison] : c.comparison] || c.comparison} ${num(c.floats?.health_percent)}% health`;
+    case "if_toughness": { const t = TOUGHNESS[c.ints?.toughness]; if (!t) break; return c.comparison === "eq" ? is(`of ${t} rank`) : is(`${{ lte: "at most", gte: "at least", lt: "below", gt: "above" }[c.comparison]} ${t} rank`); }
+    case "has_specified_resource_amount": if (no) break; return `${who} ${have} ${COMPARE[c.comparison]} ${num(c.floats?.resource_amount)} of the resource it uses`;
+    case "is_discipline": return is(c.disciplines.map(d => words(d.split(".").pop())).join(" or "));
+    case "if_weapon_mode": if (!MODES[c.ints?.mode]) break; return is(`using a ${MODES[c.ints.mode]} weapon`);
+    case "is_target_caster": return no ? "the target isn't you" : "the target is you";
+    case "is_friend": return is("friendly"); case "is_enemy": return is("an enemy"); case "is_party_member": return is("in your group");
+    case "is_stealthed": return is("stealthed"); case "is_not_stealthed": return isNot("stealthed");
+    case "if_primary_target": return is("the main target");
+    case "immune_by_resolve": return is("immune through Resolve");
+    case "is_player": return is("a player"); case "is_not_player": return isNot("a player");
+    case "is_companion": return is("a companion");
+    case "is_in_combat": return is("in combat"); case "is_not_in_combat": return isNot("in combat");
+    case "is_in_cover": return is("in cover"); case "is_not_in_cover": return isNot("in cover");
+    case "is_dual_wielding": return is("dual wielding"); case "is_not_dual_wielding": return isNot("dual wielding");
+    case "has_melee_weapon": return `${who} ${no ? (you ? "don't have" : "doesn't have") : have} a melee weapon`;
+    case "is_channeling": case "is_casting": return [is(c.type === "is_casting" ? "casting" : "channeling"), keys.length ? [" ", refs(n, keys)] : ""];
+  }
+  const { negated, ...rest } = c;
+  return [negated && "not: ", line(c.type, rest)];
+}
+/* What is left to check, from the server: conditions the discipline settles are already gone. */
+function check(n, w, inside) {
+  if (w.otherwise) return "otherwise";
+  if (w.cooldown) return el("span", { title: coolTitle(w.cooldown) }, `the ${num(w.cooldown.seconds)}s cooldown${w.cooldown.actor === "target" ? " on the target" : ""} isn't running`);
+  if (w.condition) return condition(n, w.condition);
+  let parts = w.parts;
+  if (w.op === "and") {
+    const same = (a, b) => a.type === "has_effect" && b.type === "has_effect" && a.actor === b.actor && a.from_actor === b.from_actor && String([a.tags, a.ability_spec]) === String([b.tags, b.ability_spec]);
+    for (const low of parts) { const high = parts.find(p => p.condition && low.condition && same(p.condition, low.condition) && p.condition.negated && !low.condition.negated && p.condition.count === low.condition.count + 1);
+      if (high) { parts = parts.filter(p => p !== high).map(p => p === low ? { exact: low.condition } : p); break; } }
+  }
+  const text = p => p.exact ? condition(n, p.exact, p.exact.count) : check(n, p, true);
+  if (parts[0]?.otherwise) return ["otherwise, if ", parts.slice(1).map((p, i) => [i ? " and " : "", text(p)])];
+  const all = parts.map((p, i) => [i ? ` ${w.op === "or" ? "or" : "and"} ` : "", text(p)]);
+  return inside && parts.length > 1 ? ["(", all, ")"] : all;
+}
+const checkText = (n, w) => { const t = check(n, w); return w.otherwise || w.parts?.[0]?.otherwise ? t : ["if ", t]; };
+/* "Otherwise" covers exactly the branches in `gates`. It is only said right after those; anywhere else the check it means is named. */
+const gates = w => w?.otherwise || w?.parts?.[0]?.otherwise || [];
+const ownParts = w => !w || w.otherwise ? [] : w.op === "and" ? w.parts.filter(p => !p.otherwise) : [w];
+const allOf = parts => parts.length === 1 ? parts[0] : { op: "and", parts };
+const checkKey = (w, flip) => JSON.stringify(w, (k, v) => k === "id" || k === "_self" ? undefined : k === "negated" && flip ? !v : v);
+const uncertain = b => (b.triggers || []).some(t => (t.floats?.proc_chance_percent ?? 100) < 100 || Object.values(t.intervals || {}).some(Boolean));
+function otherwise(n, e, i, w, after) {
+  const before = gates(w), at = p => e.branches[+p.split(".")[1]], b = e.branches[i], mine = ownParts(w), known = mine.map(p => checkKey(p));
+  if (after && !before.some(p => uncertain(at(p)))) return checkText(n, w);
+  const terms = new Map();
+  for (const p of before) {
+    const checks = ownParts(n.when[p]), left = checks.filter(c => !known.includes(checkKey(c))), flipped = checks.map(c => checkKey(c, true));
+    /* The named branch has an "otherwise" of its own (Creeping Terror): fine to name its check if both can't hold at once. */
+    const nested = gates(n.when[p]).some(o => !before.includes(o) && !ownParts(n.when[o]).some(c => flipped.includes(checkKey(c))));
+    const ran = uncertain(at(p)) ? "the trigger above already went off on that hit" : "the one above ran";
+    if (uncertain(at(p)) || nested || !left.length || n.limits[p]) terms.set(ran, ran); else terms.set(checkKey(allOf(left)), check(n, allOf(left), before.length > 1));
+  }
+  const elsewhen = (b.triggers || []).every(t => QUIET.has(t.trigger)) && before.some(p => JSON.stringify(at(p).triggers) !== JSON.stringify(b.triggers));
+  /* One check that asks for something missing: "unless you don't have it" is "if you have it". */
+  const only = before.length === 1 && !uncertain(at(before[0])) && !n.limits[before[0]] && !gates(n.when[before[0]]).length ? ownParts(n.when[before[0]]) : [], one = only.length === 1 && only[0].condition?.negated ? { condition: { ...only[0].condition, negated: false } } : null;
+  if (one && !elsewhen && terms.size === 1) return ["if ", mine.length ? [check(n, allOf(mine)), " and "] : "", check(n, one)];
+  return [elsewhen && [listed(b.triggers.map(t => moment(n, t, e)), "and"), ", "], mine.length ? ["if ", check(n, allOf(mine)), ", "] : "", "unless ", listed([...terms.values()], "or")];
+}
+/* A cooldown, however the game stores it: as a limit on the trigger, or as an effect that only blocks the next one. */
+const clock = () => SVG("svg", { viewBox: "0 0 16 16", "aria-hidden": "true" }, SVG("circle", { cx: 8, cy: 8, r: 6.5 }), SVG("path", { d: "M8 4.5V8l2.5 1.5" }));
+const cool = (title, ...kids) => el("span", { class: "cool", title }, clock(), el("span", {}, kids));
+const coolTitle = c => `Stored as an effect that does nothing else: ${c.effect}. ${c.name || "Effect"}\n${c.tags.join("\n")}`;
+const once = (name, seconds) => name ? [el("b", {}, name), ` can trigger once every ${num(seconds)}s`] : `at most once every ${num(seconds)}s`;
+const every = (n, c, self, name, end) => cool(coolTitle(c), once(name, c.seconds), c.actor === "target" && !self && " per target", c.alacrity && " (less with Alacrity)", end ?? (c.common && `, shared with its other trigger${Object.values(n.limits).filter(l => l.some(x => x.effect === c.effect)).length > 2 ? "s" : ""}`),
+  c.shared.length ? [", shared with ", listed(c.shared.map(r => el("a", { href: link({ node: r.fqn, tab: "" }), class: "chip ref", title: r.fqn }, icon(r.icon), nameOf(r))), "and")] : "");
+/* `up`: cooldowns already told in the box before the triggers split. */
+const limited = (n, place, self, up) => (n.limits[place] || []).map(c => up?.has(c.effect) ? cool(coolTitle(c), "if ", el("b", {}, up.get(c.effect)), " is ready") : every(n, c, self, limitName(n, String(place), c.effect)));
+/* What a cooldown on `place` limits, by name: the effect it starts. No name when that effect also starts without the
+   cooldown, or when the place does something else as well (then the whole line is limited, not only the effect). */
+function limitName(n, place, cooldown) {
+  const list = n.payload.effects || [], calls = b => (b.actions || []).filter(a => a.action_type === "call_effect" && !n.cooldowns[a.effect]).map(a => a.effect);
+  const callers = number => list.flatMap(e => e.branches.map((b, i) => [e, i])).filter(([e, i]) => !never(n, e.number) && !never(n, e.number, i) && calls(e.branches[i]).includes(number));
+  const holds = p => p === place || (cooldown != null && (n.limits[p] || []).some(c => c.effect === cooldown));
+  const covered = (number, seen = []) => holds(String(number)) || (!seen.includes(number) && !list.find(e => e.number === number).entry && callers(number).every(([e, i]) => holds(`${e.number}.${i}`) || covered(e.number, [...seen, number])));
+  const names = (number, seen = []) => {
+    const e = list.find(x => x.number === number), name = e && effectName(n, e);
+    if (!e || seen.includes(number) || never(n, number)) return [];
+    if (name && name !== "a hidden timer") return [covered(number) ? name : null];
+    return e.branches.flatMap((b, i) => never(n, number, i) ? [] : (b.triggers || []).every(t => QUIET.has(t.trigger)) ? calls(b).flatMap(x => names(x, [...seen, number])) : []);
+  };
+  const [number, i] = place.split("."), e = list.find(x => x.number === +number), found = [...new Set(i == null ? names(+number) : calls(e.branches[i]).flatMap(x => names(x)))];
+  if (found.length !== 1 || !found[0]) return null;
+  const extra = i != null && e.branches[i].actions.some(a => a.action_type !== "call_effect");
+  return extra && !(same(found[0], n.name) && n.payload.type !== "active") ? null : found[0];
+}
+/* Effects that are only a cooldown get no box: the trigger they limit says it. Ones players can see keep theirs. */
+const isCooldown = (n, number) => Boolean(n.cooldowns[number]?.hidden);
+/* When a branch runs, as a sentence. `e` is the effect it is in: things "taken" happen to whoever has that effect. */
+function moment(n, t, e, name) {
+  const who = holder(n, e), it = { you: "you ", any: "whoever has it ", unsure: "whoever has it " }[who] || "the target ", does = (one, other) => it + (who === "you" ? one : other), ints = t.ints || {}, times = t.intervals || {};
+  const kind = [MODES[ints.weapon_mode], SPELLS[ints.spell_type], !/heal/.test(t.trigger) && { 1: "kinetic", 2: "energy", 3: "elemental", 4: "internal" }[ints.damage_type]].filter(Boolean).join(" ");
+  const keys = [...(t.tags || []), ...(ints.ability_spec && ints.ability_spec !== "0" ? [ints.ability_spec] : [])], damage = force(`${kind ? kind + " " : ""}damage`);
+  const by = word => keys.length ? [` ${word} `, refs(n, keys)] : "";
+  const text = {
+    on_apply: "right away", on_refresh: "when refreshed", on_tick: t.tick_number ? `on tick ${t.tick_number}` : "every tick",
+    on_pre_remove: "when it ends", on_timer_expired: "when its timer runs out", on_travel_complete: "when the projectile lands",
+    on_stack_charge_increased: "when it gains a charge", on_stack_charge_decreased: "when it loses a charge",
+    on_damage_dealt: [`when you deal ${damage}`, by("with")], on_pre_damage_dealt: [`just before you deal ${damage}`, by("with")],
+    on_damage_taken: [`when ${does("take", "takes")} ${damage}`, by("from")], on_pre_damage_taken: [`just before ${does("take", "takes")} ${damage}`, by("from")],
+    on_healing_dealt: ["when you heal", by("with")], on_healing_taken: [`when ${does("are", "is")} healed`, by("by")],
+    on_ability_post_activate: ["after you use ", keys.length ? refs(n, keys) : "any ability"], on_ability_activate: ["when you start using ", keys.length ? refs(n, keys) : "any ability"],
+    on_pre_death: `just before ${does("die", "dies")}`, on_death: `when ${does("die", "dies")}`, on_kill: "when you kill something",
+    on_effect_received: ["when receiving ", keys.length ? refs(n, keys) : "an effect"], on_effect_applied: ["when applying ", keys.length ? refs(n, keys) : "an effect"], on_effect_dispelled: ["when ", keys.length ? refs(n, keys) : "an effect", " is removed"],
+    on_enter_combat: "when combat starts", on_exit_combat: "when combat ends", on_move: "when moving", on_move_stop: "when you stop moving", on_channeling_ended: "when the channel ends",
+  }[t.trigger] || trigger(t);
+  const chance = t.floats?.proc_chance_percent, crit = t.effResults?.length ? results(t.effResults).replace("the hit is crit", "it crits") : "";
+  return [text, t.excluded_tags?.length ? [keys.length || !/damage|heal/.test(t.trigger) ? ", except " : ", except with ", refs(n, t.excluded_tags)] : "", ints.count ? `, at ${ints.count} or more` : "", crit,
+    chance != null && chance !== 100 ? ` (${num(chance)}% chance)` : "", times.interval_72 ? `, not in the first ${num(times.interval_72)}s` : "", times.interval_61 ? cool("Stored as a limit on this trigger", once(name, times.interval_61)) : ""];
+}
+/* One result line, or null when there is nothing to say. `only` keeps the lines that reach that ability (pair pages). */
+function result(n, place, only) {
+  const r = n.results[place], dis = cls();
+  if (!r || (only && !r.targets.some(t => t.fqn === only))) return null;
+  const targets = only ? r.targets.filter(t => t.fqn === only) : r.targets.filter(t => r.kind !== "modify_stack_charge" || t.fqn !== n.fqn);
+  const amount = r.named.length > 0 && !["dispel", "grant_immunity", "execute_ability", "modify_stack_charge"].includes(r.kind);
+  if (!only && !targets.length && dis && (amount || (r.scope || "").startsWith("every"))) return null;
+  const named = !targets.length && r.named.length > 0 && !(r.kind === "modify_stack_charge" && r.targets.length);
+  return el("li", {}, el("b", { title: r.stat }, force(r.text)), r.version && [" (", el("span", { class: "ver", title: r.version.note }, r.version.text ?? r.version), ")"], r.scope && ` to ${r.scope}`, named && [" ", refs(n, r.named, "and"), r.named.map(k => n.tagged?.[k]?.length ? el("details", { class: "goes" }, el("summary", { class: "lbl" }, `${new Set(n.tagged[k].flatMap(g => g.nodes.map(x => x.fqn))).size} abilities`), n.tagged[k].map(g => el("div", {}, el("span", { class: "lbl" }, g.style + " "), g.nodes.map(x => [chip(x), " "])))) : null)],
+    only ? targets[0].part && el("span", { class: "lbl" }, ` (${targets[0].part})`) : targets.length ? chips(targets) : null,
+    r.weapon_note && !only && el("div", { class: "lbl" }, "Weapon attacks take their weapon's damage type, so they are not listed here."));
+}
+const effectName = (n, e) => same(e.name, n.name) || !e.name ? (/_\d+$/.test(e.name || "") && e.duration != null && e.tick_interval == null ? "a hidden timer" : e.duration != null ? n.name : "") : e.name.replace(/_\d+$/, "");
+/* Whether "target" is you in a branch: your own effect, or a branch that names you. */
+const isSelf = (n, e, b) => b.target_overrides?.length ? b.target_overrides.every(o => o.type === "caster") : holder(n, e) === "you";
+function onSelf(n, e, b, left) {
+  if (!left || !isSelf(n, e, b)) return;
+  const mark = w => { if (w.condition?.actor === "target") w.condition._self = true; (w.parts || []).forEach(mark); };
+  mark(left);
+}
+/* Every way an effect gets started, from using the ability to the branch that applies it: lists of [effect, branch]. */
+function ways(n, all, number, seen = []) {
+  if (seen.includes(number)) return [];
+  const found = all[number].entry ? [[]] : [];
+  for (const e of Object.values(all)) e.branches.forEach((b, i) => {
+    if (never(n, e.number, i) || never(n, e.number) || !(b.actions || []).some(a => a.action_type === "call_effect" && a.effect === number)) return;
+    for (const way of ways(n, all, e.number, [...seen, number])) found.push([...way, [e, i]]);
+  });
+  return found;
+}
+/* One of those ways as a line: Using Recklessness -> when it loses a charge, if ... -> applies Reckless Slaughter. */
+function wayText(n, all, way, number) {
+  const steps = [startText(n)], path = [...way.map(([e]) => e), all[number]];
+  path.forEach((e, k) => {
+    const said = [];
+    if (k) {
+      const [from, i] = way[k - 1], b = from.branches[i], left = n.when[`${from.number}.${i}`];
+      onSelf(n, from, b, left);
+      if ((b.triggers || []).some(t => !QUIET.has(t.trigger))) said.push(listed(b.triggers.map(t => moment(n, t, from)), "and"));
+      if (left) said.push(gates(left).length ? otherwise(n, from, i, left) : checkText(n, left));
+      said.push(...limited(n, `${from.number}.${i}`, isSelf(n, from, b)));
+    }
+    if (n.when[e.number]) said.push(checkText(n, n.when[e.number]));
+    said.push(...limited(n, e.number));
+    const name = effectName(n, e);
+    if (said.length) steps.push(said.map((x, j) => [j ? ", " : "", x]));
+    if (name === "a hidden timer") steps.push(`${num(e.duration)}s later`); else if (name && k && !same(name, n.name)) steps.push(["applies ", el("b", {}, name)]);
+  });
+  return el("div", { class: "when" }, steps.map((x, j) => [j ? " \u2192 " : "", x]));
+}
+/* Several in a row: short ones in one line, others each on their own line with the word between them. Triggers are joined by
+   "and", since each of them starts the effect by itself, also on the same hit; the tags inside one trigger by "or". */
+const wordy = t => !!(t.tags?.length || t.excluded_tags?.length || (t.ints?.ability_spec && t.ints.ability_spec !== "0") || t.floats?.proc_chance_percent || t.effResults?.length || Object.values(t.intervals || {}).some(Boolean));
+const apart = (items, word) => el("div", { class: "either" }, items.map((x, i) => [i ? el("div", { class: "or" }, word) : null, upper([x])]));
+const moments = (n, e, triggers, place) => { const said = triggers.map(t => moment(n, t, e, triggers.length === 1 && place && t.intervals?.interval_61 ? limitName(n, place) : null)); return said.length > 1 && triggers.some(wordy) ? apart(said, "and") : listed(said, "and"); };
+const checks = (n, w) => w.op === "or" && w.parts.some(p => p.op || (p.condition?.tags || []).length > 1) ? apart(w.parts.map(p => ["if ", check(n, p)]), "or") : checkText(n, w);
+/* The outline: {number, title, facts, lines, steps: [{why, body}]}. Each effect is written out once; `seen` has those. */
+function branchInto(n, all, e, i, host, seen, only, lifted = new Set(), up) {
+  if (never(n, e.number, i)) return;
+  const b = e.branches[i], loud = (b.triggers || []).some(t => !QUIET.has(t.trigger)), left = n.when[`${e.number}.${i}`];
+  if (b.actions?.length && b.actions.every(a => a.action_type === "call_effect" && isCooldown(n, a.effect))) return;
+  const limits = n.limits[`${e.number}.${i}`], waits = () => limited(n, `${e.number}.${i}`, isSelf(n, e, b), up), limitKey = limits ? "c" + JSON.stringify(limits) : "";
+  /* Branches on the same event under the same cooldown say it once, on the event. */
+  const peers = loud ? e.branches.map((x, j) => j).filter(j => !never(n, e.number, j) && JSON.stringify(e.branches[j].triggers) === JSON.stringify(b.triggers)) : [];
+  const atTrigger = limits && (!left || (peers.length > 1 && peers.every(j => JSON.stringify(n.limits[`${e.number}.${j}`]) === JSON.stringify(limits))));
+  const step = (into, key, why, sources) => {
+    const old = key && into.steps.find(s => s.key === key);
+    if (old) return old.body;
+    const made = { key, why, sources, body: { lines: [], steps: [] } };
+    into.steps.push(made);
+    return made.body;
+  };
+  let body = host;
+  if (loud) {
+    const rows = [...new Map(b.triggers.flatMap((t, j) => n.set_off_by[`${e.number}.${i}.${j}`] || []).map(r => [r.fqn, r])).values()];
+    const said = new Set(b.triggers.flatMap(t => [...(t.tags || []), t.ints?.ability_spec].filter(Boolean).flatMap(k => called(n, k).names || [])));
+    body = step(body, "t" + JSON.stringify(b.triggers) + (atTrigger ? limitKey : ""), () => { const when = moments(n, e, b.triggers, peers.length === 1 && `${e.number}.${i}`); return atTrigger ? [when, waits()] : when; }, rows.every(r => said.has(nameOf(r)) || said.has(r.name)) ? [] : rows);
+  }
+  onSelf(n, e, b, left);
+  if (left) {
+    const place = `${e.number}.${i}`, before = gates(left), prior = body.steps.filter(s => s.check).map(s => s.check);
+    const after = before.every(p => prior.includes(p)) && prior.every(p => before.includes(p)), into = body;
+    body = step(into, null, () => [before.length ? otherwise(n, e, i, left, after) : checks(n, left), loud && atTrigger ? null : waits()], []);
+    into.steps.at(-1).check = place;
+  } else if (limits && !loud) body = step(body, limitKey, waits, []);
+  (b.actions || []).forEach((a, k) => {
+    if (a.action_type !== "call_effect") { const l = () => result(n, `${e.number}.${i}.${k}`, only); if (l()) body.lines.push(l); return; }
+    if (!only && !lifted.has(a.effect)) callInto(n, all, a.effect, body, seen);
+  });
+}
+function callInto(n, all, number, host, seen) {
+  const e = all[number];
+  if (!e || never(n, number) || isCooldown(n, number)) return;
+  const name = effectName(n, e), limits = n.limits[number], why = () => [n.when[number] && checkText(n, n.when[number]), limited(n, number)];
+  if (seen.brief?.has(number)) { host.lines.push(() => el("li", {}, "applies ", el("b", {}, name))); return; }
+  if (seen.has(number)) {
+    if (seen.empty?.has(number) || (host.holds || []).includes(number)) return;
+    if (!name || name === "a hidden timer") host.lines.push(() => el("li", { class: "again", "data-of": number }, "does the ", el("a", { href: "#", class: "jump", "data-to": number, title: "Show it" }, "same as above \u2191")));
+    else host.lines.push(() => el("li", { class: "again", "data-of": number }, "applies ", el("b", {}, name), ", ", el("a", { href: "#", class: "jump", "data-to": number, title: "Show it" }, "same as above \u2191")));
+    return;
+  }
+  seen.add(number);
+  const body = outline(n, all, e, seen), gate = n.when[number];
+  /* A buff that reaches nothing in this class (`none`, worked out by the server): said at its name, with what was compared. */
+  const none = n.none?.[number];
+  if (none && body.title) body.none = none;
+  if (body.title && !body.lines.length && !body.steps.length) e.branches.forEach((b, i) => never(n, number, i) || (b.actions || []).forEach((a, k) => {
+    const r = n.results[`${number}.${i}.${k}`];
+    if (r?.named.length && !r.targets.length) body.lines.push(() => el("li", {}, el("b", { title: r.stat }, force(r.text)), " to ", refs(n, r.named, "and")));
+  }));
+  if (!body.title && !body.lines.length && !body.steps.length) { (seen.empty ??= new Set()).add(number); return; }
+  if (!gate && !limits && !body.title) { (host.holds ??= []).push(...body.holds); (host.waits ??= []).push(...body.waits); host.lines.push(...body.lines); host.steps.push(...body.steps); return; }
+  if (name === "a hidden timer" && !body.lines.length && body.steps.length === 1 && /^t\[\{"trigger":"on_pre_remove"[^\]]*\}\]$/.test(body.steps[0].key || "")) {
+    host.steps.push({ why: () => [`${num(e.duration)}s later`, gate && [", ", checkText(n, gate)], limited(n, number)], check: gate && number, sources: [], body: { ...body.steps[0].body, number, holds: [...body.holds, ...(body.steps[0].body.holds || [])] } });
+    return;
+  }
+  host.steps.push({ why: gate || limits ? why : null, check: gate && number, sources: [], body });
+}
+function outline(n, all, e, seen) {
+  const title = effectName(n, e), node = { number: e.number, holds: [e.number], title, facts: title ? factsOf(n, e) : "", waits: [], lines: [], steps: [] };
+  /* An effect applied both by a branch and by its "otherwise" is applied either way, so it is said once. */
+  const calls = i => (e.branches[i].actions || []).filter(a => a.action_type === "call_effect").map(a => a.effect), lifted = new Map();
+  e.branches.forEach((b, i) => {
+    const before = n.when[`${e.number}.${i}`]?.otherwise?.map(p => +p.split(".")[1]);
+    if (!before || !before.every(j => JSON.stringify(e.branches[j].triggers) === JSON.stringify(b.triggers) && !uncertain(e.branches[j]))) return;
+    for (const t of calls(i)) if (before.every(j => calls(j).includes(t))) for (const j of [i, ...before]) lifted.set(j, new Set([...(lifted.get(j) || []), t]));
+  });
+  const either = new Set([...lifted.values()].flatMap(s => [...s]));
+  /* One cooldown behind several triggers of this effect is told once, before they split. */
+  const up = new Map();
+  for (const c of e.branches.flatMap((b, i) => n.limits[`${e.number}.${i}`] || [])) {
+    const places = Object.keys(n.limits).filter(p => n.limits[p].some(x => x.effect === c.effect));
+    if (!c.common || up.has(c.effect) || !places.every(p => p.startsWith(`${e.number}.`))) continue;
+    const names = [...new Set(places.map(p => limitName(n, p, c.effect)))], name = names[0];
+    if (names.length !== 1 || !name) continue;
+    up.set(c.effect, name);
+    node.waits.push(() => every(n, c, places.every(p => isSelf(n, e, e.branches[+p.split(".")[1]])), name, ""));
+  }
+  e.branches.forEach((b, i) => branchInto(n, all, e, i, node, seen, null, lifted.get(i), up));
+  for (const t of either) callInto(n, all, t, node, seen);
+  return node;
+}
+function outlineOf(n) {
+  const p = n.payload, list = p.effects || [], all = Object.fromEntries(list.map(e => [e.number, e])), root = { lines: [], steps: [] }, seen = new Set();
+  (p.stat_changes || []).forEach((c, i) => { const l = () => result(n, `stat.${i}`); if (l()) root.lines.push(l); });
+  for (const e of list) if (e.entry) callInto(n, all, e.number, root, seen);
+  return root;
+}
+function startText(n) {
+  const casters = [...new Map(n.cast_by.map(c => [c.fqn, c])).values()];
+  return n.payload.type === "active" ? `Using ${n.name || "this"}` : casters.length ? ["When fired by ", listed(casters.map(c => nodeLink(c.fqn, c.name || c.fqn)), "or")] : "Always on";
+}
+const upper = kids => { const span = el("span", { class: "moment" }, kids); const first = [...span.childNodes].find(x => x.textContent); if (first?.nodeType === 3) first.textContent = first.textContent[0].toUpperCase() + first.textContent.slice(1); return span; };
+const colon = span => { let last = span.lastElementChild; if (last?.className !== "cool" || last !== span.lastChild) span.append(":"); else { while (last.previousElementSibling?.className === "cool" && last.previousSibling === last.previousElementSibling) last = last.previousSibling; if (last.previousSibling) last.before(":"); } return span; };
+const heading = (body, verb) => body.title ? el("div", {}, verb, el("b", {}, body.title), body.facts && `: ${body.facts}`, body.none && noEffect(body.none)) : null;
+const named = x => [x.name ? nodeLink(x.fqn, x.name) : words(x.fqn.split(".").pop()), el("div", { class: "path" }, x.fqn)];
+const noEffect = none => !none.rows.length ? el("span", { class: "none" }, el("span", { class: "tab" }, "No effect")) : el("details", { class: "none" }, el("summary", { class: "tab" }, "No effect \u24d8"),
+  el("table", {}, el("tbody", {}, none.rows.map(r => [el("tr", {}, el("th", {}, "Buff asks for"), el("td", {}, named(r.asks))),
+    r.has.length ? r.has.map(h => [el("tr", {}, el("th", {}, `${none.class} has`), el("td", {}, named(h))), el("tr", {}, el("th", {}, "Same ability"), el("td", { class: "bad" }, h.same ? "Yes" : "No"))])
+      : [el("tr", {}, el("th", {}, `${none.class} has it`), el("td", { class: "bad" }, "No")), (r.found || []).map(g => el("tr", {}, el("th", {}, `${g.style} has it`), el("td", {}, g.nodes.map(x => [chip(x), " "]))))]]))));
+/* As text */
+function told(body, open) {
+  return [body.waits?.length ? el("div", { class: "in" }, el("span", { class: "moment" }, body.waits.map(w => w()))) : null, body.lines.length ? el("ul", {}, body.lines.map(l => l())) : null, body.steps.map(s => el("div", { class: "in", "data-effect": s.body.number, "data-holds": (s.body.holds || []).join(" ") },
+    s.why && el("div", { class: "when" }, (w => w.className === "either" ? w : colon(upper([w])))(s.why())),
+    s.sources.length ? el("details", { open }, el("summary", { class: "lbl" }, `Set off by ${s.sources.length} of this class's abilities`), chips(s.sources)) : null,
+    heading(s.body, "Applies "), told(s.body, open)))];
+}
+/* In a text, a repeated effect can also be explained further down. */
+function aim(box, find) {
+  for (const a of box.querySelectorAll(".jump")) if (a.compareDocumentPosition(find(a.dataset.to)) & Node.DOCUMENT_POSITION_FOLLOWING) a.textContent = "same as below \u2193";
+  return jumps(box, find);
+}
+function jumps(box, find) {
+  box.addEventListener("click", e => { const a = e.target.closest(".jump"); if (!a) return; e.preventDefault(); e.stopPropagation(); const to = find(a.dataset.to); if (!to) return; to.scrollIntoView({ block: "center", behavior: "smooth" }); to.classList.add("flash"); setTimeout(() => to.classList.remove("flash"), 1600); });
+  return box;
+}
+function summary(n) {
+  const root = outlineOf(n);
+  if (!root.lines.length && !root.steps.length) return null;
+  const box = el("div", { class: "does" }, el("div", { class: "when" }, el("b", {}, startText(n)), n.when.use && el("span", { class: "lbl" }, [" only ", checkText(n, n.when.use)])), told(root, true),
+    n.never.length ? el("div", { class: "lbl" }, "Parts that only run for another discipline are left out. They are marked below.") : null,
+    !state().dis && el("div", { class: "lbl" }, "Pick a class to see which abilities this reaches."));
+  return [el("h3", {}, "In short"), aim(box, to => box.querySelector(`[data-holds~="${to}"]`) || box)];
+}
+/* Why two things are connected, in a few words. */
+function reason(l) {
+  const part = l.part ? ` (${l.part})` : "";
+  if (l.how === "removes") return "removes it" + part;
+  if (l.how === "checks for") return /has_effect/.test(l.what) ? "checks for its effect" : `checks: ${words(l.what)}`;
+  if (l.how === "reacts to") return (/activate/.test(l.what) ? "reacts when it is used" : l.kind ? force(`reacts to its ${l.kind}`) : `reacts ${WHEN[l.what] || words(l.what)}`) + (l.then ? `: applies ${l.then.join(", ")}` : "");
+  return force(l.what) + force(part);
+}
+const only = l => l.needs?.length ? `, only ${l.needs.join(" and ")}` : "";
+/* The same reason with and without a requirement holds without it. */
+const reasons = links => [...new Set(links.filter(l => !only(l) || !links.some(x => !only(x) && reason(x) === reason(l))).map(l => reason(l) + only(l)))];
+/* Everything `a` does to `b`: the parts of `a` that name it, react to it or check for it. */
+function oneWay(a, b) {
+  const links = a.affects.find(r => r.fqn === b.fqn)?.links || [], all = Object.fromEntries((a.payload.effects || []).map(e => [e.number, e]));
+  const places = new Map();
+  for (const l of links) places.set(l.place, [...(places.get(l.place) || []), l]);
+  const cards = [...places].map(([place, ls]) => {
+    if (place.startsWith("stat.")) return el("ul", {}, result(a, place, b.fqn));
+    const [number, i] = place.split("."), e = all[number], whole = ls.some(l => l.how === "reacts to" || l.how === "checks for");
+    const body = { lines: [], steps: [] };
+    if (i != null) branchInto(a, all, e, +i, body, new Set([e.number]), whole ? null : b.fqn);
+    const inside = body.lines.length || body.steps.length ? told(body, false) : el("div", {}, i == null ? a.when[number] && upper([checkText(a, a.when[number])]) : [upper([moments(a, e, e.branches[i].triggers || [])]), a.when[place] && [", ", gates(a.when[place]).length ? otherwise(a, e, +i, a.when[place]) : checkText(a, a.when[place])], limited(a, place, isSelf(a, e, e.branches[i]))]);
+    const facts = effectFacts(a, e), name = effectName(a, e), starts = ways(a, all, e.number);
+    return el("div", { class: "in" }, starts.slice(0, 4).map(w => wayText(a, all, w, e.number)), starts.length > 4 ? el("div", { class: "lbl" }, `and ${starts.length - 4} more ways`) : null, name && name !== "a hidden timer" || facts ? el("div", { class: "lbl" }, `While ${name || "this"} is active${facts ? ` (${facts})` : ""}:`) : null, inside);
+  });
+  for (const c of cards) for (const d of c.querySelectorAll("details")) d.open = false;
+  return el("div", { class: "does" }, el("div", { class: "pairhead" }, chip(a), "\u2192", chip(b)),
+    links.length ? [el("ul", {}, reasons(links).map(t => el("li", {}, el("b", {}, t)))), el("details", { open: true }, el("summary", { class: "lbl" }, "When and how"), cards)] : el("div", { class: "lbl" }, "Nothing found."));
+}
+async function pairView(a, b, dis) {
+  const [x, y] = await Promise.all([a, b].map(key => get("node", { key, dis })));
+  for (const n of [x, y]) { n.icon = n.payload?.icon; n.item = undefined; }
+  return [oneWay(x, y), oneWay(y, x)];
+}
+async function crumbs(s, name, other) {
+  const d = s.dis && (await get("home")).disciplines.find(d => d.fqn === s.dis), sep = " \u203a ";
+  return el("nav", { class: "crumbs", "aria-label": "Path" }, el("a", { href: link({ dis: "", node: "", tab: "", q: "" }) }, "All classes"),
+    d && [sep, name ? el("a", { href: link({ node: "", tab: "" }) }, `${d.name} ${d.style} class map`) : el("b", {}, `${d.name} ${d.style} class map`)],
+    name && [sep, other ? el("a", { href: link({ tab: "changed" }) }, name) : el("b", {}, name)], other && [sep, el("b", {}, `with ${other}`)]);
+}
+function changedBy(rows) {
+  return el("table", {}, el("thead", {}, el("tr", {}, ["What", "From", "How"].map(h => el("th", {}, h)))), el("tbody", {}, rows.map(r => el("tr", {},
+    el("td", {}, nodeLink(r.fqn, r.item || r.name || r.fqn)),
+    el("td", {}, r.status === "choice" ? `Tree, level ${r.level}` : r.group.replace("Implants and tacticals", "Gear")),
+    el("td", {}, r.links.map(l => el("div", {}, reason(l) + only(l), " ", el("span", { class: "tag" }, l.via))))))));
+}
+function overview(n) {
+  const text = t => el("p", { class: "text" }, t.replace(/<<(\d+)(\[[^\]]*\])?>>/g, "[value $1]").replace(/<[^>]+>/g, ""));
+  const p = n.payload, more = n.texts.slice(1);
+  const out = [n.texts[0] && text(n.texts[0]), more.length ? el("details", { class: "text" }, el("summary", { class: "lbl" }, `Buff names and other text (${more.length})`), more.map(text)) : null];
+  if (!p) return [out, el("h3", {}, "Fields"), raw(n)];
+  effects = Object.fromEntries((p.effects || []).map(e => [e.number, e]));
+  const facts = [];
+  const add = (k, v) => { if (v != null && v !== "" && v !== 0) facts.push(el("span", {}, k + " ", el("b", {}, plain(v)))); };
+  if (!n.fqn.startsWith("tal.")) {
+    add("Type", p.type);
+    if (p.activation) add("Use", p.activation.duration ? `${p.activation.type}, ${num(p.activation.duration)}s` : p.activation.type);
+    add("Cooldown", p.cooldown && num(p.cooldown) + "s" + (p.ablIgnoreAlacrity ? " (ignores alacrity)" : "")); add("Charges", p.max_charges); add("Cost", p.energy_cost);
+    if (p.type === "active") add("Global cooldown", p.triggers_gcd ? num(p.base_gcd) + "s" : "none");
+    add("Range", p.max_range && num(p.max_range * 10) + " m"); add("Target", p.target_rule);
+  }
+  out.push(el("div", { class: "facts" }, facts));
+  out.push(summary(n));
+  if (p.stat_changes?.length) out.push(el("h3", {}, "Stat changes as stored"), el("table", {}, el("tbody", {}, p.stat_changes.map(c => el("tr", {},
+    el("td", {}, words(c.name)), el("td", {}, c.value == null ? "no value" : num(c.value)), el("td", {}, c.impact ? (isNode(c.impact.fqn) ? nodeLink(c.impact.fqn) : el("span", { class: "tag" }, c.impact.fqn || c.impact.type)) : "everything"), el("td", {}, c.enum_type || ""))))));
+  if (p.effects?.length) out.push(el("h3", {}, "Effects in detail"), p.effects.map(e => effect(e, n)));
+  if (p.tags?.length) out.push(el("h3", {}, "Tags"), tags(p.tags));
+  return out;
+}
+function rawValue(v) {
+  if (isNode(v)) return nodeLink(v);
+  if (v && typeof v === "object" && "ref_id" in v) return nodeLink(v.fqn || v.ref_id);
+  return null;
+}
+function rawTree(label, id, v) {
+  const head = [el("b", {}, label), id && el("span", { class: "id" }, " " + id)];
+  const direct = rawValue(v);
+  if (direct || v == null || typeof v !== "object") return el("div", { class: "leaf" }, head, " = ", direct || String(v));
+  let kids, count;
+  if (Array.isArray(v?.list)) { kids = () => v.list.map((x, i) => rawTree(String(i), null, x)); count = v.list.length; }
+  else if (Array.isArray(v)) {
+    const isField = x => x && typeof x === "object" && "id" in x && "value" in x, isPair = x => x && typeof x === "object" && "key" in x && "value" in x;
+    kids = () => v.map((x, i) => isField(x) ? rawTree(x.name || x.id, x.id, x.value) : isPair(x) ? rawTree(typeof x.key === "object" ? JSON.stringify(x.key) : String(x.key), null, x.value) : rawTree(String(i), null, x));
+    count = v.length;
+  } else { kids = () => Object.entries(v).map(([k, x]) => rawTree(k, null, x)); count = Object.keys(v).length; }
+  if (!count) return el("div", { class: "leaf" }, head, " = empty");
+  const d = el("details", {}, el("summary", {}, head, el("span", { class: "lbl" }, ` (${count})`)));
+  const fill = () => { if (!d._done) { d._done = true; d.append(...kids()); } };
+  d.addEventListener("toggle", fill);
+  if (count <= 4) { fill(); d.open = true; }
+  return d;
+}
+const raw = n => el("div", { class: "raw" }, n.fields.map(f => rawTree(f.name, f.id, f.value)));
+
+/* Many talents hold nothing themselves: the ability they change asks whether you have them. The server compares that ability
+   with and without the talent (`switches`); here is the outline of the places that differ. */
+function switched(o, places) {
+  const list = o.payload.effects || [], all = Object.fromEntries(list.map(e => [e.number, e])), gained = new Set(places), whole = e => gained.has(String(e.number));
+  /* Where the new part starts: effects set off by something that runs anyway. Effects that restart each other name each other. */
+  const from = test => new Set(list.flatMap(e => e.branches.flatMap((b, i) => test(gained.has(`${e.number}.${i}`) || whole(e)) && !never(o, e.number) && !never(o, e.number, i) ? (b.actions || []).filter(a => a.action_type === "call_effect").map(a => a.effect) : [])));
+  const inside = from(x => x), outside = from(x => !x);
+  const hosts = [], seen = new Set();
+  /* What it sets off that is no different is only named. */
+  seen.brief = new Set(list.filter(e => !whole(e) && !e.branches.some((b, i) => gained.has(`${e.number}.${i}`)) && !["", "a hidden timer"].includes(effectName(o, e))).map(e => e.number));
+  for (const e of list) {
+    if (whole(e)) { if (e.entry || outside.has(e.number) || !inside.has(e.number)) { const root = { lines: [], steps: [] }; callInto(o, all, e.number, root, seen); hosts.push({ e, root, starts: ways(o, all, e.number) }); } continue; }
+    const mine = e.branches.map((b, i) => i).filter(i => gained.has(`${e.number}.${i}`));
+    if (!mine.length) continue;
+    const root = { lines: [], steps: [] };
+    seen.add(e.number);
+    for (const i of mine) branchInto(o, all, e, i, root, seen);
+    hosts.push({ e, root, starts: ways(o, all, e.number), inside: true });
+  }
+  return { all, hosts: hosts.filter(h => h.root.lines.length || h.root.steps.length) };
+}
+/* The ability with and without the talent (`with` and `without` hold what differs from the ability's own answer). Without it only
+   when something is different there. */
+const sides = s => [["with", s.with, [...s.gained, ...s.changed]], ["without", s.without, [...s.lost, ...s.changed]]].filter(([, own, places]) => s.node?.payload && own && places.length).map(([word, own, places]) => [word, { ...s.node, ...own }, places]).map(([word, o, places]) => ({ word, o, places, ...switched(o, places) }));
+function switchList(n) {
+  return (n.switches || []).map(s => {
+    const parts = sides(s).map(({ word, o, places, all, hosts }) => {
+      const cards = hosts.map(({ e, root, starts, inside }) => {
+        const name = effectName(o, e), plain = starts.length === 1 && !starts[0].length;
+        return el("div", { class: "in" }, plain ? null : starts.slice(0, 3).map(w => wayText(o, all, w, e.number)), inside && !plain && name && name !== "a hidden timer" ? el("div", { class: "lbl" }, name) : null, told(root, false));
+      });
+      const raw = () => [...new Set(places.map(x => +x.split(".")[0]))].map(x => { const kept = effects; effects = all; try { return effect(all[x], o); } finally { effects = kept; } });  // nothing to tell in words: the effect as stored
+      return [el("div", { class: "side" }, el("span", { class: "lbl" }, word + " "), chip({ fqn: n.fqn, name: n.name, icon: n.payload.icon })), cards.length ? cards : raw()];
+    });
+    const box = el("div", { class: "does" }, el("div", { class: "pairhead" }, chip({ fqn: s.fqn, name: s.name, icon: s.icon })), parts);
+    return aim(box, to => box.querySelector(`[data-holds~="${to}"]`) || box);
+  });
+}
+
+/* ---------- diagrams ---------- */
+const SVG = (tag, attrs, ...kids) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...kids); return n; };
+/* Lines from the right edge of one element to the left edge of another, redrawn whenever the size changes. */
+function connect(flow, pairs) {
+  const head = (id, cls) => SVG("marker", { id, class: cls, viewBox: "0 0 8 8", refX: 7, refY: 4, markerWidth: 8, markerHeight: 8, markerUnits: "userSpaceOnUse", orient: "auto" }, SVG("path", { d: "M0 0 8 4 0 8z" }));
+  const svg = SVG("svg", { "aria-hidden": "true" }, SVG("defs", {}, head("arrow", ""), head("arrow-on", "on")));
+  const lines = pairs.map(([a, b]) => { const p = SVG("path", { "marker-end": "url(#arrow)" }); svg.append(p); return [a, b, p]; });
+  flow.prepend(svg);
+  const place = () => {
+    const box = flow.getBoundingClientRect();
+    for (const [a, b, p] of lines) {
+      const f = a.getBoundingClientRect(), t = b.getBoundingClientRect();
+      const x1 = f.right - box.left, y1 = f.top + Math.min(f.height / 2, 18) - box.top, x2 = t.left - box.left - 1, y2 = t.top + Math.min(t.height / 2, 18) - box.top;
+      if (x2 > x1) { const m = (x2 - x1) / 2; p.setAttribute("d", `M${x1} ${y1}C${x1 + m} ${y1} ${x2 - m} ${y2} ${x2} ${y2}`); }
+      else p.setAttribute("d", `M${x1} ${y1}C${x1 + 60} ${y1} ${x1 + 60} ${t.top - box.top - 9} ${x1 - 20} ${t.top - box.top - 9}L${x2 - 4} ${t.top - box.top - 9}C${x2 - 30} ${t.top - box.top - 9} ${x2 - 30} ${y2} ${x2} ${y2}`);
+    }
+  };
+  for (const [a, b, p] of lines) for (const side of [a, b]) {
+    const on = yes => () => { p.classList.toggle("on", yes); p.setAttribute("marker-end", yes ? "url(#arrow-on)" : "url(#arrow)"); };
+    side.addEventListener("pointerenter", on(true)); side.addEventListener("pointerleave", on(false));
+    side.addEventListener("focusin", on(true)); side.addEventListener("focusout", on(false));
+  }
+  new ResizeObserver(place).observe(flow);
+  return flow;
+}
+/* As a diagram, left to right: every box says when it happens (coloured) and what happens. */
+function flowView(n) {
+  const list = (n.payload?.effects || []).filter(e => !never(n, e.number)), root = outlineOf(n);
+  effects = Object.fromEntries((n.payload?.effects || []).map(e => [e.number, e]));
+  const note = n.never.length ? el("p", { class: "lbl" }, "Parts that never run for this discipline are not drawn. \"What it does\" still lists them under \"Effects in detail\".") : null;
+  if (!root.lines.length && !root.steps.length) return [el("p", { class: "empty" }, "This has no effects to draw."), note];
+  /* A step that says only when, and leads to one other step, shares its box. */
+  const join = s => {
+    let whys = s.why ? [s.why] : [], sources = s.sources, body = s.body;
+    while (!body.title && !body.waits?.length && !body.lines.length && body.steps.length === 1) { const next = body.steps[0]; if (next.why) whys.push(next.why); sources = [...sources, ...next.sources]; body = { ...next.body, number: next.body.number ?? body.number, holds: [...(body.holds || []), ...(next.body.holds || [])] }; }
+    return { whys, sources, body, steps: body.steps.map(join) };
+  };
+  let steps = root.steps.map(join), start = root;
+  /* What using it does first, when that is all it does, shares the first box. */
+  if (!root.lines.length && !root.waits?.length && steps.length === 1 && !steps[0].whys.length) { start = { ...steps[0].body, holds: [...(root.holds || []), ...(steps[0].body.holds || [])] }; steps = steps[0].steps; }
+  const fill = (body, title) => [title, body.waits?.length ? el("div", { class: "moment" }, body.waits.map(w => w())) : null, body.lines.length ? el("ul", {}, body.lines.map(l => l())) : null];
+  const box = (start, ...kids) => el("div", { class: "box" + (start ? " start" : ""), tabindex: "0", role: "button", title: "Show what leads here" }, kids);
+  const draw = list => list.length ? el("div", { class: "steps" }, list.map(s => el("div", { class: "step", "data-effect": s.body.number, "data-holds": (s.body.holds || []).join(" ") },
+    box(false, s.whys.map(w => upper([w()])), s.sources.length ? el("div", { class: "srcs" }, s.sources.map(x => el("a", { href: link({ node: x.fqn, tab: "" }), title: "Set off by " + nameOf(x), "aria-label": "Set off by " + nameOf(x) }, icon(x.icon)))) : null, fill(s.body, heading(s.body, ""))),
+    draw(s.steps)))) : null;
+  const tree = el("div", { class: "tree", "data-effect": start.number, "data-holds": (start.holds || []).join(" ") }, box(true, fill(start, [el("b", {}, startText(n)), start.title && heading(start, "")])), draw(steps)), wrap = el("div", { class: "treewrap" }, tree);
+  /* The widest boxes that still fit the page; below 150px it scrolls sideways instead. */
+  const fit = () => { for (let w = 340; w >= 150; w -= 10) { tree.style.setProperty("--w", w + "px"); if (tree.offsetWidth <= wrap.clientWidth - 4) return; } };
+  let width = 0;
+  new ResizeObserver(() => { if (wrap.clientWidth !== width) { width = wrap.clientWidth; fit(); } }).observe(wrap);
+  /* An effect is drawn once, where it comes first; other places that apply it only name it. Both sides lead to its box. */
+  const holds = x => (x.dataset.holds || "").split(" ").filter(Boolean);
+  const boxOf = number => holds(tree).includes(String(number)) ? tree.firstChild : tree.querySelector(`[data-holds~="${number}"] > .box`);
+  const places = box => holds(box.parentElement).flatMap(number => [...tree.querySelectorAll(`.again[data-of="${number}"]`)]);
+  for (const box of new Set([...tree.querySelectorAll(".again")].map(x => boxOf(x.dataset.of)))) {
+    const others = box ? places(box).length : 0;
+    if (others) box.append(el("div", { class: "more" }, `Also set off from ${others} other place${others === 1 ? "" : "s"}`));
+  }
+  /* A dashed line from every place that names an effect to its box, with the arrow at the box. The lines to one box share a
+     lane, which runs right of every box it would cross. */
+  for (const x of tree.querySelectorAll(".again .jump")) x.textContent = "same as the linked box";
+  const targets = [...new Set([...tree.querySelectorAll(".again")].map(x => boxOf(x.dataset.of)).filter(Boolean))];
+  const back = SVG("svg", { class: "back", "aria-hidden": "true" });
+  const routes = targets.map(to => { const g = SVG("g", {}); back.append(g); return { to, g, from: places(to) }; });
+  if (targets.length) { tree.append(back); tree.style.paddingRight = 14 + 7 * targets.length + "px"; }
+  const drawBack = () => {
+    const at = tree.getBoundingClientRect(), rect = x => { const b = x.getBoundingClientRect(); return { l: b.left - at.left, r: b.right - at.left, t: b.top - at.top, b: b.bottom - at.top }; };
+    const boxes = [...tree.querySelectorAll(".box")].map(rect), taken = [];
+    for (const { to, g, from } of routes) {
+      const end = rect(to), y = end.b - 9, starts = from.map(x => ({ x, box: rect(x.closest(".box")), y: (rect(x).t + rect(x).b) / 2 }));
+      const top = Math.min(y, ...starts.map(s => s.y)), low = Math.max(y, ...starts.map(s => s.y));
+      let x = Math.max(end.r, ...starts.map(s => s.box.r)) + 9;
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const b of boxes) if (b.t - 4 < low && b.b + 4 > top && b.l - 5 < x && b.r + 5 > x) { x = b.r + 9; moved = true; }
+        for (const t of taken) if (t.top < low && t.low > top && Math.abs(t.x - x) < 6) { x = t.x + 7; moved = true; }
+      }
+      taken.push({ x, top, low });
+      g.replaceChildren(...starts.map(s => { const line = SVG("path", { d: `M${s.box.r} ${s.y}H${x}V${y}H${end.r + 6}` }); line._place = s.x; return line; }),
+        SVG("path", { class: "head", d: `M${end.r + 1} ${y}l8 -4.5v9z` }));
+    }
+  };
+  if (targets.length) new ResizeObserver(drawBack).observe(tree);
+  /* Everything that leads to a box: the boxes before it, every place that names it, and the same again for those. */
+  const light = (box, done) => {
+    if (done.has(box)) return;
+    done.add(box);
+    box.parentElement.classList.add("lit");
+    for (const place of places(box)) { place.classList.add("from"); light(place.closest(".box"), done); }
+    const before = box.parentElement.parentElement?.closest(".step, .tree");
+    if (before) light(before.firstChild, done);
+  };
+  const pick = at => {
+    const again = at.classList.contains("at");
+    for (const x of [tree, ...tree.querySelectorAll(".lit, .at, .from")]) x.classList.remove("lit", "at", "from");
+    tree.classList.toggle("picked", !again);
+    if (again) return;
+    at.classList.add("at");
+    const lit = new Set();
+    light(at, lit);
+    for (const { to, g } of routes) g.classList.toggle("on", lit.has(to));
+  };
+  tree.addEventListener("click", e => { const named = e.target.closest(".again"), at = named && boxOf(named.dataset.of) || e.target.closest(".box"); if (at && !e.target.closest("a, summary")) pick(at); });
+  tree.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList.contains("box")) { e.preventDefault(); pick(e.target); } });
+  return [el("h3", {}, "What leads to what"), jumps(wrap, boxOf), el("p", { class: "lbl" }, "Click a box to see everything that leads to it."), note, timeView(list, n)];
+}
+/* Base lengths. The first tick comes one interval after the effect starts (docs/engine_mechanics.md). */
+function timeView(list, n) {
+  const timed = list.filter(e => e.duration > 0 && !isCooldown(n, e.number) && !(e.is_hidden && !e.tick_interval) && effectName(n, e) !== "a hidden timer");
+  if (!timed.length) return null;
+  /* The cooldowns on starting an effect: on the effect itself, or on the branch that applies it. */
+  const waits = e => {
+    const found = new Map(), add = c => { if (c.hidden !== false) found.set(c.seconds, c); };
+    (n.limits[e.number] || []).forEach(add);
+    for (const from of list) from.branches.forEach((b, i) => {
+      if (never(n, from.number, i) || !(b.actions || []).some(a => a.action_type === "call_effect" && a.effect === e.number)) return;
+      (n.limits[`${from.number}.${i}`] || []).forEach(add);
+      const each = new Set((b.triggers || []).map(t => t.intervals?.interval_61 || 0));
+      if (each.size === 1 && !each.has(0)) add({ seconds: [...each][0] });
+    });
+    return [...found.values()];
+  };
+  const rows = timed.flatMap(e => [{ e, seconds: e.duration }, ...waits(e).map(c => ({ e, c, seconds: c.seconds }))]), end = Math.max(...rows.map(r => r.seconds));
+  return [el("h3", {}, "How long each effect lasts"), el("div", { class: "time" }, rows.map(({ e, c, seconds }) => {
+    const ticks = !c && e.tick_interval > 0 ? Math.floor(e.duration / e.tick_interval + 1e-6) : 0;
+    const marks = ticks && ticks <= 40 ? Array.from({ length: ticks }, (_, i) => (i + 1) * e.tick_interval) : [];
+    return [el("div", { class: c ? "lbl" : null }, c ? "Can't trigger again" : el("a", { href: link({ eff: String(e.number), tab: "" }) }, effectName(n, e))),
+      el("div", { class: "track" }, el("div", { class: c ? "fill wait" : "fill", style: `width:${seconds / end * 100}%` }), marks.map(t => el("div", { class: "tick", title: `tick at ${num(t)}s`, style: `left:calc(${t / end * 100}% - 3px)` }))),
+      el("div", { class: "lbl" }, `${num(seconds)}s` + (ticks ? `, ${ticks} tick${ticks > 1 ? "s" : ""}` : "") + (c?.actor === "target" ? " per target" : "") + (c?.alacrity ? ", less with Alacrity" : ""))];
+  })), el("p", { class: "lbl" }, "Base lengths, before Alacrity and talents, if nothing refreshes or ends the effect early. The gaps in a bar are its ticks." + (rows.some(r => r.c) ? " Striped bars are cooldowns." : ""))];
+}
+/* One node in the middle: what acts on it on the left, what it acts on on the right. */
+function webView(n, name) {
+  if (!n.affects.length && !n.changed_by.length) return null;
+  const card = r => { const why = reasons(r.links); return el("a", { class: "row", href: link({ with: r.fqn }), title: why.join("\n") }, icon(r.icon), el("span", {}, el("span", { class: "nm" }, nameOf(r)), el("span", { class: "sub" }, why.slice(0, 2).join(" \u00b7 "), why.length > 2 && ` \u00b7 and ${why.length - 2} more`))); };
+  const left = n.changed_by.map(card), right = n.affects.map(card), self = el("div", { class: "row self" }, icon(n.payload.icon), el("b", {}, name));
+  const col = (title, kids) => kids.length ? el("div", { class: "col" }, el("div", { class: "lbl" }, title), kids) : null;
+  return el("div", { class: "wide" }, connect(el("div", { class: "flow web" }, col("Acts on it", left), el("div", { class: "col" }, self), col("It acts on", right)), [...left.map(a => [a, self]), ...right.map(b => [self, b])]));
+}
+/* The whole class: a mark where the thing in the row acts on the thing in the column. */
+const HOWS = ["changes", "reacts to", "checks for", "removes", "boosts its type"];
+const HOW_LABEL = { "boosts its type": "boosts a damage type" };
+const mapShow = { hows: new Set(["changes", "reacts to", "checks for"]), gear: false };
+function mapView(m, title, crumb) {
+  let focus = "", picked = "";
+  const area = el("div", { class: "scroll" }), why = el("div", { class: "why" }), read = el("div", { id: "read", class: "lbl" });
+  const label = f => m.nodes[f].item || m.nodes[f].name || f.split(".").pop();
+  const paint = () => {
+    const only = m.nodes[focus] ? focus : "", hint = only ? [`Showing only `, el("b", {}, label(only)), ". ", el("a", { href: link({ node: only }) }, "Open it"), " \u00b7 ", el("a", { href: link({ focus: "" }) }, "Show the whole class")] : ["Click a mark to read why the two are connected. Click a name or icon to show only its connections."];
+    const links = m.links.map(l => ({ ...l, how: l.how.filter(h => mapShow.hows.has(h)) })).filter(l => l.how.length && (!only || l.from === only || l.to === only) && (mapShow.gear || (m.nodes[l.from].status !== "gear" && m.nodes[l.to].status !== "gear")));
+    read.replaceChildren(...hint);
+    if (!links.length) { area.replaceChildren(el("p", { class: "empty" }, "No connections with these choices.")); return; }
+    const order = side => { const c = new Map(); for (const l of links) c.set(l[side], (c.get(l[side]) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1] || label(a[0]).localeCompare(label(b[0]))); };
+    const rows = order("from"), cols = order("to"), at = list => new Map(list.map(([f], i) => [f, i + 2]));
+    const rowAt = at(rows), colAt = at(cols), open = f => link({ focus: f === only ? "" : f });
+    const heads = {};
+    const hot = (l, on) => { heads["r" + l.from].classList.toggle("hot", on); heads["c" + l.to].classList.toggle("hot", on); read.replaceChildren(...(on ? [el("b", {}, label(l.from)), ` ${l.how.join(", ")} `, el("b", {}, label(l.to))] : hint)); };
+    const say = (f, text) => ({ onpointerenter: () => read.replaceChildren(el("b", {}, label(f)), text), onpointerleave: () => read.replaceChildren(...hint) });
+    area.replaceChildren(el("div", { class: "matrix", style: `grid-template-columns:210px repeat(${cols.length},24px);grid-auto-rows:24px;grid-template-rows:32px` },
+      el("div", { class: "corner", style: "grid-area:1/1" }, "row acts on column"),
+      rows.map(([f, c]) => rowAt.get(f) % 2 ? null : el("div", { class: "band", style: `grid-area:${rowAt.get(f)}/2/auto/-1` })),
+      cols.map(([f, c]) => heads["c" + f] = el("a", { class: "ch", href: open(f), "aria-label": label(f), style: `grid-area:1/${colAt.get(f)}`, ...say(f, ` is acted on by ${c}`) }, icon(m.nodes[f].icon))),
+      rows.map(([f, c]) => heads["r" + f] = el("a", { class: "rh", href: open(f), style: `grid-area:${rowAt.get(f)}/1`, ...say(f, ` acts on ${c}`) }, el("span", {}, label(f)), icon(m.nodes[f].icon))),
+      links.map(l => el("a", { class: "cell" + (picked === l.from + "~" + l.to ? " picked" : ""), "data-pair": l.from + "~" + l.to, href: link({ a: l.from, b: l.to }), "aria-label": `${label(l.from)} ${l.how.join(", ")} ${label(l.to)}`, style: `grid-area:${rowAt.get(l.from)}/${colAt.get(l.to)}`, onpointerenter: () => hot(l, true), onpointerleave: () => hot(l, false), onfocus: () => hot(l, true), onblur: () => hot(l, false) }))));
+  };
+  const toggle = (text, on, flip) => el("button", { type: "button", "aria-pressed": String(on), class: "pill", onclick: e => { e.target.setAttribute("aria-pressed", String(flip())); paint(); } }, text);
+  const show = async s => {
+    const pair = s.a && s.b ? s.a + "~" + s.b : "";
+    if ((s.focus || "") !== focus || !area.firstChild) { focus = s.focus || ""; picked = pair; paint(); }
+    for (const c of area.querySelectorAll(".cell")) { c.classList.toggle("picked", c.dataset.pair === pair); const [a, b] = c.dataset.pair.split("~"); c.href = link({ a, b }); }
+    if (pair === (why.dataset.pair || "")) return;
+    picked = why.dataset.pair = pair;
+    if (!pair) { why.replaceChildren(); return; }
+    const cards = await pairView(s.a, s.b, s.dis);
+    if (why.dataset.pair === pair) { why.replaceChildren(el("div", {}, el("a", { href: link({ a: "", b: "" }) }, "Close")), ...cards); why.scrollTop = 0; }
+  };
+  const parts = [el("div", { class: "bar" }, crumb, el("h2", {}, `Class map: ${title}`), el("span", { class: "lbl" }, "Show"),
+    HOWS.map(h => toggle(HOW_LABEL[h] || h, mapShow.hows.has(h), () => { if (!mapShow.hows.delete(h)) mapShow.hows.add(h); return mapShow.hows.has(h); })),
+    toggle("gear", mapShow.gear, () => mapShow.gear = !mapShow.gear), read), el("div", { class: "maparea" }, area, why)];
+  const at = { top: 0, left: 0 };
+  area.addEventListener("scroll", () => { if (area.isConnected) { at.top = area.scrollTop; at.left = area.scrollLeft; } });
+  return { parts, show, back: () => area.scrollTo(at.left, at.top) };
+}
+/* The Diagram tab. It opens with everything drawn; picking talents above it draws the ability as it is with exactly those. */
+async function diagram(n) {
+  const bar = el("div", { class: "talents" }, el("span", { class: "lbl" }, "Talents")), draw = m => flowView(m).flat(9).filter(Boolean);
+  if (!cls() || !n.choices?.length) { bar.append(el("span", {}, cls() ? "none change this ability" : "all shown")); return [bar, ...draw(n)]; }
+  const holder = el("div"), boxesOf = kids => kids.flatMap(x => [...x.querySelectorAll(".tree .box")]);
+  const as = async set => ({ ...n, ...await get("picked", { key: n.fqn, dis: cls(), talents: [...set].sort().join(",") }) });
+  /* How many boxes are not in `old`; the versions of a hit differ only in their tooltip. */
+  const say = box => box.textContent + [...box.querySelectorAll("[title]")].map(x => x.title).join();
+  const fresh = (old, now) => { const left = old.map(say); return now.map(say).filter(text => { const i = left.indexOf(text); if (i >= 0) left.splice(i, 1); return i < 0; }).length; };
+  let on = null, turn = 0;  // the picked talents; null shows everything
+  const toggled = c => new Set(on?.has(c.fqn) ? [...on].filter(x => x !== c.fqn) : [...[...on || []].filter(x => n.choices.find(o => o.fqn === x).level !== c.level), c.fqn]);
+  const pick = next => { on = next; redraw().catch(e => holder.replaceChildren(el("p", { class: "empty" }, "This could not be loaded: " + e.message))); };
+  const adds = new Map(n.choices.map(c => [c, el("span", { class: "adds" })]));
+  const buttons = [[() => !on, el("button", { type: "button", onclick: () => pick(null) }, "All shown")], [() => on && !on.size, el("button", { type: "button", onclick: () => pick(new Set()) }, "None picked")],
+    ...n.choices.map(c => [() => on?.has(c.fqn), el("button", { type: "button", onclick: () => pick(toggled(c)) }, icon(c.icon), " ", c.name, el("span", { class: "lbl" }, ` level ${c.level} `), adds.get(c))])];
+  const redraw = async () => {
+    const mine = ++turn, now = draw(on ? await as(on) : n), boxes = boxesOf(now);
+    const notes = await Promise.all(n.choices.map(async c => {
+      if (!on || on.has(c.fqn)) return "";
+      const then = boxesOf(draw(await as(toggled(c)))), more = then.length - boxes.length, other = fresh(boxes, then);
+      return more > 0 ? `+${more}` : more < 0 ? `\u2212${-more}` : other ? `${other} changed` : "same";
+    }));
+    if (mine !== turn) return;  // something else was picked meanwhile
+    holder.replaceChildren(...now);
+    n.choices.forEach((c, i) => { adds.get(c).textContent = notes[i]; adds.get(c).title = notes[i] && "Boxes in the diagram with this talent, compared with now"; });
+    for (const [pressed, button] of buttons) button.setAttribute("aria-pressed", String(Boolean(pressed())));
+  };
+  bar.append(...buttons.map(b => b[1]));
+  await redraw();
+  return [bar, holder];
+}
+let mapNow = null;
+
+let rightKey = null;
+async function drawRight(s) {
+  const key = [s.node, s.dis, s.all, s.tab, s.with, s.bosses, s.boss, ...(s.node ? [] : [s.tank, s.minor, s.gear, s.hit])].join("|");
+  if (key === rightKey) { if (s.eff) showEffect(s.eff); if (!s.node && s.dis && mapNow?.dis === s.dis) await mapNow.show(s); return; }
+  rightKey = key;
+  const box = $("#right");
+  if (!s.node) {
+    document.title = "Node Viewer";
+    if (s.bosses) {
+      box.replaceChildren(el("p", { class: "empty" }, s.boss ? "Reading the attacks..." : "Reading the raid bosses..."));
+      if (s.boss) return bossView(s, key);
+      const data = await getBosses();
+      if (rightKey === key) box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Which defensive cooldowns work on a boss's attacks"), raidBar(data, playerOf(data, s))),
+        el("p", { class: "empty" }, "Pick a raid and a boss on the left, or type an attack above."));
+      return;
+    }
+    if (s.dis) {
+      const [m, home] = await Promise.all([get("map", { fqn: s.dis }), get("home")]).catch(e => { throw e.message === "not found" ? new Error("it is running older code than this page. Close it in its terminal and start it again") : e; });
+      if (rightKey !== key) return;
+      const d = home.disciplines.find(d => d.fqn === s.dis);
+      if (mapNow?.dis !== s.dis) mapNow = { dis: s.dis, ...mapView(m, `${d.name} ${d.style}`, await crumbs(s)) };
+      if (rightKey !== key) return;
+      box.replaceChildren(...mapNow.parts); mapNow.back();
+      await mapNow.show(s);
+      return;
+    }
+    box.replaceChildren(el("p", { class: "empty" }, FILES ? "Pick a class to see everything it loads, or search for an ability, talent or gear effect." : "Pick a class to see everything it loads, or search for any node in the game."));
+    return;
+  }
+  let n;
+  try { n = await get("node", { key: s.node, dis: cls() }); }
+  catch (e) { if (rightKey === key) { box.replaceChildren(el("p", { class: "empty" }, `Could not open ${s.node}: ${e.message}`)); rightKey = null; } return; }
+  if (rightKey !== key) return;
+  if (!n.callers || !n.set_off_by || !n.results || !n.when || !n.switches || !n.holders || (cls() && n.payload && !n.choices)) throw new Error("it is running older code than this page. Close it in its terminal and start it again");
+  const nodes = await Promise.all((n.switches || []).map(x => get("node", { key: x.fqn, dis: cls() }).catch(() => null)));
+  if (rightKey !== key) return;
+  n = { ...n, switches: (n.switches || []).map((x, i) => ({ ...x, node: nodes[i] })) };
+  const name = n.name || n.fqn, tab = s.tab && !(FILES && s.tab === "raw") ? s.tab : "about";
+  if (s.with && cls()) {
+    const cards = await pairView(s.node, s.with, s.dis), other = (await get("node", { key: s.with, dis: s.dis })).name || s.with, path = await crumbs(s, name, other);
+    if (rightKey !== key) return;
+    document.title = `${name} and ${other} - Node Viewer`;
+    box.replaceChildren(el("div", { class: "bar" }, path, el("h2", {}, `${name} and ${other}`)), el("div", { class: "scroll" }, el("div", { class: "body" }, cards)));
+    return;
+  }
+  const path = await crumbs(s, name);
+  if (rightKey !== key) return;
+  document.title = name + " - Node Viewer";
+  const dname = s.dis ? (d => d ? `${d.name} ${d.style}` : "the class")((await get("home")).disciplines.find(d => d.fqn === s.dis)) : "";
+  if (rightKey !== key) return;
+  const parent = n.fqn.includes("/") ? n.fqn.split("/")[0] : null;
+  const TABS = [["about", "What it does"], ["flow", "Diagram"], ["changed", `Interactions (${n.changed_by.length + n.affects.length})`], ["used", `Used by (${n.used_by.length})`], ["raw", "Raw fields"]].filter(t => t[0] === "raw" ? !FILES : t[0] === "changed" ? cls() && n.payload : t[0] !== "flow" || n.payload);
+  const body = el("div", { class: "body" });
+  if (tab === "raw") body.append(el("label", {}, el("input", { type: "checkbox", onchange: e => body.classList.toggle("ids", e.target.checked) }), " Show field IDs"), raw(n));
+  else if (tab === "flow") body.append(...await diagram(n));
+  else if (tab === "changed") {
+    body.append(...[webView(n, name)].filter(Boolean));
+    if (n.affects.length) body.append(el("h3", {}, `What ${name} acts on`), changedBy(n.affects));
+    if (n.changed_by.length) body.append(el("h3", {}, `What acts on ${name}`), changedBy(n.changed_by));
+    if (FILES && n.outside) body.append(el("p", { class: "empty" }, "This class does not load it, so its interactions were not worked out for the website."));
+    else if (!n.affects.length && !n.changed_by.length) body.append(el("p", { class: "empty" }, "Nothing else this class loads is linked to this by name or tag."));
+  }
+  else if (tab === "used") body.append(n.used_by.length ? el("table", {}, el("tbody", {}, n.used_by.map(u => el("tr", {}, el("td", {}, nodeLink(u.fqn, u.name || u.fqn)), el("td", { class: "path" }, u.from.filter(f => f !== u.fqn).join(", ") || u.fqn))))) : el("p", { class: "empty" }, "No class, ability or talent links to this node. Links from quests, NPCs and items are not indexed."));
+  else {
+    body.append(...[overview(n)].flat(9).filter(Boolean));
+    const cards = switchList(n), first = body.querySelector("h3");
+    if (cards.length) { const part = el("div", {}, el("h3", {}, "In other abilities"), cards); first ? first.before(part) : body.append(part); }
+  }
+  box.replaceChildren(
+    el("div", { class: "bar" }, path,
+      el("div", { class: "head" }, icon(n.payload?.icon, true), el("div", {}, el("h2", {}, name), el("div", { class: "path" }, n.fqn), el("div", { class: "path" }, `${n.id}  ${n.class}`), parent && el("div", {}, "Part of ", nodeLink(parent))),
+        s.dis && n.payload && el("a", { class: "nofilter", href: link({ all: s.all ? "" : "1", tab: s.tab === "changed" ? "" : s.tab || "" }) }, s.all ? `Show for ${dname}` : "Show without class filter")),
+      TABS.map(([k, label]) => el("a", { href: link({ tab: k === "about" ? "" : k }), style: k === tab ? "font-weight:600;color:var(--accent);margin-right:12px" : "margin-right:12px", "aria-current": k === tab ? "page" : null }, label))),
+    el("div", { class: "scroll" }, body));
+  if (s.eff) showEffect(s.eff);
+}
+/* The simulator: next to this page on the website, on your computer where it said it runs when it opened this page, else its
+   usual address. Only an address of this computer is taken from the link. */
+const simulatorAt = () => {
+  if (FILES) return new URL("index.html", location.href);
+  const from = new URLSearchParams(location.search).get("sim") || "";
+  return new URL(/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(from) ? from : "http://127.0.0.1:8787");
+};
+function draw() {
+  const s = state();
+  const sim = simulatorAt(); if (s.dis || s.tank) sim.searchParams.set("spec", s.dis || s.tank);
+  $("#simulator").href = sim.href;
+  if (document.activeElement !== $("#q")) $("#q").value = s.q || "";
+  const fail = box => e => { leftKey = rightKey = null; $(box).replaceChildren(el("p", { class: "empty" }, e instanceof TypeError ? `The viewer did not answer (${e.message}). ${FILES ? "Are you online?" : "Is it still running?"}` : `The viewer has a problem: ${e.message}.`)); };
+  const mark = () => {
+    for (const a of leftRows) {
+      const fqn = a.dataset.fqn, sel = fqn === s.node;
+      a.classList.toggle("sel", sel);
+      a.href = link({ node: fqn, tab: "" });
+    }
+  };
+  drawLeft(s).then(mark).catch(fail("#left"));
+  drawRight(s).catch(fail("#right"));
+}
+let typing;
+$("#q").addEventListener("input", e => { clearTimeout(typing); typing = setTimeout(() => {
+  const text = e.target.value.trim();
+  if (text.length === 1) return;
+  history.replaceState(null, "", link({ q: text })); draw();
+}, 180); });
+addEventListener("keydown", e => { if (e.key === "/" && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $("#q").focus(); } });
+$("#theme").addEventListener("click", () => {
+  const dark = document.documentElement.getAttribute("data-theme") !== "dark";
+  document.documentElement.toggleAttribute("data-theme", dark); if (dark) document.documentElement.setAttribute("data-theme", "dark");
+  try { localStorage.setItem("swtorsim_theme", dark ? "dark" : "light"); } catch (e) {}
+});
+addEventListener("hashchange", draw);
+get("home").then(h => { $("#built").textContent = `${h.nodes.toLocaleString()} ${FILES ? "abilities, talents and gear effects" : "nodes"}, ${h.pts ? "PTS" : "live"}, read ${h.built}`; $("#warn").hidden = !h.game_changed; }).catch(() => {});
+if (FILES) {
+  $("#q").placeholder = "Search abilities, talents and gear  ( / )"; $("#q").setAttribute("aria-label", "Search abilities, talents and gear");
+  readIndex().then(draw, e => $("#left").replaceChildren(el("p", { class: "empty" }, `The page could not read its files: ${e.message}.`)));
+} else draw();
+</script>
+</body>
+</html>

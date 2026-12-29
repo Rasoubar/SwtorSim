@@ -119,6 +119,7 @@ python tools/build_web_release.py
 2. Copies `tools/web/sim_worker.js` and `tools/web/pyodide_client.js` to `dist/`.
 3. Injects the client bridge into `tools/simulator_ui.html` and `data/rotation_builder_ui.html`.
 4. Outputs standalone static entrypoints into `dist/index.html` and `dist/rotation_builder.html`.
+5. Writes the Node Viewer: `dist/node_viewer.html` and its files in `dist/node_viewer/`. They come from the viewer database of this computer (`tools/node_viewer.py`; run it with `--refresh` after a game patch) and take a few minutes to write when the game data or the viewer's code changed. Without that database the files of the last release are kept.
 
 ---
 

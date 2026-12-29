@@ -181,8 +181,8 @@ class PreCastCombatClockTests(unittest.TestCase):
         self.assertEqual(hp_before - target.hp, sim.tracker.total_damage)
 
     def test_precast_aimed_at_self_never_damages_the_player(self):
-        """A damaging pre-combat step with "target": "self" lands nothing on the player: neither its hit nor, after
-        the pull, the ticks of the DoT it put on the player (Crushed). All counted damage is on the dummy."""
+        """Eradicate can only be aimed at an enemy: a pre-combat step with "target": "self" is skipped, so neither its
+        hit nor its DoT (Crushed) lands on the player. All counted damage is on the dummy."""
         rotation = [{"type": "fixed", "ability_id": "thrash"}]
         sim, player, target = prepare_simulation(
             rotation,
@@ -194,6 +194,8 @@ class PreCastCombatClockTests(unittest.TestCase):
             precast={"ability": "eradicate", "target": "self"},
         )
         erad = player.ability_db["eradicate"]
+        erad.blueprint.target_rule = "attackable"  # as in the live data; this PTS loadout has no target rules
+        self.addCleanup(setattr, erad.blueprint, "target_rule", None)
         aimed_at = []
         orig_cast = erad.cast
 
@@ -205,7 +207,8 @@ class PreCastCombatClockTests(unittest.TestCase):
         dummy_hp = target.hp
 
         sim.run_timed(duration=3.0, target=target)
-        self.assertEqual(aimed_at, [player], "The pre-combat step must actually be cast at the player")
+        self.assertEqual(aimed_at, [], "The step is refused before the cast")
+        self.assertTrue(erad.aimed_at_wrong_target(player, player))
         self.assertFalse([n for n in sim.tracker.breakdown if "Eradicate" in n])
         self.assertIn("Thrash", sim.tracker.breakdown)
         self.assertEqual(dummy_hp - target.hp, sim.tracker.total_damage, "All counted damage is on the dummy")

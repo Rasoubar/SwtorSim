@@ -284,5 +284,24 @@ class AbilityChargesTests(unittest.TestCase):
         self.assertIn("ability_charges", visible)
 
 
+class ReadyAbilityCooldownTests(unittest.TestCase):
+    def test_ready_ability_has_zero_seconds_left(self):
+        expected = {"lt": False, "lte": True, "eq": True, "gt": False, "gte": True}
+        target = _Actor()
+        used, unused = _Actor(), _Actor()
+        used.cooldowns["Strike"] = 5.0
+        for label, caster in (("used before", used), ("never used", unused)):
+            for comparison, result in expected.items():
+                rule = {"ability_cooldown": {"name": "Strike", "value": 0, "comparison": comparison}}
+                with self.subTest(ability=label, comparison=comparison):
+                    self.assertEqual(validate_all(rule, caster, target, sim=_Sim(8.0)), result)
+
+    def test_running_cooldown_is_not_zero(self):
+        caster = _Actor()
+        caster.cooldowns["Strike"] = 5.0
+        rule = {"ability_cooldown": {"name": "Strike", "value": 0, "comparison": "eq"}}
+        self.assertFalse(validate_all(rule, caster, _Actor(), sim=_Sim(4.0)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@ from src.swtorsim.settings import is_channel_early_end_enabled
 from src.swtorsim.unlocks import unlock_wait
 
 DEFAULT_OFF_GCD_LEAD_TIME: float = 0.1
+EARLY_WAKE_MARGIN: float = 1e-4  # early wake-ups are rounded to 4 decimals, so they can fall just before the window
 
 
 def resolve_default_lead_time(steps_config) -> float:
@@ -271,6 +272,30 @@ def _must_wait(player, sim) -> bool:
     return _is_busy(player) and not (getattr(player, "active_cast", None) is None and early_end_reached(player, sim))
 
 
+def _castable_at_gcd_end(step, player, target, sim) -> bool:
+    """True if a skippable ``step`` looks set to be cast when the running GCD ends.
+
+    Cooldowns, buffs and rules are read as of that moment. Something that happens in between, like a proc from a DoT
+    tick, isn't foreseen. A player doesn't know about it either.
+    """
+    if isinstance(step, PriorityBlockStep):
+        options = [(option.get("ability_id"), option.get("rules", {})) for option in step.pool]
+    else:
+        options = [(step.ability_id, step.rules)]
+    now = sim.current_time
+    abilities = [(player.ability_db.get(ability_id), rules) for ability_id, rules in options]
+    if any(ability and unlock_wait(player, ability, now) > 0.0 for ability, _ in abilities):
+        return True  # just unlocked: the step waits for it (unlocks.py)
+    sim.current_time = max(now, player.next_gcd)
+    try:
+        return any(
+            bool(ability) and validate_all(rules, player, target, sim) and ability.can_cast(player, target, sim)
+            for ability, rules in abilities
+        )
+    finally:
+        sim.current_time = now
+
+
 def _clip_step_open(step, player, target, sim) -> bool:
     """True when ``step`` carries a clip policy whose window is open on the channel / cast in flight.
 
@@ -421,8 +446,47 @@ class Rotation:
 
         return 0.0
 
+    def _reachable_steps(self) -> list[int]:
+        """Positions of the steps that could be cast next: the current step and, as long as every step before them can
+        be skipped, the ones behind it. The first step that can't be skipped is the last one."""
+        steps: list[int] = []
+        index = self.current_step
+        while index < len(self.sequence) and index not in steps:
+            steps.append(index)
+            if not getattr(self.sequence[index], "optional", False):
+                break
+            index += 1
+            if self.loop and index >= len(self.sequence):
+                index = self.loop_start_index
+        return steps
+
+    def _evaluate_early(self, player, target, sim) -> bool:
+        """Evaluates the sequence before the GCD ends, when only an off-GCD ability can be cast.
+
+        A player who sees that the next optional step can't be used presses the step behind it. So this looks past the
+        optional steps that won't be cast when the GCD ends, and casts the first off-GCD ability whose lead window is
+        open. The steps it looked past are then skipped. A step that will be cast keeps its place: nothing behind it
+        goes first.
+        """
+        now = sim.current_time
+        start = self.current_step
+        for index in self._reachable_steps():
+            step = self.sequence[index]
+            lead = self._step_lead_time(step, player, sim)
+            if lead > 0.0 and now >= player.next_gcd - lead - EARLY_WAKE_MARGIN:
+                self.current_step = index  # the cast timeline reads the position while the ability is cast
+                if self._evaluate_sequence_step(player, target, sim):
+                    return True
+                self.current_step = start
+            if _is_busy(player):
+                break  # a cast bar or channel is still running: no step can be ruled out yet
+            if not getattr(step, "optional", False) or _castable_at_gcd_end(step, player, target, sim):
+                break
+        return False
+
     def get_next_lead_time(self, player=None, current_time: float = 0.0, sim=None) -> float:
-        """Returns the largest lead_time (in seconds) among upcoming off-GCD weave entries and the current step.
+        """Returns the largest lead_time (in seconds) among upcoming off-GCD weave entries and the steps that could
+        be next (``_reachable_steps``).
 
         ``sim`` is passed to the priority-pool rule checks so clock-based rules (proc and ability
         cooldowns) preview the same answer the real evaluation will get.
@@ -430,7 +494,7 @@ class Rotation:
         if self.current_step >= len(self.sequence):
             return 0.0
         candidates = [w for _, w in self._unresolved_weave_entries()]
-        candidates.append(self.sequence[self.current_step])
+        candidates.extend(self.sequence[i] for i in self._reachable_steps())
         return max((self._step_lead_time(step, player, sim) for step in candidates), default=0.0)
 
     def next_early_wake(self, player, sim) -> float | None:
@@ -442,7 +506,7 @@ class Rotation:
         if now >= next_gcd - 1e-6:
             return None
         candidates = [w for _, w in self._unresolved_weave_entries()]
-        candidates.append(self.sequence[self.current_step])
+        candidates.extend(self.sequence[i] for i in self._reachable_steps())
         wakes = []
         for step in candidates:
             lead = self._step_lead_time(step, player, sim)
@@ -523,12 +587,8 @@ class Rotation:
                         self._weave_done.add(idx)
                         self._note_resolved(weave_step, sim)
                         return True
-                # Fall through to the sequence step if it is itself an off-GCD step in its lead window.
-                step = self.sequence[self.current_step]
-                step_lead = self._step_lead_time(step, player, sim)
-                if step_lead <= 0.0 or sim.current_time < next_gcd - step_lead - 1e-6:
-                    return False
-                return self._evaluate_sequence_step(player, target, sim)
+                # Fall through to the sequence if an off-GCD step there is in its lead window.
+                return self._evaluate_early(player, target, sim)
 
             # At or after next_gcd: a step whose clip window is open skips the weave wait (see _clip_step_open).
             if _clip_step_open(self.sequence[self.current_step], player, target, sim):
@@ -550,6 +610,8 @@ class Rotation:
                 return True
             return False
 
+        if is_early and not _is_busy(player):
+            return self._evaluate_early(player, target, sim)
         return self._evaluate_sequence_step(player, target, sim)
 
     def _evaluate_sequence_step(self, player, target, sim) -> bool:

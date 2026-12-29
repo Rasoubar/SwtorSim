@@ -12,13 +12,14 @@ from src.swtorsim.entities import Dummy, Player
 from src.swtorsim.events import (
     ChargeRestoreEvent,
     DamageHit,
+    HealHit,
     HitGroup,
     ResourceGainEvent,
     frame_ceil,
     is_pre_combat_active,
     start_combat,
 )
-from src.swtorsim.requirements import owner_effect_stacks, validate_all
+from src.swtorsim.requirements import is_ally_of, is_enemy_of, owner_effect_stacks, validate_all
 from src.swtorsim.engine import sim_log
 from src.swtorsim.metrics import has_proper_effect_name
 from src.swtorsim.unlocks import note_cooldown_reset, unlock_wait
@@ -29,21 +30,40 @@ from src.swtorsim.triggers import _LIFECYCLE_TRIGGERS, _collect_trigger_mods, ef
 # --- Effect Data Structures & Execution ---
 
 
-def _resolve_target_overrides(overrides, current_target, caster, context=None):
-    """Resolves extracted target_overrides against caster, enemy_target, and trigger context."""
+def _requires_friend(conditions) -> bool:
+    """True when the conditions ask for a friend or party member (not negated)."""
+    if isinstance(conditions, dict):
+        if conditions.get("type") in ("is_friend", "is_party_member"):
+            return not conditions.get("negated")
+        return any(_requires_friend(value) for value in conditions.values())
+    return isinstance(conditions, list) and any(_requires_friend(value) for value in conditions)
+
+
+def _resolve_target_overrides(overrides, current_target, caster, context=None, conditions=None):
+    """Resolves extracted target_overrides against caster, enemy_target, and trigger context.
+
+    ``conditions``: those of the branch or effect. In a healing run an area that asks for a friend finds the ally."""
     if not overrides:
         return current_target
+    if all(isinstance(o, dict) and o.get("type") == "companion" for o in overrides):
+        return None  # there is no companion
+    ally = getattr(caster, "ally", None)
     enemy_target = (
         (context or {}).get("enemy_target")
         or getattr(caster, "current_target", None)
         or current_target
     )
+    if ally is not None and enemy_target is ally:  # the context of a friendly cast
+        enemy_target = getattr(caster, "current_target", None)
     resolved = current_target
     for override in overrides:
         o_type = override.get("type") if isinstance(override, dict) else None
         if o_type == "caster":
             resolved = caster
         elif o_type in ("aoe_sphere", "aoe_cone"):
+            if ally is not None and _requires_friend(conditions):
+                resolved = ally
+                continue
             if caster is not None:
                 if is_pre_combat_active(caster):
                     # Sphere / cone AoEs cast during pre-combat (out of range of the dummy) hit 0 targets; every other
@@ -118,7 +138,7 @@ class Branch:
 
         Returns ``(branch_ran, branch_succeeded)``.
         """
-        actual_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        actual_target = _resolve_target_overrides(self.target_overrides, target, caster, context, self.conditions)
         if actual_target is None and self.target_overrides:
             return False, True
 
@@ -164,7 +184,7 @@ class Branch:
                         continue
 
                 action_source = source_name
-                if action_type == "damage":
+                if action_type in ("damage", "heal"):
                     action_source = damage_source_name(context, source_name)
 
                 success = execute_single_action(
@@ -257,7 +277,7 @@ class Effect:
         Effects applied while the character loads never start the fight."""
         if sim is None or self.slot_type != "conSlotEffectNegative" or getattr(sim, "loading", False):
             return False
-        return bool(getattr(caster, "is_player", False)) and not getattr(effect_target, "is_player", False)
+        return bool(getattr(caster, "is_player", False)) and is_enemy_of(effect_target, caster)
 
     def _gate_branch_ran(self, index, trigger_name, executed_branches, caster, target, sim, context) -> bool:
         """Whether the else-gated branch ``index`` counts as having run for this event.
@@ -275,7 +295,7 @@ class Effect:
             return False
         if not gate.conditions:
             return True
-        gate_target = _resolve_target_overrides(gate.target_overrides, target, caster, context)
+        gate_target = _resolve_target_overrides(gate.target_overrides, target, caster, context, gate.conditions)
         if gate_target is None and gate.target_overrides:
             return False
         return bool(validate_all(gate.conditions, caster, gate_target, sim=sim, context=context))
@@ -421,7 +441,7 @@ class Effect:
 
     def execute(self, sim, caster, target, context=None, ability=None):
         """Resolves an effect: routes persistent effects to actor, or resolves instant branches."""
-        effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context, self.conditions)
         if effect_target is None and self.target_overrides:
             return
         if not self.target_overrides:
@@ -658,10 +678,9 @@ NOOP_ACTION_TYPES = frozenset(
         "modify_meta_stat",
         "apply_conditional_stat_mod",
         "apply_conditional_meta_stat_mod",
-        "heal",
         "regen_health",
         "spend_health",
-        "absorb_damage",
+        "absorb_damage",  # the live effect holds the size of its bubble (effects.py :: ActiveEffect.absorb_pool)
         "reflect_damage",
         "redirect_damage",
         "grant_temporary_ability_package",
@@ -683,6 +702,8 @@ def execute_single_action(sim, caster, target, action, source_name, ability=None
 
     if action_type == "damage":
         return handle_damage_action(sim, caster, target, action, source_name, delay, ability=ability, context=context)
+    elif action_type == "heal":
+        handle_heal_action(sim, caster, target, action, source_name, delay, ability=ability, context=context)
     elif action_type in (
         "resource_gain",
         "energy_recovery",
@@ -927,6 +948,29 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
 
     return HitResult(hit_any, crit_any if (crit_known or crit_any) else None)
 
+
+
+def handle_heal_action(sim, caster, target, action, source_name, delay, ability=None, context=None):
+    """Schedules or executes a heal on the player, or on the ally of a healing run. Nobody else can be healed.
+
+    Nothing happens while the character is loaded: its passives are applied then, not cast."""
+    if (target is not caster and not is_ally_of(target, caster)) or getattr(sim, "loading", False):
+        return
+    ctx = context or {}
+    heal = HealHit(
+        caster,
+        target,
+        action,
+        source_name,
+        tags=set(action.get("tags") or ()) | set(getattr(ability, "tags", ()) or ()) | set(ctx.get("effect_tags") or ()),
+        ability_fqn=getattr(ability, "fqn", None),
+        stack_multiplier=ctx.get("stack_multiplier", 1),
+        is_periodic=bool(ctx.get("is_periodic", False)),
+    )
+    if delay > 0.0:
+        sim.schedule_relative(delay, heal)
+    else:
+        heal.resolve(sim)
 
 
 def handle_resource_gain_action(
@@ -1645,6 +1689,24 @@ class Ability:
             return True
         return self._looks_hostile
 
+    def cast_target(self, caster, target):
+        """Who the cast lands on when the rotation aims at ``target``: that enemy, the ally of a healing run
+        (``friendly`` abilities), else the caster. A cast aimed at the caster stays there."""
+        if self.targets_enemy:
+            return target
+        ally = getattr(caster, "ally", None)
+        if ally is not None and target is not caster and getattr(self.blueprint, "target_rule", None) == "friendly":
+            return ally
+        return caster
+
+    def aimed_at_wrong_target(self, caster, target) -> bool:
+        """True for an ``attackable`` ability aimed at the caster or the ally: the game's ablTargetRule refuses it."""
+        return (
+            getattr(self.blueprint, "target_rule", None) == "attackable"
+            and target is not None
+            and not is_enemy_of(target, caster)
+        )
+
     def range_limits_m(self, caster) -> tuple[Optional[float], Optional[float]]:
         """(min, max) cast range in meters, or None for a side the data does not set.
 
@@ -1871,10 +1933,13 @@ class Ability:
         if not caster.resource.can_afford(modified_cost):
             return False
 
+        if self.aimed_at_wrong_target(caster, target):
+            return False
+
         if not self.in_cast_range(caster, target):
             return False
 
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
         return validate_all(conds, caster, ability_target, sim=sim)
 
@@ -1907,12 +1972,15 @@ class Ability:
         if not caster.resource.can_afford(modified_cost):
             return False, f"Insufficient resource (needs {modified_cost:.1f}, has {caster.resource.current:.1f})"
 
+        if self.aimed_at_wrong_target(caster, target):
+            return False, "Can only be aimed at an enemy"
+
         if not self.in_cast_range(caster, target):
             _min_m, max_m = self.range_limits_m(caster)
             dist = getattr(target, "combat_distance", None)
             return False, f"Out of range (max {max_m:g} m, target at {dist if dist is not None else '?'} m)"
 
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
         if not validate_all(conds, caster, ability_target, sim=sim):
             return False, "Conditions / requirements not met"
@@ -2080,7 +2148,7 @@ class Ability:
         defer_stealth_break = is_aggressive and resolves_now and hasattr(caster, "break_stealth")
         if is_aggressive and not defer_stealth_break and hasattr(caster, "break_stealth"):
             caster.break_stealth(sim)
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
 
         # Route by channel or cast activation (resolved above, before resource spending)
         activation = object()
@@ -2095,7 +2163,7 @@ class Ability:
                     sim,
                     {
                         "caster": caster,
-                        "target": target,
+                        "target": ability_target if ability_target is getattr(caster, "ally", None) else target,
                         "enemy_target": target,
                         "ability_spec": self.fqn,
                         "tags": self.tags,

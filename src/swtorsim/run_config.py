@@ -18,6 +18,10 @@ from src.swtorsim.settings import (
     set_in_flashpoint_operation,
 )
 
+# Max health of the player when a run config names none [choice]: geared raiders in level 85 logs have about 640,000 to
+# 790,000, whatever their role.
+TYPICAL_PLAYER_MAX_HEALTH = 700_000
+
 DISCIPLINES_DIR = "data/extractor/live/disciplines"
 BUILDS_DIR = "data/builds"
 ROTATIONS_DIR = "data/rotations"
@@ -241,6 +245,8 @@ class RunConfig:
     # TEMPORARY stand-in for a defense / shield roll (see TODO.md): % of incoming attacks avoided / shielded.
     incoming_avoid_chance: float = 0.0
     incoming_shield_chance: float = 0.0
+    # Only heals that are a share of max health use it; the build files have no Endurance to work it out from.
+    player_max_health: int = TYPICAL_PLAYER_MAX_HEALTH
     level: int = 85
     seed: int = 42
     environment: str = "live"
@@ -433,6 +439,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         ),
         incoming_avoid_chance=_require_non_negative_float(raw, "incoming_avoid_chance", 0.0),
         incoming_shield_chance=_require_non_negative_float(raw, "incoming_shield_chance", 0.0),
+        player_max_health=_optional_config_int(raw, "player_max_health", TYPICAL_PLAYER_MAX_HEALTH),
         level=_optional_config_int(raw, "level", 85),
         seed=_optional_config_int(raw, "seed", 42),
         environment=active_env,
@@ -484,6 +491,7 @@ def validate_run_config(
         ("duration", config.duration),
         ("dummy_hp", config.dummy_hp),
         ("level", config.level),
+        ("player_max_health", config.player_max_health),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             errors.append(f"{label} must be a positive integer.")
