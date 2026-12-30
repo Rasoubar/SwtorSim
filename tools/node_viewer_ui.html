@@ -503,8 +503,10 @@ async function answer(name, q) {
 const NOTHING_PER_CLASS = { changed_by: [], affects: [], set_off_by: {}, results: {}, never: [], when: {}, names: {}, icons: {}, cooldowns: {}, limits: {}, holders: {}, switches: [], choices: [] };
 async function get(name, query) {
   const found = await stored(name, query);
-  return name === "node" ? withoutTwin(found, query?.dis) : found;
+  return name === "node" ? withoutTwin(found, await sideOf(query?.dis)) : found;
 }
+/* The origin of a discipline (sith_inquisitor), from the game files. */
+const sideOf = async dis => dis ? (await stored("home")).disciplines.find(d => d.fqn === dis)?.origin : null;
 async function stored(name, query) {
   if (FILES) return answer(name, query || {});
   const url = "/api/" + name + "?" + new URLSearchParams(query || {});
@@ -729,11 +731,9 @@ function stat(player, name) {
 /* ---- a boss with more accuracy than normal, from `always_accurate` in viewer_bosses.py ----
    Chance to be hit = its accuracy - your defense, at most 100%.
    - BOSS_ACCURACY: what every boss has without a boost. Not in the game files [choice].
-   - KEPT_UP: passives a rotation can always keep up, [name, melee and ranged, Force and tech] [choice]; the amounts are [data].
-     They are not in "Your stats", which is the character sheet. */
+   - `player.kept`: passives a rotation can always keep up, from `kept_up` in viewer_bosses.py. They are not in "Your stats",
+     which is the character sheet. */
 const BOSS_ACCURACY = 100;
-const BARRICADE = ["Blade Barricade", 5, 5];
-const KEPT_UP = { "dis.juggernaut.immortal": BARRICADE, "dis.guardian.defense": BARRICADE, "dis.marauder.carnage": ["Frenzied Sabers", 6, 0], "dis.sentinel.combat": ["Saber Screen", 6, 0] };
 const wayOf = channel => ["melee", "ranged"].includes(channel) ? "defense" : ["force", "tech"].includes(channel) ? "resist" : "";
 const avoids = (defense, boost) => 100 - Math.max(0, Math.min(100, BOSS_ACCURACY + boost - defense));
 /* What a cooldown is worth against such a boss: one sum for each kind of hit it works on. Null if there is nothing to work out:
@@ -748,7 +748,7 @@ function sumsOf(p, a, player, parts = []) {
   const channels = [...new Set(a.hits.map(h => h.channel))].filter(c => !p.only.length || p.only.includes(c));
   if (!channels.some(c => boosts[c])) return null;
   return channels.map(channel => {
-    const boost = Math.round(1000 * (boosts[channel] || 0)) / 10, way = wayOf(channel), { have, own } = stat(player, way), [name, ...more] = KEPT_UP[player.fqn] || ["", 0, 0], kept = more[way === "resist" ? 1 : 0];
+    const boost = Math.round(1000 * (boosts[channel] || 0)) / 10, way = wayOf(channel), { have, own } = stat(player, way), up = (player.kept || []).filter(x => x[way]), name = listWords(up.map(x => x.name)), kept = Math.round(1000 * up.reduce((sum, x) => sum + x[way], 0)) / 10;
     const also = others.filter(o => !o.only.length || o.only.includes(channel)).map(o => [o.from, sizeOf(o)]), total = also.reduce((sum, [, size]) => sum + size, have + kept + adds);
     return { channel, way, boost, have, own, kept, name, adds, also, total, chance: Math.round(avoids(total, boost)) };
   });
@@ -1503,13 +1503,9 @@ function actionAt(n, place) {
 }
 /* Parts for the same class of the other faction: a branch just like another one of the effect, but set off by the twin's ability
    (Chain Lightning, Telekinetic Wave), while nothing of this class sets it off. Added to `never`, with the effects only it applies. */
-const TWINS = { sith_inquisitor: "jedi_consular", sith_warrior: "jedi_knight", agent: "smuggler", bounty_hunter: "trooper" };
-const originOf = key => String(key).split(".").find(part => part in TWINS || Object.values(TWINS).includes(part));
-const STYLES = { assassin: "sith_inquisitor", sorcerer: "sith_inquisitor", juggernaut: "sith_warrior", marauder: "sith_warrior", operative: "agent", sniper: "agent", powertech: "bounty_hunter", mercenary: "bounty_hunter",
-  shadow: "jedi_consular", sage: "jedi_consular", guardian: "jedi_knight", sentinel: "jedi_knight", scoundrel: "smuggler", gunslinger: "smuggler", specialist: "trooper", commando: "trooper" };
-const twins = (a, b) => TWINS[a] === b || TWINS[b] === a;
-function withoutTwin(n, dis) {
-  const list = n.payload?.effects || [], gone = new Set(n.never || []), side = STYLES[String(dis).split(".")[1]];
+const originOf = key => String(key).split(".").find(part => ORIGINS.includes(part));
+function withoutTwin(n, side) {
+  const list = n.payload?.effects || [], gone = new Set(n.never || []);
   if (!side || !Object.keys(n.set_off_by || {}).length) return n;  // no class picked, or nothing sets it off
   const sides = (e, i) => (e.branches[i].triggers || []).map((t, j) => ({ keys: [...(t.tags || []), t.ints?.ability_spec].filter(k => k && k !== "0"), by: (n.set_off_by[`${e.number}.${i}.${j}`] || []).length, kind: t.trigger }));
   const mine = e => i => { const all = sides(e, i); return all.length > 0 && all.every(t => t.by && t.keys.length); };
@@ -1518,7 +1514,7 @@ function withoutTwin(n, dis) {
     const all = sides(e, i);
     if (!all.length || !all.every(t => !t.by && t.keys.length)) continue;
     const from = new Set(all.flatMap(t => t.keys.map(originOf)));
-    if (from.size === 1 && twins(side, [...from][0]) && [...e.branches.keys()].some(j => j !== i && mine(e)(j) && sides(e, j)[0].kind === all[0].kind)) gone.add(`${e.number}.${i}`);
+    if (from.size === 1 && [...from][0] && [...from][0] !== side && [...e.branches.keys()].some(j => j !== i && mine(e)(j) && sides(e, j)[0].kind === all[0].kind)) gone.add(`${e.number}.${i}`);
   }
   if (gone.size === before) return n;
   const out = (e, i) => gone.has(String(e.number)) || gone.has(`${e.number}.${i}`), calls = b => (b.actions || []).filter(a => a.action_type === "call_effect").map(a => a.effect);
@@ -2141,7 +2137,7 @@ async function diagram(n) {
   const bar = el("div", { class: "talents" }, el("span", { class: "lbl" }, "Talents")), draw = m => flowView(m).flat(9).filter(Boolean);
   if (!cls() || !n.choices?.length) { bar.append(el("span", {}, cls() ? "none change this ability" : "all shown")); return [bar, ...draw(n)]; }
   const holder = el("div"), boxesOf = kids => kids.flatMap(x => [...x.querySelectorAll(".tree .box")]);
-  const as = async set => withoutTwin({ ...n, ...await get("picked", { key: n.fqn, dis: cls(), talents: [...set].sort().join(",") }) }, cls());
+  const as = async set => withoutTwin({ ...n, ...await get("picked", { key: n.fqn, dis: cls(), talents: [...set].sort().join(",") }) }, await sideOf(cls()));
   /* How many boxes are not in `old`; the versions of a hit differ only in their tooltip. */
   const say = box => box.textContent + [...box.querySelectorAll("[title]")].map(x => x.title).join();
   const fresh = (old, now) => { const left = old.map(say); return now.map(say).filter(text => { const i = left.indexOf(text); if (i >= 0) left.splice(i, 1); return i < 0; }).length; };

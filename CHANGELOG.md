@@ -10,7 +10,9 @@
 - **New:** `withoutTwin` leaves out the branch for the same class of the other faction (Telekinetic Deluge on a Sorcerer), with the effects only it applies. Only if a twin branch of the same effect works for this class and nothing of this class sets off the other **[choice]**. "Effects in detail" still lists them.
 - An ability without an icon shows the one of its first effect.
 - **Checked** in a browser on all 12,392 ability pages of the 48 disciplines, old against new: no errors, and all 457 hidden parts are of the other faction.
-- Only the page changed: no new export, no database rebuild, no engine or combat-math change.
+- Which faction a discipline belongs to comes from the exported disciplines, not from a list in the page.
+- **Kept-up passives (#159):** what Blade Barricade and Frenzied Sabers / Saber Screen give is now read from the files (`kept_up`, sent as `kept` of a player); only which passives count is a **[choice]** (`KEPT_UP`). It shows after the next export, like #159.
+- No database rebuild, no engine or combat-math change.
 
 ### 159. Node viewer: the raid boss page counts a boss's own accuracy (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
 - **Bug:** the page showed Explosive Fuel (+35% defense) and Oil Slick as useful against Izax's Magnetar Plasma Cannon. Izax has a hidden passive (`izax.izax.passive_health_and_damage`) with +1.1 melee and ranged accuracy in every difficulty **[data]**, so they cannot make it miss. Reported by Tigrenis. Not caused by "gtae" in the attack's name.
