@@ -6,7 +6,7 @@ This tool (`tools/estimate_stats.py`) estimates a player's **exact combat stats*
 
 ## Quick Start
 
-**The page:** double-click `stat_estimator.bat` (or run `.\tools\pyclean.exe tools\estimator_page.py`), drop a log, tick fights, press Estimate. It marks values as rough (orange) or unusable (red) and says why. The command line below shows the raw report without those marks.
+**The page:** double-click `stat_estimator.bat` (or run `python tools/estimator_page.py`), drop a log, tick fights, press Estimate. It marks values as rough (orange) or unusable (red) and says why. The command line below shows the raw report without those marks.
 
 From the `SwtorSim/` directory:
 

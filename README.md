@@ -148,8 +148,8 @@ The simulator links to it: "Node Viewer" in the settings menu, and the small arr
 
 Double-click `stat_estimator.bat`, or:
 
-```powershell
-.\tools\pyclean.exe tools\estimator_page.py
+```bash
+python tools/estimator_page.py
 ```
 
 Drop a combat log (`.txt`) or a saved Parsely Log View page, tick the fights you want and press Estimate. Results of several fights and files stand side by side. Orange values are rough; a red ? means that the log gave an impossible value. Everything runs on your computer. How it works: `docs/STAT_ESTIMATOR_HUMAN.md`.
