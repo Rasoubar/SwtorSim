@@ -515,6 +515,101 @@ class FightTests(unittest.TestCase):
         self.assertIsNone(most(Counter()))
 
 
+class BossAccuracyTests(unittest.TestCase):
+    """Bosses that always have more accuracy, like Izax: +110% melee and ranged from a passive without a name."""
+
+    @staticmethod
+    def passive(*branches, kind="passive", **effect):
+        return {"type": kind, "name": "Test", "effects": [{"number": 1, "entry": True, "slot_type": "conSlotEffectPositive", "branches": list(branches), **effect}]}
+
+    @staticmethod
+    def stats(what="accuracy", amount=1.1, channels=("melee", "ranged"), **branch):
+        return {"triggers": [{"trigger": "on_apply"}], **branch,
+                "actions": [{"action_type": "modify_stat", "stat": f"STAT_cbt_{c}_{what}", "amount_percent": 0.0, "amount_min": amount} for c in channels]}
+
+    def test_only_what_a_passive_always_gives(self):
+        always = viewer_bosses_module.always_accurate
+        health = {"conditions": {"logic": {}}, "triggers": [{"trigger": "on_apply"}], "actions": [{"action_type": "modify_stat", "stat": "STAT_health_max", "amount_percent": 6.9}]}
+        self.assertEqual(always(self.passive(health, self.stats(amount=1.100000023841858))), {"melee": 1.1, "ranged": 1.1})
+        for name, payload in {
+            "an ability it uses": self.passive(self.stats(), kind="active"),
+            "runs out": self.passive(self.stats(), duration=10.0),
+            "set off later": self.passive(self.stats(), entry=False),
+            "needs something": self.passive(self.stats(conditions={"logic": {}})),
+            "when hit": self.passive(self.stats(triggers=[{"trigger": "on_damage_taken"}])),
+            "less accuracy": self.passive(self.stats(amount=-0.15)),
+            "defense": self.passive(self.stats("defense")),
+        }.items():
+            self.assertEqual(always(payload), {}, name)
+
+    def test_the_boost_goes_to_the_one_who_has_it(self):
+        of = viewer_bosses_module.accuracy_of
+        boss, add = {"fqn": "npc.boss"}, {"fqn": "npc.add"}
+        boosts = {"abl.x.boss.passive": {"melee": 1.1}}
+        owners = {"abl.x.boss.passive": [boss], "abl.x.boss.cannon": [boss, {"fqn": "npc.cine_boss"}], "abl.x.boss.lent": [add], "abl.x.adds.bite": [add]}
+        self.assertEqual(of("abl.x.boss.cannon", boosts, owners), {"melee": 1.1})
+        self.assertEqual(of("abl.x.boss.lent", boosts, owners), {}, "in the boss's folder, but an add uses it")
+        self.assertEqual(of("abl.x.adds.bite", boosts, owners), {})
+        self.assertEqual(of("abl.x.boss.scripted", boosts, owners), {"melee": 1.1}, "no enemy lists it: its folder decides")
+        self.assertEqual(of("abl.x.adds.scripted", boosts, owners), {})
+        self.assertEqual(of("abl.x.boss.cannon", {}, owners), {}, "a normal boss")
+
+    def test_a_row_of_several_difficulties_has_what_all_of_them_have(self):
+        in_all = viewer_bosses_module.in_all
+        self.assertEqual(in_all([{"melee": 1.1, "ranged": 1.1}, {"melee": 0.5}]), {"melee": 0.5})
+        self.assertEqual((in_all([{"melee": 1.1}, {}]), in_all([])), ({}, {}))
+
+    def test_what_changes_hits_for_a_while(self):
+        weak = lambda amount, most: self.passive(self.stats("defense", amount), kind="active", name="Melee Vulnerability", entry=False, duration=6.0,
+                                                 slot_type="conSlotEffectNegative", stack_charge={"scales_with_stack_charge": True, "max": most})
+        found = viewer_bosses_module.for_a_while({
+            "abl.x.swipe_1": weak(-0.15, 5), "abl.x.swipe_2": weak(-1.0, 10), "abl.x.always": self.passive(self.stats()),
+            "abl.x.hunter": self.passive(self.stats(amount=3.0), kind="active", name="The Ultimate Hunter"),
+            "abl.x.blind": self.passive(self.stats(amount=-0.3), name="Blinded", slot_type="conSlotEffectNegative")}, ["abl.x.always"])
+        self.assertEqual([(row["name"], row["what"], row["amounts"], row["stacks"]) for row in found],
+                         [("Melee Vulnerability", "defense", [-1.0, -0.15], 10), ("The Ultimate Hunter", "accuracy", [3.0, 3.0], 1)])
+
+    def test_from_the_files_to_the_page(self):
+        """A small fight through `boss`: the cannon gets the boost of its boss, the drone's shot does not."""
+        from collections import OrderedDict
+        from threading import RLock
+        from extractor.viewer_data import ViewerData
+        from types import SimpleNamespace
+        home = "abl.operation.x.boss.izax"
+        hit = {"branches": [{"triggers": [{"trigger": "on_apply"}], "actions": [{"action_type": "damage", "hand": "main", "slots": ["5"], "spell_type": 1}]}],
+               "number": 1, "entry": True, "tags": [], "slot_type": "conSlotEffectNegative"}
+        payloads = {f"{home}.izax.passive_health": self.passive(self.stats()), f"{home}.izax.cannon": {"type": "active", "name": "Cannon", "effects": [hit]},
+                    f"{home}.drone.shot": {"type": "active", "name": "Shot", "effects": [hit]}}
+        npc = lambda name, *own: {"fqn": f"npc.operation.x.boss.izax.{name}", "name": name, "abilities": [f"{home}.{a}" for a in own], "modes": {"8S"}, "rank": 2, "flags": None}
+        data = object.__new__(ViewerData)
+        data._lock, data._attacks, data._awhile, data._lairs = RLock(), OrderedDict(), {}, ()
+        data._raid_fights = lambda: {home: {"abilities": list(payloads), "npcs": [npc("izax", "izax.passive_health", "izax.cannon"), npc("drone", "drone.shot")]}}
+        data._fight_names = lambda: {home: {"modes": {"8S"}, "operation": "X", "name": "Izax", "place": None}}
+        data._entry = lambda kind, fqn: SimpleNamespace(fqn=fqn, bucket_path="")
+        data._record, data._payload = lambda entry: entry, lambda record: payloads[record.fqn]
+        data._cooldowns, data._passed_on = lambda *args: [], lambda key: {}
+        for _ in range(2):  # the second time from what it kept
+            boss = data.boss(home, "dis.a")
+            self.assertEqual({a["name"]: a["accuracy"] for a in boss["attacks"]}, {"Cannon": {"melee": 1.1, "ranged": 1.1}, "Shot": {}})
+            self.assertEqual(boss["awhile"], [])
+            json.dumps(boss)  # sent and exported as JSON
+
+    def test_the_passives_the_page_counts_as_kept_up(self):
+        root = Path(__file__).resolve().parents[1]
+        page = (root / "tools" / "node_viewer_ui.html").read_text(encoding="utf-8")
+        for path, text in (("sith_warrior/skill/immortal/blade_barricade", '"Blade Barricade", 5, 5'), ("jedi_knight/skill/defense/blade_barricade", '"Blade Barricade", 5, 5'),
+                           ("sith_warrior/skill/carnage/frenzied_sabers", '"Frenzied Sabers", 6, 0'), ("jedi_knight/skill/combat/saber_screen", '"Saber Screen", 6, 0')):
+            file = root / "data" / "extractor" / "live" / "parsed" / "abl" / f"{path}.json"
+            if not file.is_file():
+                self.skipTest("no extracted data on this computer")
+            payload = json.loads(file.read_text(encoding="utf-8"))
+            effect = next(e for e in payload["effects"] if e.get("duration"))
+            given = {a["stat"]: a["amount_min"] * ((effect["stack_charge"].get("max") or 1)) for b in effect["branches"] for a in b["actions"] if a["action_type"] == "modify_stat"}
+            amounts = [round(100 * given.get(stat, 0)) for stat in ("STAT_cbt_melee_defense", "STAT_cbt_force_defense")]
+            self.assertEqual(text, f'"{payload["name"]}", {amounts[0]}, {amounts[1]}')
+            self.assertIn(text, page)
+
+
 class CooldownTests(unittest.TestCase):
     """Cooldowns with the fields of the real ones, against the kinds of hit raid bosses make."""
 

@@ -644,6 +644,75 @@ def _result_needs(results: list[str] | None) -> list[str]:
     return ["if the hit is " + " or ".join(sorted(r.replace("effResult", "").lower() for r in results))]
 
 
+def _accuracies(actions: Iterable[dict[str, Any]], what: str) -> dict[str, float]:
+    """{channel: change} of accuracy or defense that these actions make."""
+    found: dict[str, float] = {}
+    for action in actions:
+        stat = _STAT.match(str(action.get("stat") or "")) if action.get("action_type") == "modify_stat" else None
+        if stat and (stat[2] or "").lower() == what:
+            channel = stat[1].lower()
+            found[channel] = round(found.get(channel, 0.0) + (action.get("amount_min") or action.get("amount_percent") or 0.0), 4)
+    return found
+
+
+def always_accurate(payload: dict[str, Any]) -> dict[str, float]:
+    """{channel: accuracy} a passive always gives its owner, like the 110% for melee and ranged of Izax. Not what runs out, needs
+    something or is set off later: only effects the passive starts with, and branches that run at once."""
+    if payload.get("type") != "passive":
+        return {}
+    actions = [action for effect in payload.get("effects") or [] if effect.get("entry") and not effect.get("duration") and effect.get("slot_type") != "conSlotEffectNegative"
+               and not effect.get("conditions")
+               for branch in effect.get("branches") or [] if not branch.get("conditions") and all(t["trigger"] == "on_apply" for t in branch.get("triggers") or [])
+               for action in branch.get("actions") or []]
+    return {channel: amount for channel, amount in _accuracies(actions, "accuracy").items() if amount > 0}
+
+
+def accuracy_of(fqn: str, boosts: dict[str, dict[str, float]], owners: dict[str, list[dict[str, Any]]]) -> dict[str, float]:
+    """{channel: accuracy} the user of an ability always has. `boosts`: by passive, from `always_accurate`. The passive counts if an
+    enemy lists both. If no enemy lists one of the two (newer bosses get them by script), it counts for its own folder [choice]."""
+    def listed(ability: str) -> set[str]:
+        return {npc["fqn"] for npc in owners.get(ability) or []}
+
+    total: dict[str, float] = {}
+    mine, home = listed(fqn), fqn.rsplit(".", 1)[0]
+    for passive, gives in boosts.items():
+        theirs = listed(passive)
+        if mine & theirs if mine and theirs else passive.rsplit(".", 1)[0] == home:
+            for channel, amount in gives.items():
+                total[channel] = round(total.get(channel, 0.0) + amount, 4)
+    return total
+
+
+def in_all(found: list[dict[str, float]]) -> dict[str, float]:
+    """The accuracy every one of these abilities has: a row can hold the same attack of several difficulties [choice]."""
+    return {channel: min(one[channel] for one in found) for channel in sorted(set.intersection(*map(set, found)))} if found else {}
+
+
+def for_a_while(payloads: dict[str, dict[str, Any]], always: Iterable[str]) -> list[dict[str, Any]]:
+    """Effects of a fight with a name that change whether attacks hit, but not all the time: more accuracy for an enemy, or less
+    defense for a player. Only told, never counted. The same effect of several difficulties is one row with its smallest and
+    largest amount."""
+    rows: dict[tuple, dict[str, Any]] = {}
+    for fqn, payload in payloads.items():
+        for effect in payload.get("effects") or []:
+            actions = [action for branch in effect.get("branches") or [] for action in branch.get("actions") or []]
+            # An effect without a name of its own has the ability's with a number, like "Melee Stance_1".
+            name = re.sub(r"_\d+$", "", effect.get("name") or "") or payload.get("name")
+            if not name or fqn in always:
+                continue
+            on_player = on_enemy(effect, payload)
+            gives = {c: a for c, a in _accuracies(actions, "defense" if on_player else "accuracy").items() if (a < 0 if on_player else a > 0)}
+            for amount in sorted(set(gives.values())):
+                channels = sorted(c for c in gives if gives[c] == amount)
+                row = rows.setdefault((name, on_player, tuple(channels)), {
+                    "name": name, "what": "defense" if on_player else "accuracy", "channels": channels, "amounts": [amount, amount], "stacks": 1})
+                row["amounts"] = [min(row["amounts"][0], amount), max(row["amounts"][1], amount)]
+                charge = effect.get("stack_charge") or {}
+                if charge.get("scales_with_stack_charge"):
+                    row["stacks"] = max(row["stacks"], int(charge.get("max") or 1))
+    return sorted(rows.values(), key=lambda row: (row["name"], row["what"], row["channels"]))
+
+
 def is_dcd(payload: dict[str, Any]) -> bool:
     """Whether the game itself marks an ability as a defensive cooldown."""
     return any(_DCD_TAG in (effect.get("tags") or []) for effect in payload.get("effects") or [])

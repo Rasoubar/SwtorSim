@@ -4,6 +4,15 @@
 
 ## Completed Fixes
 
+### 159. Node viewer: the raid boss page counts a boss's own accuracy (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
+- **Bug:** the page showed Explosive Fuel (+35% defense) and Oil Slick as useful against Izax's Magnetar Plasma Cannon. Izax has a hidden passive (`izax.izax.passive_health_and_damage`) with +1.1 melee and ranged accuracy in every difficulty **[data]**, so they cannot make it miss. Reported by Tigrenis. Not caused by "gtae" in the attack's name.
+- **New:** `always_accurate` reads what a passive always gives its owner, `accuracy_of` gives it to the attacks of the enemies that list it. An attack or passive no enemy lists gets it by folder; a row of several difficulties gets what all of them have **[choice]**.
+- **Page:** a note names who has more accuracy. Marks of defense, resist and boss accuracy show the chance to avoid the hit, or nothing if there is none, and a click shows the sum: chance to be hit = 100% + boost - (defense from "Your stats" + kept-up passives + cooldown). What one cooldown gives at the same time is added up (Saber Ward with Blade Turning).
+- **[choice]:** bosses normally have 100% accuracy (user), and the 10% defense every character has; neither is in the files. Blade Barricade (+5%) and Frenzied Sabers / Saber Screen (+6%) count as always up; their amounts are **[data]**.
+- **Only told, not counted:** effects that change hits for a while (`for_a_while`), such as Melee Vulnerability and The Ultimate Hunter. A boost inside an attack itself (Titax Strike, +400%) is among them.
+- Bosses without a boost look the same as before. Not checked against a combat log of Izax. The Node Viewer files have to be exported again for this to show on the website.
+- **Tests:** `BossAccuracyTests` in `tests/test_node_viewer.py` (6). No engine or combat-math change; no database rebuild needed.
+
 ### 158. `ability_deactivate` ends an ability's own lasting effects; Dark Embrace no longer lasts all fight (`src/swtorsim/abilities.py`, `tests/test_ability_deactivate.py`)
 - **Bug:** the action was a no-op, so leaving Stealth never ended Dark Embrace (Deception: +25% Force regen, 20% less damage taken) or Shadow's Respite (Infiltration: +25%, 15% less). They lasted all fight and added to Darkswell / Masked Assault (+50% regen).
 - **Fix:** `handle_ability_deactivate` removes the ability's passive entry effects without a duration from the caster through `remove_effect_firing_pre_remove`, which starts the 15 s version. All 21 live uses carry the same `ability_spec`, read as "this ability" **[data]**; the choice of effects is a **[choice]**. Not checked against a combat log.
