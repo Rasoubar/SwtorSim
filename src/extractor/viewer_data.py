@@ -75,7 +75,9 @@ from extractor.viewer_bosses import (
     DIFFICULTY,
     MINOR,
     MODES,
+    accuracy_of,
     adds_of_folder,
+    always_accurate,
     OUR_NAMES,
     answer,
     attack_parts,
@@ -86,6 +88,8 @@ from extractor.viewer_bosses import (
     fight_title,
     hidden_folder,
     folded,
+    for_a_while,
+    in_all,
     is_dcd,
     is_leftover,
     is_minor,
@@ -771,6 +775,7 @@ class ViewerData:
         self._story_cache: dict[Any, Any] = {}
         self._names: dict[str, dict[str, Any]] | None = None
         self._attacks: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
+        self._awhile: dict[str, list[dict[str, Any]]] = {}  # what changes hits for a while, for the fights in `_attacks`
         self._givers: dict[str, list[dict[str, Any]]] | None = None
         self._players: list[dict[str, Any]] | None = None
         self._protected: dict[tuple[str, bool], list[dict[str, Any]]] = {}
@@ -1514,6 +1519,7 @@ class ViewerData:
             owners[fqn] = list({npc["fqn"]: npc for start in sorted(starts) for npc in owners[start]}.values())
             users[fqn] = list(dict.fromkeys(name for start in sorted(starts) for name in users[start]))
         modes = self._fight_names()[key]["modes"]
+        boosts = {fqn: gives for fqn, payload in payloads.items() if (gives := always_accurate(payload)) and not is_leftover(fqn)}
         for fqn, payload in payloads.items():
             parts = attack_parts(payload if fqn in on_others else reaches_others(payload))
             if not parts or (fqn not in users and is_leftover(fqn)):
@@ -1530,18 +1536,22 @@ class ViewerData:
                 row = rows.setdefault((group, name or path[-1], inner, kind), {
                     "name": part or words(path[-1]), "named": bool(part), "part_of": (name or words(path[-1])) if inner else None,
                     "icon": payload.get("icon"), "group": group, "fqns": [],
-                    "modes": set(), "cooldowns": set(), "users": [], "adds": [], "hits": kinds,
+                    "modes": set(), "cooldowns": set(), "users": [], "adds": [], "hits": kinds, "accuracy": [],
                     "use": (payload.get("activation") or {}).get("type")})
                 row["fqns"].append(fqn)
+                row["accuracy"].append(accuracy_of(fqn, boosts, owners))
                 row["modes"] |= there & modes
                 row["adds"] = list(dict.fromkeys([*row["adds"], *(npc["name"] or words(npc["fqn"].rsplit(".", 1)[1]) for npc in adds)]))
                 row["users"] = list(dict.fromkeys([*row["users"], *users.get(fqn, [])]))
                 if payload.get("cooldown"):
                     row["cooldowns"].add(round(payload["cooldown"], 2))
         result = sorted(rows.values(), key=lambda r: (r["group"], not (r["users"] or r["adds"]), r["name"]))
+        for row in result:
+            row["accuracy"] = in_all(row["accuracy"])
         self._attacks[key] = result
+        self._awhile[key] = for_a_while({fqn: payload for fqn, payload in payloads.items() if not is_leftover(fqn)}, boosts)
         while len(self._attacks) > 6:
-            self._attacks.popitem(last=False)
+            self._awhile.pop(self._attacks.popitem(last=False)[0], None)
         return result
 
     def _passed_on(self, key: str) -> dict[tuple[str, str], list[dict[str, Any]]]:
@@ -1636,6 +1646,7 @@ class ViewerData:
                 "cooldowns": [{**{k: v for k, v in row.items() if k != "protections"},
                                "rules": rules(row["protections"]),
                                "seconds": max((p["seconds"] or 0 for p in row["protections"] if not p["late"]), default=0)} for row in cooldowns],
+                "awhile": self._awhile[key],
                 "attacks": [{**row, "modes": [mode for mode in MODES if mode in row["modes"]], "cooldowns": sorted(row["cooldowns"]),
                              "hits": [{k: v for k, v in hit.items() if k != "tags"} for hit in row["hits"]],
                              "answers": self._answers(row, cooldowns, passed)}

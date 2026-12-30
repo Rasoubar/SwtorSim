@@ -216,6 +216,8 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
 .learn { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; } .learn:hover { color: var(--accent); }
 .stats { width: min(330px, calc(100vw - 34px)); padding: 4px 6px; font-size: 13px; } .stats p { margin: 0 0 8px; color: var(--muted); font-size: 12px; } .stats label { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0; } .stats label span:last-child { flex: none; width: 78px; } .stats input { width: 58px; margin-right: 3px; padding: 3px 5px; text-align: right; appearance: textfield; } .stats input::-webkit-inner-spin-button { display: none; } .stats .result { margin: 8px 0; padding-top: 8px; border-top: 1px solid var(--line); } .stats .result div { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; } .stats .result span:last-child { text-align: right; }
 #why small.size { color: var(--ink); font-weight: 600; }
+.accuracy { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--stripe); font-size: 12.5px; } .accuracy summary { cursor: pointer; }
+.sum { margin: 6px 0; font-size: 12.5px; } .sum > div { display: flex; justify-content: space-between; gap: 14px; } .sum .total { border-top: 1px solid var(--line); font-weight: 600; }
 #why small.lesson { margin-top: 3px; padding-left: 7px; border-left: 2px solid var(--accent); color: var(--ink); }
 .heals { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; font-size: 12.5px; }
 .heals > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -720,6 +722,74 @@ function stat(player, name) {
   const have = 100 * base[name] + (name === "dr0" ? fromArmor(base) : BASIC[name] || 0) + (CURVES[name] ? fromCurve(rating(player, name), CURVES[name]) : 0);
   return { have: Math.round(have), own };
 }
+/* ---- a boss with more accuracy than normal, from `always_accurate` in viewer_bosses.py ----
+   Chance to be hit = its accuracy - your defense, at most 100%.
+   - BOSS_ACCURACY: what every boss has without a boost. Not in the game files [choice].
+   - KEPT_UP: passives a rotation can always keep up, [name, melee and ranged, Force and tech] [choice]; the amounts are [data].
+     They are not in "Your stats", which is the character sheet. */
+const BOSS_ACCURACY = 100;
+const BARRICADE = ["Blade Barricade", 5, 5];
+const KEPT_UP = { "dis.juggernaut.immortal": BARRICADE, "dis.guardian.defense": BARRICADE, "dis.marauder.carnage": ["Frenzied Sabers", 6, 0], "dis.sentinel.combat": ["Saber Screen", 6, 0] };
+const wayOf = channel => ["melee", "ranged"].includes(channel) ? "defense" : ["force", "tech"].includes(channel) ? "resist" : "";
+const avoids = (defense, boost) => 100 - Math.max(0, Math.min(100, BOSS_ACCURACY + boost - defense));
+/* What a cooldown is worth against such a boss: one sum for each kind of hit it works on. Null if there is nothing to work out:
+   a boss without a boost, another kind of protection, or a hit the files say nothing about. */
+const sizeOf = p => p.text === "full defense" ? Infinity : parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) * Number(p.detail.match(/per stack, up to (\d+)/)?.[1] || 1);
+const DODGES = ["defense", "resist", "accuracy"];
+function sumsOf(p, a, player, parts = []) {
+  const boosts = a.accuracy || {}, kind = kindOf(p);
+  if (!Object.keys(boosts).length || !DODGES.includes(kind) || !["full", "part"].includes(p.level) || a.hits.some(h => !h.channel)) return null;
+  /* What the same cooldown gives at the same time counts too: Saber Ward has 50% for 12s and, with Blade Turning, 100% more for 2s. */
+  const adds = sizeOf(p), others = parts.filter(o => o !== p && DODGES.includes(kindOf(o)) && o.level !== "unknown" && !o.needs.length && !/once it ends|per stack/.test(o.detail) && (o.seconds || 0) >= (p.seconds || 0));
+  const channels = [...new Set(a.hits.map(h => h.channel))].filter(c => !p.only.length || p.only.includes(c));
+  if (!channels.some(c => boosts[c])) return null;
+  return channels.map(channel => {
+    const boost = Math.round(1000 * (boosts[channel] || 0)) / 10, way = wayOf(channel), { have, own } = stat(player, way), [name, ...more] = KEPT_UP[player.fqn] || ["", 0, 0], kept = more[way === "resist" ? 1 : 0];
+    const also = others.filter(o => !o.only.length || o.only.includes(channel)).map(o => [o.from, sizeOf(o)]), total = also.reduce((sum, [, size]) => sum + size, have + kept + adds);
+    return { channel, way, boost, have, own, kept, name, adds, also, total, chance: Math.round(avoids(total, boost)) };
+  });
+}
+/* The attack with its answers for this player: a protection that cannot make the hit miss is gone, one that sometimes can shows
+   the chance. `beaten` keeps the sums for the box a click opens. */
+function againstAccuracy(a, player) {
+  if (!Object.keys(a.accuracy || {}).length) return a;
+  return { ...a, answers: a.answers.map(answer => {
+    const sums = [], parts = answer.parts.flatMap(p => {
+      const mine = sumsOf(p, a, player, answer.parts);
+      if (!mine) return [p];
+      sums.push({ part: p, sums: mine });
+      const low = Math.min(...mine.map(x => x.chance)), high = Math.max(...mine.map(x => x.chance));
+      return !high ? [] : [{ ...p, level: low === 100 ? "full" : "part", chance: low === high ? `${low}%` : `${low}\u2013${high}%` }];
+    });
+    return sums.length ? { ...answer, parts, sums, why_not: parts.some(p => p.level !== "health") ? answer.why_not : ["its accuracy beats this"] } : answer;
+  }) };
+}
+function sumBox(answer, cooldown) {
+  const row = (name, value, cls) => el("div", { class: cls }, el("span", {}, name), el("span", {}, value)), pct = n => n === Infinity ? "all" : `${num(n)}%`;
+  return (answer.sums || []).flatMap(({ part, sums }) => sums.filter(x => x.boost).map(x => el("div", { class: "sum" },
+    row(`${x.own ? "Your" : "Assumed"} ${x.way} (${x.own ? "your " : ""}stats)`, pct(x.have)), x.kept ? row(`${x.name} up`, "+" + pct(x.kept)) : null,
+    x.also.map(([from, size]) => row(from || cooldown, "+" + pct(size))), row((part.from || cooldown) + (part.seconds && x.also.length ? `, for ${num(part.seconds)}s` : "") + (part.needs.length ? `, only ${part.needs.join(" and ")}` : ""), "+" + pct(x.adds)), row("Together", pct(x.total), "total"),
+    el("small", {}, `The attacker has +${num(x.boost)}% ${x.channel} accuracy, so the first ${num(BOSS_ACCURACY + x.boost - 100)}% do nothing. ${x.chance === 100 ? "This is enough to avoid every hit" : x.chance ? `That leaves a chance of about ${x.chance}% to avoid it` : "This is not enough to avoid a hit"}, if bosses normally have ${BOSS_ACCURACY}% accuracy.`)))).filter(Boolean);
+}
+const CHANNEL_ORDER = ["melee", "ranged", "force", "tech"];
+const channelWords = list => list.length === 4 ? "all" : listWords([...list].sort((x, y) => CHANNEL_ORDER.indexOf(x) - CHANNEL_ORDER.indexOf(y)).map(c => c === "force" ? "Force" : c));
+const listWords = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+/* The note above the table: who always has more accuracy, and what changes hits for a while. The second is never counted. */
+function accuracyNote(b) {
+  const users = new Map();
+  for (const a of b.attacks) for (const [channel, amount] of Object.entries(a.accuracy || {})) {
+    const all = a.users.length ? a.users : a.adds, real = all.filter(x => !/^cine /i.test(x)), who = real.length ? real : all, key = who.map(x => x.toLowerCase()).join("|");
+    const one = users.get(key) || users.set(key, { who, amounts: new Map() }).get(key);
+    one.amounts.set(amount, new Set([...(one.amounts.get(amount) || []), channel]));
+  }
+  if (users.size > 1) users.delete("");  // attacks no enemy lists, next to those of a known one
+  const always = [...users.values()].map(({ who, amounts }) => `${listWords(who) || fightName(b)}: always ${listWords([...amounts].map(([amount, channels]) => `+${num(100 * amount)}% ${channelWords([...channels])} accuracy`))}.`);
+  const brief = (b.awhile || []).map(x => { const [low, high] = x.amounts.map(n => 100 * n), size = low === high ? `${low > 0 ? "+" : ""}${num(low)}%` : low > 0 ? `+${num(low)}% to +${num(high)}%` : `${num(high)}% to ${num(low)}%`;
+    return `${x.name} (${size} ${channelWords(x.channels)} ${x.what}${x.stacks > 1 ? ` per stack, up to ${x.stacks}` : ""})`; });
+  if (!always.length && !brief.length) return null;
+  return el("div", { class: "accuracy" }, always.length ? el("div", {}, el("b", {}, [...new Set(always)].join(" ")), " Defense cooldowns are worth less against those hits, and many do nothing. Click a mark for the sum.") : null,
+    brief.length ? el("details", {}, el("summary", {}, `Changes hits for a while, not counted here (${brief.length})`), brief.map(x => el("div", {}, x))) : null);
+}
 /* Where the numbers of an estimate come from: "assuming 46% DR (from stats)". `on`: " (with Dark Ward up)" joins the same parentheses. */
 const basedOn = (own, what, on = "") => `${own ? "with" : "assuming"} ${what} (from ${own ? "your " : ""}stats${on && ", " + on.slice(2, -1)})`;
 function statFields(player) {
@@ -748,6 +818,7 @@ function alwaysUp(cooldowns, answers, own) {
 }
 function worth(p, hits, player, up = []) {
   const now = (name, ...kinds) => { const { have, own } = stat(player, name), more = up.filter(x => kinds.includes(x.kind)); return { have: have + more.reduce((sum, x) => sum + x.amount, 0), own, on: more.length ? ` (with ${more.map(x => x.name).join(" and ")} up)` : "" }; };
+  if (p.chance) return [`About ${p.chance} to avoid it, see the sum below`];
   const kind = kindOf(p), stacks = Number(p.detail.match(/per stack, up to (\d+)/)?.[1] || 1), amount = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) * stacks;
   if (p.level !== "part" && !(p.pools?.length && p.level !== "unknown")) return [];
   const at = stacks > 1 ? ` at ${stacks} stacks` : "", groups = [...new Set(hits.map(drGroup))].sort();
@@ -815,7 +886,7 @@ function marksAlone(a, minor, seconds, player) {
     const cond = p.needs.length ? " cond" : "", kind = p.level === "part" ? kindOf(p) || "part" : "";
     const size = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0), stacks = p.detail.match(/per stack, up to (\d+)/)?.[1] || 1, brief = isBrief(p, seconds) ? ` ${num(p.seconds)}s` : "", key = p.level + cond + kind + brief, had = marks.get(key);
     const takes = shieldSizes(p, player), sum = takes.length ? takes[takes.length - 1] : size * stacks;
-    if (!had || sum > had.sum) marks.set(key, { cls: p.level + cond, sum, kind: kind + brief, text: p.level === "full" ? "\u2713" : p.level === "unknown" ? "?" : takes.length ? range(takes, "\u2013") : size ? `${["accuracy", "boss dmg", "dmg taken", "area taken"].includes(kind) ? "-" : ""}${size}%${stacks > 1 ? "\u00d7" + stacks : ""}` : "" });
+    if (!had || sum > had.sum) marks.set(key, { cls: p.level + cond, sum, kind: (p.chance && p.level === "part" ? "to avoid" : kind) + brief, text: p.chance && p.level === "part" ? p.chance : p.level === "full" ? "\u2713" : p.level === "unknown" ? "?" : takes.length ? range(takes, "\u2013") : size ? `${["accuracy", "boss dmg", "dmg taken", "area taken"].includes(kind) ? "-" : ""}${size}%${stacks > 1 ? "\u00d7" + stacks : ""}` : "" });
   }
   return [...marks.values()].sort((x, y) => x.cls.includes("cond") - y.cls.includes("cond") || LEVELS.indexOf(x.cls.split(" ")[0]) - LEVELS.indexOf(y.cls.split(" ")[0]) || y.sum - x.sum);
 }
@@ -901,8 +972,8 @@ function raidBar(data, player, options) {
   const classes = el("div", { class: "sides" }, SIDES.map(([side, origins]) => el("div", {}, el("h4", {}, side), [["Tank", "Tanks"], ["DPS", "DPS"], ["Healer", "Healers"]].map(([role, label]) => [el("h5", {}, label),
     el("div", { class: "role" }, data.players.filter(p => p.role === role && origins.has(p.origin)).sort(order).map(p => choice(`${p.name} ${p.style}`, p === player, () => { kept("class", p.fqn); go({ tank: p.fqn }); })))]))));
   const [search, hits] = hitSearch(data, go);
-  const stats = dropdown("Your stats", { title: "Your defenses, for the estimates when you click a mark" }, statFields(player)), healing = () => stat(player, "healing").have, before = healing();
-  stats[1].addEventListener("toggle", e => { if (e.newState === "closed" && healing() !== before) { rightKey = null; draw(); } });  // the marks show how much shields absorb
+  const stats = dropdown("Your stats", { title: "Your defenses, for the estimates when you click a mark" }, statFields(player)), marked = () => ["healing", "defense"].map(name => stat(player, name).have).join(), before = marked();
+  stats[1].addEventListener("toggle", e => { if (e.newState === "closed" && marked() !== before) { rightKey = null; draw(); } });  // the marks show how much shields absorb, and the chance to avoid hits of a boss with more accuracy
   if (options) {  // phones: one bar that stays, everything else behind "Options"
     const panel = el("div", { class: "options", hidden: !foldOpen }, stats, options);
     const more = el("button", { type: "button", "aria-expanded": String(foldOpen), onclick: () => { foldOpen = !foldOpen; panel.hidden = !foldOpen; more.setAttribute("aria-expanded", String(foldOpen)); } }, "Options");
@@ -917,15 +988,17 @@ async function bossView(s, key) {
   const data = await getBosses();
   const player = playerOf(data, s), tank = player.fqn;
   if (FILES) await storiesOf(s.boss);
-  const gear = player.role !== "DPS" || s.gear === "1", b = await get("boss", { key: s.boss, dis: tank, ...(gear ? {} : { gear: "0" }) });
+  const gear = player.role !== "DPS" || s.gear === "1";
+  let b = await get("boss", { key: s.boss, dis: tank, ...(gear ? {} : { gear: "0" }) });
   if (rightKey !== key) return;
   document.title = fightName(b) + " - Node Viewer";
+  b = { ...b, attacks: b.attacks.map(a => againstAccuracy(a, player)) };
   const minor = s.minor === "1", small = b.cooldowns.filter(c => c.minor).length;
   const listed = b.cooldowns.map((c, i) => i).filter(i => minor || !b.cooldowns[i].minor);
   const columns = listed.filter(i => b.attacks.some(a => onHit(a.answers[i]).length) || !b.attacks[0]?.answers[i].parts.length), cooldowns = columns.map(i => b.cooldowns[i]);
   /* "Force Charge (Light)" and "Force Charge (Dark)" with the same hits and the same answers are one row. */
   const alike = new Map(), short = name => name.replace(/\s*\([^()]*\)$/, "");
-  for (const a of b.attacks) { const k = JSON.stringify([short(a.name), a.group, a.part_of, a.users, a.adds, a.modes, a.cooldowns, a.hits, a.answers]); alike.set(k, [...(alike.get(k) || []), a]); }
+  for (const a of b.attacks) { const k = JSON.stringify([short(a.name), a.group, a.part_of, a.users, a.adds, a.modes, a.cooldowns, a.hits, a.answers, a.accuracy]); alike.set(k, [...(alike.get(k) || []), a]); }
   const rows = [...alike.values()].map(same => same.length > 1 ? { ...same[0], name: short(same[0].name), also: same.map(a => a.name) } : same[0]);
   const groups = new Map();
   for (const a of rows) groups.set(a.group, [...(groups.get(a.group) || []), a]);
@@ -945,7 +1018,7 @@ async function bossView(s, key) {
         const c = b.cooldowns[i], marks = marksOf(a.answers[i], minor, c.seconds, player), full = () => answerFull(a.answers[i], minor, c.seconds).filter(Boolean);
         const said = full().map(x => x.childElementCount ? [...x.children].map(n => n.textContent).join(", ").replace(/:, /g, ": ") : x.textContent).concat(marks.filter(m => /^absorb/.test(m.kind) && /^\d/.test(m.text)).map(m => `Absorbs about ${m.text} damage`), passWords(a.answers[i])).join("\n");
         return el("td", { class: "cd" }, el("button", { type: "button", class: "marks", title: `${c.name} against ${a.name}\n${said}`, "aria-label": `${c.name} against ${a.name}: ${said}`,
-          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), passBox(a.answers[i]), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, el("span", { class: "who" }, icon(c.icon), c.name), marks.map(m => el("span", { class: "mark " + m.cls }, phone() ? [m.text.split(/(?=\u00d7|\u2013.)/).flatMap((x, i) => i ? [el("br"), x] : [x]).reduce((box, x) => (box.append(x), box), el("span")), m.kind && el("small", {}, m.kind.replace(/^(shield abs\.|boss dmg|dmg taken|area taken)/, k => SHORT[k]))] : [m.text, m.kind].filter(Boolean).join(" ")))));
+          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), sumBox(a.answers[i], c.name), passBox(a.answers[i]), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, el("span", { class: "who" }, icon(c.icon), c.name), marks.map(m => el("span", { class: "mark " + m.cls }, phone() ? [m.text.split(/(?=\u00d7|\u2013.)/).flatMap((x, i) => i ? [el("br"), x] : [x]).reduce((box, x) => (box.append(x), box), el("span")), m.kind && el("small", {}, m.kind.replace(/^(shield abs\.|boss dmg|dmg taken|area taken)/, k => SHORT[k]))] : [m.text, m.kind].filter(Boolean).join(" ")))));
       }));
   };
   const legend = [["full", "\u2713", "whole hit"], ["part", "25% DR", "part of it, or a chance"], ...(b.attacks.some(a => a.answers.some(x => x.passes)) ? [["part", "\u2713 passes on", "someone else gets it"]] : []), ["full cond", "\u2713", "dashed: only with a talent or in some cases"], ["unknown", "?", "files do not say"], ["no", "\u2013", "does nothing"]];
@@ -957,10 +1030,10 @@ async function bossView(s, key) {
         .map(([l, n]) => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, lesson(l)) }, `${n} ${l[0]}`))),
       phone() ? null : healLine(b, listed, minor, c => el("a", { href: open(c) }, c.name)),
       el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"),
-        el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))];
+        el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. Some bosses always have more accuracy than normal. Against their hits the page shows your chance to avoid one, or that a cooldown cannot, and a click shows the sum. It assumes that bosses normally have ${BOSS_ACCURACY}% accuracy. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))];
   const n = cooldowns.length, across = n > 10 ? Math.ceil(n / 2) : Math.max(n, 1);  // marks in a line on a phone
   $("#right").replaceChildren(
-    ...(phone() ? [el("div", { class: "bar" }, bossTabs(s)), raidBar(data, player, options), healChips(b, listed, minor)].filter(Boolean) : [el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), bossTabs(s), raidBar(data, player), options)]),
+    ...(phone() ? [el("div", { class: "bar" }, bossTabs(s)), raidBar(data, player, options), healChips(b, listed, minor), accuracyNote(b)].filter(Boolean) : [el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), bossTabs(s), raidBar(data, player), options), accuracyNote(b)].filter(Boolean)),
     el("div", { class: "scroll" }, b.attacks.length ? el("table", { class: "fights" + (across > 8 ? " tight" : "") + (n > across ? " lines" : ""), style: `--n: ${across}` }, el("thead", {}, head),
       [...groups].map(([name, list]) => el("tbody", {}, groups.size > 1 ? el("tr", { class: "grp" }, el("th", { scope: "rowgroup", colspan: 3 + cooldowns.length }, el("span", {}, name || "The fight itself"))) : null, list.map(attack))))
       : el("p", { class: "empty" }, "No ability of this fight deals damage.")));
