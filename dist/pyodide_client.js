@@ -378,7 +378,7 @@
 
     const wState = {
       index,
-      worker: new Worker("sim_worker.js"),
+      worker: new Worker("sim_worker.js", { type: "module" }),
       isReady: false,
       readyPromise: workerReadyPromise,
       rejectReady: rejectWorkerReady,
@@ -453,7 +453,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1798639105" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1798640179" });
     return wState;
   }
 
@@ -1215,7 +1215,7 @@
   // Set header badge and core selector once DOM is ready
   window.addEventListener("DOMContentLoaded", () => {
     if (state.mode === "native") {
-      updateBackendBadge("CPython 3.13 [Native Multi-Process]", "badge-native");
+      updateBackendBadge("CPython [Native Multi-Process]", "badge-native");
     } else {
       const readyCount = state.workers.filter(w => w.isReady).length;
       updateBackendBadge(`Pyodide [WASM Multi-Core: ${readyCount}/${state.targetPoolSize} Cores]`, "badge-wasm");

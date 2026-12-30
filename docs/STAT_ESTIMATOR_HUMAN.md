@@ -6,25 +6,25 @@ This tool (`tools/estimate_stats.py`) estimates a player's **exact combat stats*
 
 ## Quick Start
 
-**The page:** double-click `stat_estimator.bat` (or run `.\tools\pyclean.exe tools\estimator_page.py`), drop a log, tick fights, press Estimate. It marks values as rough (orange) or unusable (red) and says why. The command line below shows the raw report without those marks.
+**The page:** double-click `stat_estimator.bat` (or run `python tools/estimator_page.py`), drop a log, tick fights, press Estimate. It marks values as rough (orange) or unusable (red) and says why. The command line below shows the raw report without those marks.
 
 From the `SwtorSim/` directory:
 
-```powershell
+```bash
 # Single Parsely HTML log
-.\tools\pyclean.exe tools\estimate_stats.py "path\to\Parsely - Log View.htm"
+python tools/estimate_stats.py "path/to/Parsely - Log View.htm"
 
 # Raw SWTOR combat log (defaults to longest fight; use --list-fights / --fight N)
-.\tools\pyclean.exe tools\estimate_stats.py "path\to\combat_log.txt" --fight 1
+python tools/estimate_stats.py "path/to/combat_log.txt" --fight 1
 
 # Machine-readable JSON output
-.\tools\pyclean.exe tools\estimate_stats.py "path\to\log.txt" --json
+python tools/estimate_stats.py "path/to/log.txt" --json
 
 # Compare multiple fights for the same player (checks consistency without pooling hits)
-.\tools\pyclean.exe tools\estimate_stats.py log1.txt log2.txt --compare
+python tools/estimate_stats.py log1.txt log2.txt --compare
 
 # Standalone mode (no SwtorSim engine data required, slightly less accurate)
-python estimate_stats.py "path\to\log.txt" --no-engine
+python estimate_stats.py "path/to/log.txt" --no-engine
 ```
 
 ---

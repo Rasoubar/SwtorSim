@@ -1,9 +1,9 @@
 r"""Measure a proc's real chance by replaying the fight state many times (see src/swtorsim/debug/proc_measure.py).
 
 Usage:
-    .\tools\pyclean.exe tools\measure_proc.py Hatred --list
-    .\tools\pyclean.exe tools\measure_proc.py Hatred --proc "Forked Darkness" --trials 500
-    .\tools\pyclean.exe tools\measure_proc.py Hatred --proc "Forked Darkness" --lead 1.5   # include the action that leads to it
+    python tools/measure_proc.py Hatred --list
+    python tools/measure_proc.py Hatred --proc "Forked Darkness" --trials 500
+    python tools/measure_proc.py Hatred --proc "Forked Darkness" --lead 1.5   # include the action that leads to it
 """
 
 from __future__ import annotations

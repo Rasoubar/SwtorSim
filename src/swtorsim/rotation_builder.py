@@ -1781,9 +1781,7 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                     blocks=payload.get("blocks"),
                 )
                 formatted = json.dumps(file_data, indent=4, ensure_ascii=False)
-                # Write with Windows CRLF line endings per Rule #6
-                formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
-                full_path.write_bytes(formatted_crlf.encode("utf-8"))
+                full_path.write_text(formatted + "\n", encoding="utf-8")
 
                 rel_saved = full_path.relative_to(SWTORSIM_ROOT).as_posix()
                 print(f"[OK] Saved custom rotation to {rel_saved}")
@@ -1903,8 +1901,7 @@ def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT
     full_path = rotation_dir / filename
 
     formatted = json.dumps(rot_result.data, indent=4, ensure_ascii=False)
-    formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
-    full_path.write_bytes(formatted_crlf.encode("utf-8"))
+    full_path.write_text(formatted + "\n", encoding="utf-8")
 
     rel_saved = full_path.relative_to(root).as_posix()
     warnings = list(dict.fromkeys([*cfg_result.warnings, *rot_result.warnings]))

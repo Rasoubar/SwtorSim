@@ -13,14 +13,15 @@ Two kinds of output:
     src/swtorsim/debug/traced_run.py, so the file is not importable on its own.
 
 Usage:
-    .\tools\pyclean.exe tools\gen_debug_engine.py            # regenerate
-    .\tools\pyclean.exe tools\gen_debug_engine.py --check    # exit 1 if the generated files are stale
+    python tools/gen_debug_engine.py            # regenerate
+    python tools/gen_debug_engine.py --check    # exit 1 if the generated files are stale
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import sys
 import textwrap
 from pathlib import Path
@@ -552,9 +553,9 @@ def write_all() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     init = OUT_DIR / "__init__.py"
     if not init.exists():
-        init.write_bytes(b'"""Generated traced copies of engine modules (see tools/gen_debug_engine.py)."""\r\n')
+        init.write_bytes(b'"""Generated traced copies of engine modules (see tools/gen_debug_engine.py)."""' + os.linesep.encode())
     for path, text in generated_files().items():
-        path.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+        path.write_bytes(text.replace("\n", os.linesep).encode("utf-8"))
         print(f"[OK] Wrote {path.relative_to(ROOT)}")
 
 

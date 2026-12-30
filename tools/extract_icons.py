@@ -22,25 +22,9 @@ SWTORSIM_ROOT = Path(__file__).resolve().parents[1]
 if str(SWTORSIM_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(SWTORSIM_ROOT / "src"))
 
+from extractor.find_game import find_game
 from extractor.hashlist import load_hash_dictionary
 from extractor.icons import extract_ability_icons
-
-DEFAULT_ASSET_CANDIDATES = [
-    Path(r"C:\Program Files (x86)\Steam\steamapps\common\Star Wars - The Old Republic\Assets"),
-    Path(r"C:\Program Files (x86)\Electronic Arts\BioWare\Star Wars - The Old Republic\Assets"),
-    Path(r"D:\Steam\steamapps\common\Star Wars - The Old Republic\Assets"),
-    Path(r"D:\SteamLibrary\steamapps\common\Star Wars - The Old Republic\Assets"),
-    Path(r"E:\Steam\steamapps\common\Star Wars - The Old Republic\Assets"),
-    Path(r"E:\SteamLibrary\steamapps\common\Star Wars - The Old Republic\Assets"),
-    Path(r"C:\Games\Star Wars - The Old Republic\Assets"),
-]
-
-
-def detect_assets_path() -> Path | None:
-    for candidate in DEFAULT_ASSET_CANDIDATES:
-        if candidate.is_dir() and any(candidate.glob("*gfx*.tor")):
-            return candidate
-    return None
 
 
 def collect_referenced_icon_stems(parsed_dirs: list[Path]) -> set[str]:
@@ -159,17 +143,12 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    assets = args.assets
-    if assets is None:
-        assets = detect_assets_path()
-        if assets is None:
-            print("[FAIL] Could not auto-detect SWTOR Assets directory.")
-            print("       Please provide --assets <path-to-SWTOR/Assets>")
-            sys.exit(1)
-        print(f"[INFO] Auto-detected SWTOR Assets at: {assets}")
-    elif not assets.is_dir():
-        print(f"[FAIL] Assets directory not found at: {assets}")
+    assets = args.assets or Path(find_game(pts=args.pts)) / "Assets"
+    if not assets.is_dir():
+        print(f"[FAIL] SWTOR Assets directory not found at: {assets}")
+        print("       Please provide --assets <path-to-SWTOR/Assets>")
         sys.exit(1)
+    print(f"[INFO] SWTOR Assets: {assets}")
 
     written = run_icon_extraction(
         assets_path=assets,

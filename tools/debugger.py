@@ -1,8 +1,8 @@
 r"""Launches the SwtorSim web debugger (traced run timeline, proc lanes, Measure proc).
 
 Usage:
-    .\tools\pyclean.exe tools\debugger.py
-    .\tools\pyclean.exe tools\debugger.py --port 8770 --no-browser
+    python tools/debugger.py
+    python tools/debugger.py --port 8770 --no-browser
 """
 
 from __future__ import annotations

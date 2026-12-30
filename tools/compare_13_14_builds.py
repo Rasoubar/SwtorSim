@@ -11,7 +11,7 @@ Relic FQNs default to the Mastery / Crit / Power entries in dr_config.json.
 
 Usage:
     python3 tools/compare_13_14_builds.py
-    .\tools\pyclean.exe tools\compare_13_14_builds.py
+    python tools/compare_13_14_builds.py
 """
 
 from __future__ import annotations

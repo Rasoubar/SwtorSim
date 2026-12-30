@@ -5911,3 +5911,14 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Stamp:** the website's files are also renewed when the rules for plans or attack pages change.
 - **`dist/`:** only `node_viewer.html` and `node_viewer/` were rebuilt, with `write_node_viewer`. The other pages are still those of the last release.
 - **Tests:** 1 new in `tests/test_node_viewer_export.py`.
+
+## 2026-12-28 - Linux support
+- **Python 3.14+ on Linux** (Windows stays 3.13+): 3.13 starts batch workers with `fork` there, so all 16 web GUI workers held the server's port, and Python warned of possible deadlocks. With 3.14 none do. `main.py` warns on older versions.
+- **Line endings:** saved run configs, stats and rotations, the generated debug engine and the generated docs use CRLF on Windows and LF on Linux (rule 6). They were always CRLF. The browser build's own rotation save (`pyodide_bridge.py`) is unchanged.
+- **Game folder:** `extractor/find_game.py :: find_game` is the one place that knows where SWTOR is installed; `run_extractor.py` and `tools/extract_icons.py` use it. On Linux it searches every Steam library (distro package, Flatpak, Snap, other drives) and Wine's default prefix. On Windows `run_extractor.py` now also finds Steam libraries on `D:` and `E:` and `C:\Games`, as the icon tool did.
+- **Removed `pyclean.exe`:** Commands now use the `.venv` Python; on Windows set `PYTHONUTF8=1` (`AGENTS.md` rule 4).
+- **Removed `extract_data.bat`:** `run_extractor.py` has the same menu, works on both systems and also extracts the icons.
+- **Browser build:** Pyodide 0.27.2 (Python 3.12) -> 314.0.8 (Python 3.14). It only runs in module workers, so `sim_worker.js` is one now. Same DPS as native and as 0.27.2 on 4 configs in Node and 2 in Firefox.
+- **Chart catalog (`tools/build_chart_catalog.py`):** reads files in sorted order. Before, the disk's order decided which icon a name shared by several abilities got in `icon_index`, so Linux and Windows builds differed. 67 of those fallback icons change once; each discipline's own icons do not.
+- **PDF export (`tools/export_checklist_pdf.py`):** finds Chrome, Chromium or Edge on PATH; no longer loads a script from `polyfill.io`. The domain is a malware risk and ES6 is supported on all major browsers.
+- **Check:** no combat change. DPS is identical on the 23 saved run configs that load (`Shieldtech.json` has no `rotation_path`), and a 40-run BATCH report is identical. Full suite on Linux with live data only: the same 79 failures as before the change.

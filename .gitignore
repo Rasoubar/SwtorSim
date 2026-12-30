@@ -14,7 +14,6 @@ figures/
 /debug_*.json
 
 # Local tooling, agent config, and scratch scripts
-tools/pyclean.exe
 CLAUDE.md
 testfile.py
 

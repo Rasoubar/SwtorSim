@@ -1,25 +1,26 @@
 """Exports docs/modifier_bucketing_master_checklist.md to a publication-quality PDF
 
-Uses Chrome or Microsoft Edge headless mode with MathJax / GitHub-style CSS.
+Uses Chrome, Chromium or Microsoft Edge headless mode with MathJax / GitHub-style CSS.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 
 def find_browser():
-    candidates = [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    ]
-    for c in candidates:
-        if os.path.exists(c):
-            return c
-    return None
+    if sys.platform == "win32":
+        candidates = [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        ]
+        return next((path for path in candidates if os.path.exists(path)), None)
+    names = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable")
+    return next((path for path in map(shutil.which, names) if path), None)
 
 
 def markdown_to_html(md_text):
@@ -128,7 +129,6 @@ TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <title>SWTOR Combat Modifier Master Bucketing Checklist</title>
-<script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
 <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <style>
   @page {
@@ -256,7 +256,7 @@ CONTENT_PLACEHOLDER
 def main():
     browser = find_browser()
     if not browser:
-        print("[FAIL] No Chromium-based browser (Chrome or Edge) found for PDF generation.")
+        print("[FAIL] No Chromium-based browser (Chrome, Chromium or Edge) found for PDF generation.")
         sys.exit(1)
 
     chk_path = Path("docs/modifier_bucketing_master_checklist.md")

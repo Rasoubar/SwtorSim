@@ -22,7 +22,7 @@ SwtorSim operates in a **dual-mode architecture**:
   (localhost:8765 / CLI)                          (Static host / GitHub Pages)
           |                                                   |
   Node / OS Process                                   Multi-Core Web Worker Pool
-  CPython 3.13 Bare-Metal                             Pyodide 0.27.2 (WASM)
+  CPython Bare-Metal                                  Pyodide 314.0.8 (WASM)
   `multiprocessing.Pool`                              Chunked Slices & In-Memory Merging
 ```
 
@@ -110,7 +110,7 @@ Raw GOM node dumps (`data/extractor/extracted/`, ~400 MB) and Jedipedia hash bin
 
 Building the complete release requires a single command:
 
-```powershell
+```bash
 python tools/build_web_release.py
 ```
 
@@ -127,7 +127,7 @@ python tools/build_web_release.py
 
 ### Local Static Preview
 To run the static web build locally without a Python backend server:
-```powershell
+```bash
 python -m http.server 8080 -d dist
 ```
 Navigate to [http://localhost:8080](http://localhost:8080).

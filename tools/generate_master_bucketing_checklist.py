@@ -379,10 +379,10 @@ def main():
     md_content = generate_markdown(occurrences)
     output_path = "docs/modifier_bucketing_master_checklist.md"
     
-    # Enforce CRLF
-    crlf_content = md_content.replace("\r\n", "\n").replace("\n", "\r\n")
+    # This OS's line endings: CRLF on Windows, LF on Linux
+    native_content = md_content.replace("\r\n", "\n").replace("\n", os.linesep)
     with open(output_path, "wb") as f:
-        f.write(crlf_content.encode("utf-8"))
+        f.write(native_content.encode("utf-8"))
 
     print(f"[OK] Master checklist generated at: {output_path}")
 
