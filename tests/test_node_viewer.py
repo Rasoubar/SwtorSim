@@ -594,20 +594,20 @@ class BossAccuracyTests(unittest.TestCase):
             self.assertEqual(boss["awhile"], [])
             json.dumps(boss)  # sent and exported as JSON
 
-    def test_the_passives_the_page_counts_as_kept_up(self):
-        root = Path(__file__).resolve().parents[1]
-        page = (root / "tools" / "node_viewer_ui.html").read_text(encoding="utf-8")
-        for path, text in (("sith_warrior/skill/immortal/blade_barricade", '"Blade Barricade", 5, 5'), ("jedi_knight/skill/defense/blade_barricade", '"Blade Barricade", 5, 5'),
-                           ("sith_warrior/skill/carnage/frenzied_sabers", '"Frenzied Sabers", 6, 0'), ("jedi_knight/skill/combat/saber_screen", '"Saber Screen", 6, 0')):
-            file = root / "data" / "extractor" / "live" / "parsed" / "abl" / f"{path}.json"
+    def test_what_kept_up_passives_give_comes_from_the_files(self):
+        root = Path(__file__).resolve().parents[1] / "data" / "extractor" / "live" / "parsed"
+        given = {}
+        for fqn in sorted(viewer_bosses_module.KEPT_UP):
+            file = root.joinpath(*fqn.split(".")).with_suffix(".json")
             if not file.is_file():
                 self.skipTest("no extracted data on this computer")
-            payload = json.loads(file.read_text(encoding="utf-8"))
-            effect = next(e for e in payload["effects"] if e.get("duration"))
-            given = {a["stat"]: a["amount_min"] * ((effect["stack_charge"].get("max") or 1)) for b in effect["branches"] for a in b["actions"] if a["action_type"] == "modify_stat"}
-            amounts = [round(100 * given.get(stat, 0)) for stat in ("STAT_cbt_melee_defense", "STAT_cbt_force_defense")]
-            self.assertEqual(text, f'"{payload["name"]}", {amounts[0]}, {amounts[1]}')
-            self.assertIn(text, page)
+            given[fqn.rsplit(".", 1)[1], fqn.split(".")[1]] = viewer_bosses_module.kept_up([json.loads(file.read_text(encoding="utf-8"))])
+        barricade = [{"name": "Blade Barricade", "defense": 0.05, "resist": 0.05}]
+        self.assertEqual(given, {
+            ("blade_barricade", "sith_warrior"): barricade, ("blade_barricade", "jedi_knight"): barricade,
+            ("frenzied_sabers", "sith_warrior"): [{"name": "Frenzied Sabers", "defense": 0.06, "resist": 0.0}],
+            ("saber_screen", "jedi_knight"): [{"name": "Saber Screen", "defense": 0.06, "resist": 0.0}]})
+        self.assertEqual(viewer_bosses_module.kept_up([self.passive(self.stats("defense", 0.05))]), [], "always there: on the character sheet")
 
 
 class CooldownTests(unittest.TestCase):

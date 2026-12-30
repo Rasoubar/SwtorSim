@@ -4,6 +4,16 @@
 
 ## Completed Fixes
 
+### 160. Node viewer: marker buffs say who uses them, and the other faction's parts are left out (`tools/node_viewer_ui.html`)
+- **Bug:** Volt Flux said "runs a game script the data does not describe". Its script is empty (`custom` with `param1` 0 and no text), so there is nothing to describe **[data]**. 113 actions of player abilities are like that. The line is gone; the ones that do name a script keep it.
+- **New:** an effect that does nothing itself says which abilities ask for it, and what they then do as far as that is hitting an area: "Only a marker, used by Volt Rush, which then hits up to 8 enemies within 8m" (`readersOf`, `withMarker`).
+- **New:** `withoutTwin` leaves out the branch for the same class of the other faction (Telekinetic Deluge on a Sorcerer), with the effects only it applies. Only if a twin branch of the same effect works for this class and nothing of this class sets off the other **[choice]**. "Effects in detail" still lists them.
+- An ability without an icon shows the one of its first effect.
+- **Checked** in a browser on all 12,392 ability pages of the 48 disciplines, old against new: no errors, and all 457 hidden parts are of the other faction.
+- Which faction a discipline belongs to comes from the exported disciplines, not from a list in the page.
+- **Kept-up passives (#159):** what Blade Barricade and Frenzied Sabers / Saber Screen give is now read from the files (`kept_up`, sent as `kept` of a player); only which passives count is a **[choice]** (`KEPT_UP`). It shows after the next export, like #159.
+- No database rebuild, no engine or combat-math change.
+
 ### 159. Node viewer: the raid boss page counts a boss's own accuracy (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
 - **Bug:** the page showed Explosive Fuel (+35% defense) and Oil Slick as useful against Izax's Magnetar Plasma Cannon. Izax has a hidden passive (`izax.izax.passive_health_and_damage`) with +1.1 melee and ranged accuracy in every difficulty **[data]**, so they cannot make it miss. Reported by Tigrenis. Not caused by "gtae" in the attack's name.
 - **New:** `always_accurate` reads what a passive always gives its owner, `accuracy_of` gives it to the attacks of the enemies that list it. An attack or passive no enemy lists gets it by folder; a row of several difficulties gets what all of them have **[choice]**.

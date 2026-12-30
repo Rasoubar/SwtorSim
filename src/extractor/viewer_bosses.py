@@ -488,6 +488,32 @@ def lasting(payloads: Iterable[dict[str, Any]]) -> dict[str, float]:
     return {name: round(value, 4) for name, value in total.items()}
 
 
+# Passives a rotation can always keep up: Retaliation / Riposte every 6s for 10s, and the hits of Ataru [choice]. Only which ones is
+# chosen here; what they give is read from the files.
+KEPT_UP = frozenset({
+    "abl.sith_warrior.skill.immortal.blade_barricade", "abl.jedi_knight.skill.defense.blade_barricade",
+    "abl.sith_warrior.skill.carnage.frenzied_sabers", "abl.jedi_knight.skill.combat.saber_screen",
+})
+
+
+def kept_up(payloads: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """[{name, defense, resist}] of `KEPT_UP` passives: what their buffs give with every stack. Not on the character sheet."""
+    rows = []
+    for payload in payloads:
+        row = {"name": payload.get("name"), "defense": 0.0, "resist": 0.0}
+        for effect in payload.get("effects") or []:
+            if not effect.get("duration") or effect.get("slot_type") == "conSlotEffectNegative":
+                continue
+            charge = effect.get("stack_charge") or {}
+            stacks = (charge.get("max") or 1) if charge.get("scales_with_stack_charge") else 1
+            gives = _accuracies([action for branch in effect["branches"] for action in branch.get("actions") or []], "defense")
+            row["defense"] += stacks * gives.get("melee", 0.0)
+            row["resist"] += stacks * gives.get("force", 0.0)
+        if row["defense"] or row["resist"]:
+            rows.append({**row, "defense": round(row["defense"], 4), "resist": round(row["resist"], 4)})
+    return rows
+
+
 def _pool(floats: dict[str, Any]) -> list[float] | None:
     """[fixed amount, amount for each point of bonus healing] a bubble absorbs. None if the files store its size in another way."""
     health, power = floats.get("standard_health_percent_max") or 0.0, floats.get("healing_power_coefficient") or 0.0
