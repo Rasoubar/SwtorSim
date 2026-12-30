@@ -668,7 +668,6 @@ NOOP_ACTION_TYPES = frozenset(
         "taunt_damage_reduce",
         "ability_interrupt",
         "ability_activate",
-        "ability_deactivate",
         "set_posture",
         "revive",
         "summon_pet",
@@ -739,6 +738,8 @@ def execute_single_action(sim, caster, target, action, source_name, ability=None
         handle_set_effect_stack_charge(sim, caster, target, action, ability=ability, context=context)
     elif action_type in ("buff_remove", "remove_effect", "dispel"):
         handle_buff_remove_action(sim, caster, target, action, ability=ability, context=context)
+    elif action_type == "ability_deactivate":
+        handle_ability_deactivate(sim, caster, action, ability=ability, context=context)
     elif action_type == "execute_ability":
         handle_execute_ability(sim, caster, target, action)
     elif action_type == "invoke_projectile":
@@ -1599,6 +1600,39 @@ def handle_buff_remove_action(sim, caster, target, action, ability=None, context
                             )
                 for k in to_remove:
                     remove_effect_firing_pre_remove(sim, actor, k, fallback_caster=caster)
+
+
+# `ability_spec` of every ability_deactivate in the live data (21 abilities): the ability the action belongs to.
+_DEACTIVATE_SELF_SPEC = "16141085011603438878"
+
+
+def handle_ability_deactivate(sim, caster, action, ability=None, context=None):
+    """Switches the action's own ability off: removes the lasting passive entry effects it left on the caster.
+
+    Leaving Stealth ends Dark Embrace / Shadow's Respite this way; their on_pre_remove starts the 15 s version. Timed
+    effects and effects started by call_effect stay.
+    """
+    context = context or {}
+    owner_key = context.get("owner_effect_key")
+    if ability is None:
+        ability = getattr(context.get("active_effect"), "ability_ref", None)
+    fqn = getattr(ability, "fqn", None)
+    spec = (action.get("ints") or {}).get("ability_spec")
+    if not fqn or (spec and str(spec) not in (_DEACTIVATE_SELF_SPEC, fqn)):
+        return
+    entry_ids = set(getattr(ability, "entry_effect_ids", ()) or ())
+    keys = [
+        key for key, eff in caster.effects.items()
+        if key != owner_key
+        and getattr(eff, "fqn", None) == fqn
+        and getattr(eff, "number", None) in entry_ids
+        and getattr(eff, "is_passive", False)
+        and not getattr(eff, "duration", 0.0)
+        and not getattr(eff, "is_expired", False)
+    ]
+    for key in keys:
+        if key in caster.effects:  # an earlier removal can take this one with it
+            remove_effect_firing_pre_remove(sim, caster, key, fallback_caster=caster)
 
 
 def handle_execute_ability(sim, caster, target, action):
