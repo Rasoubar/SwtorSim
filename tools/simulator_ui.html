@@ -6900,6 +6900,19 @@
     }
 
     const isBatch = res.mode === "BATCH";
+    // Extra blocks whose leave rule never came true (a stall is shown first: it is the worse problem)
+    const limits = Object.entries(stalls.block_limits || {});
+    if (limits.length && !(isBatch ? stalls.stalled_runs_count || stalls.deadlocked_runs_count : stalls.stall_count || stalls.permanent_stall)) {
+      banner.style.display = "flex";
+      banner.style.background = "var(--amber-bg)";
+      banner.style.border = "1px solid var(--amber)";
+      banner.style.color = "var(--amber)";
+      textEl.innerHTML = `<b>[WARN] Extra block never ended by itself:</b> ` + limits.map(([name, n]) =>
+        `${escHtml(name)} was left after 20 passes ${isBatch ? `in ${n} of ${res.iterations} fights` : `${n} time${n === 1 ? "" : "s"}`}`).join("; ")
+        + ". Check what should end it in the Rotation Builder.";
+      actionEl.innerHTML = "";
+      return;
+    }
     if (isBatch) {
       const deadlockedCount = stalls.deadlocked_runs_count || 0;
       const stalledCount = stalls.stalled_runs_count || 0;

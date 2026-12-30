@@ -18,6 +18,8 @@
     --accent: #ff7818;
     --accent-bg: #ffeada;
     --amber: #d97706;
+    --block: #7c3aed;
+    --block-bg: rgba(124, 58, 237, 0.08);
     --amber-bg: #fef3c7;
     --green: #16a34a;
     --green-bg: #dcfce7;
@@ -46,6 +48,8 @@
     --accent: #ff7818;
     --accent-bg: rgba(255, 120, 24, 0.14);
     --amber: #f59e0b;
+    --block: #a78bfa;
+    --block-bg: rgba(167, 139, 250, 0.12);
     --amber-bg: rgba(245, 158, 11, 0.14);
     --green: #22c55e;
     --green-bg: rgba(34, 197, 94, 0.14);
@@ -246,9 +250,14 @@ function buildModel(state) {
   const rotation = state.rotation || [];
   const seq = [];
   let loopStart = 0;
+  let block = ""; // extra block the steps below belong to; they come after the main steps
+  let mainCount = null;
   rotation.forEach((s) => {
     if (s.type === "loop_anchor") { loopStart = seq.length; return; }
+    if (s.type === "block_start") { block = s.name; mainCount = mainCount ?? seq.length; return; }
+    if (!["fixed", "optional", "priority_block"].includes(s.type)) return; // markers of extra blocks
     seq.push({
+      block,
       idx: seq.length + 1,
       type: s.type,
       name: s.name || (state.names[s.ability_id] || s.ability_id),
@@ -274,8 +283,21 @@ function buildModel(state) {
   });
 
   // Passes through the sequence: a new pass begins whenever the step index goes backwards.
+  // An extra block belongs to the pass it interrupts, so only the main steps count.
   const passes = [];
-  rot.forEach((c, i) => { if (i === 0 || c.step_index < rot[i - 1].step_index) passes.push(c.t); });
+  const main = rot.filter((c) => c.step_index <= (mainCount ?? seq.length));
+  main.forEach((c, i) => { if (i === 0 || c.step_index < main[i - 1].step_index) passes.push(c.t); });
+
+  // Stretches played inside an extra block: [name, from, to].
+  const blockRuns = [];
+  let lastBlock = "";
+  rot.forEach((c) => {
+    const name = seq[c.step_index - 1]?.block || "";
+    const end = c.t + (c.triggers_gcd ? 0.5 : 0.1);
+    if (name && name === lastBlock) blockRuns[blockRuns.length - 1][2] = end;
+    else if (name) blockRuns.push([name, c.t, end]);
+    lastBlock = name;
+  });
 
   // Activation timing (dry-run fields gcd / busy / combat_end_time). Older payloads lack them:
   // then the GCD is inferred from cast spacing and casts/channels are assumed to fit in one GCD.
@@ -370,7 +392,7 @@ function buildModel(state) {
   const resMax = Math.max(100, ...all.map((c) => Number(c.resource) || 0));
 
   return {
-    res, seq, loopStart, all, rot, stepCount, buffWindows, playerBuffWindows, targetBuffWindows, entryCount, passes, gcd, gaps, gapTotal, buffs, targetBuffs, hasTiming, activations,
+    res, seq, loopStart, all, rot, stepCount, buffWindows, playerBuffWindows, targetBuffWindows, entryCount, passes, blockRuns, hasBlocks: mainCount !== null, gcd, gaps, gapTotal, buffs, targetBuffs, hasTiming, activations,
     thresholds: [...thresholds].sort((a, b) => a - b),
     tMin, tMax, resMax: Math.ceil(resMax / 10) * 10,
     swaps: res.tactical_swaps || [], skipped: res.pre_combat_skipped || [],
@@ -440,6 +462,7 @@ function layoutRows() {
   ROWS = [
     { key: "axis", h: 24, label: "" },
     { key: "pass", h: 20, label: "Pass" },
+    ...(m.hasBlocks ? [{ key: "block", h: 20, label: "Extra block" }] : []),
     { key: "gcd", h: 46, label: "GCD" },
     { key: "off", h: 34, label: "Off-GCD" },
     ...(m.buffs.length ? [{ key: "bhead", h: 18, label: "Player Buffs", grp: true }] : []),
@@ -499,6 +522,11 @@ function draw() {
     g += `<rect x="${X(t) + 1}" y="${pr.y + 3}" width="${Math.max(0, X(end) - X(t) - 2)}" height="${pr.h - 6}" rx="3" fill="var(--bg-input)" stroke="var(--border-subtle)"/>`;
     g += `<text x="${X(t) + 6}" y="${pr.y + pr.h - 6}" font-size="10" fill="var(--text-muted)">${esc(label)}</text>`;
     if (i) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${pr.y}" y2="${H}" stroke="var(--text-muted)" stroke-dasharray="3 3"/>`;
+  });
+  const br = row("block");
+  m.blockRuns.forEach(([name, from, to]) => {
+    g += `<rect x="${X(from) + 1}" y="${br.y + 3}" width="${Math.max(4, X(to) - X(from) - 2)}" height="${br.h - 6}" rx="3" fill="var(--block-bg)" stroke="var(--block)"><title>${esc(name)}</title></rect>`;
+    g += `<text x="${X(from) + 6}" y="${br.y + br.h - 6}" font-size="10" fill="var(--block)">${esc(name)}</text>`;
   });
   m.swaps.forEach((sw) => {
     const t = sw.combat_time ?? sw.time;
@@ -655,7 +683,7 @@ function renderDetail() {
   const st = m.seq[selected - 1];
   const n = m.stepCount[st.idx] || 0;
   el.innerHTML = `
-    <h2>Step ${st.idx}: ${esc(st.name)} <span class="muted">(${st.type.replace("_", " ")}, ${n ? `${n} cast${n > 1 ? "s" : ""}` : "never fired"})</span></h2>
+    <h2>Step ${st.idx}: ${esc(st.name)}${st.block ? ` in ${esc(st.block)}` : ""} <span class="muted">(${st.type.replace("_", " ")}, ${n ? `${n} cast${n > 1 ? "s" : ""}` : "never fired"})</span></h2>
     <div class="entries">${st.pool.map((p, j) => {
       const c = m.entryCount[`${st.idx}:${j}`] || 0;
       const slug = STATE.slugs[p.ability_id] || p.ability_id;
@@ -705,7 +733,7 @@ function bindTimeline() {
       ? `Pre-combat step ${c.step_index}`
       : c.phase === "weave"
       ? `Use on cooldown (fired before step ${c.step_index}${st ? `: ${esc(st.name)}` : ""})`
-      : `Step ${c.step_index}: ${esc(st ? st.name : c.step_label)}${st && st.type === "priority_block" && c.entry >= 0 ? ` (entry ${c.entry + 1} of ${st.pool.length})` : ""}`;
+      : `Step ${c.step_index}${st && st.block ? ` in ${esc(st.block)}` : ""}: ${esc(st ? st.name : c.step_label)}${st && st.type === "priority_block" && c.entry >= 0 ? ` (entry ${c.entry + 1} of ${st.pool.length})` : ""}`;
     let actLine = "";
     if (c.activation === "cast") {
       actLine = `Cast ${c.busy.toFixed(2)}s${c.clipped ? `, <b>interrupted at ${c.end.toFixed(2)}s</b>` : ""}<br>`;

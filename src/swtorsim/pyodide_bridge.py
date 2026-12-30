@@ -38,6 +38,7 @@ from src.swtorsim.rotation_builder import (
     normalize_default_lead,
     normalize_pre_combat_steps,
     normalize_pull_gate,
+    normalize_blocks,
     normalize_weave_steps,
     normalize_rotation_steps,
     run_dry_run_preview,
@@ -106,15 +107,17 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
                 return json.dumps({"error": f"Rotation file not found: {rel_path}"}, ensure_ascii=False)
             raw_data = load_json_file(str(target_file))
             steps, warnings = normalize_rotation_steps(raw_data)
+            blocks, block_warnings = normalize_blocks(raw_data)
             result = {
                 "path": rel_path,
                 "filename": target_file.name,
                 "steps": steps,
                 "pre_combat": normalize_pre_combat_steps(raw_data),
                 "weave": normalize_weave_steps(raw_data),
+                "blocks": blocks,
                 **normalize_pull_gate(raw_data),
                 **normalize_default_lead(raw_data),
-                "warnings": warnings,
+                "warnings": warnings + block_warnings,
             }
 
         elif action == "DISCOVER_LOADOUT":
@@ -147,6 +150,7 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             file_data = build_rotation_file_data(
                 steps, data.get("pre_combat"), data.get("pull_conditions"), data.get("pull_max_wait"),
                 weave=data.get("weave"), default_lead_time=data.get("default_lead_time"),
+                blocks=data.get("blocks"),
             )
             result = {"ok": True, "content": json.dumps(file_data, indent=4, ensure_ascii=False)}
 
@@ -167,6 +171,7 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             file_data = build_rotation_file_data(
                 steps, data.get("pre_combat"), data.get("pull_conditions"), data.get("pull_max_wait"),
                 weave=data.get("weave"), default_lead_time=data.get("default_lead_time"),
+                blocks=data.get("blocks"),
             )
             formatted =json.dumps(file_data, indent=4, ensure_ascii=False)
             formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"

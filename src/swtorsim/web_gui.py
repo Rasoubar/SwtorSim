@@ -1368,6 +1368,8 @@ def _run_single_test_detailed(
             "total_stalled_time": round(sim.tracker.total_stalled_time, 2),
             "stall_count": len(sim.tracker.stall_events),
             "permanent_stall": sim.tracker.permanent_stall,
+            # Blocks left because their leave rule never came true (only when it happened): name -> times
+            **({"block_limits": dict(player.rotation.block_limits)} if player.rotation.block_limits else {}),
             "events": [
                 {
                     **ev,
@@ -1580,6 +1582,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
         "stall_count": len(getattr(sim.tracker, "stall_events", [])),
         "total_stalled_time": float(getattr(sim.tracker, "total_stalled_time", 0.0)),
         "permanent_stall": bool(getattr(sim.tracker, "permanent_stall", False)),
+        "block_limits": dict(player.rotation.block_limits),
         "seed": worker_seed,
     }
 
@@ -1905,6 +1908,10 @@ def _aggregate_batch_results(
     stalled_seeds = [r["seed"] for r in stalled_runs if r.get("seed") is not None]
     deadlocked_seeds = [r["seed"] for r in deadlocked_runs if r.get("seed") is not None]
     total_stalled_time = sum(float(r.get("total_stalled_time", 0.0)) for r in harvested)
+    block_limits: dict[str, int] = {}  # block -> fights in which it ran out of passes
+    for r in harvested:
+        for name in r.get("block_limits") or {}:
+            block_limits[name] = block_limits.get(name, 0) + 1
 
     return {
         "mode": "BATCH",
@@ -1952,6 +1959,7 @@ def _aggregate_batch_results(
         "rotation_snapshot": rotation_snapshot,
         "stalls": {
             "stalled_runs_count": len(stalled_runs),
+            **({"block_limits": block_limits} if block_limits else {}),
             "deadlocked_runs_count": len(deadlocked_runs),
             "stalled_seeds": stalled_seeds[:50],
             "deadlocked_seeds": deadlocked_seeds[:50],

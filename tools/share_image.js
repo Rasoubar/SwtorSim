@@ -182,6 +182,37 @@
     };
   }
 
+  // Splits a flat step list (main steps, then per extra block a "block_start" entry and its steps) for drawing.
+  // Every block and the opener's entry into the loop get one line of text; step numbers are the engine's.
+  function shareBlocks(snap, seq) {
+    const real = (s) => s && ["fixed", "optional", "priority_block"].includes(s.type);
+    const cut = seq.findIndex((s) => s && s.type === "block_start");
+    const main = cut < 0 ? seq : seq.slice(0, cut);
+    const stepsBefore = (i) => main.slice(0, i).filter(real).length;
+    const anchor = main.findIndex((s) => s && s.type === "loop_anchor");
+    // The step at or behind list position i; behind the last one the loop starts again.
+    const nextStep = (i) => (main.slice(i).some(real) ? stepsBefore(i) + 1 : stepsBefore(anchor + 1) + 1);
+    const when = (s) => [s.used ? `${shareAbility(snap, s.used).name} was used` : "", ...shareFlattenRules(s.rules).map(([k, v]) => shareRuleText(k, v))].filter(Boolean).join(" and ");
+    const blocks = [];
+    (cut < 0 ? [] : seq.slice(cut)).forEach((s) => {
+      if (s.type !== "block_start") { if (blocks.length && real(s)) blocks[blocks.length - 1].steps.push(s); return; }
+      const enter = main.map((m, i) => (m.type === "block_enter" && m.block === s.name
+        ? `before step ${nextStep(i)}${when(m) ? ` if ${when(m)}` : ""}` : "")).filter(Boolean);
+      const back = main.findIndex((m) => m.type === "block_return" && m.block === s.name);
+      blocks.push({
+        name: s.name, steps: [],
+        text: `Enters ${enter.join(", ") || "nowhere"}. ${when(s) ? `Repeats until ${when(s)}` : "Runs once"}, then goes on ${back < 0 ? "after the entry" : `with step ${nextStep(back)}`}.`,
+      });
+    });
+    const openerAt = main.findIndex((s) => s && s.type === "opener_return");
+    return {
+      opener: anchor >= 0 ? main.slice(0, anchor).filter(real) : [],
+      loop: main.slice(anchor + 1).filter(real),
+      openerEnters: openerAt > anchor && anchor >= 0 ? nextStep(openerAt) : 0,
+      blocks,
+    };
+  }
+
   // Icon for a breakdown row: its own name, else the ability in parentheses ("Bleeding (Deadly Saber)").
   function shareBreakdownIcon(snap, rowName) {
     const icons = (snap && snap.icons) || {};
@@ -501,6 +532,12 @@
         p.text(text, x0, ly + 12, C.muted);
         return ly + 22;
       };
+      const blockLabel = (ly, b) => {
+        ly = label(ly, `EXTRA BLOCK: ${b.name.toUpperCase()}`);
+        p.font(12, 400);
+        p.wrap(b.text, R - x0).forEach((ln) => { p.text(ln, x0, ly + 8, C.muted); ly += 17; });
+        return ly + 6;
+      };
       const preCombat = (ly) => {
         const pre = snap.pre_combat || [];
         if (!pre.length) return ly;
@@ -599,7 +636,7 @@
 
       // Compact view: each step is a tile of icons in priority order (left = first choice); numbered
       // markers point to the conditions listed under the lanes.
-      const compactBody = (ly, opener, loop, weave) => {
+      const compactBody = (ly, { opener, loop, blocks }, loopTitle, weave) => {
         const ICON = 30;
         const IG = 4;
         const TH = 46;
@@ -633,7 +670,7 @@
           };
           swatch(typeInfo.fixed, "Fixed");
           swatch(typeInfo.priority_block, "Priority (left = first choice)");
-          if ([...opener, ...loop].some((s) => s && s.type === "priority_block" && s.optional === true)) {
+          if ([...opener, ...loop, ...blocks.flatMap((b) => b.steps)].some((s) => s && s.type === "priority_block" && s.optional === true)) {
             swatch(typeInfo.priority_block, "Optional priority", [3, 2]);
           }
           swatch(typeInfo.optional, "Optional", [3, 2]);
@@ -690,7 +727,7 @@
           return cy + TH + 18;
         };
         let num = 1;
-        const tilesOf = (steps) => steps.filter((s) => s && s.type !== "loop_anchor").map((s) => {
+        const tilesOf = (steps) => steps.map((s) => {
           const n = num++;
           const isPool = s.type === "priority_block";
           return {
@@ -709,13 +746,18 @@
           ly = label(ly, "OPENER");
           ly = lane(ly, openerTiles);
         }
-        ly = label(ly, openerTiles.length ? "LOOP (repeats from here)" : "LOOP");
+        ly = label(ly, loopTitle);
         if (loopTiles.length) ly = lane(ly, loopTiles);
         else {
           p.font(13, 400);
           p.text("No loop steps.", x0, ly + 18, C.muted);
           ly += 30;
         }
+        blocks.forEach((b) => {
+          ly = blockLabel(ly, b);
+          const tiles = tilesOf(b.steps);
+          if (tiles.length) ly = lane(ly, tiles);
+        });
         if (weave.length) {
           ly = label(ly, "WEAVE");
           ly = lane(ly, [{ badge: "W", type: "weave", entries: weave, who: "Weave" }]);
@@ -752,25 +794,28 @@
           return ly + 28;
         }
         ly = preCombat(ly);
-        const seq = snap.sequence || [];
-        const anchor = seq.findIndex((s) => s && s.type === "loop_anchor");
-        const opener = anchor >= 0 ? seq.slice(0, anchor) : [];
-        const loop = anchor >= 0 ? seq.slice(anchor + 1) : seq;
+        const parts = shareBlocks(snap, snap.sequence || []);
+        const { opener, loop } = parts;
+        const loopTitle = opener.length ? `LOOP (repeats from here${parts.openerEnters ? `; the opener goes on with step ${parts.openerEnters}` : ""})` : "LOOP";
         const weave = snap.weave || [];
-        if (style === "compact") return compactBody(ly, opener, loop, weave);
+        if (style === "compact") return compactBody(ly, parts, loopTitle, weave);
         let num = 1;
         if (opener.length) {
           ly = label(ly, "OPENER");
           opener.forEach((st) => { ly = stepBlock(ly, st, num++); });
           ly += 12;
         }
-        ly = label(ly, opener.length ? "LOOP (repeats from here)" : "LOOP");
+        ly = label(ly, loopTitle);
         if (!loop.length) {
           p.font(13, 400);
           p.text("No loop steps.", x0, ly + 18, C.muted);
           ly += 30;
         }
-        loop.forEach((st) => { if (st && st.type !== "loop_anchor") ly = stepBlock(ly, st, num++); });
+        loop.forEach((st) => { ly = stepBlock(ly, st, num++); });
+        parts.blocks.forEach((b) => {
+          ly = blockLabel(ly + 12, b);
+          b.steps.forEach((st) => { ly = stepBlock(ly, st, num++); });
+        });
         if (weave.length) {
           ly += 12;
           ly = label(ly, "WEAVE");

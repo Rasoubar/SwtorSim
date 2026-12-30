@@ -14,20 +14,36 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 WORKING = 120  # seconds without a new fight after which nobody is working on the list any more
 _RULES = ("viewer_bosses.py", "viewer_data.py", "viewer_effects.py")
+_PLAN_RULES = ("viewer_bosses.py", "viewer_fights.py")
 
 
 def list_path(db_path: Path) -> Path:
     return db_path.with_name(f"{db_path.stem}_attacks.json")
 
 
-def stamp(built: Any) -> str:
+def stamp(built: Any, rules: tuple[str, ...] = _RULES) -> str:
     """Changes with the database and with the code that turns it into attacks."""
-    code = hashlib.sha256(b"".join((Path(__file__).parent / name).read_bytes() for name in _RULES)).hexdigest()
+    code = hashlib.sha256(b"".join((Path(__file__).parent / name).read_bytes() for name in rules)).hexdigest()
     return f"{built} {code[:16]}"
+
+
+def saved_plan(db_path: Path, key: str, built: Any, make: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """The fight plan of a boss. Working one out takes 5 to 15 seconds, so it is kept in `<env>_plans` next to the database."""
+    path, wanted = db_path.with_name(f"{db_path.stem}_plans") / f"{key}.json", stamp(built, _PLAN_RULES)
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+        if found["stamp"] == wanted:
+            return found["plan"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    plan = make()
+    path.parent.mkdir(exist_ok=True)
+    _write(path, {"stamp": wanted, "plan": plan})
+    return plan
 
 
 def read_list(path: Path, wanted: str) -> dict[str, Any]:

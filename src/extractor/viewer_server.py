@@ -42,6 +42,10 @@ def make_handler(data: ViewerData, icons_dirs: list[Path], attacks: Callable[[],
             return {"raids": data.bosses(), "players": data.players()}
         if name == "boss":
             return data.boss(query.get("key", ""), query.get("dis", ""), query.get("gear") != "0")
+        if name == "plan":
+            return data.plan(query.get("key", ""))
+        if name == "story":
+            return data.story(query.get("key", ""), query.get("mode", ""))
         if name == "attacks":
             return attacks() if attacks else None
         if name == "search":

@@ -143,7 +143,7 @@ td, th { text-align: left; vertical-align: top; padding: 3px 10px 3px 0; border-
 .tree.picked .step > .box { opacity: .35; } .tree.picked .lit > .box { opacity: 1; }
 .tree { position: relative; } .tree .box { position: relative; z-index: 1; }
 .tree > .back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.head { align-items: flex-start; } .nofilter { margin-left: auto; flex: none; border: 1px solid var(--card-line); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; }
+.head { align-items: flex-start; } .head > div { min-width: 0; } .nofilter { margin-left: auto; flex: none; border: 1px solid var(--card-line); border-radius: 6px; padding: 3px 10px; font-size: 12.5px; }
 .goes { margin: 2px 0; }
 .talents { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; } .talents button { display: inline-flex; align-items: center; gap: 5px; } .talents button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; } .talents .adds { font-variant-numeric: tabular-nums; font-weight: 600; } .talents .icon { width: 18px; height: 18px; }
 .side .chip { vertical-align: middle; } .side { margin-top: 4px; }
@@ -288,7 +288,8 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
   .tiles .row { width: 84px; height: 88px; } .tiles .row .icon { width: 44px; height: 44px; }
   /* One node */
   .crumbs { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .head { flex-wrap: wrap; align-items: center; } .head > div { flex: 1 1 60%; min-width: 0; } .head h2 { font-size: 19px; }
+  #right .body { overflow-wrap: anywhere; }
+  .head { flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; } .head > div { flex: 1 1 60%; min-width: 0; } .head h2 { font-size: 19px; }
   .head .path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; user-select: auto; cursor: pointer; } .head .path.all { white-space: normal; user-select: all; }
   .nofilter { margin: 0; padding: 8px 12px; }
   .tabs { gap: 0; margin: 0 -10px -8px; flex-basis: calc(100% + 20px); }
@@ -366,8 +367,34 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
   .fights.lines .who { display: block; line-height: 0; font-size: 0; } .fights.lines .who .icon { width: 14px; height: 14px; } .fights:not(.lines) .who { display: none; }
   #why { font-size: 15px; } #why .plain { white-space: pre-line; color: var(--ink); }
 }
+/* One attack from start to end */
+.flow.story { gap: 26px; width: auto; min-width: calc(var(--cols) * 162px); } .story .col { flex: 1 1 0; min-width: 136px; max-width: 340px; gap: 12px; }
+.sbox { background: var(--panel); border: 1px solid var(--card-line); border-radius: 7px; padding: 8px 10px; overflow-wrap: anywhere; } .sbox.start { background: var(--stripe); }
+.stitle { display: flex; gap: 8px; align-items: center; font-weight: 600; } .stitle small { display: block; font-weight: 400; color: var(--muted); }
+.swhen { color: var(--accent); font-size: 13px; line-height: 1.3; margin-bottom: 3px; } .sor { font-weight: 600; } .sline { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sbox details, .behind { margin-top: 6px; font-size: 13px; color: var(--muted); } .sbox summary, .behind summary { cursor: pointer; } .sbox details ul, .behind ul { margin: 4px 0; padding-left: 18px; }
+@media (max-width: 820px) { .flow.story { display: block; min-width: 0; } .flow.story > svg { display: none; } .story .col { max-width: none; margin-bottom: 12px; } }
+/* Fight plan */
+.pcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 4px 12px 12px; } .pcard { border: 1px solid var(--card-line); border-radius: 7px; padding: 8px 11px; }
+.pcard h4 { margin: 0; } .pcard .why { color: var(--accent); font-size: 13px; line-height: 1.3; margin-bottom: 7px; } .pcard .own { margin-top: 6px; } .pcard .own small { display: block; color: var(--muted); }
+.pcard .does .learn, .plantable .does .learn { display: inline; } .nodmg { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); } .plantable .also { color: var(--muted); font-size: 13px; }
+.modes { display: flex; flex-wrap: wrap; gap: 4px; } .modes button { min-height: 28px; padding: 2px 9px; } .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.bar .tabs a { margin-right: 12px; } .bar .tabs a[aria-current] { font-weight: 600; color: var(--accent); }
+.plan { margin: 0 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none; } .plan > h3 { margin: 10px 12px 4px; } .plan > p { margin: 0 12px 4px; } .adds > summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
+.phases { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 12px 10px; padding: 0; list-style: none; }
+.phases .why { max-width: 210px; font-size: 12.5px; line-height: 1.25; color: var(--accent); } .phases .why::before { content: "\2192  "; }
+.phases button:not(.learn) { min-height: 30px; padding: 3px 10px; font-weight: 600; }
+.plantable { width: 100%; } .plantable th:first-child, .plantable td:first-child { padding-left: 12px; } .plantable tbody { scroll-margin-top: 6px; } .plantable td { vertical-align: top; } .plantable td small { display: block; color: var(--muted); }
+.plantable .grp th { background: var(--stripe); text-align: left; } .plantable .grp small { font-weight: 400; color: var(--accent); }
+.plantable .atk { display: flex; gap: 8px; min-width: 170px; } .plantable .num { white-space: nowrap; } .plantable .num small { white-space: normal; min-width: 90px; }
+.plantable .away { color: var(--accent); }
+@media (max-width: 820px) {
+  .plantable, .plantable tbody { display: block; } .plantable thead { display: none; } .plantable tr { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 7px 12px; border-bottom: 1px solid var(--line); }
+  .plantable td, .plantable th { display: block; padding: 0; border: 0; } .plantable td:first-child, .plantable td.does { flex: 1 1 100%; } .plantable .num:not(:empty)::before { content: attr(data-label) ": "; color: var(--muted); }
+  .plantable .grp { padding: 6px 12px; background: var(--stripe); }
+}
 </style>
-<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "185f8fc2decb3d06";</script>
+<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "69e82e1cd3dbebb5";</script>
 </head>
 <body>
 <header id="top">
@@ -421,7 +448,13 @@ async function readIndex() {
   const rows = await file("index");
   known = new Map(rows.flatMap((row, i) => [[row[0], i], [row[1], i]]));
 }
-const canOpen = fqn => !FILES || !known || known.has(fqn);
+let attackPages = new Set();  // website only: abilities of the open boss that have a page
+const canOpen = fqn => !FILES || !known || known.has(fqn) || attackPages.has(fqn);
+async function storiesOf(boss) {
+  const number = (await file("bosses")).files[boss], found = number === undefined ? null : await file("stories/" + number);
+  attackPages = new Set(Object.keys(found?.of || {}));
+  return found;
+}
 const NOT_HERE = "the website only has the abilities, talents and gear effects of players. The node viewer on your own computer opens every node of the game";
 const notFound = () => { throw new Error("not found"); };
 async function searchFiles(q) {
@@ -454,6 +487,16 @@ async function answer(name, q) {
     if (!of[set]) notFound();
     return { ...fight, ...cooldowns[set], attacks: fight.attacks.map((a, i) => ({ ...a, answers: of[set][i].map(n => answers[n]) })) };
   }
+  if (name === "plan") {
+    const number = (await file("bosses")).files[q.key];
+    return number === undefined ? notFound() : file("plans/" + number);
+  }
+  if (name === "story") {
+    const found = await storiesOf(q.boss), row = found?.of[q.key];
+    if (!row) notFound();
+    const at = Math.max(0, found.modes.includes(q.mode) ? found.modes.indexOf(q.mode) : found.modes.indexOf("8V"));
+    return { ...found.stories[row[at]], mode: found.modes[at] };
+  }
   return file(name);
 }
 const NOTHING_PER_CLASS = { changed_by: [], affects: [], set_off_by: {}, results: {}, never: [], when: {}, names: {}, icons: {}, cooldowns: {}, limits: {}, holders: {}, switches: [], choices: [] };
@@ -471,10 +514,10 @@ async function get(name, query) {
   return cache.get(url);
 }
 /* Address: #/?dis=<discipline>&node=<fqn>&q=<search>&tab=<tab>&eff=<effect number>&with=<fqn: pair page>, and for the
-   raid bosses &bosses=1&boss=<fight>&tank=<any discipline>&minor=1 (small effects too)&gear=1 (for DPS: also what needs an implant or tactical)&hit=<attack to point out>, for the class map &focus=<fqn>&a=<fqn>&b=<fqn> (kept while a node is open, so the way back shows the same map). Every link is a real address, so back and new tabs work. */
+   raid bosses &bosses=1&boss=<fight>&tank=<any discipline>&minor=1 (small effects too)&gear=1 (for DPS: also what needs an implant or tactical)&hit=<attack to point out>&view=plan (its phases)&mode=<8S to 16M>, for the class map &focus=<fqn>&a=<fqn>&b=<fqn> (kept while a node is open, so the way back shows the same map). Every link is a real address, so back and new tabs work. */
 const state = () => Object.fromEntries(new URLSearchParams(location.hash.replace(/^#\/?\??/, "")));
 const link = change => {
-  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "", map: "" } : {}), ...change };
+  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "", map: "", view: "", mode: "" } : {}), ...change };
   for (const k of Object.keys(next)) if (!next[k]) delete next[k];
   const text = new URLSearchParams(next).toString();
   return "#/" + (text ? "?" + text : "");
@@ -498,7 +541,7 @@ const num = v => typeof v === "number" ? String(+v.toPrecision(6)) : String(v);
 /* An icon that does not load is tried again after 1, 3 and 9 seconds (a busy or restarting server), then left blank. */
 const iconFailed = big => e => {
   const img = e.target, tries = Number(img.dataset.tries || 0);
-  if (tries >= 3) return img.replaceWith(el("span", { class: "icon" + (big ? " big" : "") }));
+  if (tries >= 3 || FILES) return img.replaceWith(el("span", { class: "icon" + (big ? " big" : "") }));
   img.dataset.tries = tries + 1;
   setTimeout(() => { if (img.isConnected) img.src = img.src; }, 1000 * 3 ** tries);
 };
@@ -755,7 +798,16 @@ const kindOf = p => KINDS_OF_EFFECT.find(([find]) => find.test(p.text))?.[1];
 const KINDS_OF_EFFECT = [[/armor/, "armor"], [/area damage/, "area taken"], [/damage reduction/, "DR"], [/damage taken/, "dmg taken"], [/shield chance/, "shield"], [/shield absorption/, "shield abs."], [/defense/, "defense"], [/resist/, "resist"], [/accuracy/, "accuracy"], [/^boss deals/, "boss dmg"], [/^absorb/, "absorb"], [/^reflect/, "reflect"]];
 /* The marks of a cell: a check if something always covers the whole hit, else every effect with its size, and dashed the ones
    that need something. Of two of the same kind the larger. A shield shows how much damage it takes. */
+/* A cooldown that hands the attack to someone else, like Force Shroud with the Damage Mark: from `_answers` in viewer_data.py. */
+const passWords = a => (a.passes?.ways || []).map(w => `${firstUp([w.where, a.passes.needs.length ? "only " + a.passes.needs.join(" and ") : ""].filter(Boolean).join(", ") || "Always")}: using it with this on you${w.if.map(x => ", " + x.replace("the holder has", "you have")).join("")}${w.if.length ? "," : ""} gives ${w.gives} to ${w.who.join(", ")}.`);
+const passBox = a => passWords(a).map(text => el("div", { class: "effect" }, el("div", { class: "part" }, "Passes it on"), el("small", {}, text)));
 function marksOf(a, minor, seconds, player) {
+  const marks = marksAlone(a, minor, seconds, player);
+  if (!a.passes) return marks;
+  const cls = "part" + (a.passes.needs.length ? " cond" : ""), at = marks.findIndex(m => m.text === "\u2713"), mine = { cls, text: at >= 0 ? "\u2713" : "", kind: "passes on" };
+  return at >= 0 ? marks.map((m, i) => i === at ? mine : m) : [...marks.filter(m => m.cls !== "no"), mine];
+}
+function marksAlone(a, minor, seconds, player) {
   const shown = onHit(a).filter(p => minor || !p.minor), firm = shown.filter(p => !p.needs.length);
   if (!shown.length) return [{ cls: "no", text: "\u2013", kind: "" }];
   if (firm.some(p => p.level === "full" && !isBrief(p, seconds))) return [{ cls: "full", text: "\u2713", kind: "" }];
@@ -865,14 +917,19 @@ const SHORT = { "shield abs.": "sh. abs.", "boss dmg": "boss", "dmg taken": "tak
 async function bossView(s, key) {
   const data = await getBosses();
   const player = playerOf(data, s), tank = player.fqn;
+  if (FILES) await storiesOf(s.boss);
   const gear = player.role !== "DPS" || s.gear === "1", b = await get("boss", { key: s.boss, dis: tank, ...(gear ? {} : { gear: "0" }) });
   if (rightKey !== key) return;
   document.title = fightName(b) + " - Node Viewer";
   const minor = s.minor === "1", small = b.cooldowns.filter(c => c.minor).length;
   const listed = b.cooldowns.map((c, i) => i).filter(i => minor || !b.cooldowns[i].minor);
   const columns = listed.filter(i => b.attacks.some(a => onHit(a.answers[i]).length) || !b.attacks[0]?.answers[i].parts.length), cooldowns = columns.map(i => b.cooldowns[i]);
+  /* "Force Charge (Light)" and "Force Charge (Dark)" with the same hits and the same answers are one row. */
+  const alike = new Map(), short = name => name.replace(/\s*\([^()]*\)$/, "");
+  for (const a of b.attacks) { const k = JSON.stringify([short(a.name), a.group, a.part_of, a.users, a.adds, a.modes, a.cooldowns, a.hits, a.answers]); alike.set(k, [...(alike.get(k) || []), a]); }
+  const rows = [...alike.values()].map(same => same.length > 1 ? { ...same[0], name: short(same[0].name), also: same.map(a => a.name) } : same[0]);
   const groups = new Map();
-  for (const a of b.attacks) groups.set(a.group, [...(groups.get(a.group) || []), a]);
+  for (const a of rows) groups.set(a.group, [...(groups.get(a.group) || []), a]);
   const open = c => link({ dis: tank, bosses: "1", boss: s.boss, tank, node: c.fqn, tab: "" });
   const time = cooldownTime;
   const ruleText = c => c.rules.filter(r => minor || !r.minor).map(r => `${r.what}: ${[...r.how, r.on].join("; ")}`);
@@ -882,17 +939,17 @@ async function bossView(s, key) {
     const who = a.users.length ? a.users : a.adds, same = who.length === 1 && who[0].toLowerCase() === a.group.toLowerCase();
     const users = who.length ? (a.users.length ? "Used by " : who.length > 1 ? "Used by one or more adds: " : "Used by an add: ") + who.join(", ") : "No enemy lists it: started by a script, or unused";
     const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same || (phone() && who.length === 1 && who[0] === fightName(b)) ? "" : who.length ? users : "user not known"].filter(Boolean).join(" \u00b7 ");
-    return el("tr", { class: a.name === s.hit ? "mine" : null }, el("td", { title: users }, nodeLink(a.fqns[0], a.name), notes ? el("small", {}, notes) : null),
+    return el("tr", { class: a.name === s.hit || a.also?.includes(s.hit) ? "mine" : null }, el("td", { title: [users, ...(a.also || [])].join("\n") }, nodeLink(a.fqns[0], a.name), notes ? el("small", {}, notes) : null),
       el("td", { class: "hit" }, a.hits.map(h => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, el("h4", {}, hitText(h)), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it."), phone() && el("small", {}, users)) }, hitText(h)))),
       el("td", { class: "every" }, a.cooldowns.length && !a.part_of ? a.cooldowns.map(num).join(" / ") + "s" : phone() ? "" : "-"),
       columns.map(i => {
         const c = b.cooldowns[i], marks = marksOf(a.answers[i], minor, c.seconds, player), full = () => answerFull(a.answers[i], minor, c.seconds).filter(Boolean);
-        const said = full().map(x => x.childElementCount ? [...x.children].map(n => n.textContent).join(", ").replace(/:, /g, ": ") : x.textContent).concat(marks.filter(m => /^absorb/.test(m.kind) && /^\d/.test(m.text)).map(m => `Absorbs about ${m.text} damage`)).join("\n");
+        const said = full().map(x => x.childElementCount ? [...x.children].map(n => n.textContent).join(", ").replace(/:, /g, ": ") : x.textContent).concat(marks.filter(m => /^absorb/.test(m.kind) && /^\d/.test(m.text)).map(m => `Absorbs about ${m.text} damage`), passWords(a.answers[i])).join("\n");
         return el("td", { class: "cd" }, el("button", { type: "button", class: "marks", title: `${c.name} against ${a.name}\n${said}`, "aria-label": `${c.name} against ${a.name}: ${said}`,
-          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, el("span", { class: "who" }, icon(c.icon), c.name), marks.map(m => el("span", { class: "mark " + m.cls }, phone() ? [m.text.split(/(?=\u00d7|\u2013.)/).flatMap((x, i) => i ? [el("br"), x] : [x]).reduce((box, x) => (box.append(x), box), el("span")), m.kind && el("small", {}, m.kind.replace(/^(shield abs\.|boss dmg|dmg taken|area taken)/, k => SHORT[k]))] : [m.text, m.kind].filter(Boolean).join(" ")))));
+          onclick: e => showWhy(e.currentTarget, el("h4", {}, `${c.name} against ${a.name}`), answerFull(a.answers[i], minor, c.seconds, c.rules, p => worth(p, a.hits, player, alwaysUp(b.cooldowns, a.answers, i))).filter(Boolean), passBox(a.answers[i]), el("small", {}, `${a.name}: ${a.hits.map(hitText).join("; ")}`), el("small", {}, `${c.name}: ${time(c)}`)) }, el("span", { class: "who" }, icon(c.icon), c.name), marks.map(m => el("span", { class: "mark " + m.cls }, phone() ? [m.text.split(/(?=\u00d7|\u2013.)/).flatMap((x, i) => i ? [el("br"), x] : [x]).reduce((box, x) => (box.append(x), box), el("span")), m.kind && el("small", {}, m.kind.replace(/^(shield abs\.|boss dmg|dmg taken|area taken)/, k => SHORT[k]))] : [m.text, m.kind].filter(Boolean).join(" ")))));
       }));
   };
-  const legend = [["full", "\u2713", "whole hit"], ["part", "25% DR", "part of it, or a chance"], ["full cond", "\u2713", "dashed: only with a talent or in some cases"], ["unknown", "?", "files do not say"], ["no", "\u2013", "does nothing"]];
+  const legend = [["full", "\u2713", "whole hit"], ["part", "25% DR", "part of it, or a chance"], ...(b.attacks.some(a => a.answers.some(x => x.passes)) ? [["part", "\u2713 passes on", "someone else gets it"]] : []), ["full cond", "\u2713", "dashed: only with a talent or in some cases"], ["unknown", "?", "files do not say"], ["no", "\u2013", "does nothing"]];
   const options = [
       el("label", {}, el("input", { type: "checkbox", checked: minor, onchange: e => { location.hash = link({ minor: e.target.checked ? "1" : "" }); } }), ` Show minor effects (${small} more ${small === 1 ? "ability" : "abilities"})`),
       player.role === "DPS" && b.with_gear ? el("label", { title: "What only works with a certain implant or tactical. Most damage dealers wear others." }, el("input", { type: "checkbox", checked: gear, onchange: e => { location.hash = link({ gear: e.target.checked ? "1" : "" }); } }), ` Show what needs an implant or tactical (${b.with_gear} more ${b.with_gear === 1 ? "ability" : "abilities"})`) : null,
@@ -904,11 +961,140 @@ async function bossView(s, key) {
         el("p", { class: "text" }, `This comes from the game files by fixed rules, except where it names players. Two rules about damage types come from them: a shield only stops kinetic, energy and weapon damage, and nothing stops "god" damage. It was not tested in fights. It shows what a cooldown works on, not when to press it, and not who an attack is aimed at: many only hit the tank. An attack marked "area" can hit others too.\n\nTo compare cooldowns, look at how much smaller they make a hit. Damage reduction is worth more the more you already have: 25% DR makes a kinetic hit about 45% smaller for an Immortal Juggernaut, and about 30% for a Sorcerer. Damage taken is always worth its own number: 40% is 40%. Armor helps only against kinetic and energy damage: five stacks of Energy Yield make those hits about 35% smaller and do nothing against internal and elemental ones. Click a mark to see it for that attack. Defense, resist and shields help on some hits and not on others, so for those it gives an average over many hits. For a bubble it gives the amount it absorbs. All of these are estimates for level 85. The damage reduction is assumed from your spec's armor at item rating 380 and its passives. The rest comes from the ratings in "Your stats": your own if you type them in, else the grey ones of a geared player.\n\nClick how an attack hits, or a number in the line above the table, to learn what that kind of attack means. That line counts rows of the table, not how often or how hard they hit.\n\nPoint at a cooldown to see what it works on. Point at a mark or click it to see what that cooldown does against that attack, and what decided it, such as "kinetic damage" for a shield. Damage reduction works on nearly everything, so it names nothing. Healing and extra health are above the table, since they are the same for every attack. A cooldown that only heals is not in the table. "Fixed amount" is one the files do not give as a share of your health.\n\nA part of an attack with its own name, or that hits in another way, has its own row. "Used by an add" comes from the name of the folder the attack is in.\n\nA cell has one mark for each effect, with its size and what it is: DR is damage reduction, which adds to the DR you have; dmg taken lowers what is left after that, area taken the same against area attacks only; shield is shield chance, shield abs. how much a shield absorbs, armor how much more armor you have, accuracy that of the boss, boss dmg how much less the boss deals. A dashed mark needs something, such as a talent or an implant. "1%×3" is 1% for each of up to 3 stacks. "✓ 2s" lasts only 2 seconds, less than the ability itself.\n\nListed is every ability of the discipline that protects you when you use it: defense, damage reduction, shield, absorbs, reflects, healing, health, or a less accurate or weaker boss. What the game itself marks as a defensive cooldown comes first. "Show minor effects" adds the ones that stay under ${Math.round(b.minor * 100)}% with every stack and tick, plain heals, and for healers and DPS also attacks that protect a little. Those lines are our choice, not the game's.\n\nShields you put on an ally are listed with "if you cast it on yourself". That you can do so comes from players, not the files.\n\nProtection that a passive, talent, implant or tactical adds when you use an ability is counted and named, from gear only if it is not small. On DPS specs, what needs an implant or tactical shows only if you tick the box. What changes the ability itself is not: click a cooldown and open Interactions to see that.`))];
   const n = cooldowns.length, across = n > 10 ? Math.ceil(n / 2) : Math.max(n, 1);  // marks in a line on a phone
   $("#right").replaceChildren(
-    ...(phone() ? [raidBar(data, player, options), healChips(b, listed, minor)].filter(Boolean) : [el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), raidBar(data, player), options)]),
+    ...(phone() ? [el("div", { class: "bar" }, bossTabs(s)), raidBar(data, player, options), healChips(b, listed, minor)].filter(Boolean) : [el("div", { class: "bar" }, el("h2", { title: b.names.join("\n") }, fightName(b)), bossTabs(s), raidBar(data, player), options)]),
     el("div", { class: "scroll" }, b.attacks.length ? el("table", { class: "fights" + (across > 8 ? " tight" : "") + (n > across ? " lines" : ""), style: `--n: ${across}` }, el("thead", {}, head),
       [...groups].map(([name, list]) => el("tbody", {}, groups.size > 1 ? el("tr", { class: "grp" }, el("th", { scope: "rowgroup", colspan: 3 + cooldowns.length }, el("span", {}, name || "The fight itself"))) : null, list.map(attack))))
       : el("p", { class: "empty" }, "No ability of this fight deals damage.")));
   $("#right .mine")?.scrollIntoView({ block: "center" });
+}
+
+/* ---------- raid bosses: the fight plan ---------- */
+const MODE_LABEL = { "8S": "8 Story", "8V": "8 Veteran", "8M": "8 Master", "16S": "16 Story", "16V": "16 Veteran", "16M": "16 Master" };
+const bossTabs = s => el("div", { class: "tabs" }, [["", "Defensive cooldowns"], ["plan", "Fight plan"]].map(([k, label]) => el("a", { href: link({ view: k, hit: "" }), "aria-current": (s.view || "") === k ? "page" : null }, label)));
+const planPeople = (who, last = "and") => listed(who.map(p => p.name + (p.which.length ? ` (${p.which.join(", ")})` : "")), last);
+const castText = t => !t?.duration ? "instant" : `${num(t.duration)}s ${t.type === "channel" ? "channel" : "cast"}`;
+/* What starts a phase, in words. The files name health limits, deaths, the start of the fight and the attack that leads to it. */
+function causeText(c) {
+  const later = c.after >= 0.5 ? `${num(c.after)}s after ` : "", at = c.at?.length ? `${listed([...c.at].sort((a, b) => b - a).map(h => num(h) + "%"), "or").flat().join("")} health` : "";
+  if (c.kind === "start") return later ? [later, "the fight starts"] : ["the fight starts"];
+  if (c.kind === "death") return [later || "when ", planPeople(c.who), c.who.length > 1 ? " die" : " dies"];
+  if (at) return [later || "at ", at];
+  if (c.kind === "gets") return ["when it gets ", listed(c.names, "or"), c.has.length ? [" while it has ", listed(c.has, "or")] : ""];
+  return [later || "after ", c.named ? nodeLink(c.fqn, c.ability) : el("span", { title: `${c.fqn}\nThis step has no in-game name` }, `\u201c${c.ability}\u201d`), c.who.length ? [" of ", planPeople(c.who)] : ""];
+}
+/* Several ways that only differ in their health limit are one: "at 80% or 50% health". */
+function causesOf(phase) {
+  const out = [];
+  for (const c of phase.causes) {
+    if (c.kind === "use" && !c.at?.length && out.some(o => o.kind === "use" && o.ability === c.ability && o.after === c.after && !o.at?.length && JSON.stringify(o.who) === JSON.stringify(c.who))) continue;  // two versions of one attack
+    const same = c.at?.length && out.find(o => o.at?.length && o.after === c.after);
+    if (same) same.at = [...new Set([...same.at, ...c.at])]; else out.push({ ...c, at: c.at && [...c.at] });
+  }
+  return out;
+}
+function phaseWhy(phase, most = 2) {
+  const all = causesOf(phase), shown = all.slice(0, most);
+  if (!all.length) return ["the files do not say what starts it"];
+  return [shown.map((c, i) => [i ? " or " : "", causeText(c)]), all.length > most ? el("button", { type: "button", class: "learn", onclick: e => showWhy(e.currentTarget, el("h4", {}, `What starts phase ${phase.phase}`), all.map(c => el("div", { class: "effect" }, causeText(c)))) }, ` or ${all.length - most} more way${all.length - most > 1 ? "s" : ""}`) : ""];
+}
+/* The hits of an attack, one line for each way it hits. "Saber Throw (Light)" and "(Dark)" that hit alike are one, and so is a
+   part that hits like the attack itself. The names of all parts are in the tooltip. */
+function hitLines(r) {
+  const base = name => (name || r.name).replace(/\s*\([^()]*\)$/, ""), kinds = new Map();
+  for (const h of r.hits) { const text = hitText(h); kinds.set(text, [...(kinds.get(text) || []), h]); }
+  const own = [...kinds].filter(([, hits]) => hits.some(h => base(h.part) === base(r.name)));
+  const rows = [...kinds].map(([text, hits]) => {
+    const mine = hits.filter(h => base(h.part) === base(r.name)), sides = [...new Set(mine.map(h => /\(([^()]*)\)$/.exec(h.part || "")?.[1]).filter(Boolean))];
+    const label = mine.length ? (own.length > 1 && sides.length ? sides.join(", ") : "") : [...new Set(hits.map(h => h.part))].join(", ");
+    return { hit: hits[0], text, label, also: !mine.length && own.length > 0, parts: [...new Set(hits.map(h => h.part))] };
+  });
+  return rows.sort((a, b) => a.also - b.also);
+}
+const hitButton = (h, text) => el("button", { type: "button", class: "learn", onclick: e => showWhy(e.currentTarget, el("h4", {}, text), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it.")) }, text);
+function planDoes(r) {
+  const out = hitLines(r).map(x => el("div", { class: x.also ? "also" : null, title: x.parts.join("\n") }, x.also ? "+ " : "", x.label ? x.label + ": " : "", hitButton(x.hit, x.text)));
+  if (r.spawns.length) out.push(el("div", { class: "brings" }, "Brings ", planPeople(r.spawns)));
+  if (r.unnamed) out.push(el("div", { class: "brings" }, "Brings enemies the files do not name"));
+  if (r.away) out.push(el("div", { class: "away" }, `Immune to all damage${r.away.hidden ? " and hidden" : ""}${r.away.seconds ? ` for up to ${num(r.away.seconds)}s` : ""}`),
+    r.away.ends.length ? el("small", {}, "Ends early when ", listed([...new Map(r.away.ends.map(e => [JSON.stringify(e.people), e])).values()].map(e => [planPeople(e.people, "or"), " dies"]), "or")) : null);
+  return out.filter(Boolean);
+}
+const planWorks = r => r.hits.length || r.spawns.length || r.unnamed || r.away;
+function planEnemy(e) {
+  const every = e.rows.filter(r => r.phases.includes(0) || !r.phases.length || (e.phases.length > 1 && e.phases.every(p => r.phases.includes(p.phase)))), first = e.gates.find(g => !g.after);
+  const again = r => !r.cooldown ? "" : r.cooldown >= 1000 ? "once" : `${num(r.cooldown)}s`;
+  const waits = r => [first?.waits[r.fqn] != null ? `first after ${num(first.waits[r.fqn] + first.at)}s` : "", ...e.gates.filter(g => g.after && g.waits[r.fqn] != null).map(g => `${num(g.waits[r.fqn])}s after ${g.after}`)].filter(Boolean);
+  const row = r => el("tr", {}, el("td", {}, el("div", { class: "atk" }, icon(r.icon), el("div", {}, nodeLink(r.fqn, r.name), r.named ? null : el("small", {}, "no in-game name")))),
+    el("td", { class: "does" }, planDoes(r)), el("td", { class: "num", "data-label": "Use" }, castText(r.time)),
+    el("td", { class: "num", "data-label": "Again after" }, again(r) || "\u2013", waits(r).map(x => el("small", {}, x))));
+  const once = rows => rows.filter((r, i) => rows.findIndex(o => o.name === r.name) === i);
+  const quiet = (rows, label) => rows.length ? el("p", { class: "nodmg" }, el("span", { class: "lbl" }, label + " "), once(rows).map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.name)])) : null;
+  /* A phase as a card: what starts it and what it adds. A phase with everything of others only names those. */
+  const own = new Map(e.phases.map(p => [p.phase, e.rows.filter(r => !every.includes(r) && r.phases.includes(p.phase))]));
+  const card = (p, at) => {
+    const mine = own.get(p.phase), same = mine.length ? e.phases.slice(0, at).find(o => own.get(o.phase).length === mine.length && own.get(o.phase).every(r => mine.includes(r))) : null;
+    const inside = same ? [same] : e.phases.filter(o => o !== p && own.get(o.phase).length && own.get(o.phase).length < mine.length && own.get(o.phase).every(r => mine.includes(r)))
+      .filter((o, i, all) => !all.some(x => x !== o && own.get(x.phase).length > own.get(o.phase).length && own.get(o.phase).every(r => own.get(x.phase).includes(r))) && !all.slice(0, i).some(x => own.get(x.phase).length === own.get(o.phase).length && own.get(o.phase).every(r => own.get(x.phase).includes(r))));
+    const left = mine.filter(r => !inside.some(o => own.get(o.phase).includes(r)));
+    return el("div", { class: "pcard" }, el("h4", {}, `Phase ${p.phase}`), el("div", { class: "why" }, upper([phaseWhy(p, 2)])),
+      inside.length ? el("div", {}, same ? `The same as phase ${same.phase}` : ["Everything from phase", inside.length > 1 ? "s " : " ", listed(inside.map(o => String(o.phase)), "and")]) : null,
+      left.filter(planWorks).map(r => el("div", { class: "own" }, nodeLink(r.fqn, r.name), el("small", {}, [castText(r.time), again(r) && (again(r) === "once" ? "once" : `again after ${again(r)}`), ...waits(r)].filter(Boolean).join(", ")), el("div", { class: "does", style: "border:0;padding:0;margin:0" }, planDoes(r)))),
+      left.some(r => !planWorks(r)) ? el("div", { class: "own" }, el("small", {}, "Without damage: ", once(left.filter(r => !planWorks(r))).map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.name)]))) : null,
+      mine.length ? null : el("div", { class: "lbl" }, "No attacks of its own"));
+  };
+  const works = every.filter(planWorks);
+  return el("section", { class: "plan" }, el("h3", {}, planPeople(e.who)),
+    e.joins.length ? el("p", { class: "lbl" }, "Joins when ", listed(e.joins.map(j => [planPeople(j.who, "or"), j.count > 1 ? ` have died, ${j.count} in all` : " dies"]), "or")) : null,
+    e.timers.map(t => el("p", { class: "lbl" }, `Timer: ${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, "0")} after it enters combat${t.damage ? `, then it deals ${num(t.damage * 100)}% more damage` : ""}`)),
+    e.phases.length ? el("div", { class: "pcards" }, e.phases.map(card)) : null,
+    works.length ? el("table", { class: "plantable" }, el("thead", {}, el("tr", {}, [e.phases.length ? "In every phase" : "Attack", "How it hits", "Use", "Again after"].map(x => el("th", { scope: "col" }, x)))), el("tbody", {}, works.map(row))) : null,
+    quiet(every.filter(r => !planWorks(r)), "Moves without damage:"));
+}
+async function planView(s, key) {
+  const data = await getBosses(), fight = data.raids.flatMap(r => r.fights).find(f => f.key === s.boss);
+  if (!fight) throw new Error("not found");
+  $("#right").replaceChildren(el("div", { class: "bar" }, el("h2", {}, fightName(fight)), bossTabs(s)), el("p", { class: "empty" }, "Reading the fight. The first boss of a raid can take 15 seconds."));
+  if (FILES) await storiesOf(s.boss);
+  const { plans, of } = await get("plan", { key: s.boss }).catch(e => { throw e.message === "not found" ? new Error("it is running older code than this page. Close it in its terminal and start it again") : e; });
+  if (rightKey !== key) return;
+  document.title = fightName(fight) + " - Node Viewer";
+  const modes = Object.keys(of), wanted = s.mode || kept("mode"), mode = modes.includes(wanted) ? wanted : modes.includes("8V") ? "8V" : modes[0], plan = plans[of[mode]] || [];
+  const bosses = plan.filter(e => e.boss), adds = plan.filter(e => !e.boss);
+  $("#right").replaceChildren(el("div", { class: "bar" }, el("h2", {}, fightName(fight)), bossTabs(s),
+      el("div", { class: "modes", role: "group", "aria-label": "Mode" }, modes.map(m => el("button", { type: "button", "aria-pressed": String(m === mode), onclick: () => { kept("mode", m); location.hash = link({ mode: m }); } }, MODE_LABEL[m]))),
+      el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"), el("p", { class: "text" }, `Everything here comes from the game files by fixed rules, not from combat logs, and was not tested in fights.\n\nPhase numbers are the ones in the boss's own data. Players may count them differently, and some are only a short step between two others. They are in the order the files suggest: the start of the fight, then falling health, and a phase that follows an attack comes after that attack's phase. Where nothing says what starts a phase, the page says so.\n\nThe attacks of a phase are in the order the boss prefers them: it takes the highest one that is ready. "Again after" is the stored cooldown, so the shortest wait and not a timetable. "First after" counts from the start.\n\nThe files do not say in words who an attack is aimed at or where to stand. Abilities without a name, damage or adds are left out.\n\nClick an attack to follow it from start to end.`))),
+    el("div", { class: "scroll" }, plan.length ? [...bosses.map(planEnemy), adds.length ? el("details", { class: "adds", open: !bosses.length }, el("summary", {}, `Other enemies (${adds.length})`), adds.map(planEnemy)) : null].filter(Boolean) : el("p", { class: "empty" }, "The files list no attacks for this mode.")));
+}
+
+/* ---------- right: one attack of a boss, from start to end ---------- */
+/* Every sentence comes from src/extractor/viewer_story.py, which turns the game files into words by fixed rules. */
+const firstUp = text => text ? text[0].toUpperCase() + text.slice(1) : "";
+const said = phrases => firstUp(phrases.join(", "));
+function storyBox(b, story, titles) {
+  const column = id => story.boxes.find(x => x.id === id).column, back = l => column(l.to) <= column(l.from);
+  const into = story.links.filter(l => l.to === b.id && !back(l)), on = story.links.filter(l => l.from === b.id && back(l)), fine = [...new Set([...[...into, ...on].flatMap(l => l.fine), ...b.lines.flatMap(l => l.fine)])];
+  const cameFrom = new Set(into.map(l => l.from)).size > 1, byWhen = new Map();
+  for (const l of b.lines) { const when = said(l.when); byWhen.set(when, [...(byWhen.get(when) || []), l]); }
+  /* A step back to an earlier box, like a mark that jumps to someone else, is a line here instead of an arrow across the page. */
+  for (const l of on) { const when = said(l.when.slice(0, l.when.length - l.who.length)); byWhen.set(when, [...(byWhen.get(when) || []), { does: `gives ${titles.get(l.to)}${l.who.length ? " to " + l.who.join(", ") : " again"}` }]); }
+  const title = b.id && b.fqn !== story.fqn && !FILES ? el("a", { href: link({ node: b.fqn, tab: "about", eff: String(b.effect) }), title: `${b.fqn}, effect ${b.effect}` }, b.title) : el("span", { title: b.id ? `${b.fqn}, effect ${b.effect}` : b.fqn }, b.title);
+  return el("div", { class: "sbox" + (b.id ? "" : " start"), "data-box": b.id, tabindex: "0" },
+    into.map((l, i) => l.when.length || cameFrom ? el("div", { class: "swhen" }, i ? el("span", { class: "sor" }, "or ") : null, cameFrom ? `${titles.get(l.from)}: ` : "", said(l.when) || "Right away") : null),
+    el("div", { class: "stitle" }, b.icon ? icon(b.icon) : null, el("div", {}, title, b.facts.length ? el("small", {}, b.facts.join(", ")) : null)),
+    [...byWhen].map(([when, lines]) => el("div", { class: "sline" }, when ? el("div", { class: "swhen" }, when) : null, lines.map(l => el("div", {}, l.name ? [el("b", {}, l.name), ": "] : null, l.name ? l.does : firstUp(l.does))))),
+    b.text ? el("details", {}, el("summary", {}, "Game text"), el("div", { class: "text" }, b.text)) : null,
+    fine.length ? el("details", {}, el("summary", {}, `Fine print (${fine.length})`), el("ul", {}, fine.map(x => el("li", {}, firstUp(x))))) : null);
+}
+function storyView(story, mode) {
+  const titles = new Map(story.boxes.map(b => [b.id, b.id ? b.title : "The attack"])), last = Math.max(...story.boxes.map(b => b.column));
+  const nodes = new Map(story.boxes.map(b => [b.id, storyBox(b, story, titles)]));
+  const flow = el("div", { class: "flow story", style: `--cols: ${last + 1}` }, Array.from({ length: last + 1 }, (_, c) => el("div", { class: "col" }, story.boxes.filter(b => b.column === c).map(b => nodes.get(b.id)))));
+  const nothing = story.boxes.length === 1 && !story.boxes[0].lines.length;
+  return [el("p", { class: "lbl" }, [firstUp(castText(story.time)), story.cooldown ? (story.cooldown >= 1000 ? "once" : `again after ${num(story.cooldown)}s`) : "", `as in ${MODE_LABEL[story.mode]}`].filter(Boolean).join(" \u00b7 ")),
+    nothing ? el("p", { class: "empty" }, "The files store nothing a player would see for this one. What it does behind the scenes is below.") : el("div", { class: "wide" }, connect(flow, [...new Map(story.links.filter(l => story.boxes.find(b => b.id === l.to).column > story.boxes.find(b => b.id === l.from).column).map(l => [`${l.from}>${l.to}`, [nodes.get(l.from), nodes.get(l.to)]])).values()])),
+    story.cut ? el("p", { class: "lbl" }, "This attack is so large that not every step fits here.") : null,
+    story.behind.length ? el("details", { class: "behind" }, el("summary", { class: "lbl" }, `Behind the scenes (${story.behind.length})`), el("ul", {}, story.behind.map(x => el("li", {}, x)))) : null,
+    el("p", { class: "lbl" }, "Written from the game files by fixed rules, not checked in fights. Point at a name to see where it is stored.")];
 }
 
 /* ---------- right: one node ---------- */
@@ -1455,6 +1641,8 @@ async function pairView(a, b, dis) {
 }
 async function crumbs(s, name, other) {
   const d = s.dis && (await get("home")).disciplines.find(d => d.fqn === s.dis), sep = " \u203a ";
+  const fight = !d && s.boss && (await getBosses()).raids.flatMap(r => r.fights).find(f => f.key === s.boss);
+  if (fight) return el("nav", { class: "crumbs", "aria-label": "Path" }, el("a", { href: link({ node: "", tab: "" }) }, `${fightName(fight)}, ${s.view === "plan" ? "fight plan" : "defensive cooldowns"}`), sep, el("b", {}, name));
   return el("nav", { class: "crumbs", "aria-label": "Path" }, el("a", { href: link({ dis: "", node: "", tab: "", q: "" }) }, "All classes"),
     d && [sep, name ? el("a", { href: link({ node: "", tab: "", map: "" }) }, `${d.name} ${d.style}${phone() ? "" : " class map"}`) : el("b", {}, `${d.name} ${d.style} class map`)],
     name && [sep, other ? el("a", { href: link({ tab: "changed" }) }, name) : el("b", {}, name)], other && [sep, el("b", {}, `with ${other}`)]);
@@ -1840,7 +2028,7 @@ let mapNow = null;
 
 let rightKey = null;
 async function drawRight(s) {
-  const key = [s.node, s.dis, s.all, s.tab, s.with, s.bosses, s.boss, ...(s.node ? [] : [s.tank, s.minor, s.gear, s.hit])].join("|");
+  const key = [s.node, s.dis, s.all, s.tab, s.with, s.bosses, s.boss, ...(s.node ? [s.mode] : [s.tank, s.minor, s.gear, s.hit, s.view, s.mode])].join("|");
   if (key === rightKey) { if (s.eff) showEffect(s.eff); if (!s.node && s.dis && mapNow?.dis === s.dis) await mapNow.show(s); return; }
   rightKey = key;
   const box = $("#right");
@@ -1848,7 +2036,7 @@ async function drawRight(s) {
     document.title = "Node Viewer";
     if (s.bosses) {
       box.replaceChildren(el("p", { class: "empty" }, s.boss ? "Reading the attacks..." : "Reading the raid bosses..."));
-      if (s.boss) return bossView(s, key);
+      if (s.boss) return s.view === "plan" ? planView(s, key) : bossView(s, key);
       const data = await getBosses();
       if (rightKey === key) box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Which defensive cooldowns work on a boss's attacks"), raidBar(data, playerOf(data, s))),
         el("p", { class: "empty" }, "Pick a raid and a boss on the left, or type an attack above."));
@@ -1867,6 +2055,14 @@ async function drawRight(s) {
     box.replaceChildren(el("p", { class: "empty" }, FILES ? "Pick a class to see everything it loads, or search for an ability, talent or gear effect." : "Pick a class to see everything it loads, or search for any node in the game."));
     return;
   }
+  if (FILES && s.boss && !s.dis && (await storiesOf(s.boss))?.of[s.node]) {  // the website keeps this one page of a boss's ability
+    const story = await get("story", { key: s.node, mode: s.mode || kept("mode") || "8V", boss: s.boss }), name = story.boxes[0].title, path = await crumbs(s, name);
+    if (rightKey !== key) return;
+    document.title = name + " - Node Viewer";
+    box.replaceChildren(el("div", { class: "bar" }, path, el("div", { class: "head" }, icon(story.boxes[0].icon, true), el("div", {}, el("h2", {}, name), el("div", { class: "path", onclick: e => phone() && e.currentTarget.classList.add("all") }, s.node)))),
+      el("div", { class: "scroll" }, el("div", { class: "body" }, storyView(story).flat(9).filter(Boolean))));
+    return;
+  }
   let n;
   try { n = await get("node", { key: s.node, dis: cls() }); }
   catch (e) { if (rightKey === key) { box.replaceChildren(el("p", { class: "empty" }, `Could not open ${s.node}: ${e.message}`)); rightKey = null; } return; }
@@ -1875,7 +2071,7 @@ async function drawRight(s) {
   const nodes = await Promise.all((n.switches || []).map(x => get("node", { key: x.fqn, dis: cls() }).catch(() => null)));
   if (rightKey !== key) return;
   n = { ...n, switches: (n.switches || []).map((x, i) => ({ ...x, node: nodes[i] })) };
-  const name = n.name || n.fqn, tab = s.tab && !(FILES && s.tab === "raw") ? s.tab : "about";
+  const name = n.name || n.fqn, tab = s.tab && !(FILES && s.tab === "raw") && !(s.tab === "story" && !s.boss) ? s.tab : s.boss && !s.dis && !FILES && n.payload ? "story" : "about";
   if (s.with && cls()) {
     const cards = await pairView(s.node, s.with, s.dis), other = (await get("node", { key: s.with, dis: s.dis })).name || s.with, path = await crumbs(s, name, other);
     if (rightKey !== key) return;
@@ -1889,9 +2085,16 @@ async function drawRight(s) {
   const dname = s.dis ? (d => d ? `${d.name} ${d.style}` : "the class")((await get("home")).disciplines.find(d => d.fqn === s.dis)) : "";
   if (rightKey !== key) return;
   const parent = n.fqn.includes("/") ? n.fqn.split("/")[0] : null;
-  const TABS = [["about", "What it does"], ["flow", "Diagram"], ["changed", `Interactions (${n.changed_by.length + n.affects.length})`], ["used", `Used by (${n.used_by.length})`], ["raw", "Raw fields"]].filter(t => t[0] === "raw" ? !FILES : t[0] === "changed" ? cls() && n.payload : t[0] !== "flow" || n.payload);
+  const boss = s.boss && !s.dis && !FILES && n.payload && !n.fqn.startsWith("tal."), home = boss ? "story" : "about";
+  const TABS = [["story", "The whole attack"], ["about", boss ? "This part" : "What it does"], ["flow", boss ? "Diagram of this part" : "Diagram"], ["changed", `Interactions (${n.changed_by.length + n.affects.length})`], ["used", `Used by (${n.used_by.length})`], ["raw", "Raw fields"]].filter(t => t[0] === "story" ? boss : t[0] === "raw" ? !FILES : t[0] === "changed" ? cls() && n.payload : t[0] !== "flow" || n.payload);
   const body = el("div", { class: "body" });
   if (tab === "raw") body.append(el("label", {}, el("input", { type: "checkbox", onchange: e => body.classList.toggle("ids", e.target.checked) }), " Show field IDs"), raw(n));
+  else if (tab === "story") {
+    box.replaceChildren(el("p", { class: "empty" }, "Following the attack through the files. The first one of a boss takes a few seconds."));
+    const story = await get("story", { key: n.fqn, mode: s.mode || kept("mode") || "8V" }).catch(e => { throw e.message === "not found" ? new Error("it is running older code than this page. Close it in its terminal and start it again") : e; });
+    if (rightKey !== key) return;
+    body.append(...storyView(story).flat(9).filter(Boolean));
+  }
   else if (tab === "flow") body.append(...await diagram(n));
   else if (tab === "changed") {
     const part = (title, rows) => phone() ? [el("details", { class: "more-links" }, el("summary", {}, `${title}, every link (${rows.length})`), changedBy(rows))] : [el("h3", {}, title), changedBy(rows)];
@@ -1911,7 +2114,7 @@ async function drawRight(s) {
     el("div", { class: "bar" }, path,
       el("div", { class: "head" }, icon(n.payload?.icon, true), el("div", {}, el("h2", {}, name), [n.fqn, `${n.id}  ${n.class}`].map(x => el("div", { class: "path", onclick: e => phone() && e.currentTarget.classList.add("all") }, x)), parent && el("div", {}, "Part of ", nodeLink(parent))),
         s.dis && n.payload && el("a", { class: "nofilter", href: link({ all: s.all ? "" : "1", tab: s.tab === "changed" ? "" : s.tab || "" }) }, s.all ? `Show for ${dname}` : "Show without class filter")),
-      el("div", { class: "tabs" }, TABS.map(([k, label]) => el("a", { onclick: swap, href: link({ tab: k === "about" ? "" : k }), style: k === tab ? "font-weight:600;color:var(--accent);margin-right:12px" : "margin-right:12px", "aria-current": k === tab ? "page" : null }, label)))),
+      el("div", { class: "tabs" }, TABS.map(([k, label]) => el("a", { onclick: swap, href: link({ tab: k === home ? "" : k }), style: k === tab ? "font-weight:600;color:var(--accent);margin-right:12px" : "margin-right:12px", "aria-current": k === tab ? "page" : null }, label)))),
     el("div", { class: "scroll" }, body));
   const tabs = box.querySelector(".tabs"), now = tabs.querySelector("[aria-current]");
   tuck(box.querySelector(".bar"), tabs);

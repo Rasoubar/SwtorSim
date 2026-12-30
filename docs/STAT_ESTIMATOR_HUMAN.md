@@ -6,6 +6,8 @@ This tool (`tools/estimate_stats.py`) estimates a player's **exact combat stats*
 
 ## Quick Start
 
+**The page:** double-click `stat_estimator.bat` (or run `.\tools\pyclean.exe tools\estimator_page.py`), drop a log, tick fights, press Estimate. It marks values as rough (orange) or unusable (red) and says why. The command line below shows the raw report without those marks.
+
 From the `SwtorSim/` directory:
 
 ```powershell
@@ -42,6 +44,9 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
   - Why this matters: weapon hits (`Thrash`, `Execution`, `Leeching Strike`) have built-in RNG damage variance (`±3–4%`), which blurs ratio math. Zero-variance hits produce the **exact same integer** every time the buff state matches, letting us read multipliers down to `0.01%`.
 - If `--no-engine` is used, it falls back to finding zero-variance abilities empirically from repeated identical hits.
 
+- **What one fight is:** from entering to leaving combat. Dying does not log leaving combat, so a new start after 20 s without damage is a new pull. A revive during the fight does not split it.
+- **Two relics at once:** the gain of a relic is read from hits without another relic or adrenal. If there are none, the other one is calculated out; otherwise Bonus Damage and Power come out too high.
+
 ### Step 2b: Take Out Unknown Buffs
 - Boss mechanics and some group buffs change your damage but are not in the game data. For each such buff the tool compares hits with and without it, inside the same fight, and divides its effect out (e.g. `Anomalous Entropy +13.2%`). The report lists them.
 - Class buffs that cannot change damage (Kolto Shell) are never blamed. If the hits only match legal IR 380 gear without the correction, it is left out.
@@ -54,7 +59,7 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 - **Generalized Supercrit Inversion:** Whenever a hit's total crit chance exceeds `100%` (e.g., `Shadowcraft` `+100%` or `Recklessness` `+60%`), SWTOR multiplies crit damage by $p$ instead of `1.0` (`1 + C_0 * p`). Comparing a supercrit hit against a normal crit hit of the same ability under matching buffs solves $p$ directly. Subtracting the active per-hit bonus crit chance (computed by the sim engine) leaves the player's exact **Sheet Crit Chance**. A buff is only read from abilities it really affects (Recklessness does nothing for DoTs); otherwise the next buff is tried.
 
 ### Step 4: Solve Alacrity & Accuracy
-- **Alacrity:** Measures the player's instant-cast GCD floor and periodic DoT tick intervals (e.g. `3.0s / (1 + alac)`), subtracts any spec passive Alacrity from blueprints, and inverts the Level 85 Alacrity DR curve twice: once assuming **no Zeal** and once assuming **+5% guild Zeal**.
+- **Alacrity:** Measures the steady gap between periodic ticks (e.g. `3.0s / (1 + alac)`). The gap after the first tick of every cast is left out: that tick is logged 0.1-0.2 s late, which made the value too high. The GCD tier is a lower limit (1.3 s needs 15.38%). In ten dummy fights with 15.50% on the character sheet it reads 15.38-15.63%. It then subtracts any spec passive Alacrity from blueprints, and inverts the Level 85 Alacrity DR curve twice: once assuming **no Zeal** and once assuming **+5% guild Zeal**.
 - **Accuracy:** Separates mainhand/Force/Tech misses from dual-wield offhand misses. With `0` non-offhand misses, it reports the `>= 110%` floor (`>= 2862` rating at L85). If non-offhand misses occur, it estimates Accuracy from the empirical miss rate.
 
 ### Step 5: Solve Bonus Damage, Mastery, Power, and Fortune (+5% Crit)
@@ -66,7 +71,9 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 - **Mastery:**
   - **First choice:** if Step 3 gave us `Sheet Crit Chance`, we subtract `5% base + 5% class buff + 1% companion + Crit Rating %` (and the +5% crit perk if needed) and invert the rest with the Mastery DR curve. Damage rounding costs about 100 Mastery.
   - **Second choice:** the extra crit chance `Mastery Surge` gives on supercrits also depends on Mastery, but four times more weakly, so it is several hundred off. It does not care about unknown crit buffs, though.
-  - If both exist and are more than 2000 apart, or the first is impossible, a crit buff is probably missing: the second is used and the report warns that Mastery is uncertain.
+  - If both exist and are more than 2000 apart, or the first is impossible, a crit buff is probably missing: the second is used (unless only the first is possible in full gear) and the report warns that Mastery is uncertain.
+  - If only the second exists and leaves more Power than any legal gear has, it is wrong: Mastery and Power then come from the legal IR 380 build with the measured Bonus Damage.
+- **Operations / Flashpoint Mastery (guild perk, +4 / 6 / 8%):** it has no buff in the log. It is recognised when Mastery Surge gains more than Power Surge or an attack adrenal allow. The report then gives Mastery in the fight and on the character sheet. It can come on top of the +5% set bonuses. Without a power relic or adrenal it cannot be seen.
 - **Recursive Fortune (+5% Crit Guild Perk) Detection:**
   - At Level 85 IR 380, the entire legal unbuffed Mastery range (`~23.1k–25.7k`) spans less than `0.8%` crit chance.
   - If a player has `+5%` Fortune and no `Mastery Surge`, inverting Mastery without Fortune explodes to `~56k+` (way past the legal cap). The estimator detects this overflow, recurses with `+5%` Fortune, and accepts `inferred_fortune_5pct` if Mastery snaps cleanly back inside the legal box.
@@ -77,6 +84,7 @@ The estimator never trusts the gear rating or summary tables printed by Parsely.
 ### Step 6: Stage 2 Stat-Budget Cross-Check (Level 85 IR 380 + Aug 318)
 - Uses the exact `.tor`-verified Level 85 leaderboard stat budget (`tools/build_leaderboard_rules.py`) to check whether `(Mastery, Power, Crit + Alacrity + Accuracy)` is legally achievable with 14 augments, 2 crystals, and 1 stim.
 - Distinguishes **Zeal vs. no-Zeal** by checking which tertiary total fits the legal cap. If the measured crit chance shows the +5% crit perk, that wins over this guess unless the cap is exceeded by more than normal Alacrity noise (300 rating).
+- The build search uses the stim named in the log, and prefers builds whose crit chance matches the measured one. That separates a hidden +3% Bonus Damage implant (Force Training) from extra Mastery.
 - Never overrides a direct Stage 1 measurement — only flags impossibilities or supplies a clearly labeled fallback when a stat has no direct signal in the log.
 
 ### Step 7: Work Out the Hidden Talents, Tactical and Implants

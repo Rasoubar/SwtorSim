@@ -1,7 +1,8 @@
 """The node viewer's answers as small files, so its page also works on a website without our server.
 
 What the website keeps: every class, the decoded abilities, talents and gear effects, and the raid boss page. What it
-leaves out: raw fields, and every node that is not one of those (NPCs, items, ...).
+leaves out: raw fields, and every node that is not one of those (NPCs, items, ...). Of a boss's abilities it keeps the page
+that follows an attack from start to end.
 
 All files are gzipped JSON. The page puts them back together into the answers of `viewer_server.py`:
 
@@ -12,6 +13,8 @@ All files are gzipped JSON. The page puts them back together into the answers of
 - `classes/<discipline>`: its `discipline` and `map` answers, and what differs per class for each node it reaches.
 - `picks/<discipline>`: by node and picked talents ("tal.a,tal.b", or "" for none of them), what the diagram shows differently.
 - `cooldowns`: the defensive cooldowns, by "<discipline>" and "<discipline>|0" (without gear).
+- `plans/<n>`: the fight plan, the same number as in `fights`.
+- `stories/<n>`: the attack pages of a fight. `stories` holds every different one once, `of` its number for each ability and mode.
 - `fights/<n>`: the attacks of a fight. `answers` holds every different answer once, `of` the numbers per attack.
 """
 
@@ -28,7 +31,7 @@ from multiprocessing import cpu_count, get_context
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from extractor.viewer_attacks import attack_names, stamp
+from extractor.viewer_attacks import _PLAN_RULES, _RULES, attack_names, stamp
 from extractor.viewer_data import ViewerData
 
 CHUNK = 40
@@ -41,7 +44,7 @@ _data: ViewerData | None = None  # one per worker process
 
 def web_stamp(built: Any) -> str:
     """Changes with the game data and with the code that turns it into files."""
-    return hashlib.sha256(stamp(built).encode() + Path(__file__).read_bytes()).hexdigest()[:16]
+    return hashlib.sha256(stamp(built, tuple(dict.fromkeys((*_RULES, *_PLAN_RULES, "viewer_story.py")))).encode() + Path(__file__).read_bytes()).hexdigest()[:16]
 
 
 def packed(value: Any) -> bytes:
@@ -133,6 +136,27 @@ def fight_file(data: Any, key: str, players: list[dict[str, Any]]) -> tuple[dict
     return {"fight": fight, "answers": answers, "of": of}, cooldowns
 
 
+def stories_file(data: Any, plan: dict[str, Any], attacks: list[dict[str, Any]]) -> dict[str, Any]:
+    """The attack page of everything the fight plan and the cooldown table link to, in every mode of the fight."""
+    modes = list(plan["of"])
+    fqns = dict.fromkeys([row["fqn"] for enemies in plan["plans"] for enemy in enemies for row in enemy["rows"]] + [fqn for attack in attacks for fqn in attack["fqns"]])
+    stories: list[Any] = []
+    numbers: dict[str, int] = {}
+    of: dict[str, list[int]] = {}
+    for fqn in fqns:
+        told = [data.story(fqn, mode) for mode in modes]
+        if None in told:
+            continue
+        for page in told:
+            page = {key: value for key, value in page.items() if key != "mode"}
+            text = json.dumps(page, sort_keys=True)
+            if text not in numbers:
+                numbers[text] = len(stories)
+                stories.append(page)
+            of.setdefault(fqn, []).append(numbers[text])
+    return {"modes": modes, "stories": stories, "of": of}
+
+
 def shared_part(node: dict[str, Any]) -> dict[str, Any]:
     """What a node says for every class. Texts of the same length come in any order from the viewer; here in a fixed one."""
     part = {k: v for k, v in node.items() if k not in (*FREE, "fields")}
@@ -163,6 +187,9 @@ def _job(job: tuple[str, Any, str]) -> tuple[str, Any]:
     number, key = what
     fight, cooldowns = fight_file(_data, key, _data.players())
     _write(folder, f"fights/{number}", fight)
+    plan = _data.plan(key)
+    _write(folder, f"plans/{number}", plan)
+    _write(folder, f"stories/{number}", stories_file(_data, plan, fight["fight"]["attacks"]))
     return kind, (key, attack_names(fight["fight"]["attacks"]), cooldowns)
 
 

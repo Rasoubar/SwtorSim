@@ -834,6 +834,13 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
         step_type = step.get("type", "fixed")
         if step_type == "loop_anchor":
             normalized.append({"type": "loop_anchor"})
+        elif step_type == "opener_return":
+            normalized.append({"type": "opener_return"})
+        elif step_type in ("block_enter", "block_return"):
+            marker = {"type": step_type, "block": str(step.get("block") or "")}
+            if step_type == "block_enter":
+                marker.update(_block_condition(step))
+            normalized.append(marker)
         elif step_type == "fixed":
             lead_val = step.get("lead_time") if "lead_time" in step else step.get("pre_cast_offset")
             norm_fixed = {
@@ -910,6 +917,47 @@ def normalize_rotation_steps(raw_steps: Any) -> tuple[list[dict[str, Any]], list
             warnings.append(f"Step #{idx + 1}: unknown step type '{step_type}'.")
 
     return normalized, warnings
+
+
+def _block_condition(raw: Any) -> dict[str, Any]:
+    """``used`` / ``rules`` of a block's leave rule or entry marker, without the empty ones."""
+    raw = raw if isinstance(raw, dict) else {}
+    out: dict[str, Any] = {}
+    if raw.get("used"):
+        out["used"] = str(raw["used"])
+    if raw.get("rules"):
+        out["rules"] = dict(raw["rules"])
+    return out
+
+
+def normalize_blocks(raw: Any) -> tuple[list[dict[str, Any]], list[str]]:
+    """The blocks of a rotation file (rotation.py :: Rotation.build_blocks) and warnings about parts that were left out.
+
+    What can't work (no entry point, ...) is told by the Rotation Builder's linter, which sees every edit.
+
+    Accepts the file wrapper (``{"blocks": [...], "sequence": [...]}``) or the block list itself.
+    """
+    entries = raw.get("blocks") if isinstance(raw, dict) else raw
+    if entries is raw and any(isinstance(e, dict) and e.get("type") for e in raw or []):
+        entries = []  # a bare step array is a rotation without blocks
+    clean: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    for idx, entry in enumerate(entries if isinstance(entries, list) else []):
+        name = str(entry.get("name") or "").strip() if isinstance(entry, dict) else ""
+        if not name or any(b["name"] == name for b in clean):
+            warnings.append(f"Block #{idx + 1} has no name of its own and was skipped.")
+            continue
+        steps, step_warnings = normalize_rotation_steps(entry.get("steps") or [])
+        warnings.extend(f"Block '{name}': {w}" for w in step_warnings)
+        inner = [s for s in steps if s["type"] in ("fixed", "optional", "priority_block")]
+        if len(inner) < len(steps):
+            warnings.append(f"Block '{name}': markers inside a block do nothing and were removed.")
+        block: dict[str, Any] = {"name": name, "steps": inner}
+        if leave := _block_condition(entry.get("leave")):
+            block["leave"] = leave
+        clean.append(block)
+
+    return clean, warnings
 
 
 def normalize_pre_combat_steps(raw: Any) -> list[dict[str, Any]]:
@@ -999,15 +1047,18 @@ def build_rotation_file_data(
     pull_max_wait: float | None = None,
     weave: list[dict[str, Any]] | None = None,
     default_lead_time: float | None = None,
+    blocks: list[dict[str, Any]] | None = None,
 ) -> Any:
     """Rotation file payload: a bare step array, or a
-    ``{"pre_combat", "pull_conditions", "default_lead_time", "weave", "sequence"}`` wrapper when pre-combat
-    steps, fight-start (pull) conditions, a rotation-wide default lead or loop-only weave entries are set."""
+    ``{"pre_combat", "pull_conditions", "default_lead_time", "weave", "blocks", "sequence"}`` wrapper when
+    pre-combat steps, fight-start (pull) conditions, a rotation-wide default lead, loop-only weave entries or blocks are
+    set."""
     pre = normalize_pre_combat_steps({"pre_combat": pre_combat or []})
     gate = normalize_pull_gate({"pull_conditions": pull_conditions, "pull_max_wait": pull_max_wait})
     lead = normalize_default_lead({"default_lead_time": default_lead_time})
     weave_entries = normalize_weave_steps(weave or [])
-    if not pre and not gate and not lead and not weave_entries:
+    block_list, _ = normalize_blocks(blocks or [])
+    if not pre and not gate and not lead and not weave_entries and not block_list:
         return steps
     data: dict[str, Any] = {}
     if pre:
@@ -1016,6 +1067,8 @@ def build_rotation_file_data(
     data.update(lead)
     if weave_entries:
         data["weave"] = weave_entries
+    if block_list:
+        data["blocks"] = block_list
     data["sequence"] = steps
     return data
 
@@ -1271,10 +1324,11 @@ def run_dry_run_preview(payload: dict[str, Any]) -> dict[str, Any]:
     rotation_steps = payload.get("rotation") or []
     weave_entries = normalize_weave_steps(payload.get("weave") or [])
     default_lead = normalize_default_lead(payload)
-    if weave_entries or default_lead:
-        # Loop-only weave entries and the rotation-wide default lead travel with the steps in the
+    blocks, _ = normalize_blocks(payload.get("blocks") or [])
+    if weave_entries or default_lead or blocks:
+        # Loop-only weave entries, blocks and the rotation-wide default lead travel with the steps in the
         # dict form Rotation understands.
-        rotation_steps = {"sequence": rotation_steps, "weave": weave_entries, **default_lead}
+        rotation_steps = {"sequence": rotation_steps, "weave": weave_entries, "blocks": blocks, **default_lead}
     duration = min(120.0, max(5.0, float(payload.get("duration") or 30.0)))
 
     # Build and weapon ranges come from the run config for this discipline (the one picked in the builder if it
@@ -1645,6 +1699,7 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                     return
                 raw_data = load_json_file(str(target_file))
                 steps, warnings = normalize_rotation_steps(raw_data)
+                blocks, block_warnings = normalize_blocks(raw_data)
                 self._send_json(
                     {
                         "path": rel_path,
@@ -1652,9 +1707,10 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                         "steps": steps,
                         "pre_combat": normalize_pre_combat_steps(raw_data),
                         "weave": normalize_weave_steps(raw_data),
+                        "blocks": blocks,
                         **normalize_pull_gate(raw_data),
                         **normalize_default_lead(raw_data),
-                        "warnings": warnings,
+                        "warnings": warnings + block_warnings,
                     }
                 )
                 return
@@ -1722,6 +1778,7 @@ class RotationBuilderRequestHandler(BaseHTTPRequestHandler):
                 file_data = build_rotation_file_data(
                     steps, payload.get("pre_combat"), payload.get("pull_conditions"), payload.get("pull_max_wait"),
                     weave=payload.get("weave"), default_lead_time=payload.get("default_lead_time"),
+                    blocks=payload.get("blocks"),
                 )
                 formatted = json.dumps(file_data, indent=4, ensure_ascii=False)
                 # Write with Windows CRLF line endings per Rule #6
@@ -1829,6 +1886,7 @@ def mirror_and_save_rotation(payload: dict[str, Any], root: Path = SWTORSIM_ROOT
         payload.get("pull_max_wait"),
         weave=payload.get("weave"),
         default_lead_time=payload.get("default_lead_time"),
+        blocks=payload.get("blocks"),
     )
     rot_result = mirror_rotation_data(
         file_data,

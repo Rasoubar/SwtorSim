@@ -5810,3 +5810,97 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - The HP Range tab is now **Rotations & HP Range**. Running one seed from the stall warning, or the tour's demo, switches Compare off.
 - Page only: no engine or combat-math change; results still do not enter the run history.
 - **Tests:** `tests/test_hp_range.py` 11 -> 17. Full suite: the same 33 failures as before. In the browser, a compared rotation equals a normal batch with the same number of fights.
+
+## 2026-12-30 - Rotation blocks, part 1: engine and file format
+- **Asked for (users):** repeat some casts after Rabid until Berserk is used, and let the opener go on in the middle of the loop. One feature covers both.
+- **Blocks** (`rotation.py :: Rotation.build_blocks`): steps outside the loop with an entry marker, a leave rule and a marker where the rotation goes on. New condition "ability used since the block started / since the entry was last passed". `opener_return` sets the loop step the opener goes on with. Format in the user guide.
+- **Step numbers stay:** block steps come behind the main steps, markers are not steps. Early off-GCD presses look across the edges of a block; looking ahead never decides a jump.
+- **Safety:** a block is left after a pass without a cast and after 20 passes (reported as `stalls.block_limits`); blocks that lead to each other can't hang the simulation.
+- Loading, saving, preview and mirroring know blocks, on the server and in the website's Python. The pages follow in part 2.
+- **Nothing else changed:** 68 full TEST results (34 rotation files, two seeds) are identical before and after. No combat-math change.
+- **Tests:** new `tests/test_rotation_blocks.py` (29), with a Carnage fight in the real engine.
+
+## 2026-12-30 - Stat estimator: a page to drop a log on
+- **New (user):** `stat_estimator.bat` / `tools/estimator_page.py` opens a local page. Drop a combat log or a saved Parsely page, see every fight, tick the ones to estimate, choose the player. Results stay side by side, also across files.
+- **Marks:** each value is normal, rough (orange) or not usable (red), with the reason. Rules: too few hits, a single pair of hits, no normal hit to compare crits with, Mastery Surge as the only source without legal gear to confirm it, Bonus Damage that differs from the gear that fits the hits, two Mastery readings that disagree, values no gear reaches. All wrong readings of 19 checked fights of 27 December are marked, the consistent ones are not.
+- **Fights** with too few hits stay in the list, greyed. Level 80 is preselected for logs from before 2026-12-18, by the date in the file name.
+- **Privacy:** the server answers only to this computer and its own page. The file goes to a temporary folder and is deleted when the next one is opened or the page is stopped.
+- **Tests:** 10 new in `tests/test_estimator_page.py`. The estimator itself is unchanged.
+
+## 2026-12-30 - Rotation blocks, part 2: Rotation Builder, Visual Map, timeline, share image
+- **Rotation Builder:** "+ Extra Block" (name, what ends it, its own steps, entry and come-back markers) and "+ Opener Enters Here". The editor keeps blocks behind the main steps in the same list, so every step edit, drag, undo and rule works inside a block; `joinBlocks` / `splitBlocks` convert to the file format. New steps from the toolbar go to the end of the loop, not into the last block.
+- **Linter:** names blocks without steps or entry, blocks that wait for an ability nothing in them casts, and markers in a place where they do nothing.
+- **Visual Map:** a lane per block; markers can be dragged, rules edited, blocks added and deleted.
+- **Cast Timeline:** a row for the time spent in blocks. A block no longer looks like a new pass of the loop.
+- **Share image, debugger:** blocks are listed with a sentence on when they start, end and where the rotation goes on.
+- **Simulator page:** a warning when a block was left after 20 passes.
+- **Tests:** 8 more in `tests/test_rotation_blocks.py`, among them that the pages and the engine number the steps alike. No combat-math change. `dist/` not rebuilt.
+
+## 2026-12-30 - Node viewer, raid bosses: a fight plan for every boss
+- **"Fight plan" tab** next to "Defensive cooldowns", for all 75 fights in every mode: the phases of each enemy, what starts them, and its attacks per phase in the order it prefers them, with cast time and cooldown. Game files only, no logs. Rules in `extractor/viewer_fights.py`, grown out of the Styrak trial (`fight-plan-preview`, unchanged).
+- **What starts a phase** is found backwards from every place that sets it (`set_attack_wave` in abilities, `Set Attack Wave` in scripts) to the nearest cause: a health limit, a death, the start of the fight or an attack. 246 of 322 boss phases in the lowest mode have one; the page says so for the others.
+- **Scripts belong to enemies** through `npcHydraScript`, spawn points and encounters, else by name (`inst_bestia`). A script can change another enemy: its target is the hash of that enemy's or spawn point's name. "Object self" is the owner only.
+- **Not verified in fights.** "Again after" is the stored cooldown, a minimum.
+- **Speed:** a plan takes 5 to 15 seconds once, then it is kept in `data/extractor/viewer/<env>_plans` (git-ignored). The background reader fills it after a game update.
+- **Tests:** 7 new in `tests/test_node_viewer_fights.py`.
+
+## 2026-12-30 - Stat estimator: Alacrity from steady ticks, Force Training found
+- **Found on (user):** ten dummy fights with 15.50% Alacrity on the character sheet read 15.66-16.82%, and Force Training was never found.
+- **Alacrity:** the first tick after each DoT cast is logged 0.1-0.2 s late, so the gap behind it is too short. That gap is left out and the rest averaged. The GCD tier is a lower limit now (1.3 s needs 15.38%).
+- **Force Training (+3% Bonus Damage, nothing else):** the build search explained it with 1400 more Mastery than it had measured. Builds now have to match the measured crit chance when they fit the hits about as well, and use the stim the log names.
+- **Two misreadings fixed on the way:** an old relic tier is no longer assumed from a ratio it does not explain (Bonus Damage 8074 in one fight), and a legal Mastery is not dropped for a relic reading that no full gear can have (24480, was 18267).
+- **Result:** Alacrity 15.38-15.63%, Force Training and Berserker's in all ten fights.
+- **Tests:** 4 new in `tests/test_estimate_stats.py` (`AlacrityFromTicksTests`). No combat-math change. Guides updated.
+
+## 2026-12-30 - Stat estimator: no more impossible Power from a wrong Mastery
+- **Found on (user):** a Pyrotech raid fight showed 25357 Power, struck out on the page. Bonus Damage (12860) was right, but Mastery came only from the relic shift (18576), and Power takes up all of its error.
+- **Rule:** Power beyond any legal gear proves the relic Mastery wrong. Mastery and Power then come from the legal IR 380 build with the measured Bonus Damage (26231 and 18607), marked as rough because full 380 gear is assumed.
+- **Checked against the player's character sheet:** Crit Rating and Power fit, Mastery was 1570 too high; see the next entry.
+- **Page:** gear counts as confirmed only when the typical hit misses it by at most 1%; here a build "matched" with 4%.
+- **Tests:** 2 new. No combat-math change. Guides updated.
+
+## 2026-12-30 - Stat estimator: Operations Mastery guild perk
+- **Found by (user):** the 8% Mastery missing between a raid fight and the character sheet are a guild perk.
+- **[data]** `abl.gld.perk.operations_increase_stats_1..3` and the flashpoint versions: +4 / 6 / 8% Mastery, hidden, not in Master Mode, separate from the +5% crit (Fortune) and +5% Alacrity (Zeal) set bonuses. It adds to the 5% class buff: measured 1.1299 and 1.1305, expected 1.13.
+- **Rule:** Mastery Surge against Power Surge or an attack adrenal gives the factor on Mastery. Both have to agree, or the base has to be one of full gear, because a weaker power relic looks the same.
+- **Result against the sheet:** Mastery 24593 (24658), Power 18498 (18498), Crit Rating 6346 (6347), Alacrity 7.78% (7.99%). The page shows the sheet value and names the value in the fight.
+- **Also:** a Mastery more than 1000 above the legal maximum is no longer accepted from the relic shift (was 2500).
+- **Checked on 70 results:** only the same player, in another fight, gets the perk.
+- **Tests:** 6 new. No combat-math change. Guides updated.
+
+## 2026-12-30 - Stat estimator: wipes are separate fights, relics that overlap no longer inflate Power
+- **Found on (user):** Power far too high for other players in a progression log.
+- **Wipes:** dying logs no ExitCombat, so 12 pulls were one fight of 89 minutes, breaks and gear changes included (2.6 hours in another log). A new EnterCombat after 20 s without damage starts a new fight; the old one ends with its last damage. A revive in the middle does not split it. All four places that split logs share `fight_segments` now. **Fight numbers in logs with wipes change.**
+- **Overlapping relics:** Power Surge measured while Mastery Surge was up (or the other way round) looks weaker, which read as 10% more Bonus Damage and 6000 more Power. Pairs without another proc are used, or its share is calculated out.
+- **Weak evidence:** two pairs that agree beat one pair with more hits. Proc gains above 20% are ignored (one read 999%). A legal build that fits the hits within 0.5% overrules a deviating Bonus Damage.
+- **Result:** a Marauder's Power is 18537-18919 in twelve pulls (was 18600 or 24000), the user's 17846-18498 (was 0-21441).
+- **Page:** impossible values show as a red "?", with the number only in the reason. Bonus Damage from a relic is rough unless legal gear confirms it: a weaker relic than item rating 380 reads too high, and that cannot be seen without an adrenal.
+- **Checked:** both known character sheets still fit. No combat-math change. Guides updated.
+- **Tests:** 8 new.
+
+## 2026-12-30 - Node viewer, raid bosses: whole attacks on one page, a shorter fight plan
+- **Asked for (user):** the pages of the new operation were hard to read, most of all the abilities. Fixed rules on the game files only, no text written per boss.
+- **"The whole attack"** (`extractor/viewer_story.py`, `/api/story`): an attack opened from a boss page is followed through every ability it sets off, ground areas included, and drawn left to right in one mode. An effect gets a box if the game shows it to players (it has a description and no `effIsHidden`) or if it has its own name and works over time. Other effects are steps on the way.
+- **Nothing is dropped silently:** checks that say nothing new are under "Fine print", timers, script events and markers without a name under "Behind the scenes", as is every check or result there is no phrase for. The old views stay as "This part" and "Diagram of this part".
+- **Merged:** fallback lists that do the same ("not its main target if possible"), if/else with one result, "(Light)" and "(Dark)" twins.
+- **Fight plan:** a card per phase, one that has everything of others only names them; moves without damage share a line. Twins are one row there and in "Defensive cooldowns".
+- **Bug fixed:** `create_area_effect` was not followed, so 26 attacks (Split Forces, Sweeping Slash) said "no damage stored". 5 more phases have a cause (251 of 322), among them all three of Kenox Oro: "when it gets Radiant Presence". No attack or phase lost what it had.
+- **Not checked in fights,** except the Damage Mark below.
+- **Checked:** all 1527 attacks of the 75 fights. **Tests:** 9 new in `tests/test_node_viewer_story.py`, one of them that every number and title on a page is stored in the files.
+
+## 2026-12-30 - Node viewer, raid bosses: cooldowns that pass an attack on to someone else
+- **Found with (user):** Force Shroud against Kenox Oro's Damage Mark showed a plain check, but outside story mode the mark goes to another player.
+- **Rule** (`viewer_story.py :: handed_on`): an effect of the attack reacts to its holder getting, or having, an effect of a player and gives itself, or the effect it came from, to another target. Any cooldown whose effect carries that tag gets "passes on" in the cooldown table; a click says to whom and in which modes.
+- **Result:** of 75 fights only this mark, for Force Shroud, Resilience, Force Barrier and Force Cloak with Shroud of Madness.
+- **Bug fixed:** attack pages left out steps where an effect gives itself to someone else.
+- **Phones:** long node paths no longer make ability pages wider than the screen.
+- **Checked against logs:** one veteran pull (2026-12-22) shows the mark moving in the instant Force Shroud was used; two in story mode show it staying. That a ring carrier passes on the whole ring is only in the files.
+- **Tests:** 2 new. `dist/` not rebuilt.
+
+## 2026-12-30 - Website: fight plans and attack pages of raid bosses
+- **Asked for (user):** the boss fights and their abilities on the website too.
+- **Files** (`viewer_export.py :: stories_file`): `plans/<n>` and new `stories/<n>`, the attack page of everything the fight plan and the cooldown table link to, in every mode, each different page once. The "passes on" marks come with `fights/<n>`.
+- **Page:** the abilities of a boss open there as the one page that follows the attack. Other views of them (raw fields, "This part") stay on your own computer.
+- **Stamp:** the website's files are also renewed when the rules for plans or attack pages change.
+- **`dist/`:** only `node_viewer.html` and `node_viewer/` were rebuilt, with `write_node_viewer`. The other pages are still those of the last release.
+- **Tests:** 1 new in `tests/test_node_viewer_export.py`.

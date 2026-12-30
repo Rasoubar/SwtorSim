@@ -19,6 +19,8 @@
     --accent: #ff7818;
     --accent-bg: #ffeada;
     --amber: #d97706;
+    --block: #7c3aed;
+    --block-bg: rgba(124, 58, 237, 0.08);
     --amber-bg: #fef3c7;
     --green: #16a34a;
     --green-bg: #dcfce7;
@@ -39,6 +41,8 @@
     --accent: #ff7818;
     --accent-bg: rgba(255, 120, 24, 0.14);
     --amber: #f59e0b;
+    --block: #a78bfa;
+    --block-bg: rgba(167, 139, 250, 0.12);
     --amber-bg: rgba(245, 158, 11, 0.14);
     --green: #22c55e;
     --green-bg: rgba(34, 197, 94, 0.14);
@@ -102,6 +106,13 @@
   .lane-label { writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; border-right: 1px solid var(--border-subtle); padding: 8px 0; }
   .lane.opener .lane-label { color: var(--cyan); background: var(--cyan-bg); border-radius: 0 7px 7px 0; }
   .lane.loop .lane-label { color: var(--green); background: var(--green-bg); border-radius: 0 7px 7px 0; }
+  .lane.block .lane-label { color: var(--block); background: var(--block-bg); border-radius: 0 7px 7px 0; }
+  /* Extra blocks: the strip above a block's steps, and the markers between the main steps */
+  .block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; border-bottom: 1px dashed var(--block); font-size: 11.5px; }
+  .block-head > b { color: var(--block); cursor: pointer; }
+  .step.marker { width: 132px; border: 1px dashed var(--block); background: var(--block-bg); padding: 6px 8px; gap: 4px; font-size: 11px; }
+  .step.marker b { color: var(--block); cursor: pointer; }
+  .marker-row { display: flex; align-items: center; gap: 4px; justify-content: space-between; }
   /* GCD steps joined by arrows; off-GCD steps hang just below the arrow (slot) where they fire, in
      smaller cards, linked to it by a dashed amber line. */
   .track { display: grid; grid-template-rows: auto; grid-auto-columns: auto; align-items: start; overflow-x: auto; padding: 12px 12px 14px; }
@@ -349,6 +360,39 @@ function badgesHtml(rules) {
   }).join("");
 }
 
+// Extra blocks: "used" and the other rules of a block header or marker (data-mark = its rotationSteps index).
+function markRulesHtml(m, none) {
+  const used = m.used ? `<span>${esc(m.used)} was used</span>` : "";
+  return `${used}${badgesHtml(m.rules)}${used || m.rules.length ? "" : `<span>${none}</span>`}<span class="ebtn" data-addrule title="Add a rule">+</span>`;
+}
+
+function markerHtml(m) {
+  const title = m.type === "block_enter" ? `&#8618; Enter ${esc(m.block)}` : m.type === "block_return" ? `&#8617; ${esc(m.block)} comes back here` : "&#8627; Opener enters here";
+  return `<div class="step marker" data-idx="${m.editorIdx}" data-mark="${m.editorIdx}" data-type="marker" draggable="true" title="Drag to move">
+    <div class="marker-row"><b data-goto="${m.editorIdx}" title="Show in the editor">${title}</b><span class="ebtn del" data-delmark="${m.editorIdx}" title="Remove this marker">&times;</span></div>
+    ${m.type === "block_enter" ? `<div class="badges">${markRulesHtml(m, "always")}</div>` : ""}
+  </div>`;
+}
+
+function blockLaneHtml(b, i, steps) {
+  const back = STATE.markers.find((m) => m.type === "block_return" && m.block === b.block);
+  const tail = steps.length ? `<div class="loopback" style="border-color:var(--block);color:var(--block)">&#8617; back ${back ? "at its marker" : "after the entry"}</div>` : "";
+  return `<section class="lane block" aria-label="${esc(b.block)}">
+    <div class="lane-label">Block</div>
+    <div class="lane-body">
+      <div class="block-head" data-mark="${b.editorIdx}"><b data-goto="${b.editorIdx}" title="Show in the editor">${esc(b.block)}</b>
+        <span class="note">repeats until:</span>${markRulesHtml(b, "no rule, runs once")}
+        ${back ? "" : `<button type="button" class="pbtn" data-blockback="${b.editorIdx}" title="Choose where the rotation goes on after this block. Without it: right after the entry.">+ Come back at</button>`}
+        <span class="ebtn del" data-delmark="${b.editorIdx}" title="Delete this block, its steps and its markers">&times;</span></div>
+      ${trackHtml(`block-${i}`, steps, b.endIdx, tail)}
+    </div>
+  </section>`;
+}
+
+// Steps and markers of one lane, in order.
+const withMarkers = (steps, from, to) => [...steps, ...STATE.markers.filter((m) => m.editorIdx >= from && m.editorIdx < to).map((m) => ({ ...m, marker: m }))]
+  .sort((x, y) => x.editorIdx - y.editorIdx);
+
 // The map shows the rotation's structure only; dry-run results live in the Cast Timeline window.
 function stepHtml(st, mini = false) {
   const label = st.type === "priority_block" ? (st.optional ? "Optional priority" : "Priority") : st.type === "optional" ? "Optional" : st.type === "fixed" ? "Fixed" : st.type;
@@ -389,7 +433,7 @@ function trackHtml(key, steps, endAt, tail, rowed = false) {
   let col = 1;
   cols.forEach((c, i) => {
     if (c.card) {
-      html += `<div class="cell" style="grid-column:${col}">${stepHtml(c.card)}</div>`;
+      html += `<div class="cell" style="grid-column:${col}">${c.card.marker ? markerHtml(c.card.marker) : stepHtml(c.card)}</div>`;
       col += 1;
       return;
     }
@@ -420,8 +464,8 @@ function laneHtml(kind, tracksHtml) {
 // Loop row breaks (view only, session-only per class / discipline): with an ability
 // chosen, a new row starts at every loop step that leads with it (its only ability, or the first row
 // of a priority block), so repeats of the same cycle line up under each other.
-const loopSteps = () => ((STATE && STATE.steps) || []).filter((s) => s.seq > STATE.loopStart);
-const leadName = (st) => (st.entries[0] ? st.entries[0].name : "");
+const loopSteps = () => ((STATE && STATE.steps) || []).filter((s) => s.seq > STATE.loopStart && s.seq <= STATE.mainCount);
+const leadName = (st) => (st.entries && st.entries[0] ? st.entries[0].name : "");
 const rowBreakKey = () => `swtorsim_map_rowbreak:${(STATE && STATE.loadoutLabel) || ""}`;
 
 function rowBreakName() {
@@ -456,10 +500,12 @@ function weaveHtml() {
 
 function anchorHtml() {
   const handle = `<span class="anchor-handle" draggable="true" title="Drag onto an arrow or a step to set where the opener ends">&#8942;&#8942; End of opener</span>`;
+  const add = '<button type="button" class="pbtn" data-addblock title="Extra steps outside the loop, with a place to enter, a rule to leave and a place to come back to">+ Extra block</button>';
   if (STATE.anchorIdx < 0) {
-    return `<div class="anchor-row">${handle}<span class="note">No End of Opener anchor: the whole rotation loops. Drag this onto an arrow to split off an opener.</span></div>`;
+    return `<div class="anchor-row">${handle}<span class="note">No End of Opener anchor: the whole rotation loops. Drag this onto an arrow to split off an opener.</span>${add}</div>`;
   }
-  return `<div class="anchor-row">${handle}<span class="anchor-line"></span><span class="ebtn del" data-delanchor title="Remove the End of Opener anchor (the whole rotation loops)">&times;</span></div>`;
+  return `<div class="anchor-row">${handle}<span class="anchor-line"></span><span class="ebtn del" data-delanchor title="Remove the End of Opener anchor (the whole rotation loops)">&times;</span>
+    ${STATE.markers.some((m) => m.type === "opener_return") ? "" : '<button type="button" class="pbtn" data-openerreturn title="Choose the loop step the opener goes on with">+ Opener enters here</button>'}${add}</div>`;
 }
 
 function renderPalette() {
@@ -491,15 +537,16 @@ function render() {
 
   const steps = STATE.steps || [];
   const hasAnchor = STATE.anchorIdx >= 0;
-  const opener = steps.filter((s) => s.seq <= STATE.loopStart);
-  const loop = steps.filter((s) => s.seq > STATE.loopStart);
+  const opener = withMarkers(steps.filter((s) => s.seq <= STATE.loopStart), 0, STATE.anchorIdx);
+  const loop = withMarkers(steps.filter((s) => s.seq > STATE.loopStart && s.seq <= STATE.mainCount), STATE.anchorIdx, STATE.mainEndIdx);
+  const blockLanes = STATE.blocks.map((b, i) => blockLaneHtml(b, i, steps.filter((s) => s.seq >= b.first && s.seq <= b.last))).join("");
   const note = `<div class="note">Drag abilities onto an arrow or a step, and drag steps to reorder them. Click a step number to change its type, duplicate or delete it. Click a step or an ability to open it in the editor.</div>`;
   const loopTail = loop.length ? `<div class="loopback">&#8634; back to step ${STATE.loopStart + 1}</div>` : "";
   // A row's end gap inserts before the next row's first step; the last row ends the rotation.
   const rows = loopRows(loop, rowBreakName());
   const loopTracks = rows.map((row, i) => trackHtml(
     i ? `loop-${i}` : "loop", row,
-    i + 1 < rows.length ? rows[i + 1][0].editorIdx : STATE.total,
+    i + 1 < rows.length ? rows[i + 1][0].editorIdx : STATE.mainEndIdx,
     i + 1 === rows.length ? loopTail : "",
     rows.length > 1)).join("");
   main.innerHTML = `
@@ -507,12 +554,14 @@ function render() {
     ${hasAnchor ? laneHtml("opener", trackHtml("opener", opener, STATE.anchorIdx, "")) : ""}
     ${anchorHtml()}
     ${laneHtml("loop", loopTracks)}
+    ${blockLanes}
     <div class="legend">
       <span><i style="background:var(--accent)"></i>Priority block</span>
       <span><i class="skip-key">&#8631;</i>Optional priority block (skipped if nothing in it can cast)</span>
       <span><i style="background:var(--amber)"></i>Optional step (one ability)</span>
       <span><i style="background:var(--cyan)"></i>Fixed</span>
       <span><i style="border:1.5px dashed var(--amber)"></i>Off-GCD (below the arrow where it fires)</span>
+      <span><i style="background:var(--block-bg);border:1px dashed var(--block)"></i>Extra block: where it starts and comes back</span>
       <span><i style="background:var(--red-bg);border:1px solid var(--red)"></i>Target HP rule</span>
       <span><i style="background:var(--cyan-bg);border:1px solid var(--cyan)"></i>Resource rule</span>
       <span><i style="background:var(--green-bg);border:1px solid var(--green)"></i>Buff / debuff rule</span>
@@ -591,6 +640,11 @@ document.getElementById("menu").addEventListener("click", (e) => {
 
 // Which rule host an element belongs to: a "Use on cooldown" chip, a priority row, or an optional step.
 function ruleTargetOf(el) {
+  const mark = el.closest("[data-mark]");
+  if (mark) {
+    const m = [...STATE.markers, ...STATE.blocks].find((x) => x.editorIdx === +mark.dataset.mark);
+    return m ? { scope: "rotation", step: m.editorIdx, row: null, name: m.block, raw: m.rulesRaw } : null;
+  }
   const chip = el.closest(".wchip");
   if (chip) {
     const i = +chip.dataset.w;
@@ -693,6 +747,14 @@ document.getElementById("main").addEventListener("click", (e) => {
 
   if (t.closest("[data-menu]") && card) { openStepMenu(card, t.closest("[data-menu]")); return; }
   if (t.closest("[data-delanchor]")) { send({ op: "del", step: STATE.anchorIdx }); return; }
+  const delMark = t.closest("[data-delmark]");
+  if (delMark) { send({ op: "del", step: +delMark.dataset.delmark }); return; }
+  if (t.closest("[data-addblock]")) { send({ op: "blockAdd" }); return; }
+  if (t.closest("[data-openerreturn]")) { send({ op: "openerReturn" }); return; }
+  const back = t.closest("[data-blockback]");
+  if (back) { send({ op: "blockMarker", step: +back.dataset.blockback }); return; }
+  const goto = t.closest("[data-goto]");
+  if (goto) { if (channel) channel.postMessage({ type: "gotoCard", idx: +goto.dataset.goto }); return; }
   if (t.closest("[data-delweave]")) { send({ op: "weaveDel", idx: +t.closest(".wchip").dataset.w }); return; }
   if (t.closest("[data-delrow]") && card) { send({ op: "delRow", step: +card.dataset.idx, row: +t.closest(".entry").dataset.entry }); return; }
 
@@ -704,7 +766,7 @@ document.getElementById("main").addEventListener("click", (e) => {
     if (!target) return;
     if (delRule) send({ op: "delRule", scope: target.scope, step: target.step, row: target.row, idx: +delRule.dataset.delruleIdx, key: delRule.dataset.delrule });
     else if (badge) openRulePop(target, +badge.dataset.ruleIdx, badge);
-    else openRulePop(target, null, addRule.closest(".entry, .wchip") || addRule); // the "+" itself is hidden unless hovered
+    else openRulePop(target, null, addRule.closest(".entry, .wchip, [data-mark]") || addRule); // the "+" itself is hidden unless hovered
     return;
   }
 
@@ -793,7 +855,7 @@ function dropPlan(e) {
     const isPool = type === "priority_block";
 
     // Into the step: an ability joins (or starts) its priority pool; a priority row moves between pools.
-    if ((d.kind === "ability" && !mini) || (d.kind === "row" && isPool)) {
+    if ((d.kind === "ability" && !mini && type !== "marker") || (d.kind === "row" && isPool)) {
       if (!isPool) return { el: card, cls: "drop-into", cmd: { op: "addRow", step: idx, slug: d.slug } };
       const entry = t.closest(".entry");
       let row = null, el = card, cls = "drop-into";

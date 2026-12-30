@@ -127,6 +127,18 @@ Pick a class and discipline to see everything it loads, what each entry does and
 
 The simulator links to it: "Node Viewer" in the settings menu, and the small arrow next to abilities, buffs, gear and picked talents. The website has it too, without raw fields and without nodes outside player abilities, talents and gear effects.
 
+---
+
+### 7. Estimate a Player's Stats from a Log
+
+Double-click `stat_estimator.bat`, or:
+
+```powershell
+.\tools\pyclean.exe tools\estimator_page.py
+```
+
+Drop a combat log (`.txt`) or a saved Parsely Log View page, tick the fights you want and press Estimate. Results of several fights and files stand side by side. Orange values are rough; a red ? means that the log gave an impossible value. Everything runs on your computer. How it works: `docs/STAT_ESTIMATOR_HUMAN.md`.
+
 ## Repository Structure
 
 ```text

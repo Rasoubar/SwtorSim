@@ -64,6 +64,18 @@ class FightFileTests(unittest.TestCase):
             self.assertEqual({**made["fight"], **cooldowns[name], "attacks": attacks}, self.boss("f", dis, gear))
 
 
+class StoriesFileTests(unittest.TestCase):
+    def test_each_page_once_and_found_again_by_mode(self):
+        told = lambda fqn, mode: None if fqn == "abl.gone" else {"fqn": fqn, "mode": mode, "boxes": [mode == "8S" and fqn == "abl.a"]}
+        plan = {"of": {"8S": 0, "8V": 0}, "plans": [[{"rows": [{"fqn": "abl.a"}, {"fqn": "abl.gone"}]}]]}
+        made = viewer_export.stories_file(SimpleNamespace(story=told), plan, [{"fqns": ["abl.a", "abl.b"]}])
+        self.assertEqual(list(made["of"]), ["abl.a", "abl.b"])
+        self.assertEqual(len(made["stories"]), 3)
+        for fqn, row in made["of"].items():
+            for mode, number in zip(made["modes"], row):
+                self.assertEqual({**made["stories"][number], "mode": mode}, told(fqn, mode))
+
+
 @unittest.skipUnless((ROOT / "data" / "extractor" / "viewer" / "live_web" / "stamp.txt").is_file()
                      and (ROOT / "data" / "extractor" / "viewer" / "live.db").is_file(), "no node viewer files on this computer")
 class RealFilesTests(unittest.TestCase):

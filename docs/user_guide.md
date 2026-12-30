@@ -253,6 +253,52 @@ A rotation file contains a `"name"`, a boolean `"loop"`, and an ordered `"steps"
 | `"optional"` | **Non-Blocking** | Evaluates `rules` and attempts to cast `ability_id` if valid (ideal for off-GCD buffs like *Recklessness*, *Polarity Shift*, or *Bloodthirst*). **Always advances** the rotation pointer even if the ability is on cooldown. |
 | `"loop_anchor"` | **Marker** | Marks the start of the repeating loop. Everything before `"loop_anchor"` executes once as the **Opener**; when the rotation reaches the end of `"steps"` and `"loop": true`, it jumps back to `"loop_anchor"`. |
 
+#### Blocks (extra steps outside the loop)
+
+A block is a group of steps that the rotation jumps into and comes back from, for example "after Rabid, repeat these casts until Berserk is used".
+
+In the Rotation Builder:
+
+1. **+ Extra Block** adds a block below the loop and an *Enter block* marker in it. Drag the marker to the place where the block should start, and choose the ability that must just have been used (or a rule, or nothing: then it always enters).
+2. Fill the block with steps and choose in its header what ends it. With nothing chosen, the steps run once.
+3. **+ Come Back At** (in the block's header) adds a marker for the step the rotation goes on with. Without it, it goes on right after the entry.
+
+**+ Opener Enters Here** lets the opener go on in the middle of the loop. The Visual Map shows each block as its own lane, the Cast Timeline has a row for the time spent in blocks, and the linter names blocks that can't work.
+
+The same in the JSON file:
+
+```json
+{
+  "sequence": [
+    { "type": "loop_anchor" },
+    { "type": "optional", "ability_id": "rabid", "rules": {} },
+    { "type": "block_enter", "block": "Rabid", "used": "rabid" },
+    { "type": "fixed", "ability_id": "ravage" },
+    { "type": "block_return", "block": "Rabid" },
+    { "type": "fixed", "ability_id": "massacre" }
+  ],
+  "blocks": [
+    {
+      "name": "Rabid",
+      "steps": [
+        { "type": "fixed", "ability_id": "massacre" },
+        { "type": "optional", "ability_id": "berserk", "rules": {} }
+      ],
+      "leave": { "used": "berserk" }
+    }
+  ]
+}
+```
+
+| Part | Meaning |
+| :--- | :--- |
+| `"block_enter"` | Where the block can start. `"used"`: only if that ability was cast since this marker was last passed (or since the loop began). `"rules"`: the conditions below. Neither: always. Decided when the next step is due. |
+| `"leave"` | When to leave: `"used"` = that ability was cast since the block started, and / or `"rules"`. Checked before every step, also while a step waits. Without it the steps run once. |
+| `"block_return"` | Where the rotation goes on afterwards. Without it: right after the entry. |
+| `"opener_return"` | The loop step the opener goes on with (first pass only). Needs a `"loop_anchor"` before it. |
+
+A block is also left after a pass in which nothing was cast, and after 20 passes. The simulator page then shows a warning (`stalls.block_limits` in the result). A block can't contain another block, and a block of the loop never returns into the opener.
+
 #### Supported Rotation Rule Conditions (`"rules"`)
 
 All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `AND`) for the step/option to fire:

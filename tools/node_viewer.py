@@ -55,6 +55,8 @@ def main() -> int:
     names, wanted = list_path(db_path), stamp(data.meta["built"])
     if args.attack_list:
         build_list(data, names)
+        for key in [fight["key"] for raid in data.bosses() for fight in raid["fights"]]:
+            data.plan(key)  # saved next to the list, so that opening a fight plan does not take seconds
         return 0
     if data.game_changed():
         print("[WARN] The game was updated since this data was read. Restart with --refresh to update it.")

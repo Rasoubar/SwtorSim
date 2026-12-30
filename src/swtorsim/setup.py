@@ -290,6 +290,8 @@ def missing_rotation_abilities(rotation, ability_db) -> list[str]:
         for option in getattr(step, "pool", None) or []:
             if isinstance(option, dict) and option.get("ability_id"):
                 ids.append(option["ability_id"])
+    for entry in getattr(rotation, "_entries", []):  # abilities that start or end a block
+        ids.extend(c["used"] for c in (entry.condition, entry.block.leave) if c and c.get("used"))
     missing: list[str] = []
     for ability_id in ids:
         if ability_id not in ability_db and ability_id not in missing:

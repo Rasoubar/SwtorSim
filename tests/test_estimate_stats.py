@@ -2261,6 +2261,21 @@ class UnknownBuffAndSupercritProcTests(unittest.TestCase):
         )
         return estimate_stats(fight, level_override=85)
 
+    def test_impossible_power_gives_way_to_legal_gear(self):
+        """The relic shift said 18576 Mastery, which left 25357 Power; legal gear with that Bonus Damage has about 18500."""
+        from unittest.mock import patch
+        from tools import estimate_stats as es
+        build = {"mastery_buffed": 26402, "mastery_unbuffed": 25145, "power": 18539, "bd_err_pct": 0.1, "guild_perk": "zeal", "stim": "none"}
+        joint = {"status": "matched", "best_build": build, "candidate_count": 1, "guild_perk_options": ["zeal"], "stim_options": ["none"]}
+        for bonus, expected in ((14500.0, "legal_build_from_bonus_damage"), (self.BD, "mastery_surge_supercrit_shift")):
+            with patch.object(self, "BD", bonus), patch.object(es, "solve_joint_build", return_value=joint), patch.object(
+                es, "solve_builds_with_engine", return_value={"status": "no_ir380_match", "candidate_count": 0}
+            ):
+                offense = self._mastery_result(0.05 - 0.012)["offense"]  # hidden crit: only the relic reading is left
+            self.assertEqual(offense["mastery_method"], expected)
+            if bonus > self.BD:
+                self.assertEqual((offense["mastery_buffed"], offense["power_est"]), (26402, 18539))
+
     def test_mastery_comes_from_the_crit_chance_when_both_readings_agree(self):
         offense = self._mastery_result(0.05)["offense"]  # +5% = guild perk
         self.assertEqual(offense["mastery_method"], "supercrit_sheet_crit_inversion")
@@ -2397,6 +2412,162 @@ class UnknownBuffAndSupercritProcTests(unittest.TestCase):
             with patch.object(es, "solve_builds_with_engine", side_effect=_solver(untouched_is_legal)):
                 res = es.estimate_stats(fight, level_override=85)
             self.assertEqual(len(res["meta"]["unknown_buffs"]), expected)
+
+
+class AlacrityFromTicksTests(unittest.TestCase):
+    """A dummy fight with a known 15.50% on the character sheet read 16.8%."""
+
+    def _fight(self, alacrity, gcd=None, late=0.17, applications=8, casts=None):
+        hits, t = [], 0.0
+        tick = 3.0 / (1.0 + alacrity)
+        for ability in ("Creeping Terror", "Discharge"):
+            for _ in range(applications):
+                # The first tick after a cast is logged late, the others keep their rhythm.
+                for n in range(6):
+                    at = t + n * tick + (late if n == 0 else 0.0)
+                    hits.append(HitRecord(
+                        t=round(at, 3), ability=ability, dmg=1000, raw_dmg=1000, is_crit=False, is_miss=False,
+                        dtype="internal", hp_pct=0.8, sub30=False, pbuffs={}, tdebuffs={},
+                    ))
+                t += 5.4 * tick
+        return ParsedFight(
+            source_path="<ticks>", source_format="synthetic", player_name="Player 1", discipline="Assassin / Hatred",
+            duration=t, hits=hits, gcd_histogram=gcd or {},
+        )
+
+    def _read(self, fight):
+        from tools.estimate_stats import _estimate_alacrity
+        ticks = {"Creeping Terror": 3.0, "Discharge": 3.0}
+        return _estimate_alacrity(fight, load_level_curves(85), base_tick_by_name=ticks)
+
+    def test_late_first_tick_does_not_raise_alacrity(self):
+        for alacrity in (0.075, 0.155, 0.20):
+            self.assertAlmostEqual(self._read(self._fight(alacrity))["total_alacrity_pct"], 100 * alacrity, delta=0.05)
+
+    def test_global_cooldown_is_a_lower_limit(self):
+        # 1.3 s needs at least 15.38%
+        res = self._read(self._fight(0.150, gcd={1.3: 60, 1.4: 5}))
+        self.assertEqual((res["total_alacrity_pct"], res["gcd_tier"]), (15.38, 1.3))
+        self.assertAlmostEqual(self._read(self._fight(0.158, gcd={1.3: 60}))["total_alacrity_pct"], 15.8, delta=0.05)
+
+    def test_shorter_cooldown_counts_only_when_the_ticks_are_close_to_it(self):
+        close = self._read(self._fight(0.151, gcd={1.4: 40, 1.3: 20}))
+        self.assertEqual((close["total_alacrity_pct"], close["gcd_tier"]), (15.38, 1.3))
+        # Two casts landing close together in a raid are no proof of 25% Alacrity.
+        far = self._read(self._fight(0.155, gcd={1.3: 40, 1.2: 20}))
+        self.assertAlmostEqual(far["total_alacrity_pct"], 15.5, delta=0.05)
+
+    def test_stim_named_in_the_log_is_the_only_one_tried(self):
+        from collections import Counter
+        from tools.estimate_stats import _stims_in_log, load_stat_budget
+        budget = load_stat_budget(85)
+        fight = self._fight(0.155)
+        self.assertEqual({s["id"] for s in _stims_in_log(fight, budget)}, {"versatile", "proficient", "none"})
+        fight.observed_buffs = Counter(["Advanced Kyrprax Proficient Stim"])
+        self.assertEqual([s["id"] for s in _stims_in_log(fight, budget)], ["proficient"])
+
+
+class OperationsMasteryPerkTests(unittest.TestCase):
+    """The guild perk Operations Mastery III (+8%) writes nothing into the log; the relic gains give it away."""
+
+    PROC = 5988.0
+
+    def _gains(self, factor, mastery=23484.0, power=18498.0, power_proc=PROC):
+        """Mastery Surge, Power Surge and adrenal ratios of a player with these unbuffed stats (10% health share)."""
+        base = 0.20 * mastery * factor + 0.23 * (power + 11740.0) + 2181.0 / 1.05
+        return (
+            1.0 + 0.20 * self.PROC * factor / base, 1.0 + 0.23 * power_proc / base, (1.0 + 0.23 * 1005.0 / base, 1005.0),
+        )
+
+    def _perk(self, ms, ps, adrenal):
+        from tools.estimate_stats import _operations_mastery_perk, load_stat_budget
+        return _operations_mastery_perk(ms, ps, adrenal, load_stat_budget(85), 1.05)
+
+    def test_each_rank_is_recognised(self):
+        for perk in (0.0, 0.04, 0.06, 0.08):
+            ms, ps, adrenal = self._gains(1.05 + perk)
+            self.assertEqual(self._perk(ms, ps, adrenal), perk)
+            self.assertEqual(self._perk(ms, ps, None), perk)
+            self.assertEqual(self._perk(ms, None, adrenal), perk)
+
+    def test_measured_raid_fight(self):
+        self.assertEqual(self._perk(1.09435, 1.09603, (1.01614, 1005.0)), 0.08)
+
+    def test_a_weaker_power_relic_is_not_taken_for_the_perk(self):
+        ms, ps, adrenal = self._gains(1.05, power_proc=5564.0)  # gives the same ratio as +8% Mastery
+        self.assertEqual(self._perk(ms, ps, adrenal), 0.0)  # the adrenal contradicts it
+        ms, ps, _ = self._gains(1.05, mastery=20000.0, power=15500.0, power_proc=5564.0)
+        self.assertEqual(self._perk(ms, ps, None), 0.0)  # lower gear: not enough to be sure
+
+    def test_without_a_second_source_nothing_is_claimed(self):
+        self.assertEqual(self._perk(1.095, None, None), 0.0)
+
+    def test_builds_use_the_perk(self):
+        from tools.estimate_stats import load_stat_budget, mastery_mult, solve_discrete_mastery_power
+        budget = load_stat_budget(85)
+        self.assertAlmostEqual(mastery_mult(budget), 1.05)
+        budget = {**budget, "mastery_perk": 0.08}
+        self.assertAlmostEqual(mastery_mult(budget), 1.13)
+        bonus = (0.20 * 23422.0 * 1.13 + 0.23 * (18498.0 + 11740.0)) * 1.05
+        found = solve_discrete_mastery_power(budget, min_tertiary=10000.0, force_bonus_damage=bonus, bd_mult=1.05)
+        self.assertAlmostEqual(found["best_mastery_buffed"] / 1.13, 23422.0, delta=100.0)
+
+
+class FightSplitTests(unittest.TestCase):
+    """Dying logs no ExitCombat, so an evening of wipes used to be one fight of 89 minutes."""
+
+    @staticmethod
+    def _events(*rows):
+        kinds = {"in": ("Event", "EnterCombat"), "out": ("Event", "ExitCombat"), "hit": ("ApplyEffect", "Damage"), "die": ("Event", "Death")}
+        return [(float(t), "Player 1", "Boss", None, None, "", *kinds[k], "", "") for t, k in rows]
+
+    def _times(self, *rows):
+        from tools.estimate_stats import fight_segments
+        events = self._events(*rows)
+        return [(events[a][0], events[b][0]) for a, b in fight_segments(events)]
+
+    def test_wipe_ends_the_fight_at_its_last_damage(self):
+        self.assertEqual(
+            self._times((0, "in"), (5, "hit"), (100, "hit"), (101, "die"), (180, "in"), (185, "hit"), (300, "hit"), (301, "out")),
+            [(0.0, 100.0), (180.0, 301.0)],
+        )
+
+    def test_revive_during_the_fight_does_not_split_it(self):
+        self.assertEqual(
+            self._times((0, "in"), (50, "hit"), (51, "die"), (60, "hit"), (68, "hit"), (70, "in"), (120, "hit"), (121, "out")),
+            [(0.0, 121.0)],
+        )
+
+    def test_stealth_drop_stays_one_fight_and_an_open_end_stops_at_the_last_damage(self):
+        self.assertEqual(self._times((0, "in"), (9, "hit"), (10, "out"), (13, "in"), (40, "hit"), (90, "die")), [(0.0, 40.0)])
+
+
+class OverlappingProcTests(unittest.TestCase):
+    """A second relic makes the first look weaker, which read as 10% more Bonus Damage and 6000 more Power."""
+
+    BASE = 14003.0  # Bonus Damage / multiplier + health part of a level 85 Marauder with 12522 Bonus Damage
+
+    @staticmethod
+    def _pair(ratio, ability="Force Rend", **pbuffs):
+        return {"ability": ability, "ratio": ratio, "pbuffs": pbuffs, "n_a": 2, "n_b": 2}
+
+    def test_pairs_with_another_relic_active_are_put_right(self):
+        from tools.estimate_stats import _against_plain_hits
+        ms, ps = 0.21 * 5988.0, 0.23 * 5988.0
+        shifted = self._pair(1.0 + ps / (self.BASE + ms), **{"Mastery Surge": 1})
+        self.assertAlmostEqual(shifted["ratio"], 1.0903, places=3)  # as logged; 1.0983 without the other relic
+        self.assertAlmostEqual(_against_plain_hits([shifted], ps)[0]["ratio"], 1.0 + ps / self.BASE, places=6)
+
+    def test_plain_pairs_are_used_alone(self):
+        from tools.estimate_stats import _against_plain_hits
+        plain = self._pair(1.0983)
+        self.assertEqual(_against_plain_hits([self._pair(1.0903, **{"Mastery Surge": 1}), plain], 0.23 * 5988.0), [plain])
+
+    def test_two_agreeing_pairs_beat_one_with_more_hits(self):
+        from tools.estimate_stats import _cluster_ratios, _cluster_support
+        lone = {**self._pair(1.1732), "n_a": 6, "n_b": 1}
+        pairs = [lone, {**self._pair(1.09607), "n_b": 1}, {**self._pair(1.09608, "Scorch"), "n_a": 1}]
+        self.assertAlmostEqual(max(_cluster_ratios(pairs, tol=0.002), key=_cluster_support)["median"], 1.09607, places=4)
 
 
 if __name__ == "__main__":

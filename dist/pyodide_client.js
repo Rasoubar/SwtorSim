@@ -453,7 +453,7 @@
       rejectWorkerReady(err);
     };
 
-    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1798581157" });
+    wState.worker.postMessage({ action: "INIT", assetsUrl: "swtorsim_assets.zip?v=1798632518" });
     return wState;
   }
 
@@ -933,6 +933,7 @@
           pull_conditions: payload.pull_conditions,
           pull_max_wait: payload.pull_max_wait,
           weave: payload.weave,
+          blocks: payload.blocks,
           default_lead_time: payload.default_lead_time
         });
         if (!formatted || formatted.error !== undefined || typeof formatted.content !== "string") {

@@ -106,6 +106,9 @@ from extractor.viewer_bosses import (
     more_stacks, with_givers, with_more_stacks,
     worth_listing,
 )
+from extractor.viewer_attacks import saved_plan
+from extractor.viewer_fights import fight_plan
+from extractor.viewer_story import Story, handed_on, story
 from extractor.viewer_effects import (
     DAMAGE_TYPES,
     Known,
@@ -738,6 +741,7 @@ class ViewerData:
         if not db_path.exists():
             raise FileNotFoundError(db_path)
         self._lock = threading.RLock()
+        self._db_path = db_path
         self._db = sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro", uri=True, check_same_thread=False)
         self.meta = {key: json.loads(value) for key, value in self._db.execute("SELECT key, value FROM meta")}
         if self.meta.get("schema") != SCHEMA_VERSION:
@@ -760,6 +764,11 @@ class ViewerData:
         self._unreached: dict[str, dict[str, Any]] = {}
         self._classes: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._fights: dict[str, dict[str, Any]] | None = None
+        self._plans: dict[str, dict[str, Any]] = {}
+        self._plan_raid, self._plan_cache = "", {}
+        self._story_raid: str | None = None
+        self._passes: dict[str, dict[tuple[str, str], list[dict[str, Any]]]] = {}
+        self._story_cache: dict[Any, Any] = {}
         self._names: dict[str, dict[str, Any]] | None = None
         self._attacks: OrderedDict[str, list[dict[str, Any]]] = OrderedDict()
         self._givers: dict[str, list[dict[str, Any]]] | None = None
@@ -1535,6 +1544,31 @@ class ViewerData:
             self._attacks.popitem(last=False)
         return result
 
+    def _passed_on(self, key: str) -> dict[tuple[str, str], list[dict[str, Any]]]:
+        """(ability, effect) -> how that effect of the fight goes to someone else when its holder uses a certain cooldown."""
+        if key not in self._passes:
+            modes, cache, found = [mode for mode in MODES if mode in self._fight_names()[key]["modes"]], {}, {}
+            for fqn in dict.fromkeys(fqn for row in self._fight_attacks(key) for fqn in row["fqns"]):
+                for row in handed_on(self, fqn, modes, cache):
+                    where = None if len(row["modes"]) == len(modes) else Story._only(set(row["modes"]), modes[0])
+                    found.setdefault((fqn, row["effect"]), []).append({**row, "where": where})
+            self._passes[key] = found
+        return self._passes[key]
+
+    def _answers(self, row: dict[str, Any], cooldowns: list[dict[str, Any]], passed: dict[tuple[str, str], list[dict[str, Any]]]) -> list[dict[str, Any]]:
+        """What each cooldown does against an attack; `passes` if using it hands the attack to someone else."""
+        given = [one for fqn in row["fqns"] for one in passed.get((fqn, row["name"]), [])]
+        found = []
+        for cooldown in cooldowns:
+            said = answer(cooldown["protections"], row["hits"])
+            own = [part for part in cooldown["protections"] if any(part["tags"] & one["tags"] for one in given)]
+            if own:
+                least = min(own, key=lambda part: len(part["needs"]))
+                ways = [{key: one[key] for key in ("gives", "who", "if", "where")} for one in given if any(part["tags"] & one["tags"] for part in own)]
+                said["passes"] = {"needs": least["needs"], "ways": [way for i, way in enumerate(ways) if way not in ways[:i]]}
+            found.append(said)
+        return found
+
     def attacks(self, key: str) -> list[dict[str, Any]]:
         """The attacks of one fight."""
         with self._lock:
@@ -1593,7 +1627,7 @@ class ViewerData:
             fight = self._raid_fights().get(key)
             if fight is None:
                 return None
-            cooldowns, attacks = self._cooldowns(discipline, gear), self._fight_attacks(key)
+            cooldowns, attacks, passed = self._cooldowns(discipline, gear), self._fight_attacks(key), self._passed_on(key)
             names = self._fight_names()[key]
             return {
                 "key": key, "raid": names["operation"], "title": fight_title(key)[1], "name": names["name"], "names": self._boss_names(key, fight),
@@ -1604,9 +1638,33 @@ class ViewerData:
                                "seconds": max((p["seconds"] or 0 for p in row["protections"] if not p["late"]), default=0)} for row in cooldowns],
                 "attacks": [{**row, "modes": [mode for mode in MODES if mode in row["modes"]], "cooldowns": sorted(row["cooldowns"]),
                              "hits": [{k: v for k, v in hit.items() if k != "tags"} for hit in row["hits"]],
-                             "answers": [answer(c["protections"], row["hits"]) for c in cooldowns]}
+                             "answers": self._answers(row, cooldowns, passed)}
                             for row in attacks],
             }
+
+    def plan(self, key: str) -> dict[str, Any] | None:
+        """One fight: every enemy with its phases, what starts them, and its attacks, for each mode."""
+        with self._lock:
+            if self._raid_fights().get(key) is None:
+                return None
+            if key not in self._plans:
+                self._plans[key] = saved_plan(self._db_path, key, self.meta["built"], lambda: self._new_plan(key))
+            return self._plans[key]
+
+    def story(self, fqn: str, mode: str) -> dict[str, Any] | None:
+        """One attack of a boss from start to end, over every ability it sets off."""
+        with self._lock:
+            fight = fqn.split(".boss.")[0]
+            if fight != self._story_raid:
+                self._story_raid, self._story_cache = fight, {}
+            return story(self, fqn, mode, self._story_cache)
+
+    def _new_plan(self, key: str) -> dict[str, Any]:
+        raid = key.rsplit(".", 1)[0]
+        if raid != self._plan_raid:  # what is read for one raid is only kept until another one is opened
+            self._plan_raid, self._plan_cache = raid, {}
+        modes = self._fight_names()[key]["modes"]
+        return fight_plan(self, key, [mode for mode in MODES if mode in modes], self._plan_cache)
 
     def search(self, text: str, limit: int = 200) -> list[dict[str, Any]]:
         """Combat names first, then node paths; every word has to appear. A number looks up that node ID."""

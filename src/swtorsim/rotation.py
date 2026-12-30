@@ -1,5 +1,7 @@
 """Sequential and priority-based ability rotation evaluator."""
 
+from typing import Any, NamedTuple
+
 from src.swtorsim.requirements import validate_all
 from src.swtorsim.settings import is_channel_early_end_enabled
 from src.swtorsim.unlocks import unlock_wait
@@ -316,6 +318,56 @@ def _clip_kw(allow_clip: bool) -> dict:
     return {"allow_clip": True} if allow_clip else {}
 
 
+MAX_BLOCK_PASSES = 20  # a block whose leave rule never comes true is left after this many passes
+_OPENER_END = object()  # the loop anchor among the gates of its position
+
+
+class _Block(NamedTuple):
+    """A group of steps outside the main sequence: Rotation.sequence[start:end], behind the main steps."""
+
+    name: str
+    start: int
+    end: int
+    leave: dict | None  # {"used": ability id or None, "rules": {...}}; None: run the steps once
+
+
+class _Entry(NamedTuple):
+    """A ``block_enter`` marker: before main step ``at``, as gate number ``gate`` of that position."""
+
+    number: int
+    block: _Block
+    condition: dict  # same form as _Block.leave; empty: always enter
+    at: int
+    gate: int
+    in_loop: bool
+
+
+class _BlockRun(NamedTuple):
+    """The block being played."""
+
+    entry: _Entry
+    used_before: int  # casts of the leave ability when the block was entered
+    passes: int  # finished passes
+    pass_casts: int  # Rotation._casts when this pass began
+
+
+class _Place(NamedTuple):
+    """Where the rotation is. Immutable, so looking ahead never changes the real place."""
+
+    step: int
+    gate: int = 0  # gates of this position that are already decided
+    run: _BlockRun | None = None
+    marks: tuple[int, ...] | None = None  # per entry: casts of its ability when it was last passed
+    taken: frozenset[int] = frozenset()  # entries used since the last main step (so two blocks can't call each other forever)
+
+
+def parse_block_condition(raw) -> dict | None:
+    """``{"used": ability id, "rules": {...}}`` of a block's leave rule or entry marker; ``None`` when it asks nothing."""
+    raw = raw if isinstance(raw, dict) else {}
+    used, rules = raw.get("used") or None, raw.get("rules") or {}
+    return {"used": used, "rules": rules} if used or rules else None
+
+
 class Rotation:
     """Evaluates an ordered sequence of opener and looping priority/fixed/optional ability steps."""
 
@@ -338,8 +390,25 @@ class Rotation:
         self.idle_pass = False
         self._idle_steps = 0
         self._idle_time = None
+        # Blocks (see build_blocks). Without any, _jumps is False and none of the place handling below runs.
+        self._jumps = False
+        self._gates = {}
+        self._entries = []
+        self._loop_gate = 0
+        self._opener_return = None
+        self._block_returns = {}
+        self._gate = 0
+        self._run = None
+        self._marks = None
+        self._taken = frozenset()
+        self._casts = 0
+        self._advanced = False
+        self._peeking = False
+        self.block_limits = {}  # block name -> times it was left because of MAX_BLOCK_PASSES
 
         self.build_steps(steps_config)
+        self.main_end = len(self.sequence)  # block steps come behind the main steps
+        self.build_blocks(steps_config)
         self.build_weave(steps_config)
 
     def build_steps(self, steps_config):
@@ -349,6 +418,10 @@ class Rotation:
             if isinstance(steps_config, dict)
             else (steps_config or [])
         )
+        self._append_steps(raw_list)
+
+    def _append_steps(self, raw_list):
+        """Adds the steps of a list to ``sequence``. Block markers are not steps (see build_blocks)."""
         for step_data in raw_list:
             if step_data["type"] == "fixed":
                 lead = step_data.get("lead_time") if "lead_time" in step_data else step_data.get("pre_cast_offset")
@@ -379,6 +452,166 @@ class Rotation:
                 self.loop_start_index = len(self.sequence)
                 continue
 
+    def build_blocks(self, steps_config):
+        """Builds the blocks of a dict rotation config and the jumps into and out of them.
+
+        A block is ``{"name", "steps", "leave": {"used", "rules"}}`` in the ``blocks`` list. Markers in the main sequence
+        keep their place when steps are moved: ``block_enter`` (``block``, optional ``used`` / ``rules``) is where it can
+        start, ``block_return`` (``block``) where the rotation goes on afterwards (default: right after the entry), and
+        ``opener_return`` the loop step the opener goes on with (default: the first one). A marker without a matching
+        block, an empty block and a return from the loop into the opener are ignored.
+        """
+        if not isinstance(steps_config, dict):
+            raw_list, raw_blocks = steps_config or [], []
+        else:
+            raw_list = steps_config.get("sequence") or steps_config.get("steps") or []
+            raw_blocks = steps_config.get("blocks") or []
+        blocks = {}
+        for raw in raw_blocks:
+            name = raw.get("name")
+            steps = [s for s in raw.get("steps") or [] if s.get("type") in ("fixed", "optional", "priority_block")]
+            if not name or name in blocks or not steps:
+                continue
+            start = len(self.sequence)
+            self._append_steps(steps)
+            blocks[name] = _Block(name, start, len(self.sequence), parse_block_condition(raw.get("leave")))
+
+        anchors = [i for i, s in enumerate(raw_list) if s["type"] == "loop_anchor"]
+        at, returns, opener_return = 0, {}, None
+        for i, step_data in enumerate(raw_list):
+            kind = step_data["type"]
+            gates = self._gates.setdefault(at, [])
+            if kind in ("fixed", "optional", "priority_block"):
+                at += 1
+            elif anchors and i == anchors[-1]:
+                gates.append(_OPENER_END)
+                self._loop_gate = len(gates)
+            elif kind == "block_enter" and step_data.get("block") in blocks:
+                entry = _Entry(
+                    len(self._entries), blocks[step_data["block"]], parse_block_condition(step_data) or {},
+                    at, len(gates), not anchors or i > anchors[-1],
+                )
+                self._entries.append(entry)
+                gates.append(entry)
+            elif kind == "block_return" and step_data.get("block") in blocks:
+                returns.setdefault(step_data["block"], (at, len(gates)))
+            elif kind == "opener_return" and anchors and i > anchors[-1] and opener_return is None:
+                opener_return = (at, len(gates))
+        self._block_returns = returns
+        self._opener_return = opener_return
+        self._jumps = bool(self._entries or opener_return)
+        if not self._jumps:
+            del self.sequence[self.main_end:]  # blocks that nothing enters
+
+    # -- places (only used with blocks) -------------------------------------------------------
+    @property
+    def _place(self) -> _Place:
+        return _Place(self.current_step, self._gate, self._run, self._marks, self._taken)
+
+    @_place.setter
+    def _place(self, place: _Place) -> None:
+        self.current_step, self._gate, self._run, self._marks, self._taken = place
+
+    @staticmethod
+    def _uses(condition, player, sim) -> int:
+        """How often the ability of a block condition was cast in this fight so far."""
+        ability_id = (condition or {}).get("used")
+        if not ability_id:
+            return 0
+        ability = player.ability_db.get(ability_id)
+        name = (ability.name or ability.fqn) if ability else ability_id
+        return getattr(getattr(sim, "tracker", None), "cast_counts", {}).get(name, 0)
+
+    def _holds(self, condition, used_before, player, target, sim) -> bool:
+        """True when a block condition is met: its ability was cast since ``used_before`` and its rules pass."""
+        if condition.get("used") and self._uses(condition, player, sim) <= used_before:
+            return False
+        return validate_all(condition.get("rules") or {}, player, target, sim)
+
+    def _marked(self, place, entries, player, sim) -> _Place:
+        """The place with the cast counts of these entries set to now."""
+        marks = list(place.marks or [0] * len(self._entries))
+        for entry in entries:
+            marks[entry.number] = self._uses(entry.condition, player, sim)
+        return place._replace(marks=tuple(marks))
+
+    def _in_loop_part(self, at, gate) -> bool:
+        return (at, gate) >= (self.loop_start_index, self._loop_gate)
+
+    def _left(self, place, player, sim) -> _Place:
+        """The place after leaving the block being played."""
+        entry = place.run.entry
+        at, gate = self._block_returns.get(entry.block.name, (entry.at, entry.gate + 1))
+        if entry.in_loop and not self._in_loop_part(at, gate):
+            at, gate = entry.at, entry.gate + 1  # the opener is never played twice
+        entries = [entry]
+        if not entry.in_loop and self._in_loop_part(at, gate):
+            entries += [e for e in self._entries if e.in_loop]  # the loop begins here
+        place = place._replace(step=at, gate=gate, run=None, taken=place.taken | {entry.number})
+        return self._marked(place, entries, player, sim)
+
+    def _settle(self, place, player, target, sim) -> _Place:
+        """The place of the step that is really next: leaves the block when its rule is met, decides the entries on the
+        way, and goes from the opener to the loop and from the end of the loop to its start."""
+        if place.marks is None:
+            place = self._marked(place, self._entries, player, sim)
+        while True:
+            run = place.run
+            if run is not None:
+                leave = run.entry.block.leave
+                if leave is None or not self._holds(leave, run.used_before, player, target, sim):
+                    return place
+                place = self._left(place, player, sim)
+                continue
+            if place.step > self.main_end:
+                return place  # finished (a rotation that does not loop)
+            gates = self._gates.get(place.step, ())
+            if place.gate < len(gates):
+                gate = gates[place.gate]
+                if gate is _OPENER_END:
+                    at, number = self._opener_return or (place.step, place.gate + 1)
+                    place = self._marked(
+                        place._replace(step=at, gate=number), [e for e in self._entries if e.in_loop], player, sim
+                    )
+                elif gate.number not in place.taken and self._holds(
+                    gate.condition, place.marks[gate.number], player, target, sim
+                ):
+                    run = _BlockRun(gate, self._uses(gate.block.leave, player, sim), 0, self._casts)
+                    place = place._replace(step=gate.block.start, run=run)
+                else:
+                    place = self._marked(place._replace(gate=place.gate + 1), [gate], player, sim)
+                continue
+            if place.step < self.main_end:
+                return place
+            if not self.loop or self.loop_start_index >= self.main_end:
+                return place._replace(step=len(self.sequence))
+            place = place._replace(step=self.loop_start_index, gate=self._loop_gate)
+
+    def _after_step(self, place, player, sim) -> tuple[_Place, str | None]:
+        """The place after the step at ``place`` (not settled), and the block's name if it ran out of passes."""
+        run = place.run
+        if run is None:
+            return place._replace(step=place.step + 1, gate=0, taken=frozenset()), None
+        block = run.entry.block
+        if place.step + 1 < block.end:
+            return place._replace(step=place.step + 1), None
+        out_of_passes = block.leave is not None and run.passes + 1 >= MAX_BLOCK_PASSES
+        if block.leave is None or out_of_passes or self._casts == run.pass_casts:  # the last: nothing in it was cast
+            return self._left(place, player, sim), block.name if out_of_passes else None
+        run = run._replace(passes=run.passes + 1, pass_casts=self._casts)
+        return place._replace(step=block.start, run=run), None
+
+    def _peek(self, player, sim, question):
+        """Answers a question about the coming steps as if the open jumps were already decided."""
+        before = self._place
+        self._place = self._settle(before, player, getattr(player, "current_target", None), sim)
+        self._peeking = True
+        try:
+            return question()
+        finally:
+            self._peeking = False
+            self._place = before
+
     def build_weave(self, steps_config):
         """Builds the loop-only weave entries from the 'weave' list of a dict rotation config."""
         raw_weave = steps_config.get("weave") if isinstance(steps_config, dict) else None
@@ -394,7 +627,8 @@ class Rotation:
 
     def _unresolved_weave_entries(self):
         """(index, step) pairs for weave entries not yet resolved on the current loop step."""
-        if not self.weave or self.current_step < self.loop_start_index:
+        in_loop = self._run.entry.in_loop if self._run is not None else self.current_step >= self.loop_start_index
+        if not self.weave or not in_loop:
             return []
         return [(i, w) for i, w in enumerate(self.weave) if i not in self._weave_done]
 
@@ -460,6 +694,24 @@ class Rotation:
                 index = self.loop_start_index
         return steps
 
+    def _reachable_places(self, player, target, sim) -> list[_Place]:
+        """The same as ``_reachable_steps``, following the jumps into and out of blocks."""
+        places: list[_Place] = []
+        place = self._place
+        while place.step < len(self.sequence) and all(place.step != p.step for p in places):
+            places.append(place)
+            if not getattr(self.sequence[place.step], "optional", False):
+                break
+            place = self._settle(self._after_step(place, player, sim)[0], player, target, sim)
+        return places
+
+    def _coming_steps(self, player, sim) -> list:
+        """The step objects that could be cast next."""
+        if self._peeking:
+            target = getattr(player, "current_target", None)
+            return [self.sequence[p.step] for p in self._reachable_places(player, target, sim)]
+        return [self.sequence[i] for i in self._reachable_steps()]
+
     def _evaluate_early(self, player, target, sim) -> bool:
         """Evaluates the sequence before the GCD ends, when only an off-GCD ability can be cast.
 
@@ -469,15 +721,17 @@ class Rotation:
         goes first.
         """
         now = sim.current_time
-        start = self.current_step
-        for index in self._reachable_steps():
-            step = self.sequence[index]
+        start = self._place
+        places = self._reachable_places(player, target, sim) if self._jumps else self._reachable_steps()
+        for spot in places:
+            step = self.sequence[spot.step if self._jumps else spot]
             lead = self._step_lead_time(step, player, sim)
             if lead > 0.0 and now >= player.next_gcd - lead - EARLY_WAKE_MARGIN:
-                self.current_step = index  # the cast timeline reads the position while the ability is cast
+                # the cast timeline reads the position while the ability is cast
+                self._place = spot if self._jumps else start._replace(step=spot)
                 if self._evaluate_sequence_step(player, target, sim):
                     return True
-                self.current_step = start
+                self._place = start
             if _is_busy(player):
                 break  # a cast bar or channel is still running: no step can be ruled out yet
             if not getattr(step, "optional", False) or _castable_at_gcd_end(step, player, target, sim):
@@ -491,14 +745,18 @@ class Rotation:
         ``sim`` is passed to the priority-pool rule checks so clock-based rules (proc and ability
         cooldowns) preview the same answer the real evaluation will get.
         """
+        if self._jumps and not self._peeking and player is not None and sim is not None:
+            return self._peek(player, sim, lambda: self.get_next_lead_time(player, current_time, sim))
         if self.current_step >= len(self.sequence):
             return 0.0
         candidates = [w for _, w in self._unresolved_weave_entries()]
-        candidates.extend(self.sequence[i] for i in self._reachable_steps())
+        candidates.extend(self._coming_steps(player, sim))
         return max((self._step_lead_time(step, player, sim) for step in candidates), default=0.0)
 
     def next_early_wake(self, player, sim) -> float | None:
         """Earliest upcoming lead-time wake strictly after ``sim.current_time`` and before ``player.next_gcd``."""
+        if self._jumps and not self._peeking and player is not None and sim is not None:
+            return self._peek(player, sim, lambda: self.next_early_wake(player, sim))
         if self.current_step >= len(self.sequence) or player is None or sim is None:
             return None
         next_gcd = getattr(player, "next_gcd", 0.0)
@@ -506,7 +764,7 @@ class Rotation:
         if now >= next_gcd - 1e-6:
             return None
         candidates = [w for _, w in self._unresolved_weave_entries()]
-        candidates.extend(self.sequence[i] for i in self._reachable_steps())
+        candidates.extend(self._coming_steps(player, sim))
         wakes = []
         for step in candidates:
             lead = self._step_lead_time(step, player, sim)
@@ -522,6 +780,8 @@ class Rotation:
         ``PlayerReady`` then wakes exactly at that moment, instead of up to 0.1 s later. For on-GCD steps this includes
         the moment a channel can be ended early (``early_end_wake``).
         """
+        if self._jumps and not self._peeking and player is not None and sim is not None:
+            return self._peek(player, sim, lambda: self.next_clip_wake(player, sim))
         if self.current_step >= len(self.sequence):
             return None
         unresolved = [w for _, w in self._unresolved_weave_entries()]
@@ -564,6 +824,21 @@ class Rotation:
         """
         self.last_step_skipped = False
         self.idle_pass = False
+        if not self._jumps:
+            return self._evaluate_here(player, target, sim)
+        if self._marks is None:
+            self._place = self._marked(self._place, self._entries, player, sim)
+        waiting = getattr(player, "next_gcd", 0.0) > sim.current_time or _is_busy(player)
+        before = self._place
+        self._place = self._settle(before, player, target, sim)
+        self._advanced = False
+        resolved = self._evaluate_here(player, target, sim)
+        if waiting and not self._advanced:
+            self._place = before  # no step was taken yet: the jumps are decided when the next one is
+        return resolved
+
+    def _evaluate_here(self, player, target, sim) -> bool:
+        """``evaluate`` at the current place."""
         if self.current_step >= len(self.sequence):
             return False
         unresolved = self._unresolved_weave_entries()
@@ -625,8 +900,15 @@ class Rotation:
         finally:
             self._evaluating_sequence = False
         if step_ok:
-            self._note_resolved(step, sim, in_loop=self.loop and self.current_step >= self.loop_start_index)
+            in_loop = self.loop and self._run is None and self.current_step >= self.loop_start_index
+            self._note_resolved(step, sim, in_loop=in_loop)
             self._weave_done.clear()
+            if self._jumps:
+                self._place, out_of_passes = self._after_step(self._place, player, sim)
+                self._advanced = True
+                if out_of_passes:
+                    self.block_limits[out_of_passes] = self.block_limits.get(out_of_passes, 0) + 1
+                return not self.idle_pass
             self.current_step += 1
             if self.loop and self.current_step >= len(self.sequence):
                 self.current_step = self.loop_start_index
@@ -639,6 +921,7 @@ class Rotation:
         at the same moment. Any cast, or time moving on, starts the count again."""
         self.last_step_skipped = step.skipped
         if not step.skipped:
+            self._casts += 1
             self._idle_steps = 0
             return
         if self._idle_time != sim.current_time:
@@ -646,7 +929,7 @@ class Rotation:
             self._idle_steps = 0
         if in_loop:
             self._idle_steps += 1
-            if self._idle_steps >= len(self.sequence) - self.loop_start_index:
+            if self._idle_steps >= self.main_end - self.loop_start_index:
                 self._idle_steps = 0
                 self.idle_pass = True
 

@@ -49,9 +49,21 @@ ALACRITY_NOISE_RATING = 300.0
 # Two Mastery readings further apart than this cannot both be noise: 2000 Mastery = 0.6% crit chance, while the relic
 # shift was at most ~850 off. The sheet crit chance then most likely contains an unknown crit buff.
 MASTERY_CONFLICT_RATING = 2000.0
+# Power this far above the most any legal gear gives cannot be measurement error of Bonus Damage
+LEGAL_POWER_SLACK = 1000.0
+# Guild perks Operations / Flashpoint Mastery I-III (abl.gld.perk.operations_increase_stats_*), added to the 5% class buff
+OPERATIONS_MASTERY_PERKS = (0.04, 0.06, 0.08)
+OPERATIONS_MASTERY_TOLERANCE = 0.008
+# Most a relic proc can add to a hit: 5988 Power on the Bonus Damage of low gear
+PROC_MAX_GAIN = 0.20
+# A build this close to the hits (percent, typical hit) knows Bonus Damage better than a single proc ratio
+BUILD_TRUSTED_ERR = 0.5
+BUILD_BONUS_MAX_OFF = 0.03
 # Temporary crit chance up to which a hit stays below 100% even with the best sheet crit chance (~47%) + Mastery Surge
 MS_SAFE_ACTIVE_CC = 0.5001  # game data stores 0.2 as 0.20000000298
 
+# An older relic is only read from the Critical Surge ratio when it explains the crit multiplier this well
+RELIC_TIER_MAX_ERR = 0.015
 # Known relic proc amounts (IR 380 current cap, plus IR 344 legacy relics at Level 85)
 KNOWN_RELIC_PROCS: tuple[float, ...] = (5988.0, 4220.0)
 
@@ -169,6 +181,11 @@ def max_feasible_mastery(budget: dict[str, Any]) -> float:
     return base_mst + aug_slots * mst_aug + max_stim_mst + c_slots * c_val + tol
 
 
+def mastery_mult(budget: dict[str, Any]) -> float:
+    """Factor on Mastery in the fight: 5% class buff, plus the Operations Mastery guild perk when it was measured."""
+    return 1.05 + float(budget.get("mastery_perk", 0.0) or 0.0)
+
+
 def solve_discrete_mastery_power(
     budget: dict[str, Any],
     min_tertiary: float,
@@ -219,7 +236,7 @@ def solve_discrete_mastery_power(
                     if max_tert < min_tertiary - 150.0:
                         continue
                     mst_unbuf = base_mst + aug_mst + s_mst + c_mst * c_val
-                    mst_buf = mst_unbuf * 1.05
+                    mst_buf = mst_unbuf * mastery_mult(budget)
                     pwr = base_pwr + aug_pwr + s_pwr + c_pwr * c_val
                     pred_bd = (0.20 * mst_buf + 0.23 * (pwr + max_ftp)) * bd_mult
                     bd_err = 0.0
@@ -273,6 +290,20 @@ def _build_passive_implant_combos(eng: dict[str, Any]) -> list[tuple[dict[str, A
             for j in range(i + 1, len(cands)):
                 combos.append((cands[i], cands[j]))
     return combos
+
+
+# A sheet crit chance measured on supercrits is exact to about 0.05%; builds further off than this are only used when
+# no closer one fits the hits about as well. Without it 1400 extra Mastery can stand in for a hidden +3% Bonus Damage implant.
+SHEET_CC_TIGHT = 0.0015
+SHEET_CC_MAX_EXTRA_ERR = 0.3  # percent hit error a build with the right crit chance may be worse
+
+
+def _stims_in_log(fight: ParsedFight, budget: dict[str, Any]) -> list[dict[str, Any]]:
+    """The stims a build may use: the one the log names, else all of them and none."""
+    stims = list(budget.get("stims") or [])
+    worn = [b.lower() for b in fight.observed_buffs if b.endswith(" Stim")]
+    named = [s for s in stims if any(str(s.get("id", "")).lower() in b.split() for b in worn)]
+    return named if len(named) == 1 else stims + [{"id": "none", "mastery": 0, "power": 0, "tertiary": 0}]
 
 
 def solve_builds_with_engine(
@@ -429,7 +460,7 @@ def solve_builds_with_engine(
     tert_aug = budget["augments"]["tertiary"]
     c_slots = int(budget.get("crystal_slots", 2) or 2)
     c_val = float(budget.get("crystal_stat", 41) or 41)
-    stims = list(budget.get("stims") or []) + [{"id": "none", "mastery": 0, "power": 0, "tertiary": 0}]
+    stims = _stims_in_log(fight, budget)
 
     if bonus_crit_chance_override >= 0.04:
         perks: list[tuple[str, float, float]] = [("fortune", float(alac_no_zeal), bonus_crit_chance_override)]
@@ -476,7 +507,7 @@ def solve_builds_with_engine(
         # so extra invisible items are only chosen when they genuinely cut raw-hit error!
         occam_pen = 0.08 * len(imp_combo) + (0.05 if armor_label != "L85_target" else 0.0)
 
-        ms_bd_add = (0.20 * (ms_relic_proc * 1.05)) * cur_bd_mult
+        ms_bd_add = (0.20 * (ms_relic_proc * mastery_mult(budget))) * cur_bd_mult
         ps_bd_add = (0.23 * ps_relic_proc) * cur_bd_mult
 
         for perk_name, alac_req, fortune_cc in perks:
@@ -504,7 +535,7 @@ def solve_builds_with_engine(
                             if crit_use < 0.0:
                                 continue
                             mst_unbuf = base_mst + aug_mst + s_mst + c_mst * c_val
-                            mst_buf = mst_unbuf * 1.05
+                            mst_buf = mst_unbuf * mastery_mult(budget)
                             pwr = base_pwr + aug_pwr + s_pwr + c_pwr * c_val
 
                             base_m_cc = calc_dr(mst_buf, mast_cap, mast_div, level)
@@ -515,7 +546,7 @@ def solve_builds_with_engine(
                                 continue
 
                             base_bd = (0.20 * mst_buf + 0.23 * (pwr + max_ftp)) * cur_bd_mult
-                            ms_m_cc = calc_dr(mst_buf + ms_relic_proc * 1.05, mast_cap, mast_div, level)
+                            ms_m_cc = calc_dr(mst_buf + ms_relic_proc * mastery_mult(budget), mast_cap, mast_div, level)
                             cs_c_pct = calc_dr(crit_use + cs_relic_proc, crit_cap, crit_div, level)
 
                             errs: list[float] = []
@@ -578,13 +609,19 @@ def solve_builds_with_engine(
                                 "inlier_hit_share_pct": round(inlier_share * 100.0, 1),
                                 "tertiary_slack": round(slack),
                                 "_rank_score": rank_score,
+                                "_cc_off": abs(pred_sheet_cc - float(sheet_crit_from_supercrit_hint)) if use_sc_cc else 0.0,  # type: ignore[arg-type]
                             })
 
     hits_count = len(precomputed_sets[0][3])
     if matches:
+        tight = [x for x in matches if x["_cc_off"] <= SHEET_CC_TIGHT]
+        closest = min(x["median_hit_err_pct"] for x in matches)
+        if tight and min(x["median_hit_err_pct"] for x in tight) <= closest + SHEET_CC_MAX_EXTRA_ERR:
+            matches = tight
         matches.sort(key=lambda x: (x["_rank_score"], x["median_hit_err_pct"], abs(x["tertiary_slack"])))
         for m_item in matches:
             m_item.pop("_rank_score", None)
+            m_item.pop("_cc_off", None)
         best = matches[0]
         # Filter summary options to builds within +0.35% median hit error of the best fit
         near_best = [x for x in matches if x["median_hit_err_pct"] <= best["median_hit_err_pct"] + 0.35]
@@ -614,7 +651,7 @@ def solve_builds_with_engine(
 
         for imp_combo, armor_label, cur_bd_mult, eval_rows in precomputed_sets:
             occam_pen = 0.08 * len(imp_combo) + (0.05 if armor_label != "L85_target" else 0.0)
-            ms_bd_add = (0.20 * (ms_relic_proc * 1.05)) * cur_bd_mult
+            ms_bd_add = (0.20 * (ms_relic_proc * mastery_mult(budget))) * cur_bd_mult
             ps_bd_add = (0.23 * ps_relic_proc) * cur_bd_mult
 
             # First solve implied base_bd from normal + non-supercrit hits (using a nominal 13% Mastery crit prior)
@@ -654,9 +691,9 @@ def solve_builds_with_engine(
             mst_grid = list(range(9000, int(round(max_mst_unbuf)) + 500, 400))
             grid_errs: list[tuple[float, float, int]] = []
             for m_unbuf in mst_grid:
-                m_buf = float(m_unbuf) * 1.05
+                m_buf = float(m_unbuf) * mastery_mult(budget)
                 base_m_cc = calc_dr(m_buf, mast_cap, mast_div, level)
-                ms_m_cc = calc_dr(m_buf + ms_relic_proc * 1.05, mast_cap, mast_div, level)
+                ms_m_cc = calc_dr(m_buf + ms_relic_proc * mastery_mult(budget), mast_cap, mast_div, level)
                 errs_g: list[float] = []
                 for hr in eval_rows:
                     bd_h = fitted_bd
@@ -690,7 +727,7 @@ def solve_builds_with_engine(
             mastery_pinned = (worst_med - best_med) >= 0.0025
             cand_score = best_med * 100.0 + 0.15 * (best_p90 * 100.0) + occam_pen
             if best_custom is None or cand_score < best_custom["_score"]:
-                m_buf_best = round(best_m_unbuf * 1.05) if mastery_pinned else None
+                m_buf_best = round(best_m_unbuf * mastery_mult(budget)) if mastery_pinned else None
                 pwr_ftp_best = round((fitted_bd / cur_bd_mult - 0.20 * m_buf_best) / 0.23) if m_buf_best is not None else None
                 best_custom = {
                     "_score": cand_score,
@@ -805,7 +842,7 @@ def solve_joint_build(
                         if max_tert < req_tert - tert_tol:
                             continue
                         mst_unbuf = base_mst + aug_mst + s_mst + c_mst * c_val
-                        mst_buf = mst_unbuf * 1.05
+                        mst_buf = mst_unbuf * mastery_mult(budget)
                         pwr = base_pwr + aug_pwr + s_pwr + c_pwr * c_val
                         pred_bd = (0.20 * mst_buf + 0.23 * (pwr + max_ftp)) * bd_mult
                         bd_rel_err = 0.0
@@ -1608,6 +1645,43 @@ def _read_raw_events(path_str: str, _mtime_ns: int, _size: int) -> tuple[list[tu
     return raw_events, player_name
 
 
+# Combat that starts again after this many seconds without any damage is a new pull.
+WIPE_PAUSE_S = 20.0
+
+
+def fight_segments(raw_events: list[tuple]) -> list[tuple[int, int]]:
+    """First and last event index of every fight.
+
+    A fight runs from EnterCombat to ExitCombat of the logging player; a combat drop of up to 4 s (stealth) is part of
+    it. Dying logs no ExitCombat: a new EnterCombat after a pause without damage is the next pull, and the fight before
+    it ended with the last damage. After a revive in the middle of a fight there is no such pause, so it goes on.
+    """
+    segments: list[tuple[int, int]] = []
+    start: Optional[int] = None
+    last_damage: Optional[int] = None
+    for i, ev in enumerate(raw_events):
+        if ev[6] == "ApplyEffect" and ev[7] == "Damage":
+            last_damage = i
+        elif ev[6] == "Event" and ev[7] == "EnterCombat":
+            if start is None:
+                start = i
+            elif last_damage is not None and last_damage > start and ev[0] - raw_events[last_damage][0] >= WIPE_PAUSE_S:
+                segments.append((start, last_damage))
+                start = i
+        elif ev[6] == "Event" and ev[7] == "ExitCombat" and start is not None:
+            segments.append((start, i))
+            start = None
+    if start is not None:
+        segments.append((start, last_damage if last_damage is not None and last_damage > start else len(raw_events) - 1))
+    merged: list[tuple[int, int]] = []
+    for s, e in segments:
+        if merged and raw_events[s][0] - raw_events[merged[-1][1]][0] <= 4.0:
+            merged[-1] = (merged[-1][0], e)
+        else:
+            merged.append((s, e))
+    return merged
+
+
 def list_txt_players(path: Path, fight_index: Optional[int] = None) -> list[str]:
     """Lists all @Player names seen in a raw SWTOR .txt log (optionally scoped to one fight)."""
     stat = path.stat()
@@ -1618,22 +1692,7 @@ def list_txt_players(path: Path, fight_index: Optional[int] = None) -> list[str]
         return []
     if fight_index is None:
         return sorted(all_players)
-    segs: list[tuple[int, int]] = []
-    start_idx: Optional[int] = None
-    for idx, ev in enumerate(raw_events):
-        if ev[6] == "Event" and ev[7] == "EnterCombat" and start_idx is None:
-            start_idx = idx
-        elif ev[6] == "Event" and ev[7] == "ExitCombat" and start_idx is not None:
-            segs.append((start_idx, idx))
-            start_idx = None
-    if start_idx is not None:
-        segs.append((start_idx, len(raw_events) - 1))
-    merged: list[tuple[int, int]] = []
-    for s, e in segs:
-        if merged and (raw_events[s][0] - raw_events[merged[-1][1]][0]) <= 4.0:
-            merged[-1] = (merged[-1][0], e)
-        else:
-            merged.append((s, e))
+    merged = fight_segments(raw_events)
     if not merged:
         return sorted(all_players)
     s_i, e_i = merged[max(0, min(fight_index - 1, len(merged) - 1))]
@@ -1657,29 +1716,7 @@ def parse_raw_txt_log(
         target_player = matched if matched is not None else player_name.lstrip("@").strip()
     player_name = target_player
 
-    # Segment into fights using EnterCombat / ExitCombat (merging stealth-outs < 4s apart)
-    segments: list[tuple[int, int]] = []
-    start_idx: Optional[int] = None
-    for idx, ev in enumerate(raw_events):
-        ev_kind, ev_val = ev[6], ev[7]
-        if ev_kind == "Event" and ev_val == "EnterCombat":
-            if start_idx is None:
-                start_idx = idx
-        elif ev_kind == "Event" and ev_val == "ExitCombat":
-            if start_idx is not None:
-                segments.append((start_idx, idx))
-                start_idx = None
-    if start_idx is not None:
-        segments.append((start_idx, len(raw_events) - 1))
-
-    # Merge Force Cloak / combat-drop segments separated by <= 4.0s
-    merged: list[tuple[int, int]] = []
-    for s, e in segments:
-        if merged and (raw_events[s][0] - raw_events[merged[-1][1]][0]) <= 4.0:
-            merged[-1] = (merged[-1][0], e)
-        else:
-            merged.append((s, e))
-
+    merged = fight_segments(raw_events)
     if not merged:
         merged = [(0, len(raw_events) - 1)] if raw_events else []
     if not merged:
@@ -1983,56 +2020,15 @@ def load_log(
 
 def list_txt_fights(path: Path) -> list[dict[str, Any]]:
     """Lists combat segments in a raw SWTOR .txt log (merging stealth-outs <= 4s)."""
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    raw_events: list[tuple[float, str, str, str, str]] = []
-    day_offset = 0.0
-    prev_t: Optional[float] = None
-    player_name = ""
-
-    for line in lines:
-        if not line.startswith("["):
-            continue
-        blocks, _ = _extract_bracket_blocks(line)
-        if len(blocks) < 5:
-            continue
-        t = _parse_ts_sec(blocks[0]) + day_offset
-        if prev_t is not None and t < prev_t - 43200.0:
-            day_offset += 86400.0
-            t += 86400.0
-        prev_t = t
-        src_name, _, _ = _parse_txt_actor(blocks[1])
-        tgt_name = src_name if blocks[2].strip() == "=" else _parse_txt_actor(blocks[2])[0]
-        if blocks[1].startswith("@") and not player_name:
-            player_name = src_name
-        eff_block = blocks[4]
-        ev_kind, ev_val = ([x.strip() for x in eff_block.split(":", 1)] if ":" in eff_block else [eff_block.strip(), ""])
-        raw_events.append((t, src_name, tgt_name, _strip_brace_id(ev_kind), _strip_brace_id(ev_val)))
-
-    segments: list[tuple[int, int]] = []
-    start_idx: Optional[int] = None
-    for idx, ev in enumerate(raw_events):
-        if ev[3] == "Event" and ev[4] == "EnterCombat":
-            if start_idx is None:
-                start_idx = idx
-        elif ev[3] == "Event" and ev[4] == "ExitCombat":
-            if start_idx is not None:
-                segments.append((start_idx, idx))
-                start_idx = None
-    if start_idx is not None:
-        segments.append((start_idx, len(raw_events) - 1))
-
-    merged: list[tuple[int, int]] = []
-    for s, e in segments:
-        if merged and (raw_events[s][0] - raw_events[merged[-1][1]][0]) <= 4.0:
-            merged[-1] = (merged[-1][0], e)
-        else:
-            merged.append((s, e))
+    stat = path.stat()
+    raw_events, player_name = _read_raw_events(str(path), stat.st_mtime_ns, stat.st_size)
+    merged = fight_segments(raw_events)
 
     out = []
     for i, (s, e) in enumerate(merged, 1):
         tgts = Counter(
             ev[2] for ev in raw_events[s : e + 1]
-            if ev[3] == "ApplyEffect" and ev[4] == "Damage" and ev[1] == player_name and ev[2] != player_name
+            if ev[6] == "ApplyEffect" and ev[7] == "Damage" and ev[1] == player_name and ev[2] != player_name
         )
         top_tgt, hits = tgts.most_common(1)[0] if tgts else ("", 0)
         out.append({
@@ -2071,6 +2067,7 @@ def _measure_bonus_damage_multiplier(
     relic_proc: float,
     engine_mult: float,
     eng: Optional[dict[str, Any]] = None,
+    mst_mult: float = 1.05,
 ) -> Optional[float]:
     """Bonus Damage multiplier (e.g. 1.10) read from the log, or None if it cannot be measured.
 
@@ -2112,7 +2109,7 @@ def _measure_bonus_damage_multiplier(
             best = group
     if len(best) < 5:
         return None
-    measured = (ms_clean_ratio - 1.0) * statistics.median(best) / (relic_proc * 1.05 * 0.20)
+    measured = (ms_clean_ratio - 1.0) * statistics.median(best) / (relic_proc * mst_mult * 0.20)
     # The engine misses at most a passive BD implant (+3%..+5%). A value >= +7% above engine_mult means an
     # unaccounted damage-done/taken buff (e.g. unseen raid debuff or out-of-range teammate stack buff).
     return round(measured, 2) if engine_mult - 0.02 <= measured <= engine_mult + 0.065 else None
@@ -3957,7 +3954,7 @@ def _infer_invisible_tree_choices(
         c0_rating_part = 0.50 + comp_surge + crit_pct_rtg
         mast_div, mast_cap = curves["mastery"]
         est_m_cc = (
-            calc_dr(mastery_unbuffed * 1.05, mast_cap, mast_div, level)
+            calc_dr(mastery_unbuffed * mastery_mult(stat_budget), mast_cap, mast_div, level)
             if mastery_unbuffed is not None
             else calc_dr(20000.0, mast_cap, mast_div, level)
         )
@@ -4515,6 +4512,34 @@ def _cluster_ratios(pairs: list[dict[str, Any]], tol: float = 0.0025) -> list[di
 # Stage 1 + Stage 2 Estimator
 # ---------------------------------------------------------------------------
 
+# Gaps within this share of the usual gap belong to one application of a DoT / HoT.
+TICK_WINDOW = 0.07
+# A shorter global cooldown tier than the most common one counts when it holds this share of the casts and the ticks
+# are at most this far below what it needs. On its own it proves nothing: a late cast shortens the gap to the next one.
+GCD_TIER_MIN_SHARE = 0.20
+GCD_TIER_REACH = 0.006
+
+
+def _steady_tick(streams: list[list[float]], usual: float) -> tuple[Optional[float], int]:
+    """Mean gap between steady ticks and how many gaps it rests on.
+
+    The first tick after a (re)application is logged late, so the gap behind it is 0.1-0.2 s short; it is left out.
+    """
+    total, count = 0.0, 0
+    for times in streams:
+        run = [times[0]]
+        for prev, cur in zip(times, times[1:]):
+            if abs(cur - prev - usual) <= TICK_WINDOW * usual:
+                run.append(cur)
+                continue
+            if len(run) > 2:
+                total, count = total + run[-1] - run[1], count + len(run) - 2
+            run = [cur]
+        if len(run) > 2:
+            total, count = total + run[-1] - run[1], count + len(run) - 2
+    return (total / count if count else None), count
+
+
 def _estimate_alacrity(
     fight: ParsedFight,
     curves: dict[str, Any],
@@ -4531,9 +4556,11 @@ def _estimate_alacrity(
 
     # 1. GCD mode (filtering out off-GCD abilities discovered from blueprints)
     gcd_mode: Optional[float] = None
+    gcd_counts: Counter = Counter()
     if fight.gcd_histogram:
         in_band = {g: c for g, c in fight.gcd_histogram.items() if 1.15 <= g <= 1.55}
         if in_band:
+            gcd_counts.update(in_band)
             gcd_mode = max(in_band.items(), key=lambda kv: kv[1])[0]
     if gcd_mode is None and len(fight.ability_casts) >= 5:
         on_gcd_casts = [c for c in fight.ability_casts if c[1] not in off_gcd_set]
@@ -4544,6 +4571,7 @@ def _estimate_alacrity(
             if 1.15 <= (casts_use[i][0] - casts_use[i - 1][0]) <= 1.55
         ]
         if deltas:
+            gcd_counts.update(deltas)
             gcd_mode = Counter(deltas).most_common(1)[0][0]
 
     # Snap GCD tier (1.5, 1.4, 1.3, 1.2)
@@ -4571,11 +4599,13 @@ def _estimate_alacrity(
 
     # Merge deltas per ability across all targets so multi-target HoTs pool cleanly
     deltas_by_ab: dict[str, list[float]] = defaultdict(list)
+    streams_by_ab: dict[str, list[list[float]]] = defaultdict(list)
     for (ab, tgt_k), times_all in by_ab_all.items():
         clean_t = by_ab_clean[(ab, tgt_k)]
         times = clean_t if len(clean_t) >= 4 else times_all
         if len(times) < 2:
             continue
+        streams_by_ab[ab].append(times)
         for i in range(1, len(times)):
             dt = times[i] - times[i - 1]
             if 0.55 <= dt <= 3.15:
@@ -4601,12 +4631,16 @@ def _estimate_alacrity(
                     best_base = base_t
                     break
         if best_base is not None:
-            alac = best_base / med - 1.0
+            steady, n_steady = _steady_tick(streams_by_ab[ab], med)
+            if steady is None or n_steady < 5:
+                steady, n_steady = med, 0
             tick_candidates.append({
                 "ability": ab,
                 "base_tick": best_base,
                 "median_tick": round(med, 4),
-                "alacrity_pct": alac,
+                "steady_tick": round(steady, 4),
+                "steady_gaps": n_steady,
+                "alacrity_pct": best_base / steady - 1.0,
                 "n_deltas": len(deltas),
             })
 
@@ -4617,7 +4651,20 @@ def _estimate_alacrity(
     total_alac: Optional[float] = None
     alac_method = "none"
     if chosen_ticks:
-        total_alac = statistics.median([c["alacrity_pct"] for c in chosen_ticks])
+        # Every ability weighs by the time its steady gaps cover (one odd gap shifts a short record more)
+        weights = [max(1, c["steady_gaps"]) * c["base_tick"] for c in chosen_ticks]
+        scaled = sum(w * c["steady_tick"] / c["base_tick"] for w, c in zip(weights, chosen_ticks)) / sum(weights)
+        total_alac = max(0.0, 1.0 / scaled - 1.0)
+        # The global cooldown cannot be shorter than Alacrity allows, so its tier is a hard lower limit. In raids late
+        # casts can make the next longer tier more common; the shorter one counts if the ticks are already close to it.
+        if gcd_min_alac is not None and total_alac < gcd_min_alac:
+            total_alac = gcd_min_alac
+        elif gcd_tier is not None:
+            shorter = round(gcd_tier - 0.1, 1)
+            seen = sum(n for g, n in gcd_counts.items() if abs(g - shorter) <= 0.031)
+            needed = 1.5 / shorter - 1.0
+            if needed - GCD_TIER_REACH <= total_alac < needed and seen >= max(5, GCD_TIER_MIN_SHARE * sum(gcd_counts.values())):
+                gcd_tier, total_alac = shorter, needed
         alac_method = "dot_tick_intervals"
     elif gcd_min_alac is not None:
         total_alac = gcd_min_alac
@@ -5522,6 +5569,7 @@ class _SetupEvidence:
         self.eng = eng
         self.std_health = float(curves["std_health"])
         self.ftp_bd = 0.23 * float(budget.get("max_force_tech_power", 0.0) or 0.0)
+        self.mastery_mult = mastery_mult(budget)
         formulas = self._damage_formulas()
         known = eng.get("_effects_by_name") or {}
         crit_procs = {CRITICAL_SURGE_NAME} | set(CRITICAL_ADRENAL_NAMES)
@@ -5685,7 +5733,7 @@ class _SetupEvidence:
             is_weapon = attack_type in (1, 2)
             has_weapon = has_weapon or is_weapon
             rel = self.rel_sd.get(ability) or (0.10 if (is_weapon or varies) else 0.004)
-            proc_bd = 0.20 * DEFAULT_RELIC_PROC * 1.05 * procs[0] + 0.23 * DEFAULT_RELIC_PROC * procs[1] + 0.23 * procs[2]
+            proc_bd = 0.20 * DEFAULT_RELIC_PROC * self.mastery_mult * procs[0] + 0.23 * DEFAULT_RELIC_PROC * procs[1] + 0.23 * procs[2]
             known = shp * self.std_health + coeff * (proc_bd - (self.ftp_bd if is_weapon else 0.0)) * mult
             weapon = (1.0 + amp) if is_weapon else 0.0
             if n_vals:
@@ -5841,6 +5889,71 @@ def search_hidden_setup(
         "hits_usable": usable,
         "slots": report,
     }
+
+
+def _cluster_support(cluster: dict[str, Any]) -> tuple[bool, int]:
+    """Two pairs that agree beat a single pair, however many hits that one has on one side."""
+    return cluster["count"] >= 2, cluster["weight"]
+
+
+def _proc_gain(pbuffs: dict[str, int]) -> float:
+    """Bonus Damage (before the % multiplier) that the active relic procs and adrenals add."""
+    gain = 0.20 * DEFAULT_RELIC_PROC * 1.05 if MASTERY_SURGE_NAME in pbuffs else 0.0
+    gain += 0.23 * DEFAULT_RELIC_PROC if POWER_SURGE_NAME in pbuffs else 0.0
+    return gain + 0.23 * sum(p for name, p in ADRENAL_POWER.items() if name in pbuffs)
+
+
+def _against_plain_hits(pairs: list[dict[str, Any]], gain: float) -> list[dict[str, Any]]:
+    """With / without pairs of one proc, as if no other proc had been active.
+
+    A second relic raises the hit on both sides, so the same gain looks smaller and the base (Bonus Damage) larger by
+    exactly that relic. Pairs without another proc are used alone when there are any; otherwise its share is taken out.
+    """
+    plain = [p for p in pairs if _proc_gain(p["pbuffs"]) == 0.0]
+    if any(1.0 + 0.3 * PROC_MAX_GAIN * gain / 1377.0 < p["ratio"] <= 1.0 + PROC_MAX_GAIN for p in plain):
+        return plain
+    out = []
+    for p in pairs:
+        if p["ratio"] > 1.0:
+            base = gain / (p["ratio"] - 1.0) - _proc_gain(p["pbuffs"])
+            if base > 0.0:
+                out.append({**p, "ratio": 1.0 + gain / base})
+    return out
+
+
+def _operations_mastery_perk(
+    ms_ratio: float,
+    ps_ratio: Optional[float],
+    adrenal: Optional[tuple[float, float]],
+    budget: dict[str, Any],
+    bd_mult: float,
+) -> float:
+    """Extra Mastery bonus (0.04 / 0.06 / 0.08) from the Operations or Flashpoint Mastery guild perk, else 0.
+
+    The perk is hidden. Each relic / adrenal gain is its own Bonus Damage divided by the same base, so Mastery Surge
+    against Power Surge or an adrenal gives the factor on Mastery. A weaker power relic would look the same: the base
+    must be one that full gear has, and with both sources they have to agree.
+    """
+    proc = DEFAULT_RELIC_PROC
+    bases = []
+    if ps_ratio is not None:
+        bases.append(0.23 * proc / (ps_ratio - 1.0))
+    if adrenal is not None:
+        bases.append(0.23 * adrenal[1] / (adrenal[0] - 1.0))
+    if not bases or max(bases) > 1.01 * min(bases):
+        return 0.0
+    lowest = (
+        0.20 * (float(budget["gear_mastery"]) + float(budget["base_mastery"])) * 1.05
+        + 0.23 * (
+            float(budget["gear_power"]) + float(budget["base_power"]) + float(budget.get("max_force_tech_power", 0.0) or 0.0)
+            + int(budget.get("augment_slots", 14) or 14) * min(float(a["power"]) for a in budget["augments"].values())
+        )
+        + 0.1 * load_level_curves(DEFAULT_LEVEL)["std_health"] / bd_mult
+    )
+    if bases[0] < 0.995 * lowest:
+        return 0.0
+    factor = (ms_ratio - 1.0) * bases[0] / (0.20 * proc)
+    return next((p for p in OPERATIONS_MASTERY_PERKS if abs(factor - 1.05 - p) <= OPERATIONS_MASTERY_TOLERANCE), 0.0)
 
 
 def estimate_stats(
@@ -6067,10 +6180,11 @@ def estimate_stats(
                 adrenal_used = adr_name
                 adrenal_power = pwr
                 break
+    adrenal_pairs = _against_plain_hits(adrenal_pairs, 0.23 * adrenal_power) if adrenal_pairs else adrenal_pairs
     adrenal_clusters = [c for c in _cluster_ratios(adrenal_pairs, tol=0.0015) if 1.006 <= c["median"] <= 1.050]
     # Modal cluster (most pairs / weight) within physical L85 Adrenal band [0.6%..5.0%]
     adrenal_ratio: Optional[float] = (
-        max(adrenal_clusters, key=lambda c: c["weight"])["median"] if adrenal_clusters else None
+        max(adrenal_clusters, key=_cluster_support)["median"] if adrenal_clusters else None
     )
 
     # 1e. Mastery Surge ON / OFF (try crits first, fall back to normals for single-fight Bonus Damage)
@@ -6089,6 +6203,8 @@ def estimate_stats(
         exclude_pbuffs=frozenset({MASTERY_SURGE_NAME}),
         eng=eng,
     )
+    ms_pairs = _against_plain_hits(ms_pairs, 0.20 * DEFAULT_RELIC_PROC * 1.05)
+    ms_norm_pairs = _against_plain_hits(ms_norm_pairs, 0.20 * DEFAULT_RELIC_PROC * 1.05)
     # Above 100% crit chance the extra chance becomes crit damage, and Mastery Surge adds crit chance too. Such pairs
     # overstate the Bonus Damage part, so pairs safely below 100% are used alone whenever there are any.
     for pair in ms_pairs:
@@ -6103,7 +6219,9 @@ def estimate_stats(
         ms_pairs = ms_below
     ms_clusters = _cluster_ratios(ms_pairs, tol=0.002)
     valid_ms_band = [c for c in ms_clusters if 1.05 <= c["median"] <= 1.15]
-    valid_ms = valid_ms_band if valid_ms_band else [c for c in ms_clusters if c["median"] > 1.02]
+    valid_ms = valid_ms_band if valid_ms_band else [
+        c for c in ms_clusters if 1.02 < c["median"] <= 1.0 + PROC_MAX_GAIN
+    ]
     # Drop stray 1-pair outliers (< 25% of top cluster weight) before picking the lowest non-supercrit cluster.
     if len(valid_ms) >= 2:
         top_ms_w = max(c["weight"] for c in valid_ms)
@@ -6128,9 +6246,11 @@ def estimate_stats(
         max(ms_super_candidates, key=lambda c: c["weight"])["median"] if ms_super_candidates else None
     )
     if ms_clean_ratio is None and ms_norm_pairs:
-        ms_norm_clusters = [c for c in _cluster_ratios(ms_norm_pairs, tol=0.002) if c["median"] > 1.02]
+        ms_norm_clusters = [
+            c for c in _cluster_ratios(ms_norm_pairs, tol=0.002) if 1.02 < c["median"] <= 1.0 + PROC_MAX_GAIN
+        ]
         if ms_norm_clusters:
-            ms_clean_ratio = max(ms_norm_clusters, key=lambda c: c["weight"])["median"]
+            ms_clean_ratio = max(ms_norm_clusters, key=_cluster_support)["median"]
     ms_clean_active_cc = statistics.median(p["active_cc"] for p in valid_ms[0]["pairs"]) if valid_ms else 0.0
     ms_supercrit_corrected = False
 
@@ -6151,12 +6271,25 @@ def estimate_stats(
             forbid_pbuffs=AUTOCRIT_BUFFS,
             eng=eng,
         )
-    ps_clusters = [c for c in _cluster_ratios(ps_pairs, tol=0.002) if 1.035 <= c["median"] <= 1.250]
-    ps_ratio: Optional[float] = max(ps_clusters, key=lambda c: c["weight"])["median"] if ps_clusters else None
+    ps_pairs = _against_plain_hits(ps_pairs, 0.23 * DEFAULT_RELIC_PROC)
+    ps_clusters = [c for c in _cluster_ratios(ps_pairs, tol=0.002) if 1.035 <= c["median"] <= 1.0 + PROC_MAX_GAIN]
+    ps_ratio: Optional[float] = max(ps_clusters, key=_cluster_support)["median"] if ps_clusters else None
 
     # ------------------------------------------------------------------
     # 2. Level 85 curves + Relic Proc inference directly from log signals
     # ------------------------------------------------------------------
+    # Operations Mastery (guild perk, no buff in the log): Mastery Surge gains more than the power relic and the adrenal
+    # allow for a 5% Mastery bonus.
+    mastery_perk = 0.0
+    if ms_clean_ratio is not None and valid_ms and ms_clean_active_cc <= MS_SAFE_ACTIVE_CC and level_override in (None, DEFAULT_LEVEL):
+        ps_hits = max((c["weight"] for c in ps_clusters if c["median"] == ps_ratio), default=0)
+        mastery_perk = _operations_mastery_perk(
+            ms_clean_ratio, ps_ratio if ps_hits >= 6 else None,
+            (adrenal_ratio, adrenal_power) if adrenal_ratio is not None else None,
+            load_stat_budget(DEFAULT_LEVEL),
+            eng["bonus_damage_multiplier"] if eng is not None else 1.05,
+        ) if valid_ms[0]["weight"] >= 6 else 0.0
+    mst_mult = 1.05 + mastery_perk
     observed_relic_proc: Optional[float] = None
     observed_ms_proc: Optional[float] = None
     observed_ps_proc: Optional[float] = None
@@ -6167,7 +6300,7 @@ def estimate_stats(
         if ms_clean_ratio is not None and ms_clean_ratio > 1.0:
             # Exact adrenal-calibrated Mastery Surge proc (no relic-tier assumption needed):
             # Mastery Surge adds proc * 1.05 (5% class buff), 0.20 BD per Mastery.
-            cand_ms_proc = ((ms_clean_ratio - 1.0) * eff_bd_plus_sh / 0.20) / 1.05
+            cand_ms_proc = ((ms_clean_ratio - 1.0) * eff_bd_plus_sh / 0.20) / mst_mult
             if cand_ms_proc <= max_legal_proc:
                 observed_ms_proc = cand_ms_proc
         if ps_ratio is not None and ps_ratio > 1.0:
@@ -6182,7 +6315,7 @@ def estimate_stats(
     curves = load_level_curves(inferred_level)
     crit_div, crit_cap = curves["crit"]
     mast_div, mast_cap = curves["mastery"]
-    stat_budget = load_stat_budget(inferred_level)
+    stat_budget = {**load_stat_budget(inferred_level), "mastery_perk": mastery_perk}
     unconstrained_max_tert = max_feasible_tertiary(stat_budget)
 
     if eng is not None and level_override is not None and level_override != DEFAULT_LEVEL:
@@ -6228,6 +6361,8 @@ def estimate_stats(
                 if err_surge < best_err:
                     best_err = err_surge
                     best_proc = proc
+        if best_err > RELIC_TIER_MAX_ERR:
+            best_proc = DEFAULT_RELIC_PROC  # none of the known relics explains the ratio: a stray hit, not an old relic
         inferred_relic_proc = best_proc
         ms_relic_proc = best_proc
         ps_relic_proc = best_proc
@@ -6242,7 +6377,7 @@ def estimate_stats(
         # Distinguishes early/mixed-tier relics (e.g. IR 344 MS=4220 + IR 352 PS=4630) without disturbing IR 380 logs.
         bd_mult_eng = eng["bonus_damage_multiplier"] if eng is not None else 1.0
         eff_eng = (eng_normal_bd + 0.1 * curves["std_health"]) / max(1e-6, bd_mult_eng)
-        raw_ms = (((ms_clean_ratio - 1.0) * eff_eng / 0.20) / 1.05) if (ms_clean_ratio and ms_clean_ratio > 1.02) else None
+        raw_ms = (((ms_clean_ratio - 1.0) * eff_eng / 0.20) / mst_mult) if (ms_clean_ratio and ms_clean_ratio > 1.02) else None
         raw_ps = ((ps_ratio - 1.0) * eff_eng / 0.23) if (ps_ratio and ps_ratio > 1.02) else None
         sub_tier_ms = (raw_ms is not None and 1500.0 <= raw_ms < 5250.0)
         sub_tier_ps = (raw_ps is not None and 1500.0 <= raw_ps < 5250.0)
@@ -6456,9 +6591,9 @@ def estimate_stats(
         and c0 is not None and sheet_crit_from_supercrit is not None and ms_relic_proc is not None
     ):
         lo_mst = float(stat_budget["gear_mastery"]) + float(stat_budget["base_mastery"])
-        mid_mst = 0.5 * (lo_mst + max_feasible_mastery(stat_budget)) * 1.05
+        mid_mst = 0.5 * (lo_mst + max_feasible_mastery(stat_budget)) * mst_mult
         dp_ms = (
-            calc_dr(mid_mst + ms_relic_proc * 1.05, mast_cap, mast_div, inferred_level)
+            calc_dr(mid_mst + ms_relic_proc * mst_mult, mast_cap, mast_div, inferred_level)
             - calc_dr(mid_mst, mast_cap, mast_div, inferred_level)
         )
         p_ms = sheet_crit_from_supercrit + ms_clean_active_cc
@@ -6477,7 +6612,7 @@ def estimate_stats(
     bd_mult_method = "engine" if eng is not None else "none"
     if eng is not None and ms_clean_ratio is not None and ms_clean_ratio > 1.0 and ms_relic_proc is not None:
         measured_mult = _measure_bonus_damage_multiplier(
-            fight.hits, eng["fixed_damage_meta"], ms_clean_ratio, ms_relic_proc, bd_mult, eng=eng
+            fight.hits, eng["fixed_damage_meta"], ms_clean_ratio, ms_relic_proc, bd_mult, eng=eng, mst_mult=mst_mult
         )
         if measured_mult is not None:
             bd_mult, bd_mult_method = measured_mult, "measured"
@@ -6491,7 +6626,7 @@ def estimate_stats(
         bonus_damage_method = "power_surge_ratio"
     elif ms_clean_ratio is not None and ms_clean_ratio > 1.0 and ms_relic_proc is not None:
         # Single-fight Mastery Surge (+1.05 * proc Mastery -> +0.21 * proc Bonus Damage)
-        eff_ms = (ms_relic_proc * 1.05 * 0.20) / (ms_clean_ratio - 1.0)
+        eff_ms = (ms_relic_proc * mst_mult * 0.20) / (ms_clean_ratio - 1.0)
         force_bonus_damage = eff_ms * bd_mult - 0.1 * curves["std_health"]
         bonus_damage_method = "mastery_surge_ratio"
     elif eng_normal_bd is not None:
@@ -6555,11 +6690,11 @@ def estimate_stats(
             p_ref = max(1.0, p_supercrit_pre_buff) if p_supercrit_pre_buff is not None else 1.0
         super_bump = ratio_u / ms_clean_ratio - 1.0
         dp_ms = super_bump * (1.0 + c0 * p_ref) / c0
-        d_mastery = ms_relic_proc * 1.05
+        d_mastery = ms_relic_proc * mst_mult
         m_solved = invert_dr_delta(dp_ms, d_mastery, mast_cap, mast_div, inferred_level)
-        if m_solved is not None and MIN_PLAUSIBLE_MASTERY_UNBUFFED <= (m_solved / 1.05) <= (max_mst_cap + 2500.0):
+        if m_solved is not None and MIN_PLAUSIBLE_MASTERY_UNBUFFED <= (m_solved / mst_mult) <= (max_mst_cap + 1000.0):
             mastery_buffed = m_solved
-            mastery_unbuffed = m_solved / 1.05
+            mastery_unbuffed = m_solved / mst_mult
             mastery_crit_pct = calc_dr(mastery_buffed, mast_cap, mast_div, inferred_level)
             mastery_method = "mastery_surge_supercrit_shift"
             if force_bonus_damage is not None:
@@ -6615,19 +6750,20 @@ def estimate_stats(
     # Fortune: at L85 IR 380 all legal Mastery spans only ~0.76% crit chance, so an unmodeled +5% perk explodes Mastery
     # past max_mst_cap; taking 5% off snaps it back inside.
     ms_shift_mastery = mastery_buffed
+    tier_min_mastery = (float(stat_budget["gear_mastery"]) + float(stat_budget["base_mastery"])) * mst_mult - 100.0
     mastery_conflict: Optional[dict[str, float]] = None
     if sheet_crit_from_supercrit is not None and crit_pct_from_rtg is not None:
         m_cc_est = sheet_crit_from_supercrit - (0.05 + 0.05 + comp_surge + bonus_crit_chance + crit_pct_from_rtg)
         sheet_fortune = False
         m_unbuffed_raw = (
-            inv_dr(m_cc_est, mast_cap, mast_div, inferred_level) / 1.05
+            inv_dr(m_cc_est, mast_cap, mast_div, inferred_level) / mst_mult
             if (0.03 <= m_cc_est < mast_cap)
             else (float("inf") if m_cc_est >= mast_cap else 0.0)
         )
         if bonus_crit_chance == 0.0 and m_unbuffed_raw > (max_mst_cap + 500.0):
             m_cc_with_f = m_cc_est - 0.05
             if 0.03 <= m_cc_with_f < mast_cap:
-                m_unbuffed_f = inv_dr(m_cc_with_f, mast_cap, mast_div, inferred_level) / 1.05
+                m_unbuffed_f = inv_dr(m_cc_with_f, mast_cap, mast_div, inferred_level) / mst_mult
                 if m_unbuffed_f <= (max_mst_cap + 500.0):
                     m_cc_est = m_cc_with_f
                     sheet_fortune = True
@@ -6638,8 +6774,12 @@ def estimate_stats(
         if ms_shift_mastery is not None:
             use_sheet = (
                 sheet_mastery is not None
-                and MIN_PLAUSIBLE_MASTERY_UNBUFFED <= sheet_mastery / 1.05 <= max_mst_cap + 500.0
-                and abs(sheet_mastery - ms_shift_mastery) <= MASTERY_CONFLICT_RATING
+                and MIN_PLAUSIBLE_MASTERY_UNBUFFED <= sheet_mastery / mst_mult <= max_mst_cap + 500.0
+                and (
+                    abs(sheet_mastery - ms_shift_mastery) <= MASTERY_CONFLICT_RATING
+                    # Far apart, but only this one is possible in full gear of the tier: the relic reading is the odd one.
+                    or (tier_min_mastery <= sheet_mastery <= max_mst_cap * mst_mult + 100.0 and ms_shift_mastery < tier_min_mastery)
+                )
             )
             if not use_sheet:
                 mastery_conflict = {
@@ -6654,7 +6794,7 @@ def estimate_stats(
                     "measured_fortune_5pct" if ms_shift_mastery is not None else "inferred_fortune_5pct"
                 )
             mastery_buffed = sheet_mastery
-            mastery_unbuffed = mastery_buffed / 1.05
+            mastery_unbuffed = mastery_buffed / mst_mult
             mastery_crit_pct = m_cc_est
             mastery_method = "supercrit_sheet_crit_inversion"
             if force_bonus_damage is not None:
@@ -6878,7 +7018,7 @@ def estimate_stats(
             bd_mult_method = "engine_plus_inferred_implant"
         # Promote exact raw-hit-verified discrete IR 380 Mastery & Power when Stage 1 had no direct supercrit Mastery,
         # or when a noisy Mastery Surge supercrit slope landed below the IR 380 gear floor despite <= 0.5% raw-hit fit.
-        ir380_mst_floor = (float(stat_budget["gear_mastery"]) + float(stat_budget["base_mastery"])) * 1.05 - 500.0
+        ir380_mst_floor = (float(stat_budget["gear_mastery"]) + float(stat_budget["base_mastery"])) * mst_mult - 500.0
         noisy_subfloor_ms = (
             mastery_method == "mastery_surge_supercrit_shift"
             and mastery_buffed is not None
@@ -6921,6 +7061,43 @@ def estimate_stats(
                 if max_ftp > 0.0:
                     power_est = max(0.0, power_plus_fp - max_ftp)
             mastery_method = "engine_raw_hit_custom_ir_fit"
+
+    # Bonus Damage from a proc rests on a few pairs of hits, the build search on up to 240. When a legal build fits those
+    # closely and the two disagree, the pairs were not alike.
+    eb_fit = ebs_res.get("best_build") or {}
+    if (
+        ebs_res.get("status") == "matched" and force_bonus_damage is not None and eb_fit.get("pred_bd")
+        and float(eb_fit.get("median_hit_err_pct") or 0.0) <= BUILD_TRUSTED_ERR
+        and float(eb_fit.get("inlier_hit_share_pct") or 0.0) >= 60.0
+        and abs(force_bonus_damage / float(eb_fit["pred_bd"]) - 1.0) > BUILD_BONUS_MAX_OFF
+    ):
+        force_bonus_damage = float(eb_fit["pred_bd"])
+        bonus_damage_method = "legal_build_from_hits"
+        if mastery_buffed is not None:
+            power_plus_fp = (force_bonus_damage / float(eb_fit["bd_mult"]) - 0.20 * mastery_buffed) / 0.23
+            power_est = max(0.0, power_plus_fp - float(stat_budget.get("max_force_tech_power", 0.0) or 0.0))
+
+    # Mastery from the relic shift alone can be far off, and Power takes up all of the error. Power beyond any legal gear
+    # proves it; the few legal builds that give the measured Bonus Damage then tell both better.
+    legal_power = (
+        float(stat_budget["gear_power"]) + float(stat_budget["base_power"])
+        + int(stat_budget.get("augment_slots", 14) or 14) * max(float(a["power"]) for a in stat_budget["augments"].values())
+        + max([float(s.get("power", 0)) for s in stat_budget.get("stims") or []] or [0.0])
+        + int(stat_budget.get("crystal_slots", 2) or 2) * float(stat_budget.get("crystal_stat", 41) or 41)
+    )
+    joint = stage2.get("joint_build_solver") or {}
+    if (
+        mastery_method == "mastery_surge_supercrit_shift"
+        and power_est is not None and power_est > legal_power + LEGAL_POWER_SLACK
+        and joint.get("status") == "matched" and joint.get("best_build")
+        and (joint["best_build"].get("bd_err_pct") or 0.0) <= 1.0
+    ):
+        mastery_buffed = float(joint["best_build"]["mastery_buffed"])
+        mastery_unbuffed = float(joint["best_build"]["mastery_unbuffed"])
+        mastery_crit_pct = calc_dr(mastery_buffed, mast_cap, mast_div, inferred_level)
+        power_est = float(joint["best_build"]["power"])
+        power_plus_fp = power_est + float(stat_budget.get("max_force_tech_power", 0.0) or 0.0)
+        mastery_method = "legal_build_from_bonus_damage"
 
     # Tier 3: Invisible skill-tree passive residual matching (runs at most once, never guesses on ties)
     # Tier 4: elimination + brute-force search over all slots the log does not name (level 85 only).
@@ -7060,6 +7237,8 @@ def estimate_stats(
             "bonus_damage_multiplier_method": bd_mult_method,
             "mastery_buffed": round(mastery_buffed) if mastery_buffed is not None else None,
             "mastery_unbuffed": round(mastery_unbuffed) if mastery_unbuffed is not None else None,
+            "mastery_sheet": round(mastery_unbuffed * 1.05) if mastery_unbuffed is not None else None,
+            "operations_mastery_perk": mastery_perk,
             "mastery_crit_pct": round(mastery_crit_pct * 100.0, 2) if mastery_crit_pct is not None else None,
             "power_plus_force_tech_power": round(power_plus_fp) if power_plus_fp is not None else None,
             "power_est": round(power_est) if power_est is not None else None,
@@ -7360,6 +7539,11 @@ def format_report(result: dict[str, Any]) -> str:
             )
     else:
         lines.append("[INFO] Mastery:             No Mastery Surge supercrit shift found")
+    if of.get("operations_mastery_perk") and of.get("mastery_sheet") is not None:
+        lines.append(
+            f"[INFO] Guild perk Operations Mastery: +{100.0 * of['operations_mastery_perk']:.0f}% in this fight; "
+            f"character sheet Mastery ~{of['mastery_sheet']}"
+        )
     if of.get("mastery_conflict"):
         sheet_mst = of["mastery_conflict"]["sheet_crit_mastery"]
         lines.append(

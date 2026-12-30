@@ -39,6 +39,11 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
 - `build_engine_context(fight, level)` loads discipline base abilities/passives + any skill-tree choice or gear/implant FQN (`gear_abilities_talents.json`) whose name appears in `observed_buffs | observed_debuffs | observed_abilities`.
 - `evaluate_hit_modifiers(eng, ability_name, sub30, pbuffs, tdebuffs)` instantiates active player/dummy effects for that hit, sets `dummy.current_hp` (`0.20` if `sub30` else `0.90`), and calls `combat_math.handle_modifiers` + `combat_math.handle_mitigation` (memoized in `_hit_mod_cache`). Returns `{bonus_crit_chance, bonus_crit_modifier, bonus_armor_pen, total_multiplier, mit}`.
 
+### Fights and Proc Pairs
+- `fight_segments(raw_events)`: the only place that splits a log (`WIPE_PAUSE_S`). Fight numbers follow from it.
+- `_against_plain_hits(pairs, gain)`: pairs with another proc in `pbuffs` have `base = gain / (r - 1) - other`; `_cluster_support` prefers clusters with two or more pairs. Proc ratios above `1 + PROC_MAX_GAIN` are dropped.
+- `legal_build_from_hits`: a build within `BUILD_TRUSTED_ERR` of the hits replaces a Bonus Damage more than `BUILD_BONUS_MAX_OFF` away.
+
 ### Stage 1B2: Unknown Buffs (`measure_unknown_buffs`, `remove_unknown_buffs`)
 - Fixed-damage hits, known modifiers divided out, are grouped by health share, crit terms and relic / adrenal state. For each `(buff, stacks)` that `_effects_by_name` lacks, the median log difference with / without is its factor; the buff that explains most is removed first, then the rest is measured again.
 - `_class_buff_damage_sign` reads all player-class abilities: `0` = cannot change damage (skipped), `+1 / -1` = only that direction is accepted, `None` = not a class buff (boss, NPC).
@@ -56,6 +61,8 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
 
 ### Stage 1D: Alacrity & Accuracy
 - **Alacrity:** Extracts instant-cast GCD mode (`1.5 / (1 + alac)`) and periodic DoT tick intervals (`base_tick / (1 + alac)` from `base_tick_by_name`). Subtracts `eng["passive_alacrity"]`, then inverts DR curve for both `no_zeal` and `with_zeal (+0.05)`.
+- **Steady ticks (`_steady_tick`):** gaps within `TICK_WINDOW` of the usual one form a run; the first gap of a run is dropped, the rest is averaged, abilities weighted by covered time. The GCD tier clamps from below; the next shorter tier counts only when the ticks are within `GCD_TIER_REACH` of what it needs.
+- **Build search:** `_stims_in_log` limits the stims to the logged one; builds within `SHEET_CC_TIGHT` of the measured sheet crit chance win unless their hit error is more than `SHEET_CC_MAX_EXTRA_ERR` worse. An older relic tier is only accepted below `RELIC_TIER_MAX_ERR`.
 - **Accuracy:** Excludes `offhand_abilities` misses. `0` non-offhand misses -> `>= 110%` floor (`inv_dr(0.10, ...)`). Otherwise estimates from empirical non-offhand miss rate.
 
 ### Stage 1E: Bonus Damage, Mastery, Power, and Phase 1 Fortune
@@ -66,7 +73,8 @@ Exact inverse `inv_dr(pct, cap, div, L)` and delta-inversion `invert_dr_delta(de
   3. `Mastery Surge` ratio (`+0.20 * 1.05 * relic_proc`). Pairs with `active_cc <= MS_SAFE_ACTIVE_CC` are preferred; otherwise the supercrit gain `(1 + C0 * max(1, p + dp)) / (1 + C0 * max(1, p))` is divided out (`mastery_surge_supercrit_corrected`), and that ratio is not used to measure Mastery.
   4. `engine_base_damage_normal_hits` fallback: per zero-variance normal hit, uses `evaluate_hit_modifiers` (`denom = hm["mit"] * hm["total_multiplier"]`) to invert $\text{BD} = (D / \text{denom} - \text{shp} \cdot \text{std\_health}) / \text{coeff}$.
 - **Mastery:**
-  0. Order: (2) is preferred. (1) is used when (2) is missing, outside the plausible range, or more than `MASTERY_CONFLICT_RATING` away (`offense.mastery_conflict`, warning in the report). (1) is always reported as `mastery_from_relic_shift`.
+  0. `_operations_mastery_perk`: factor on Mastery from `(ms_ratio - 1) * base / (0.20 * proc)` with `base` from Power Surge and / or the adrenal (within 1% of each other, not below full gear). It goes into `stat_budget["mastery_perk"]`; everything uses `mastery_mult(budget)` instead of 1.05. `mastery_buffed` = in the fight, `mastery_sheet` = unbuffed x 1.05.
+  0. `legal_build_from_bonus_damage`: replaces (1) when it leaves Power above the legal maximum + `LEGAL_POWER_SLACK` and `solve_joint_build` matches the Bonus Damage within 1%. Order otherwise: (2) is preferred. (1) is used when (2) is missing, outside the plausible range, or more than `MASTERY_CONFLICT_RATING` away (`offense.mastery_conflict`, warning in the report). (1) is always reported as `mastery_from_relic_shift`.
   1. `mastery_surge_supercrit_shift`: inverts `Mastery` from the `Mastery Surge` supercrit ratio shift via `invert_dr_delta`.
   2. `supercrit_sheet_crit_inversion` (no `Mastery Surge` needed): $\text{mast\_cc} = p_{\text{sheet}} - (0.05 + 0.05 + \text{comp} + \text{crit\_pct\_from\_rtg} + \text{bonus\_cc})$, then `inv_dr(mast_cc, ...)`.
 - **Recursive Phase 1 Fortune (`+5%` Crit guild perk):**

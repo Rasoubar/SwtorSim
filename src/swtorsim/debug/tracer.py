@@ -3,6 +3,8 @@
 from typing import Any, Dict, List, Optional
 import copy
 
+from src.swtorsim.cast_timeline import rotation_steps_of
+
 
 class CombatTracer:
     """Collects fine-grained simulation telemetry: initial loadouts, event timelines,
@@ -340,11 +342,7 @@ class CombatTracer:
 
         # 3d. Rotation Steps Sequence
         rotation_sequence = []
-        rotation_steps = (
-            (rotation_config.get("sequence") or rotation_config.get("steps") or [])
-            if isinstance(rotation_config, dict)
-            else (rotation_config or [])
-        )
+        rotation_steps = rotation_steps_of(rotation_config)
         runner = getattr(player, "pre_combat", None)
         pre_combat_steps = [dict(s) for s in (getattr(runner, "steps", None) or [])]
         for i, step in enumerate(rotation_steps):

@@ -603,7 +603,7 @@ def protections(payload: dict[str, Any], discipline: str, always: set[str], pick
                     for part in ("channels", "types"):
                         found[key][part] = found[key][part] and found[key][part] | (row[part] or set())
                 else:
-                    found[key] = {**row, "needs": asks, "seconds": seconds, "filters": filters}
+                    found[key] = {**row, "needs": asks, "seconds": seconds, "filters": filters, "tags": frozenset(effect.get("tags") or [])}
 
     for number, effect in effects.items():
         if effect.get("entry"):
