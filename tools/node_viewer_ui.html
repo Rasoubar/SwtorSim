@@ -502,6 +502,10 @@ async function answer(name, q) {
 }
 const NOTHING_PER_CLASS = { changed_by: [], affects: [], set_off_by: {}, results: {}, never: [], when: {}, names: {}, icons: {}, cooldowns: {}, limits: {}, holders: {}, switches: [], choices: [] };
 async function get(name, query) {
+  const found = await stored(name, query);
+  return name === "node" ? withoutTwin(found, query?.dis) : found;
+}
+async function stored(name, query) {
   if (FILES) return answer(name, query || {});
   const url = "/api/" + name + "?" + new URLSearchParams(query || {});
   if (!cache.has(url)) {
@@ -1490,9 +1494,75 @@ function moment(n, t, e, name) {
   return [text, t.excluded_tags?.length ? [keys.length || !/damage|heal/.test(t.trigger) ? ", except " : ", except with ", refs(n, t.excluded_tags)] : "", ints.count ? `, at ${ints.count} or more` : "", crit,
     chance != null && chance !== 100 ? ` (${num(chance)}% chance)` : "", times.interval_72 ? `, not in the first ${num(times.interval_72)}s` : "", times.interval_61 ? cool("Stored as a limit on this trigger", once(name, times.interval_61)) : ""];
 }
+/* An action that runs a script, but names none: it does nothing. 113 abilities of players have one; the game keeps such effects as
+   markers that something else asks for. */
+const emptyScript = a => a?.action_type === "custom" && !Number(a.ints?.param1 || 0) && !Object.values(a.strings || {}).some(Boolean);
+function actionAt(n, place) {
+  const [number, i, k] = String(place).split(".");
+  return (n.payload?.effects || []).find(e => String(e.number) === number)?.branches[i]?.actions?.[k];
+}
+/* Parts for the same class of the other faction: a branch just like another one of the effect, but set off by the twin's ability
+   (Chain Lightning, Telekinetic Wave), while nothing of this class sets it off. Added to `never`, with the effects only it applies. */
+const TWINS = { sith_inquisitor: "jedi_consular", sith_warrior: "jedi_knight", agent: "smuggler", bounty_hunter: "trooper" };
+const originOf = key => String(key).split(".").find(part => part in TWINS || Object.values(TWINS).includes(part));
+const STYLES = { assassin: "sith_inquisitor", sorcerer: "sith_inquisitor", juggernaut: "sith_warrior", marauder: "sith_warrior", operative: "agent", sniper: "agent", powertech: "bounty_hunter", mercenary: "bounty_hunter",
+  shadow: "jedi_consular", sage: "jedi_consular", guardian: "jedi_knight", sentinel: "jedi_knight", scoundrel: "smuggler", gunslinger: "smuggler", specialist: "trooper", commando: "trooper" };
+const twins = (a, b) => TWINS[a] === b || TWINS[b] === a;
+function withoutTwin(n, dis) {
+  const list = n.payload?.effects || [], gone = new Set(n.never || []), side = STYLES[String(dis).split(".")[1]];
+  if (!side || !Object.keys(n.set_off_by || {}).length) return n;  // no class picked, or nothing sets it off
+  const sides = (e, i) => (e.branches[i].triggers || []).map((t, j) => ({ keys: [...(t.tags || []), t.ints?.ability_spec].filter(k => k && k !== "0"), by: (n.set_off_by[`${e.number}.${i}.${j}`] || []).length, kind: t.trigger }));
+  const mine = e => i => { const all = sides(e, i); return all.length > 0 && all.every(t => t.by && t.keys.length); };
+  const before = gone.size;
+  for (const e of list) for (const i of e.branches.keys()) {
+    const all = sides(e, i);
+    if (!all.length || !all.every(t => !t.by && t.keys.length)) continue;
+    const from = new Set(all.flatMap(t => t.keys.map(originOf)));
+    if (from.size === 1 && twins(side, [...from][0]) && [...e.branches.keys()].some(j => j !== i && mine(e)(j) && sides(e, j)[0].kind === all[0].kind)) gone.add(`${e.number}.${i}`);
+  }
+  if (gone.size === before) return n;
+  const out = (e, i) => gone.has(String(e.number)) || gone.has(`${e.number}.${i}`), calls = b => (b.actions || []).filter(a => a.action_type === "call_effect").map(a => a.effect);
+  for (let more = true; more;) {
+    more = false;
+    const all = new Set(), left = new Set();
+    for (const e of list) e.branches.forEach((b, i) => { for (const x of calls(b)) { all.add(x); if (!out(e, i)) left.add(x); } });
+    for (const e of list) if (!e.entry && all.has(e.number) && !left.has(e.number) && !gone.has(String(e.number))) { gone.add(String(e.number)); more = true; }
+  }
+  return { ...n, never: [...gone] };
+}
+/* Who asks for a marker: {effect number: [{fqn, name, icon, does}]}, only for effects that do nothing themselves. */
+async function readersOf(n) {
+  const found = {};
+  for (const e of n.payload?.effects || []) {
+    if (never(n, e.number) || !e.tags?.length || !e.branches.some(b => (b.actions || []).some(emptyScript)) || !e.branches.every(b => (b.actions || []).every(emptyScript))) continue;
+    const asks = c => (c.links || []).flatMap(l => l.how === "checks for" && l.what === "has_effect" && e.tags.includes(l.via) ? [l.via] : []);
+    for (const c of n.changed_by || []) {
+      const tags = [...new Set(asks(c))];
+      if (!tags.length) continue;
+      const node = await get("node", { key: c.fqn, dis: cls() }).catch(() => null);
+      (found[e.number] ||= []).push({ fqn: c.fqn, name: nameOf(c), icon: c.icon, does: node?.payload ? withMarker(node.payload, tags) : [] });
+    }
+  }
+  return found;
+}
+/* What an ability only does while you have a marker, as far as that is hitting an area. */
+function withMarker(payload, tags) {
+  const list = payload.effects || [], said = new Set();
+  for (const b of list.flatMap(e => e.branches)) {
+    const w = b.conditions, asked = (w?.list || []).filter(c => c.type === "has_effect" && !c.negated && (c.tags || []).some(t => tags.includes(t)));
+    if (!asked.length || w.logic?.op === "or" || w.logic?.op === "not") continue;
+    const inside = [b, ...(b.actions || []).filter(a => a.action_type === "call_effect").flatMap(a => list.find(e => e.number === a.effect)?.branches || [])];
+    const hurts = x => (x.actions || []).some(a => a.action_type === "damage" || (a.action_type === "call_effect" && list.find(e => e.number === a.effect)?.branches.some(y => (y.actions || []).some(z => z.action_type === "damage"))));
+    for (const x of inside) if (hurts(x))
+      for (const o of x.target_overrides || []) if (o.type === "aoe_sphere" && o.max_targets > 1 && o.radius) said.add(`hits up to ${o.max_targets} enemies within ${num(10 * o.radius)}m`);
+  }
+  return [...said];
+}
+const readLine = readers => el("li", {}, "Only a marker, used by ", listed(readers.map(x => [el("a", { href: link({ node: x.fqn, tab: "" }), class: "chip ref" }, icon(x.icon), x.name), x.does.length ? `, which then ${x.does.join(" and ")}` : ""]), "and"));
 /* One result line, or null when there is nothing to say. `only` keeps the lines that reach that ability (pair pages). */
 function result(n, place, only) {
   const r = n.results[place], dis = cls();
+  if (emptyScript(actionAt(n, place))) return null;
   if (!r || (only && !r.targets.some(t => t.fqn === only))) return null;
   const targets = only ? r.targets.filter(t => t.fqn === only) : r.targets.filter(t => r.kind !== "modify_stack_charge" || t.fqn !== n.fqn);
   const amount = r.named.length > 0 && !["dispel", "grant_immunity", "execute_ability", "modify_stack_charge"].includes(r.kind);
@@ -1596,6 +1666,7 @@ function callInto(n, all, number, host, seen) {
   /* A buff that reaches nothing in this class (`none`, worked out by the server): said at its name, with what was compared. */
   const none = n.none?.[number];
   if (none && body.title) body.none = none;
+  if (n.readers?.[number] && body.title) body.lines.push(() => readLine(n.readers[number]));
   if (body.title && !body.lines.length && !body.steps.length) e.branches.forEach((b, i) => never(n, number, i) || (b.actions || []).forEach((a, k) => {
     const r = n.results[`${number}.${i}.${k}`];
     if (r?.named.length && !r.targets.length) body.lines.push(() => el("li", {}, el("b", { title: r.stat }, force(r.text)), " to ", refs(n, r.named, "and")));
@@ -2070,7 +2141,7 @@ async function diagram(n) {
   const bar = el("div", { class: "talents" }, el("span", { class: "lbl" }, "Talents")), draw = m => flowView(m).flat(9).filter(Boolean);
   if (!cls() || !n.choices?.length) { bar.append(el("span", {}, cls() ? "none change this ability" : "all shown")); return [bar, ...draw(n)]; }
   const holder = el("div"), boxesOf = kids => kids.flatMap(x => [...x.querySelectorAll(".tree .box")]);
-  const as = async set => ({ ...n, ...await get("picked", { key: n.fqn, dis: cls(), talents: [...set].sort().join(",") }) });
+  const as = async set => withoutTwin({ ...n, ...await get("picked", { key: n.fqn, dis: cls(), talents: [...set].sort().join(",") }) }, cls());
   /* How many boxes are not in `old`; the versions of a hit differ only in their tooltip. */
   const say = box => box.textContent + [...box.querySelectorAll("[title]")].map(x => x.title).join();
   const fresh = (old, now) => { const left = old.map(say); return now.map(say).filter(text => { const i = left.indexOf(text); if (i >= 0) left.splice(i, 1); return i < 0; }).length; };
@@ -2143,6 +2214,9 @@ async function drawRight(s) {
   const nodes = await Promise.all((n.switches || []).map(x => get("node", { key: x.fqn, dis: cls() }).catch(() => null)));
   if (rightKey !== key) return;
   n = { ...n, switches: (n.switches || []).map((x, i) => ({ ...x, node: nodes[i] })) };
+  if (!n.payload?.icon && n.payload) n = { ...n, payload: { ...n.payload, icon: n.payload.effects?.find(e => e.icon && !never(n, e.number))?.icon } };  // many gear effects only have it on their buff
+  n.readers = await readersOf(n);
+  if (rightKey !== key) return;
   const name = n.name || n.fqn, tab = s.tab && !(FILES && s.tab === "raw") && !(s.tab === "story" && !s.boss) ? s.tab : s.boss && !s.dis && !FILES && n.payload ? "story" : "about";
   if (s.with && cls()) {
     const cards = await pairView(s.node, s.with, s.dis), other = (await get("node", { key: s.with, dis: s.dis })).name || s.with, path = await crumbs(s, name, other);
