@@ -9,7 +9,7 @@
 - **Fix:** `handle_ability_deactivate` removes the ability's passive entry effects without a duration from the caster through `remove_effect_firing_pre_remove`, which starts the 15 s version. All 21 live uses carry the same `ability_spec`, read as "this ability" **[data]**; the choice of effects is a **[choice]**. Not checked against a combat log.
 - **DPS** (`tools/dps_baseline.py`, live data, same seeds): Deception 52,910.59 -> 53,610.48 (+1.32%, one seed: the rotation takes other casts); the other 22 configs that run are unchanged. Shieldtech has no rotation path and is skipped.
 - `debug/generated/abilities_traced.py` regenerated. Docs: `docs/engine_mechanics.md` sections 9 and 15.
-- Not done: `dist/` was not rebuilt, so the web build still has the bug; PTS data was not available.
+- `dist/` rebuilt on Linux, Live only: `chart_catalog.json` and the Node Viewer files kept from the last release (the icon picks depend on file order). Not done: PTS data was not available, so nothing was run on it.
 
 ### 157. Natural regen ticks every 1.0 s again; Alacrity scales the amount (`src/swtorsim/events.py`, `src/swtorsim/resources.py`, `tests/test_weapon_damage_and_regen.py`)
 - Reverts the tick spacing of 2026-12-05 (audit entry 15) for every pool. `ResourceTick` fires every `regen_tick_base` (1.0 s) and adds `rate x (1 + Alacrity)`; before, it fired every `1.0 / (1 + Alacrity)` s and added `rate`. The rate per second is unchanged.
