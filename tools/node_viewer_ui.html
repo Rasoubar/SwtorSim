@@ -81,6 +81,8 @@ section { background: var(--panel); border: 1px solid var(--card-line); border-r
 .branch + .branch { border-top: 1px dashed var(--line); }
 .branch ul { margin: 2px 0 2px; padding-left: 18px; }
 .lbl { color: var(--muted); }
+a.tag { color: var(--accent); }
+.taglist td:nth-child(n+2), .taglist th:nth-child(n+2) { text-align: right; white-space: nowrap; }
 .tag { display: inline-block; background: var(--stripe); border-radius: 4px; padding: 0 5px; margin: 1px 3px 1px 0; font: 11.5px/1.6 Consolas, monospace; overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; vertical-align: top; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -112,10 +114,14 @@ td, th { text-align: left; vertical-align: top; padding: 3px 10px 3px 0; border-
 .port ul { margin: 2px 0; padding-left: 18px; }
 .srcs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
 .srcs a { display: inline-flex; }
-.web .col { gap: 5px; } .web { gap: 90px; }
-.web .row { width: 220px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+.flow.web { display: grid; grid-template-columns: var(--web); gap: 28px; width: auto; min-width: 0; align-items: start; } .web .col { gap: 8px; min-width: 0; } .web .selfcol { position: sticky; top: 8px; z-index: 1; padding-top: 24px; }
+.kindgroup { border: 1px solid var(--card-line); border-radius: 8px; padding: 7px 9px 9px; display: block; } .kindgroup h4 { margin: 0 0 6px; font-size: 13px; } .kindgroup h4::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--kind, var(--accent)); }
+.kindgroup[data-kind="reacts to"] { --kind: #3f97d6; } .kindgroup[data-kind="checks for"] { --kind: #2ea36b; } .kindgroup[data-kind="removes"] { --kind: #d2504f; } .kindgroup[data-kind="boosts its type"] { --kind: #9a7ad6; } .kindgroup[data-kind="leaves out"], .kindgroup[data-kind="has"] { --kind: var(--muted); }
+.tagpage .kindgroup { margin: 8px 0; } .tagpage .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); } .tagpage .cards .row { height: 100%; box-sizing: border-box; align-items: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); gap: 5px; } .web .cards .row { height: 100%; box-sizing: border-box; padding: 4px 7px; grid-template-columns: 24px minmax(0, 1fr); align-items: start; }
+.web .row { width: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 .web .row:hover { background: var(--stripe); }
-.web .self { border: 2px solid var(--accent); }
+.web .self { border: 2px solid var(--accent); grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 7px 5px; overflow-wrap: anywhere; } .web .cards .row { gap: 6px; }
 /* How long effects last */
 .time { display: grid; grid-template-columns: minmax(110px, 200px) minmax(120px, 1fr) minmax(110px, auto); gap: 6px 12px; align-items: center; max-width: 900px; }
 .time .track { position: relative; height: 14px; border-bottom: 1px solid var(--line); }
@@ -311,7 +317,7 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
   .tree .step:last-child::after, .tree .step:only-child::after { display: block; bottom: auto; height: 29px; }
   /* Interactions: two lists */
   .flow.web { display: block; width: auto; padding: 0; } .flow.web > svg, .flow.web .selfcol { display: none; }
-  .web .col { gap: 6px; margin-bottom: 18px; } .web .col > .lbl { font-weight: 600; } .web .row { width: auto; }
+  .web .col { gap: 6px; margin-bottom: 18px; } .web .col > .lbl { font-weight: 600; } .web .row { width: auto; } .web .cards { grid-template-columns: 1fr; } .web .cards .row { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; min-height: 0; }
   .more-links > summary { padding: 12px 0; font-weight: 600; border-top: 1px solid var(--line); }
   table.links, .links tbody, .links tr, .links td { display: block; } .links thead { display: none; }
   .links tr { padding: 8px 0; border-bottom: 1px solid var(--line); } .links td { border: 0; padding: 1px 0; } .links td:nth-child(2) { color: var(--muted); font-size: 12.5px; }
@@ -369,6 +375,7 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
   .fights.lines .who { display: block; line-height: 0; font-size: 0; } .fights.lines .who .icon { width: 14px; height: 14px; } .fights:not(.lines) .who { display: none; }
   #why { font-size: 15px; } #why .plain { white-space: pre-line; color: var(--ink); }
 }
+.version { margin: 6px 0; line-height: 1.45; } .version > b { color: var(--muted); }
 /* One attack from start to end */
 .flow.story { gap: 26px; width: auto; min-width: calc(var(--cols) * 162px); } .story .col { flex: 1 1 0; min-width: 136px; max-width: 340px; gap: 12px; }
 .sbox { background: var(--panel); border: 1px solid var(--card-line); border-radius: 7px; padding: 8px 10px; overflow-wrap: anywhere; } .sbox.start { background: var(--stripe); }
@@ -463,8 +470,9 @@ async function searchFiles(q) {
   const rows = await file("index"), byPath = (a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
   const hits = new Set(rows.filter(row => words.length === 1 && row[1] === words[0]));
   for (const row of rows.filter(row => all(row[2])).sort((a, b) => a[2].length - b[2].length || byPath(a, b))) hits.add(row);
+  for (const [tag, ...count] of await file("tags")) if (words.every(w => tag.includes(w) || tag.replace(/_/g, " ").includes(w))) hits.add({ fqn: tag, tag: count });
   for (const row of rows) if (all(row[0])) hits.add(row);
-  return [...hits].slice(0, 200).map(([fqn, , name, icon, kind]) => ({ fqn, name, icon, kind }));
+  return [...hits].slice(0, 200).map(row => row.tag ? row : (([fqn, , name, icon, kind]) => ({ fqn, name, icon, kind }))(row));
 }
 async function answer(name, q) {
   if (name === "search") return searchFiles(q.q);
@@ -479,6 +487,11 @@ async function answer(name, q) {
     if (!q.dis) return { ...node, ...free };
     const isClass = q.dis && (await file("home")).disciplines.some(d => d.fqn === q.dis), own = isClass && (await file("classes/" + q.dis)).nodes[fqn];
     return { ...NOTHING_PER_CLASS, ...node, ...own, outside: !own };
+  }
+  if (name === "tags") return (await file("tags/" + (q.dis || "all"))).list;
+  if (name === "tag") {
+    const found = (await file("tags/" + (q.dis || "all"))).of[q.key], row = q.dis && !found && (await file("tags")).find(r => r[0] === q.key);
+    return found || { tag: q.key, has: [], uses: [], everywhere: row ? row.slice(1) : [0, 0] };
   }
   if (name === "picked") return (await file("picks/" + q.dis))[q.key]?.[q.talents] || notFound();
   if (name === "boss") {
@@ -520,18 +533,18 @@ async function stored(name, query) {
   }
   return cache.get(url);
 }
-/* Address: #/?dis=<discipline>&node=<fqn>&q=<search>&tab=<tab>&eff=<effect number>&with=<fqn: pair page>, and for the
+/* Address: #/?dis=<discipline>&node=<fqn>&tag=<tag, or "list">&q=<search>&tab=<tab>&eff=<effect number>&with=<fqn: pair page>, and for the
    raid bosses &bosses=1&boss=<fight>&tank=<any discipline>&minor=1 (small effects too)&gear=1 (for DPS: also what needs an implant or tactical)&hit=<attack to point out>&view=plan (its phases)&mode=<8S to 16M>, for the class map &focus=<fqn>&a=<fqn>&b=<fqn> (kept while a node is open, so the way back shows the same map). Every link is a real address, so back and new tabs work. */
 const state = () => Object.fromEntries(new URLSearchParams(location.hash.replace(/^#\/?\??/, "")));
 const link = change => {
-  const next = { ...state(), eff: "", ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "", map: "", view: "", mode: "" } : {}), ...change };
+  const next = { ...state(), eff: "", ...("node" in change || "dis" in change || "boss" in change ? { tag: "" } : {}), ...(change.tag ? { node: "", tab: "", with: "", all: "" } : {}), ...("node" in change || "tab" in change ? { with: "" } : {}), ...("node" in change || "dis" in change ? { all: "" } : {}), ...("dis" in change ? { with: "", focus: "", a: "", b: "", bosses: "", boss: "", tank: "", minor: "", gear: "", hit: "", map: "", view: "", mode: "" } : {}), ...change };
   for (const k of Object.keys(next)) if (!next[k]) delete next[k];
   const text = new URLSearchParams(next).toString();
   return "#/" + (text ? "?" + text : "");
 };
 /* Phones show one screen at a time; &map=1 is the class map there, which has no list beside it. */
 const PHONE = matchMedia("(max-width: 820px)"), phone = () => PHONE.matches;
-const screenOf = s => s.node ? "right" : s.q ? "left" : s.bosses ? (s.boss ? "right" : "both") : s.dis && s.map ? "right" : "left";
+const screenOf = s => s.node || s.tag ? "right" : s.q ? "left" : s.bosses ? (s.boss ? "right" : "both") : s.dis && s.map ? "right" : "left";
 /* A bar that stays under the header from `keep` on; what is above that scrolls away. */
 function tuck(bar, keep) {
   bar.classList.add("tuck");
@@ -555,7 +568,10 @@ const iconFailed = big => e => {
 const icon = (name, big) => name
   ? el("img", { class: "icon" + (big ? " big" : ""), src: FILES ? "icons/" + encodeURIComponent(name.toLowerCase()) : "/icons/" + encodeURIComponent(name), alt: "", loading: "lazy", onerror: iconFailed(big) })
   : el("span", { class: "icon" + (big ? " big" : "") });
-const tags = list => (list || []).map(t => el("span", { class: "tag" }, isNode(t) ? nodeLink(t) : t));
+const isTag = t => typeof t === "string" && t.startsWith("tag.");
+/* A tag opens the page that says who has it and who uses it. */
+const tagLink = (t, text, title) => isTag(t) ? el("a", { class: "tag", href: link({ tag: t }), title: title || `${t}\nWho has this tag and who uses it` }, text || t) : el("span", { class: "tag", title }, isNode(t) ? nodeLink(t) : text || t);
+const tags = list => (list || []).map(t => tagLink(t));
 
 /* ---------- left: class picker, class contents, search ---------- */
 let filter = "", kind = "all", leftKey = null, leftRows = [];
@@ -613,7 +629,7 @@ async function drawLeft(s) {
     if (leftKey !== key) return;
     box.replaceChildren(
       el("div", { class: "bar" }, el("h2", {}, `Search: ${s.q}`), el("span", { class: "lbl" }, hits.length >= 200 ? "First 200 matches" : `${hits.length} matches`), el("a", { href: link({ q: "" }) }, s.dis ? "Back to class" : "Clear")),
-      el("div", { class: "scroll" }, hits.length ? hits.map(h => row(h.fqn, h, h.name && h.fqn, { cls: h.class })) : el("p", { class: "empty" }, FILES ? "Nothing matches. This searches the abilities, talents and gear effects of players." : "Nothing matches. Names work for class abilities, talents and implants; everything else is found by its node path.")));
+      el("div", { class: "scroll" }, hits.length ? hits.map(h => h.tag ? tagRow(h.fqn, h.tag) : row(h.fqn, h, h.name && h.fqn, { cls: h.class })) : el("p", { class: "empty" }, FILES ? "Nothing matches. This searches the abilities, talents and gear effects of players." : "Nothing matches. Names work for class abilities, talents, implants and tags; everything else is found by its node path.")));
     return;
   }
   if (s.bosses) return drawBossList(s, key);
@@ -622,7 +638,7 @@ async function drawLeft(s) {
   if (!s.dis) {
     const styles = new Map();
     for (const d of home.disciplines) styles.set(d.style, [...(styles.get(d.style) || []), d]);
-    box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Pick a class")),
+    box.replaceChildren(el("div", { class: "bar" }, el("h2", {}, "Pick a class"), el("a", { href: link({ tag: "list" }) }, "All tags")),
       el("div", { class: "scroll" }, el("div", { class: "pick" }, [...styles].sort((a, b) => a[0].localeCompare(b[0])).map(([style, list]) =>
         el("div", {}, el("h3", {}, style), list.map(d => el("a", { href: link({ dis: d.fqn, node: "" }) }, d.name)))))));
     return;
@@ -641,7 +657,7 @@ async function drawLeft(s) {
   };
   box.replaceChildren(
     el("div", { class: "bar" },
-      el("h2", {}, el("span", { class: "cname" }, `${view.name} ${view.style} `), el("a", { id: "maplink", href: link({ node: "", tab: "", ...(phone() ? { map: "1" } : {}) }), style: "font-size:13px;font-weight:400" }, "Class map")),
+      el("h2", {}, el("span", { class: "cname" }, `${view.name} ${view.style} `), el("a", { id: "maplink", href: link({ node: "", tab: "", ...(phone() ? { map: "1" } : {}) }), style: "font-size:13px;font-weight:400" }, "Class map"), " ", el("a", { href: link({ tag: "list" }), style: "font-size:13px;font-weight:400;margin-left:8px" }, "Tags")),
       el("select", { "aria-label": "Change class", onchange: e => { location.hash = link({ dis: e.target.value, node: "" }); } },
         [...home.disciplines].sort((a, b) => (a.style + a.name).localeCompare(b.style + b.name)).map(d => el("option", { value: d.fqn, selected: d.fqn === s.dis }, `${d.style}: ${d.name}`))),
       el("input", { id: "filter", type: "search", placeholder: "Filter this class", "aria-label": "Filter this class", value: filter, oninput: e => { filter = e.target.value.trim(); applyFilter(); } }),
@@ -1332,23 +1348,34 @@ const factsOf = (n, e) => effectFacts(n, e) + (n.cooldowns[e.number] ? ", only m
 /* ---------- one outline per ability, shown as text ("In short") and as a diagram ---------- */
 const force = text => text.replace(/\bforce\b/g, "Force");
 /* A tag or ability as a name. Several names mean any of them; a tag nothing in the class carries keeps its last words. */
+/* The files name the unlocked class buffs after the two classes that share one. */
+const BUFF_OF = { agent_smuggler: "Agent and Smuggler", consular_inquisitor: "Consular and Inquisitor", knight_warrior: "Knight and Warrior", trooper_bounty_hunter: "Trooper and Bounty Hunter" };
+const DEBUFF = "tag.abl.debuff.", folds = keys => keys.filter(k => String(k).startsWith(DEBUFF)).length > 3;  // one family in the files
 function called(n, key) {
+  const unlocked = BUFF_OF[/\bbuff_unlock\.(\w+)$/.exec(String(key))?.[1]];
+  if (unlocked) return { short: `unlocked ${unlocked} class buff` };
   const found = n.names[key]?.names || {}, names = Array.isArray(found) ? found : Object.keys(found);
   return names.length && names.length <= 4 ? { names, fqns: found } : { short: words(String(key).split(".").pop()) };
 }
 const listed = (items, last) => items.map((x, i) => [i ? (i === items.length - 1 ? ` ${last} ` : ", ") : "", x]);
 function refs(n, keys, last = "or") {
+  if (folds(keys)) {
+    const all = [...new Set(keys.filter(k => String(k).startsWith(DEBUFF)))], rest = keys.filter(k => !all.includes(k)), kinds = all.map(k => words(k.slice(DEBUFF.length)));
+    const button = el("button", { type: "button", class: "learn", title: kinds.join(", "), onclick: e => { e.stopPropagation(); showWhy(e.currentTarget, el("h4", {}, `Any of these ${all.length} debuffs`), el("div", {}, [...all].sort().map(k => tagLink(k, words(k.slice(DEBUFF.length))))), el("small", {}, "Named after the tags in the game files.")); } }, `a debuff (${all.length} kinds)`);
+    return rest.length ? [refs(n, rest, last), ` ${last} `, button] : button;
+  }
   const names = new Map();
   for (const key of keys) { const c = called(n, key); for (const t of c.names || [c.short]) names.set(t, { plain: !c.names, fqn: names.get(t)?.fqn || c.fqns?.[t], keys: [...(names.get(t)?.keys || []), key] }); }
   for (const [t, x] of [...names]) { const twin = x.plain && [...names].find(([u, y]) => !y.plain && t.toLowerCase() === u.toLowerCase()); if (twin) { twin[1].keys.push(...x.keys); names.delete(t); } }
+  for (const [t, x] of [...names]) { const same = x.plain && t.startsWith("scripted ") && names.get(t.slice(9)); if (same) { same.keys.push(...x.keys); names.delete(t); } }  // "hindered" and "scripted hindered"
   /* Shared nodes also name the other side's version (Spinning Strike on an Inquisitor); no ability here carries it, so only the tooltip has it. */
   const origin = key => ORIGINS.find(o => String(key).split(".")[2] === o || String(key).split(".")[1] === o), mine = origin(n.fqn);
   const foreign = [...names].filter(([, x]) => x.plain && cls() && mine && x.keys.every(k => origin(k) && origin(k) !== mine && !Object.keys(n.names[k]?.names || {}).length));
   if (foreign.length < names.size) for (const [t, x] of foreign) { names.delete(t); names.values().next().value.keys.push(...x.keys); }
-  return listed([...names].map(([t, x]) => isNode(x.fqn) && x.fqn !== n.fqn ? el("a", { href: link({ node: x.fqn, tab: "" }), class: "chip ref", title: x.keys.join("\n") }, icon(n.icons?.[x.fqn]), t) : el(x.plain ? "span" : "b", { title: x.keys.join("\n"), class: x.plain ? "tag" : null }, t)), last);
+  return listed([...names].map(([t, x]) => isNode(x.fqn) && x.fqn !== n.fqn ? el("a", { href: link({ node: x.fqn, tab: "" }), class: "chip ref", title: x.keys.join("\n") }, icon(n.icons?.[x.fqn]), t) : x.plain ? tagLink(x.keys.find(isTag) || t, t, x.keys.join("\n")) : el("b", { title: x.keys.join("\n") }, t)), last);
 }
 const ORIGINS = ["sith_inquisitor", "sith_warrior", "agent", "bounty_hunter", "jedi_consular", "jedi_knight", "smuggler", "trooper"];
-const manyNames = (n, keys) => new Set(keys.flatMap(k => called(n, k).names || [k])).size > 1;
+const manyNames = (n, all) => { const keys = folds(all) ? all.filter(k => !String(k).startsWith(DEBUFF)) : all; return new Set(keys.flatMap(k => called(n, k).names || [k])).size > 1; };
 const COMPARE = { gte: "at least", lte: "at most", gt: "more than", lt: "less than", eq: "exactly" };
 const OPPOSITE = { gte: "lt", lte: "gt", gt: "lte", lt: "gte" };
 const TOUGHNESS = ["", "none", "weak", "standard", "strong", "boss 1", "raid boss", "player", "companion", "boss 2", "boss 3", "boss 4", "conqueror", "legendary", "legendary conqueror"];
@@ -1386,6 +1413,20 @@ function condition(n, c, exact) {
     case "has_specified_resource_amount": if (no) break; return `${who} ${have} ${COMPARE[c.comparison]} ${num(c.floats?.resource_amount)} of the resource it uses`;
     case "is_discipline": return is(c.disciplines.map(d => words(d.split(".").pop())).join(" or "));
     case "if_weapon_mode": if (!MODES[c.ints?.mode]) break; return is(`using a ${MODES[c.ints.mode]} weapon`);
+    case "in_range": {  // stored in tens of metres
+      const low = num(10 * (c.floats?.min || 0)), high = num(10 * (c.floats?.max || 0)), at = c.actor ? who : "the target";
+      if (high === "0") return low === "0" ? [no && "not: ", "at any range"] : `${at} is ${no ? "less than" : "more than"} ${low}m away`;  // only a lower limit
+      return low !== "0" ? `${at} is ${no ? "not " : ""}${low}m to ${high}m away` : `${at} is ${no ? "more than" : "within"} ${high}m${no ? " away" : ""}`;
+    }
+    case "random_chance": return `a ${num(no ? 100 - c.floats?.percent_chance : c.floats?.percent_chance)}% chance succeeds`;
+    case "if_spell_hit": if (!SPELLS[c.ints?.spell_type]) break; return `the ${force(SPELLS[c.ints.spell_type])} attack ${no ? "does not hit" : "hits"}`;
+    case "if_stack_charge": if (!c.count) break; return `it ${no ? "does not have" : "has"} exactly ${c.count} stack${c.count === 1 ? "" : "s"}`;
+    case "is_dead": return is("dead"); case "is_mounted": return is("on a mount");
+    case "has_pending_revive": return `${who} ${no ? (you ? "don't have" : "doesn't have") : have} a revive waiting`;
+    case "is_class": return is("of a class the check names");
+    case "is_creature_type": return is(`of creature type ${c.ints?.creature_type}`);
+    case "if_caster_positioning": return no ? "you are not in the position it asks for" : "you are in the position it asks for";
+    case "passes_conditional": return `${who} ${no ? (you ? "don't pass" : "doesn't pass") : you ? "pass" : "passes"} a check stored elsewhere`;
     case "is_target_caster": return no ? "the target isn't you" : "the target is you";
     case "is_friend": return is("friendly"); case "is_enemy": return is("an enemy"); case "is_party_member": return is("in your group");
     case "is_stealthed": return is("stealthed"); case "is_not_stealthed": return isNot("stealthed");
@@ -1554,22 +1595,65 @@ function withMarker(payload, tags) {
   return [...said];
 }
 const readLine = readers => el("li", {}, "Only a marker, used by ", listed(readers.map(x => [el("a", { href: link({ node: x.fqn, tab: "" }), class: "chip ref" }, icon(x.icon), x.name), x.does.length ? `, which then ${x.does.join(" and ")}` : ""]), "and"));
-/* One result line, or null when there is nothing to say. `only` keeps the lines that reach that ability (pair pages). */
-function result(n, place, only) {
-  const r = n.results[place], dis = cls();
-  if (emptyScript(actionAt(n, place))) return null;
-  if (!r || (only && !r.targets.some(t => t.fqn === only))) return null;
-  const targets = only ? r.targets.filter(t => t.fqn === only) : r.targets.filter(t => r.kind !== "modify_stack_charge" || t.fqn !== n.fqn);
+/* The files keep some bonuses once for each damage type or kind of attack. Those of one amount are one line that names the kinds. */
+const EVERY_KIND = [[["elemental", "energy", "internal", "kinetic"], "all types"], [["force", "melee", "ranged", "tech"], "all attacks"]];
+function kindsText(rows) {
+  const r = rows[0], kinds = [...new Set(rows.map(x => x.kinds?.one))].sort();
+  if (kinds.length < 2) return r.text;
+  const all = EVERY_KIND.find(([every]) => String(every) === String(kinds)), word = new RegExp(`\\b${r.kinds.one} `);
+  return all ? `${r.text.replace(word, "")} (${all[1]})` : r.text.replace(word, `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)} `);
+}
+/* What can share a line: the same stat for several kinds or for different abilities, or a result that is stored more than once. */
+const shared = r => r.stat && r.targets.length > 0;  // the abilities it reaches are shown, so it does not matter which name each came by
+function lineKey(n, r) {
+  const rest = [r.kind, r.scope, shared(r) ? "" : r.named.map(k => called(n, k).names || k), r.version && (r.version.text ?? r.version)];
+  return JSON.stringify(r.kinds ? [...rest, r.text.replace(new RegExp(`\\b${r.kinds.one}\\b`), "@"), r.kinds.stat] : [...rest, r.text, r.stat]);
+}
+const ONCE = new Set(["dispel", "grant_immunity", "stun", "remove_effect", "ability_cancel", "execute_ability", "become_stealthed", "ability_deactivate"]);  // twice is no more than once
+function addLine(n, body, place, only) {
+  if (!result(n, [place], only)) return;
+  /* An ability that two entries name gets the bonus twice, so those stay apart. */
+  const mine = n.results[place], key = lineKey(n, mine), same = r => String(r.named) === String(mine.named);
+  const old = body.lines.find(l => l.key === key && l.places.map(x => n.results[x]).every(r => !shared(mine) || same(r) || !r.targets.some(t => mine.targets.some(o => o.fqn === t.fqn))));
+  if (old) { old.places.push(place); return; }
+  const line = () => result(n, line.places, only);
+  line.key = key; line.places = [place];
+  body.lines.push(line);
+}
+/* One result line for one or more stored results, or null when there is nothing to say. `only` keeps the lines that reach that ability (pair pages). */
+function result(n, places, only) {
+  const rows = places.map(x => n.results[x]), r = rows[0], dis = cls();
+  if (!r || places.every(x => emptyScript(actionAt(n, x)))) return null;
+  if (r.kind === "mark_as_neutralized") return null;  // comes with a stun or a fear and means nothing to a player; the details keep it
+  const all = Map.groupBy ? Map.groupBy(rows.flatMap(x => x.targets), t => t.fqn) : rows.flatMap(x => x.targets).reduce((m, t) => m.set(t.fqn, [...(m.get(t.fqn) || []), t]), new Map());
+  const reached = [...all.values()].map(same => {  // "melee hits only" from one kind and "Force hits only" from the other
+    const parts = [...new Set(same.map(t => t.part))];
+    return { ...same[0], part: parts.includes("") ? "" : parts.length > 1 && parts.every(x => / hits only$/.test(x)) ? force(parts.map(x => x.replace(" hits only", "")).join(" and ")) + " hits only" : force(parts.join(", ")) };
+  });
+  if (only && !reached.some(t => t.fqn === only)) return null;
+  const targets = only ? reached.filter(t => t.fqn === only) : reached.filter(t => r.kind !== "modify_stack_charge" || t.fqn !== n.fqn);
   const amount = r.named.length > 0 && !["dispel", "grant_immunity", "execute_ability", "modify_stack_charge"].includes(r.kind);
-  if (!only && !targets.length && dis && (amount || (r.scope || "").startsWith("every"))) return null;
-  const named = !targets.length && r.named.length > 0 && !(r.kind === "modify_stack_charge" && r.targets.length);
-  return el("li", {}, el("b", { title: r.stat }, force(r.text)), r.version && [" (", el("span", { class: "ver", title: r.version.note }, r.version.text ?? r.version), ")"], r.scope && ` to ${r.scope}`, named && [" ", refs(n, r.named, "and"), r.named.map(k => n.tagged?.[k]?.length ? el("details", { class: "goes" }, el("summary", { class: "lbl" }, `${new Set(n.tagged[k].flatMap(g => g.nodes.map(x => x.fqn))).size} abilities`), n.tagged[k].map(g => el("div", {}, el("span", { class: "lbl" }, g.style + " "), g.nodes.map(x => [chip(x), " "])))) : null)],
+  if (!only && !targets.length && dis && (amount || (r.scope || "").startsWith("every ") || (r.kinds && !r.scope))) return null;
+  const named = !targets.length && r.named.length > 0 && !(r.kind === "modify_stack_charge" && reached.length);
+  const each = new Map();  // how often the same thing is stored
+  for (const x of rows) { const k = `${x.kinds?.one} ${x.named}`; each.set(k, (each.get(k) || 0) + 1); }
+  const times = Math.max(...each.values()), attribute = /^stat\.att\./.test(r.stat || "") && /%/.test(r.text);  // a class buff stores its 5% once for each of the four old attributes
+  const count = times < 2 || ONCE.has(r.kind) || attribute ? "" : r.kind === "damage" ? `, ${times} hits` : ` (${times} times)`;
+  const scope = !r.scope || r.scope === "you" ? "" : r.scope === "every attack" ? " with every attack" : ` to ${r.scope}`;
+  return el("li", {}, el("b", { title: [...new Set(rows.map(x => x.stat).filter(Boolean)), times > 1 && attribute ? `Stored ${times} times` : ""].filter(Boolean).join("\n") || null }, force(kindsText(rows)), count), r.version && [" (", el("span", { class: "ver", title: r.version.note }, r.version.text ?? r.version), ")"], scope, named && [" ", refs(n, r.named, "and"), r.named.map(k => n.tagged?.[k]?.length ? el("details", { class: "goes" }, el("summary", { class: "lbl" }, `${new Set(n.tagged[k].flatMap(g => g.nodes.map(x => x.fqn))).size} abilities`), n.tagged[k].map(g => el("div", {}, el("span", { class: "lbl" }, g.style + " "), g.nodes.map(x => [chip(x), " "])))) : null)],
     only ? targets[0].part && el("span", { class: "lbl" }, ` (${targets[0].part})`) : targets.length ? chips(targets) : null,
-    r.weapon_note && !only && el("div", { class: "lbl" }, "Weapon attacks take their weapon's damage type, so they are not listed here."));
+    rows.some(x => x.weapon_note) && !only && el("div", { class: "lbl" }, "Weapon attacks take their weapon's damage type, so they are not listed here."));
 }
 const effectName = (n, e) => same(e.name, n.name) || !e.name ? (/_\d+$/.test(e.name || "") && e.duration != null && e.tick_interval == null ? "a hidden timer" : e.duration != null ? n.name : "") : e.name.replace(/_\d+$/, "");
 /* Whether "target" is you in a branch: your own effect, or a branch that names you. */
 const isSelf = (n, e, b) => b.target_overrides?.length ? b.target_overrides.every(o => o.type === "caster") : holder(n, e) === "you";
+/* Who gets it, when that is someone the reader would not expect. Areas are among the facts at the top. */
+function aimed(n, e, b) {
+  const one = o => ({ party_members: "group members", raid_members: "everyone in the operations group", enemies_list: "every enemy in the fight", trigger_caster: "whoever set it off", master: "the owner of the companion",
+    companion: o.master === 2 || holder(n, e) === "you" ? "your companion" : "the target's companion" })[o.type];
+  const said = (b.target_overrides || []).map(one);
+  return said.length && said.every(Boolean) ? "for " + [...new Set(said)].join(" and ") : "";
+}
 function onSelf(n, e, b, left) {
   if (!left || !isSelf(n, e, b)) return;
   const mark = w => { if (w.condition?.actor === "target") w.condition._self = true; (w.parts || []).forEach(mark); };
@@ -1634,14 +1718,16 @@ function branchInto(n, all, e, i, host, seen, only, lifted = new Set(), up) {
     body = step(body, "t" + JSON.stringify(b.triggers) + (atTrigger ? limitKey : ""), () => { const when = moments(n, e, b.triggers, peers.length === 1 && `${e.number}.${i}`); return atTrigger ? [when, waits()] : when; }, rows.every(r => said.has(nameOf(r)) || said.has(r.name)) ? [] : rows);
   }
   onSelf(n, e, b, left);
+  const aim = (b.actions || []).some((a, k) => a.action_type === "call_effect" || result(n, [`${e.number}.${i}.${k}`], only)) ? aimed(n, e, b) : "";
+  if (aim && (!left || gates(left).length)) body = step(body, "a" + aim, () => aim, []);
   if (left) {
     const place = `${e.number}.${i}`, before = gates(left), prior = body.steps.filter(s => s.check).map(s => s.check);
     const after = before.every(p => prior.includes(p)) && prior.every(p => before.includes(p)), into = body;
-    body = step(into, null, () => [before.length ? otherwise(n, e, i, left, after) : checks(n, left), loud && atTrigger ? null : waits()], []);
+    body = step(into, null, () => [aim && !before.length ? aim + ", " : "", before.length ? otherwise(n, e, i, left, after) : checks(n, left), loud && atTrigger ? null : waits()], []);
     into.steps.at(-1).check = place;
   } else if (limits && !loud) body = step(body, limitKey, waits, []);
   (b.actions || []).forEach((a, k) => {
-    if (a.action_type !== "call_effect") { const l = () => result(n, `${e.number}.${i}.${k}`, only); if (l()) body.lines.push(l); return; }
+    if (a.action_type !== "call_effect") { addLine(n, body, `${e.number}.${i}.${k}`, only); return; }
     if (!only && !lifted.has(a.effect)) callInto(n, all, a.effect, body, seen);
   });
 }
@@ -1668,8 +1754,10 @@ function callInto(n, all, number, host, seen) {
   }));
   if (!body.title && !body.lines.length && !body.steps.length) { (seen.empty ??= new Set()).add(number); return; }
   if (!gate && !limits && !body.title) { (host.holds ??= []).push(...body.holds); (host.waits ??= []).push(...body.waits); host.lines.push(...body.lines); host.steps.push(...body.steps); return; }
-  if (name === "a hidden timer" && !body.lines.length && body.steps.length === 1 && /^t\[\{"trigger":"on_pre_remove"[^\]]*\}\]$/.test(body.steps[0].key || "")) {
-    host.steps.push({ why: () => [`${num(e.duration)}s later`, gate && [", ", checkText(n, gate)], limited(n, number)], check: gate && number, sources: [], body: { ...body.steps[0].body, number, holds: [...body.holds, ...(body.steps[0].body.holds || [])] } });
+  /* A timer that only makes something happen when it is over is a delay. */
+  if (name === "a hidden timer" && !body.lines.length && !body.waits.length && body.steps.length && body.steps.every(s => /^t\[(\{"trigger":"on_(pre_remove|timer_expired)"[^\]]*\},?)+\]$/.test(s.key || ""))) {
+    const then = body.steps.map(s => s.body), whole = then.length === 1 ? then[0] : { lines: then.flatMap(b => b.lines), steps: then.flatMap(b => b.steps) };
+    host.steps.push({ why: () => [`${num(e.duration)}s later`, gate && [", ", checkText(n, gate)], limited(n, number)], check: gate && number, sources: [], body: { ...whole, number, holds: [...body.holds, ...then.flatMap(b => b.holds || [])] } });
     return;
   }
   host.steps.push({ why: gate || limits ? why : null, check: gate && number, sources: [], body });
@@ -1700,7 +1788,7 @@ function outline(n, all, e, seen) {
 }
 function outlineOf(n) {
   const p = n.payload, list = p.effects || [], all = Object.fromEntries(list.map(e => [e.number, e])), root = { lines: [], steps: [] }, seen = new Set();
-  (p.stat_changes || []).forEach((c, i) => { const l = () => result(n, `stat.${i}`); if (l()) root.lines.push(l); });
+  (p.stat_changes || []).forEach((c, i) => addLine(n, root, `stat.${i}`));
   for (const e of list) if (e.entry) callInto(n, all, e.number, root, seen);
   return root;
 }
@@ -1710,7 +1798,13 @@ function startText(n) {
 }
 const upper = kids => { const span = el("span", { class: "moment" }, kids); const first = [...span.childNodes].find(x => x.textContent); if (first?.nodeType === 3) first.textContent = first.textContent[0].toUpperCase() + first.textContent.slice(1); return span; };
 const colon = span => { let last = span.lastElementChild; if (last?.className !== "cool" || last !== span.lastChild) span.append(":"); else { while (last.previousElementSibling?.className === "cool" && last.previousSibling === last.previousElementSibling) last = last.previousSibling; if (last.previousSibling) last.before(":"); } return span; };
-const heading = (body, verb) => body.title ? el("div", {}, verb, el("b", {}, body.title), body.facts && `: ${body.facts}`, body.none && noEffect(body.none)) : null;
+/* An effect without a name of its own: what it does while it lasts, a counter if it stacks, else only a mark other steps look for. */
+function unnamed(body) {
+  const facts = body.facts || "", stacks = /up to \d+ stacks/.test(facts), full = body.lines.length || body.steps.length || body.waits?.length;
+  if (full && !stacks) return el("div", {}, facts.replace(/^lasts /, "For ") + ":");
+  return el("div", {}, stacks ? "Keeps a " : "Leaves a ", el("b", {}, stacks ? "hidden counter" : "hidden marker"), facts && `: ${facts}`);
+}
+const heading = (body, verb) => body.title === "a hidden timer" ? unnamed(body) : body.title ? el("div", {}, verb, el("b", {}, body.title), body.facts && `: ${body.facts}`, body.none && noEffect(body.none)) : null;
 const named = x => [x.name ? nodeLink(x.fqn, x.name) : words(x.fqn.split(".").pop()), el("div", { class: "path" }, x.fqn)];
 const noEffect = none => !none.rows.length ? el("span", { class: "none" }, el("span", { class: "tab" }, "No effect")) : el("details", { class: "none" }, el("summary", { class: "tab" }, "No effect \u24d8"),
   el("table", {}, el("tbody", {}, none.rows.map(r => [el("tr", {}, el("th", {}, "Buff asks for"), el("td", {}, named(r.asks))),
@@ -1745,8 +1839,12 @@ function reason(l) {
   const part = l.part ? ` (${l.part})` : "";
   if (l.how === "removes") return "removes it" + part;
   if (l.how === "checks for") return /has_effect/.test(l.what) ? "checks for its effect" : `checks: ${words(l.what)}`;
-  if (l.how === "reacts to") return (/activate/.test(l.what) ? "reacts when it is used" : l.kind ? force(`reacts to its ${l.kind}`) : `reacts ${WHEN[l.what] || words(l.what)}`) + (l.then ? `: applies ${l.then.join(", ")}` : "");
-  return force(l.what) + force(part);
+  if (l.what === SWITCHES && l.parts) {  // on and off under one name is another version of it
+    const { on = [], off = [] } = l.parts, both = on.filter(x => off.includes(x)), say = (verb, names) => names.length ? `${verb} ${names.join(", ")}` : "";
+    return [say("changes", both), say("switches on", on.filter(x => !both.includes(x))), say("switches off", off.filter(x => !both.includes(x)))].filter(Boolean).join(" and ") + " in it";
+  }
+  if (l.how === "reacts to") return (/activate/.test(l.what) ? "reacts when it is used" : l.kind ? force(`reacts to its ${l.kind}`) : `reacts ${WHEN[l.what] || words(l.what)}`) + (l.then ? `: applies ${[...new Set(l.then.map(x => x.replace(/_\d+$/, "")))].join(", ")}` : "");
+  return force(l.what.replace(/^(resets) the (.+) of$/, "$1 its $2").replace(/^makes immune to$/, "makes immune to it").replace(/^uses$/, "uses it").replace(/^switches off$/, "switches it off")) + force(part);
 }
 const only = l => l.needs?.length ? `, only ${l.needs.join(" and ")}` : "";
 /* The same reason with and without a requirement holds without it. */
@@ -1760,7 +1858,7 @@ function oneWay(a, b) {
   const cards = [...places].map(([place, ls]) => {
     /* "switches on part of it": what differs is in `b`, not in a part of `a`. */
     if (ls.some(l => l.what === SWITCHES)) { const box = el("div", {}, switchParts(a, { ...a.switches.find(s => s.fqn === b.fqn), node: b })); return aim(box, to => box.querySelector(`[data-holds~="${to}"]`) || box); }
-    if (place.startsWith("stat.")) return el("ul", {}, result(a, place, b.fqn));
+    if (place.startsWith("stat.")) return el("ul", {}, result(a, [place], b.fqn));
     const [number, i] = place.split("."), e = all[number], whole = ls.some(l => l.how === "reacts to" || l.how === "checks for");
     const body = { lines: [], steps: [] };
     if (i != null) branchInto(a, all, e, +i, body, new Set([e.number]), whole ? null : b.fqn);
@@ -1789,12 +1887,49 @@ function changedBy(rows) {
   return el("table", { class: "links" }, el("thead", {}, el("tr", {}, ["What", "From", "How"].map(h => el("th", {}, h)))), el("tbody", {}, rows.map(r => el("tr", {},
     el("td", {}, nodeLink(r.fqn, r.item || r.name || r.fqn)),
     el("td", {}, r.status === "choice" ? `Tree, level ${r.level}` : r.group.replace("Implants and tacticals", "Gear")),
-    el("td", {}, r.links.map(l => el("div", {}, reason(l) + only(l), " ", el("span", { class: "tag" }, l.via))))))));
+    el("td", {}, r.links.map(l => el("div", {}, reason(l) + only(l), " ", isTag(l.via) ? tags(l.via.split(", ")) : el("span", { class: "tag" }, l.via))))))));
+}
+/* A description with its numbers: "<<2[%d seconds/%d second/%d seconds]>>" is the second entry of `numbers`. A duration is one
+   number for everybody. Damage, healing and shields depend on your stats: no number, and the stored parts in the tooltip. */
+function filled(n, text) {
+  const out = [], clean = t => t.replace(/<[^>]+>/g, ""), find = /<<(\d+)(?:\[([^\]]*)\]|\])?>>/g;
+  let at = 0;
+  for (const m of text.matchAll(find)) {
+    if (m.index < at) continue;
+    out.push(clean(text.slice(at, m.index)));
+    at = m.index + m[0].length;
+    const x = n.numbers?.[m[1] - 1], after = text.slice(at), forms = (m[2] || "").split("/");
+    if (x?.kind === "duration") {
+      const time = x.seconds == null ? "?" : num(x.seconds), form = time === "1" && forms[1] ? forms[1] : forms[0];
+      const shown = form ? form.replace(/[%$]d/, time) : /^\s*(-?seconds?|s\b)/.test(after) ? time : `${time} second${time === "1" ? "" : "s"}`;
+      out.push(x.seconds == null ? el("span", { title: "The files store no duration for it" }, shown) : shown);
+    } else if (x?.note) {
+      const what = /^\s+((?:[\w-]+ ){0,3}?damage)\b/.exec(after), title = `Depends on your stats. Stored: ${x.note}`;
+      if (what && !what[0].includes("<<")) { at += what[0].length; out.push(el("span", { class: "ver", title }, what[1])); }
+      else out.push(el("span", { class: "ver", title }, "an amount set by your stats"));
+    } else out.push(`[value ${m[1]}]`);
+  }
+  return [...out, clean(text.slice(at))];
+}
+/* Who or what an ability can be used on (`ablTargetRule`). */
+const TARGETS = { self: "yourself", attackable: "an enemy", friendly: "an ally", any: "anyone", ground: "a place on the ground", ground_self: "the ground where you stand", grouped: "someone in your group",
+  friendly_dead: "a dead ally", cover_object: "a place to take cover", companion: "your companion" };
+/* The description for the class you look at, by the condition the files store for each version. One that depends on a choice or on the
+   fight follows below it, the others are folded away. Returns that and the texts that are no description. */
+function descriptions(n, text) {
+  if (!n.base) return [n.texts[0] && text(n.texts[0]), n.texts.slice(1)];
+  const all = n.versions.map((v, i) => ({ ...v, fits: n.fits?.[i]?.[0] ?? (cls() && n.fits?.length ? null : undefined), need: n.fits?.[i]?.[1] || v.when }));
+  const right = all.find(v => v.fits === true), known = new Set([n.base, ...all.map(v => v.text)]), shown = right?.text || n.base;
+  const group = rows => { const by = new Map(); for (const v of rows) if (v.text !== shown) by.set(v.text, [...(by.get(v.text) || []), v]); return [...by]; };
+  const label = rows => firstUp([...new Set(rows.map(v => v.need))].join(" or ")), one = ([t, rows]) => el("div", { class: "version", title: rows.map(v => v.condition).join("\n") }, el("b", {}, label(rows) + ": "), filled(n, t));
+  const maybe = group(all.filter(v => v.fits === null)), rest = group(all.filter(v => v.fits === false || v.fits === undefined || (v.fits === true && v !== right)));
+  const normal = right && right.text !== n.base ? [[n.base, [{ need: "normal text", condition: "" }]]] : [], others = [...normal, ...rest];
+  return [[text(shown), maybe.map(one), others.length ? el("details", { class: "text" }, el("summary", { class: "lbl" }, `Other versions (${others.length})`), others.map(one)) : null], n.texts.filter(t => !known.has(t))];
 }
 function overview(n) {
-  const text = t => el("p", { class: "text" }, t.replace(/<<(\d+)(\[[^\]]*\])?>>/g, "[value $1]").replace(/<[^>]+>/g, ""));
-  const p = n.payload, more = n.texts.slice(1);
-  const out = [n.texts[0] && text(n.texts[0]), more.length ? el("details", { class: "text" }, el("summary", { class: "lbl" }, `Buff names and other text (${more.length})`), more.map(text)) : null];
+  const text = t => el("p", { class: "text" }, filled(n, t));
+  const p = n.payload, [top, more] = descriptions(n, text);
+  const out = [top, more.length ? el("details", { class: "text" }, el("summary", { class: "lbl" }, `Buff names and other text (${more.length})`), more.map(text)) : null];
   if (!p) return [out, el("h3", {}, "Fields"), raw(n)];
   effects = Object.fromEntries((p.effects || []).map(e => [e.number, e]));
   const facts = [];
@@ -1802,14 +1937,14 @@ function overview(n) {
   if (!n.fqn.startsWith("tal.")) {
     add("Type", p.type);
     if (p.activation) add("Use", p.activation.duration ? `${p.activation.type}, ${num(p.activation.duration)}s` : p.activation.type);
-    add("Cooldown", p.cooldown && num(p.cooldown) + "s" + (p.ablIgnoreAlacrity ? " (ignores alacrity)" : "")); add("Charges", p.max_charges); add("Cost", p.energy_cost);
+    add("Cooldown", p.cooldown && num(p.cooldown) + "s" + (p.ablIgnoreAlacrity ? " (ignores alacrity)" : "")); add("Charges", p.max_charges); add("Cost", p.energy_cost && `${num(p.energy_cost)} ${p.energy_cost === 1 ? (n.resource || "").replace(/points$/, "point") : n.resource || ""}`.trim());
     if (p.type === "active") add("Global cooldown", p.triggers_gcd ? num(p.base_gcd) + "s" : "none");
-    add("Range", p.max_range && num(p.max_range * 10) + " m"); add("Target", p.target_rule);
+    add("Range", p.max_range && num(p.max_range * 10) + " m"); add("Target", TARGETS[p.target_rule] || words(p.target_rule || ""));
   }
   out.push(el("div", { class: "facts" }, facts));
   out.push(summary(n));
   if (p.stat_changes?.length) out.push(el("h3", {}, "Stat changes as stored"), el("table", {}, el("tbody", {}, p.stat_changes.map(c => el("tr", {},
-    el("td", {}, words(c.name)), el("td", {}, c.value == null ? "no value" : num(c.value)), el("td", {}, c.impact ? (isNode(c.impact.fqn) ? nodeLink(c.impact.fqn) : el("span", { class: "tag" }, c.impact.fqn || c.impact.type)) : "everything"), el("td", {}, c.enum_type || ""))))));
+    el("td", {}, words(c.name)), el("td", {}, c.value == null ? "no value" : num(c.value)), el("td", {}, c.impact ? (isNode(c.impact.fqn) ? nodeLink(c.impact.fqn) : tagLink(c.impact.fqn || c.impact.type)) : "everything"), el("td", {}, c.enum_type || ""))))));
   if (p.effects?.length) out.push(el("h3", {}, "Effects in detail"), p.effects.map(e => effect(e, n)));
   if (p.tags?.length) out.push(el("h3", {}, "Tags"), tags(p.tags));
   return out;
@@ -1903,6 +2038,7 @@ function connect(flow, pairs) {
     side.addEventListener("focusin", on(true)); side.addEventListener("focusout", on(false));
   }
   new ResizeObserver(place).observe(flow);
+  flow.place = place;
   return flow;
 }
 /* As a diagram, left to right: every box says when it happens (coloured) and what happens. */
@@ -2012,12 +2148,24 @@ function timeView(list, n) {
   })), el("p", { class: "lbl" }, "Base lengths, before Alacrity and talents, if nothing refreshes or ends the effect early. The gaps in a bar are its ticks." + (rows.some(r => r.c) ? " Striped bars are cooldowns." : ""))];
 }
 /* One node in the middle: what acts on it on the left, what it acts on on the right. */
+/* Everything this node is linked to, in groups by what the link does: what acts on it at the left, what it acts on at the right. One line
+   per group. An ability is in the first group that fits and still lists all its reasons. */
+const KIND_GROUPS = [["changes", "Changes it", "Changes"], ["reacts to", "Reacts to it", "Reacts to"], ["checks for", "Checks for it", "Checks for"], ["removes", "Removes it", "Removes"], ["boosts its type", "Boosts its damage type", "Boosts the damage type of"]];
 function webView(n, name) {
   if (!n.affects.length && !n.changed_by.length) return null;
   const card = r => { const why = reasons(r.links); return el("a", { class: "row", href: link({ with: r.fqn }), title: why.join("\n") }, icon(r.icon), el("span", {}, el("span", { class: "nm" }, nameOf(r)), el("span", { class: "sub" }, why.slice(0, 2).join(" \u00b7 "), why.length > 2 && ` \u00b7 and ${why.length - 2} more`))); };
-  const left = n.changed_by.map(card), right = n.affects.map(card), self = el("div", { class: "row self" }, icon(n.payload.icon), el("b", {}, name));
-  const col = (title, kids) => kids.length ? el("div", { class: "col" }, el("div", { class: "lbl" }, title), kids) : null;
-  return el("div", { class: "wide" }, connect(el("div", { class: "flow web" }, col("Acts on it", left), el("div", { class: "col selfcol" }, self), col("It acts on", right)), [...left.map(a => [a, self]), ...right.map(b => [self, b])]));
+  const groups = (rows, side) => {
+    const by = new Map(KIND_GROUPS.map(([kind]) => [kind, []]));
+    for (const r of rows) by.get(KIND_GROUPS.find(([kind]) => r.links.some(l => l.how === kind))?.[0] || "changes").push(r);
+    return KIND_GROUPS.filter(([kind]) => by.get(kind).length).map(([kind, ...title]) => el("section", { class: "kindgroup", "data-kind": kind }, el("h4", {}, title[side], " ", el("span", { class: "lbl" }, String(by.get(kind).length))), el("div", { class: "cards" }, by.get(kind).map(card))));
+  };
+  const left = groups(n.changed_by, 0), right = groups(n.affects, 1), self = el("div", { class: "row self" }, icon(n.payload.icon), el("b", {}, name));
+  const col = (title, kids) => kids.length ? el("div", { class: "col" }, el("div", { class: "lbl" }, title), kids) : null, wide = count => count ? `minmax(0, ${count > 6 ? 2.2 : 1}fr)` : "";
+  const flow = connect(el("div", { class: "flow web", style: `--web: ${[wide(n.changed_by.length), "minmax(92px, 112px)", wide(n.affects.length)].filter(Boolean).join(" ")}` }, col("Acts on it", left), el("div", { class: "col selfcol" }, self), col("It acts on", right)), [...left.map(a => [a, self]), ...right.map(b => [self, b])]);
+  /* The middle stays in view, so its lines have to follow while the page scrolls. */
+  const follow = () => flow.isConnected ? flow.place() : removeEventListener("scroll", follow, true);
+  addEventListener("scroll", follow, true);
+  return flow;
 }
 /* The whole class: a mark where the thing in the row acts on the thing in the column. */
 const HOWS = ["changes", "reacts to", "checks for", "removes", "boosts its type"];
@@ -2164,12 +2312,70 @@ async function diagram(n) {
 }
 let mapNow = null;
 
+/* ---------- tags ---------- */
+const TOO_OLD = "it is running older code than this page. Close it in its terminal and start it again";
+const tagName = t => words(t.split(".").pop());
+const tagRow = (t, [has, uses]) => el("a", { class: "row", href: link({ tag: t }), title: t }, icon(), el("span", {}, el("span", { class: "nm" }, tagName(t)), el("span", { class: "sub" }, t)), el("span", { class: "kind", title: `${has} have it, ${uses} use it` }, "tag"));
+/* What a trigger is about, for "reacts to ..." and "ignores ...". Kinds without words here are shown as stored. */
+const ABOUT = {
+  on_damage_dealt: "damage dealt with it", on_pre_damage_dealt: "damage about to be dealt with it", on_damage_taken: "damage taken from it", on_pre_damage_taken: "damage about to be taken from it",
+  on_healing_dealt: "healing done with it", on_healing_taken: "healing received from it", on_ability_activate: "starting an ability with it", on_ability_post_activate: "using an ability with it",
+  on_effect_received: "getting an effect with it", on_effect_applied: "applying an effect with it", on_effect_dispelled: "dispelling an effect with it",
+};
+function tagReason(l, name) {
+  const about = ABOUT[l.what] || words(l.what), text = l.how === "reacts to" ? "reacts to " + about : l.how === "leaves out" ? "ignores " + about : l.how === "removes" ? "removes effects with it"
+    : l.how === "checks for" ? { has_effect: "checks for an effect with it", has_effect_at_stack_charge_count: "checks the stacks of an effect with it", "before it starts": "checks for an effect with it before it starts", "for a bonus": "has a bonus that needs it", "for a stack limit": "its stack limit counts it" }[l.what] || `checks: ${words(l.what)}`
+    : force(l.what.replace(/(\b(?:of|to))$/, "$1 it").replace(/^((?:uses|adds) \d+ charges?)$/, "$1 of it"));
+  return text + (l.in && !same(l.in, name) ? ` (${l.in})` : "");
+}
+async function tagHead(s, name) {
+  const path = await crumbs(s, "Tags");
+  if (name) { path.lastChild.remove(); path.append(el("a", { href: link({ tag: "list" }) }, "Tags"), " \u203a ", el("b", {}, name)); }
+  const d = s.dis && (await get("home")).disciplines.find(d => d.fqn === s.dis);
+  return { path, who: d ? `${d.name} ${d.style}` : "", all: d && el("a", { class: "nofilter", href: link({ all: s.all ? "" : "1" }) }, s.all ? `Show only ${d.name} ${d.style}` : "Show every class") };
+}
+async function tagView(s, key) {
+  const box = $("#right"), name = tagName(s.tag), mine = cls();
+  const [t, { path, who, all }] = await Promise.all([get("tag", { key: s.tag, ...(mine ? { dis: mine } : {}) }).catch(e => { throw e.message === "not found" ? new Error(TOO_OLD) : e; }), tagHead(s, name)]);
+  if (rightKey !== key) return;
+  document.title = name + " (tag) - Node Viewer";
+  const card = (r, why) => { const from = mine ? "" : (r.styles || []).join(", "); return el("a", { class: "row", href: link({ node: r.fqn, tab: "" }), title: [r.fqn, ...why].join("\n") }, icon(r.icon), el("span", {}, el("span", { class: "nm" }, nameOf(r)), why.map(x => el("span", { class: "sub" }, x)), from && el("span", { class: "sub" }, from))); };
+  const on = r => [r.on.self && "the ability itself", ...r.on.effects.map(x => !x ? "an effect without a name" : same(x, r.name) ? "its effect" : `its effect ${x}`)].filter(Boolean);
+  const group = (kind, title, cards) => cards.length ? el("section", { class: "kindgroup", "data-kind": kind }, title && el("h4", {}, title, " ", el("span", { class: "lbl" }, cards.length)), el("div", { class: "cards" }, cards)) : null;
+  const [has, uses] = t.everywhere, none = (what, count) => el("p", { class: "lbl" }, mine ? [`Nothing ${who} can have ${what} this tag. `, count ? el("a", { href: link({ all: "1" }) }, `Show the ${count} in all classes`) : "Nothing in any other class does either."] : `No player ability, talent or gear effect ${what} this tag.`);
+  const kinds = [...KIND_GROUPS.map(([kind, title]) => [kind, title]), ["leaves out", "Leaves it out"]].map(([kind, title]) => group(kind, title, t.uses.map(r => [r, [...new Set(r.links.filter(l => l.how === kind).map(l => tagReason(l, r.name)))]]).filter(([, why]) => why.length).map(([r, why]) => card(r, why))));
+  box.replaceChildren(el("div", { class: "bar" }, path, el("div", { class: "head" }, el("div", {}, el("h2", {}, name), el("div", { class: "path", onclick: e => phone() && e.currentTarget.classList.add("all") }, s.tag)), all)),
+    el("div", { class: "scroll" }, el("div", { class: "body tagpage" },
+      el("p", { class: "lbl" }, "A tag is a label in the game files. Abilities find each other by it."),
+      el("h3", {}, `Who has it (${t.has.length})`), t.has.length ? group("has", "", t.has.map(r => card(r, on(r)))) : none("has", has),
+      el("h3", {}, `Who uses it (${t.uses.length})`), t.uses.length ? kinds : none("uses", uses))));
+}
+async function tagList(s, key) {
+  const box = $("#right"), mine = cls();
+  const [rows, { path, who, all }] = await Promise.all([get("tags", mine ? { dis: mine } : {}).catch(e => { throw e.message === "not found" ? new Error(TOO_OLD) : e; }), tagHead(s)]);
+  if (rightKey !== key) return;
+  document.title = "Tags - Node Viewer";
+  const groups = [["Someone has it and someone uses it", r => r[1] && r[2]], ["Only used: nobody here has it", r => !r[1]], ["Only there: nobody here uses it", r => !r[2]]].map(([title, fits]) => [title, rows.filter(fits)]);
+  const lines = [], parts = groups.map(([title, list], i) => el("details", { open: !i }, el("summary", {}, title + " ", el("small", {}, list.length)), el("table", { class: "taglist" }, el("thead", {}, el("tr", {}, ["Tag", "Have it", "Use it"].map(h => el("th", {}, h)))), el("tbody", {}, list.map(([t, a, b]) => {
+    const line = el("tr", {}, el("td", {}, el("a", { href: link({ tag: t }) }, tagName(t)), el("div", { class: "path" }, t)), el("td", {}, a), el("td", {}, b));
+    lines.push([(t + " " + words(t)).toLowerCase(), line]); return line;
+  })))));
+  const sift = e => {
+    const want = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const [text, line] of lines) line.style.display = want.every(w => text.includes(w)) ? "" : "none";
+    parts.forEach((p, i) => { const n = [...p.querySelectorAll("tbody tr")].filter(x => !x.style.display).length; p.querySelector("small").textContent = n; p.open = want.length ? n > 0 : !i; });
+  };
+  box.replaceChildren(el("div", { class: "bar" }, path, el("div", { class: "head" }, el("h2", {}, mine ? `Tags of ${who}` : "Tags of all classes"), all), el("input", { type: "search", placeholder: "Filter these tags", "aria-label": "Filter these tags", oninput: sift })),
+    el("div", { class: "scroll" }, el("div", { class: "body" }, el("p", { class: "lbl" }, "A tag is a label in the game files. Abilities find each other by it."), parts)));
+}
+
 let rightKey = null;
 async function drawRight(s) {
-  const key = [s.node, s.dis, s.all, s.tab, s.with, s.bosses, s.boss, ...(s.node ? [s.mode] : [s.tank, s.minor, s.gear, s.hit, s.view, s.mode])].join("|");
-  if (key === rightKey) { if (s.eff) showEffect(s.eff); if (!s.node && s.dis && mapNow?.dis === s.dis) await mapNow.show(s); return; }
+  const key = [s.node, s.tag, s.dis, s.all, s.tab, s.with, s.bosses, s.boss, ...(s.node ? [s.mode] : [s.tank, s.minor, s.gear, s.hit, s.view, s.mode])].join("|");
+  if (key === rightKey) { if (s.eff) showEffect(s.eff); if (!s.node && !s.tag && s.dis && mapNow?.dis === s.dis) await mapNow.show(s); return; }
   rightKey = key;
   const box = $("#right");
+  if (s.tag) return s.tag === "list" ? tagList(s, key) : tagView(s, key);
   if (!s.node) {
     document.title = "Node Viewer";
     if (s.bosses) {
@@ -2284,7 +2490,7 @@ const scrolled = new Map();
 addEventListener("scroll", () => { if (here) scrolled.set(here, scrollY); }, { passive: true });
 async function chrome(s) {
   $("main").dataset.screen = screenOf(s);
-  $("#top").classList.toggle("searching", Boolean(s.q && !s.node) || document.activeElement === $("#q"));
+  $("#top").classList.toggle("searching", Boolean(s.q && !s.node && !s.tag) || document.activeElement === $("#q"));
   $("#more").classList.remove("open"); $("#menu").setAttribute("aria-expanded", "false");
   $("#back").hidden = !Object.keys(s).length;
   const title = $("#top h1 a"), at = location.hash;
@@ -2330,11 +2536,11 @@ $("#theme").addEventListener("click", () => {
   document.documentElement.toggleAttribute("data-theme", dark); if (dark) document.documentElement.setAttribute("data-theme", "dark");
   try { localStorage.setItem("swtorsim_theme", dark ? "dark" : "light"); } catch (e) {}
 });
-addEventListener("hashchange", draw);
+addEventListener("hashchange", () => { if (whyOpen()) $("#why").hidePopover(); draw(); });
 $("#back").addEventListener("click", () => {
   if (history.state?.n > 1) return history.back();
   const s = state();
-  location.hash = s.with ? link({ with: "", tab: "changed" }) : s.node ? link({ node: "", tab: "" }) : s.q ? link({ q: "" }) : s.boss ? link({ boss: "", hit: "" }) : s.map ? link({ map: "", focus: "" }) : "#/";
+  location.hash = s.with ? link({ with: "", tab: "changed" }) : s.node || s.tag ? link({ node: "", tab: "" }) : s.q ? link({ q: "" }) : s.boss ? link({ boss: "", hit: "" }) : s.map ? link({ map: "", focus: "" }) : "#/";
 });
 $("#find").addEventListener("click", () => {
   const open = $("#top").classList.toggle("searching");

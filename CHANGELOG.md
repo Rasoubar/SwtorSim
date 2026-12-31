@@ -5949,3 +5949,52 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Chart catalog (`tools/build_chart_catalog.py`):** reads files in sorted order. Before, the disk's order decided which icon a name shared by several abilities got in `icon_index`, so Linux and Windows builds differed. 67 of those fallback icons change once; each discipline's own icons do not.
 - **PDF export (`tools/export_checklist_pdf.py`):** finds Chrome, Chromium or Edge on PATH; no longer loads a script from `polyfill.io`. The domain is a malware risk and ES6 is supported on all major browsers.
 - **Check:** no combat change. DPS is identical on the 23 saved run configs that load (`Shieldtech.json` has no `rotation_path`), and a 40-run BATCH report is identical. Full suite on Linux with live data only: the same 79 failures as before the change.
+
+## 2026-12-31 - Node viewer: ranges and other checks in plain words
+- **Found by (user):** Rabid Healing said "in range, max 1, min 0, range check type 1". Ranges are stored in tens of metres: "if the target is within 10m".
+- **Also worded:** chances, "the Force attack hits", exact stacks, position, revive, mount and a few rare ones. Stored values stay under "Effects in detail".
+- **Who gets it:** a step for group members, the operations group, a companion or whoever set it off says so. Rabid Healing's second heal is for the companions of the group members, not a repeat.
+- **Attack pages of bosses:** a check on stacks without a comparison means exactly that many, as in the engine; it said "at least".
+- `dist/` not rebuilt.
+
+## 2026-12-31 - Node viewer: one line for one bonus, better stat names
+- **Asked for (user)** after a scan of 635 class pages. "Effects in detail" keeps every stored line.
+- **Split bonuses:** the files keep some stats once for each damage type or kind of attack. The same amount is one line: "+20% damage reduction (all types)", "+50% melee and ranged defense". The same bonus for different abilities is one line too, unless an ability would get it twice (`node_viewer_ui.html :: addLine`, `viewer_effects.py :: one_kind`).
+- **Names:** "elemental damage reduction", "maximum range", "cast time", "shield chance" (glance in the files), "to everyone who gets this buff" (`viewer_effects.py :: readable`). "Marks as neutralized" is only in the details.
+- **Repeats:** "deals melee weapon damage, 2 hits", "restores 1 action point (2 times)". The 5% Mastery of the class buffs is stored four times and shown once; the tooltip says so.
+- **Bug fixed:** a step that restores several resources called all of them energy. A Breath of Fresh Air restores energy and Force.
+- **Tests:** 1 new, 2 with the new wording. `dist/` not rebuilt.
+
+## 2026-12-31 - Node viewer: numbers in descriptions, fewer internal names
+- **Asked for (user)** after a second scan of 635 class pages.
+- **Descriptions:** "[value 1]" stood where the game fills in a number (868 abilities). `ablDescriptionTokens` names the effect behind each one (`viewer_effects.py :: description_numbers`). Durations are filled in. Damage, healing and shields depend on the player's stats: no number, the stored parts are in the tooltip. A duration the files do not store shows as "?".
+- **Tags:** more than three `tag.abl.debuff.*` in one check are "a debuff (9 kinds)", a click lists them. "Hindered" and "scripted hindered" are one. The unlocked class buffs are named after their two classes.
+- **Hidden timers:** one that only makes something happen when it is over is "0.25s later"; one that does something meanwhile is "For 5s"; the rest are a hidden counter or a hidden marker.
+- **Tests:** 1 new. `dist/` not rebuilt.
+
+## 2026-12-31 - Node viewer: the right description for the class
+- **Found:** 349 abilities store several descriptions, and the page showed the longest: Deception's text for Severing Slash on Hatred, Republic names on a Marauder.
+- **Rule** (`viewer_effects.py :: text_condition`, `viewer_data.py :: _versions`): `ablDescriptionConditionalIds` gives each version a `cnd.*` node with the exact discipline, class, talent or ability. The version that holds for the class is on top, else the normal text (`2806211896052149513`). One that depends on a choice or the fight follows with its condition; the rest are under "Other versions".
+- **Checked:** in all 48 disciplines never more than one version holds at once.
+- **Tests:** 1 new. `dist/` not rebuilt; the class part of it needs `fits` in the exported files (`viewer_export.py`).
+
+## 2026-12-31 - Node viewer: Interactions wording, cost and target
+- **Interactions:** "resets the cooldown of" is "resets its cooldown", step names lose their number ("applies Hotswap", was "Hotswap_2"), class buffs are named, and "switches on part of it" names the effects where all of them have a name (`viewer_data.py :: _part_names`). Repeated reasons and the tags beside them stay: the user likes them.
+- **Facts:** the cost names its resource (`ablForceCost`, `ablEnergyCost`, `ablActionPointCost`), the target is in words.
+- `dist/` not rebuilt.
+
+## 2026-12-31 - Node viewer: Interactions diagram in groups
+- **Asked for (user)** from a mockup. The diagram was wider than the window and had a line for every box.
+- **Groups** (`node_viewer_ui.html :: webView, KIND_GROUPS`) by the stored kind of the link: changes it, reacts to it, checks for it, removes it, boosts its damage type. One line per group. An ability is in the first group that fits, with all its reasons. The middle stays in view while scrolling. Phones: one column.
+- **Unchanged:** the list below the diagram; a box still opens the page of both abilities.
+- **Checked:** 492 diagrams of five disciplines at three widths: all fit, no box missing. `dist/` not rebuilt.
+
+## 2026-12-31 - Node viewer: tag pages
+- **Asked for (user).** Tags could be seen but not clicked or searched.
+- **Tag page** (`node_viewer_ui.html :: tagView`, `viewer_tags.py`, `/api/tag`): who has a tag (the ability itself or which of its effects) and who uses it, by kind: changes, reacts to, checks for, removes, leaves out. For the class shown or for every class.
+- **Uses:** besides the links between abilities also conditions before an ability starts, `requires_tag`, `conditional_tag`, a stack limit's `relevant_tags` and a trigger's `excluded_tags`. A test checks that no tag stored in an ability, talent or gear effect is missed.
+- **Tag list** (`tagList`, `/api/tags`): "Tags" next to "Class map", "All tags" on the start page. Search finds tags too.
+- **Links:** every tag shown in full or as a plain word opens its page, also in the Interactions list, whose text is unchanged. A tag shown as an ability's name still opens the ability.
+- **Limit:** only abilities, talents and gear effects of players. Those of enemies are not in it.
+- **Website:** `viewer_export.py` writes `tags` and `tags/<discipline>`. `dist/` not rebuilt.
+- **Tests:** 5 new, routes extended.

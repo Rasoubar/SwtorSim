@@ -11,6 +11,8 @@ All files are gzipped JSON. The page puts them back together into the answers of
 - `nodes/<n>`: the part of a node that is the same for every class, and in `free` the rest without a class. Row i of the
   index is in file i // CHUNK.
 - `classes/<discipline>`: its `discipline` and `map` answers, and what differs per class for each node it reaches.
+- `tags`: every tag with how many have it and how many use it. `tags/<discipline>` and `tags/all`: `list`, the same for one
+  class, and `of`, the page of each tag.
 - `picks/<discipline>`: by node and picked talents ("tal.a,tal.b", or "" for none of them), what the diagram shows differently.
 - `cooldowns`: the defensive cooldowns, by "<discipline>" and "<discipline>|0" (without gear).
 - `plans/<n>`: the fight plan, the same number as in `fights`.
@@ -35,7 +37,7 @@ from extractor.viewer_attacks import _PLAN_RULES, _RULES, attack_names, stamp
 from extractor.viewer_data import ViewerData
 
 CHUNK = 40
-OWN = ("changed_by", "affects", "set_off_by", "results", "never", "when", "names", "icons", "cooldowns", "limits", "holders", "switches", "choices")  # differ per class
+OWN = ("changed_by", "affects", "set_off_by", "results", "never", "when", "names", "icons", "cooldowns", "limits", "holders", "switches", "choices", "fits")  # differ per class
 FREE = (*OWN, "none", "tagged")  # without a class
 PER_CLASS_BOSS = ("cooldowns", "with_gear")
 
@@ -44,7 +46,7 @@ _data: ViewerData | None = None  # one per worker process
 
 def web_stamp(built: Any) -> str:
     """Changes with the game data and with the code that turns it into files."""
-    return hashlib.sha256(stamp(built, tuple(dict.fromkeys((*_RULES, *_PLAN_RULES, "viewer_story.py")))).encode() + Path(__file__).read_bytes()).hexdigest()[:16]
+    return hashlib.sha256(stamp(built, tuple(dict.fromkeys((*_RULES, *_PLAN_RULES, "viewer_story.py", "viewer_tags.py")))).encode() + Path(__file__).read_bytes()).hexdigest()[:16]
 
 
 def packed(value: Any) -> bytes:
@@ -157,6 +159,12 @@ def stories_file(data: Any, plan: dict[str, Any], attacks: list[dict[str, Any]])
     return {"modes": modes, "stories": stories, "of": of}
 
 
+def tags_file(data: Any, discipline: str) -> dict[str, Any]:
+    """The tag list of a class ("" for all), and the page of each tag in it."""
+    rows = data.tags(discipline)
+    return {"list": rows, "of": {tag: data.tag(tag, discipline) for tag in sorted(row[0] for row in rows)}}
+
+
 def shared_part(node: dict[str, Any]) -> dict[str, Any]:
     """What a node says for every class. Texts of the same length come in any order from the viewer; here in a fixed one."""
     part = {k: v for k, v in node.items() if k not in (*FREE, "fields")}
@@ -178,6 +186,9 @@ def _job(job: tuple[str, Any, str]) -> tuple[str, Any]:
         _write(folder, f"nodes/{number}", [{**shared_part(node), "free": answers_of(node, FREE)} for node in nodes])
         return kind, [(number * CHUNK + i, [node["fqn"], node["id"], node["name"], (node["payload"] or {}).get("icon"), None, node["class"]])
                       for i, node in enumerate(nodes)]
+    if kind == "tags":
+        _write(folder, f"tags/{what or 'all'}", tags_file(_data, what))
+        return kind, None
     if kind == "class":
         discipline, known = what
         made = class_file(_data, discipline, set(known))
@@ -201,6 +212,7 @@ def export(db_path: Path, out: Path, *, processes: int = min(6, max(1, (cpu_coun
     data = ViewerData(db_path)
     try:
         raids, players, disciplines = data.bosses(), data.players(), data.disciplines()
+        tags = data.tags()
         built, wanted, pts = data.meta["built"], web_stamp(data.meta["built"]), data.meta["pts"]
     finally:
         data.close()
@@ -210,6 +222,7 @@ def export(db_path: Path, out: Path, *, processes: int = min(6, max(1, (cpu_coun
     fights = [fight["key"] for raid in raids for fight in raid["fights"]]
     jobs = [("fight", (i, key), str(out)) for i, key in enumerate(fights)]
     jobs += [("class", (row["fqn"], fqns), str(out)) for row in disciplines]
+    jobs += [("tags", what, str(out)) for what in ("", *(row["fqn"] for row in disciplines))]
     jobs += [("nodes", (i // CHUNK, fqns[i:i + CHUNK]), str(out)) for i in range(0, len(fqns), CHUNK)]
     index: dict[int, list[Any]] = {}
     names: dict[str, Any] = {}
@@ -227,6 +240,7 @@ def export(db_path: Path, out: Path, *, processes: int = min(6, max(1, (cpu_coun
                 say(f"[INFO] Node viewer files: {done} of {len(jobs)} parts")
     _write(out, "home", {"disciplines": disciplines, "built": built, "nodes": len(fqns), "pts": pts, "game_changed": False})
     _write(out, "index", [[*row[:4], kinds[row[0]], row[5]] for _, row in sorted(index.items())])
+    _write(out, "tags", tags)
     _write(out, "bosses", {"raids": raids, "players": players, "files": {key: i for i, key in enumerate(fights)}})
     _write(out, "attacks", {"fights": {key: names[key] for key in fights}, "of": len(fights)})
     _write(out, "cooldowns", cooldowns)

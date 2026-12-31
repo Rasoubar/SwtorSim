@@ -36,6 +36,10 @@ def make_handler(data: ViewerData, icons_dirs: list[Path], attacks: Callable[[],
             return data.class_map(query.get("fqn", ""))
         if name == "node":
             return data.node(query.get("key", ""), query.get("dis") or None)
+        if name == "tags":
+            return data.tags(query.get("dis", ""))
+        if name == "tag":
+            return data.tag(query.get("key", ""), query.get("dis", ""))
         if name == "picked":
             return data.picked(query.get("key", ""), query.get("dis", ""), query.get("talents", "").split(","))
         if name == "bosses":

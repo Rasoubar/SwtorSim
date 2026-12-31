@@ -22,6 +22,7 @@ from extractor.viewer_attacks import build_list, list_path, read_list, stamp, st
 import extractor.viewer_bosses as viewer_bosses_module
 from extractor.viewer_bosses import MODES, hidden_folder, lair_folder, modes_of, npc_modes, adds_of_folder, answer, attack_hits, attack_parts, casters_of, fight_of, fight_of_npc, fight_title, fired_by, folded, is_leftover, is_minor, more_stacks, most, needs, one_name, operation_in, protection_detail, protections, reaches_others, reason, rule_text, rules, set_off_part, tag_givers, with_givers, with_more_stacks, works, worth_listing
 from extractor.viewer_data import Loaded, ability_casters, class_links, discipline_view, effect_callers, gear_scope, node_links, sets_off, touches
+from extractor import viewer_data, viewer_effects, viewer_tags  # noqa: E402
 from extractor.viewer_effects import Scope, Stat, amount_text, for_discipline, read_stat_table, requirements, results, hits, stat_label, stat_scope, tag_names, variants, Known, cooldowns
 from extractor.viewer_server import make_handler
 
@@ -202,9 +203,44 @@ class ResultsTests(unittest.TestCase):
         row = results(source, others, self.STATS)["1.0.0"]
         return row["text"], row["scope"], {t["fqn"]: t["part"] for t in row["targets"]}
 
+    def test_numbers_of_a_description(self):
+        """Discharge: <<1>> is the damage of the second effect, seven ticks, <<2>> how long the third lasts."""
+        token = lambda kind, effect, times=1.0, branch="18446744073709551615": {
+            "ablDescriptionTokenType": f"ablDescriptionTokenType{kind}", "ablDescriptionTokenEffect": effect, "ablDescriptionTokenMultiplier": times, "ablDescriptionTokenSubEffect": branch}
+        hit = lambda coeff: [{"action_type": "damage", "coeff": coeff, "shp_min": coeff / 10}]
+        payload = {"effects": [{"number": 2, "branches": [{"index": 1, "actions": hit(1.0)}, {"index": 2, "actions": hit(0.5)}]}, {"number": 3, "duration": 18.0, "branches": []}]}
+        found = viewer_effects.description_numbers([token("Damage", "2", 7.0, "2"), token("Duration", "3"), token("Duration", "2")], payload)
+        self.assertEqual(found, [{"kind": "damage", "note": "coefficient 0.5, standard health 0.05, counted 7 times"}, {"kind": "duration", "seconds": 18.0}, {"kind": "duration"}])
+
+    def test_condition_of_a_description(self):
+        classes = [{"fqn": f"dis.{style.lower()}.{name.lower()}", "style": style, "name": name, "origin": origin}
+                   for style, name, origin in (("Sniper", "Engineering", "agent"), ("Sniper", "Virulence", "agent"), ("Sage", "Seer", "jedi_consular"))]
+        one = lambda kind, **more: {"cndConditionType": f"cndConditionType_{kind}", **more}
+        dis = lambda *names: [one("IsDiscipline", cndDisciplineId=f"dis.{name}") for name in names]
+        rows = {"tal.a": {"status": "choice", "level": 27}, "abl.b": {"status": "loaded"}}
+        ask = lambda node, discipline="dis.sniper.engineering": viewer_effects.text_condition(node, classes, discipline, rows, {}.get, str.upper)
+        self.assertEqual(ask({"cndConditions": dis("sniper.engineering")}), (True, "Engineering"))
+        self.assertEqual(ask({"cndConditions": dis("sniper.engineering"), "x": 0}, "dis.sage.seer"), (False, "Engineering"))
+        self.assertEqual(ask({"cndConditions": dis("sniper.engineering", "sniper.virulence"), "cndLogic": "cndLogicEnum_Or"}), (True, "Sniper"))
+        self.assertEqual(ask({"cndConditions": [one("HasTalent", cndTalentId="tal.a")]}), (None, "if you picked TAL.A (level 27)"))
+        self.assertEqual(ask({"cndConditions": [one("HasAbility", cndAbilityId="abl.b")]}), (True, "if you have ABL.B"))
+        self.assertEqual(ask({"cndConditions": [one("HasAbility", cndAbilityId="abl.other")]})[0], False)
+        self.assertEqual(ask({"cndConditions": [one("OfClass", cndOfClassClasses=[{"key": "class.pc.spy", "value": True}])]}), (True, "Sniper"))
+        self.assertIsNone(ask({"cndConditions": [one("GlobalVariable")]})[0], "not explained by the files")
+        self.assertIsNone(ask({"cndConditions": dis("sniper.engineering")}, "")[0], "no class picked")
+
+    def test_stats_read_like_the_game_says_them(self):
+        label, kind = viewer_effects.stat_label, viewer_effects.one_kind
+        self.assertEqual(label("stat.cbt.damage_reduction.elemental"), "elemental damage reduction")
+        self.assertEqual(label("stat.cbt.melee.glance_chance"), "melee shield chance")
+        self.assertEqual(label("stat.abl.range.max"), "maximum range")
+        self.assertEqual(kind("stat.cbt.damage_reduction.elemental"), ("stat.cbt.damage_reduction.@", "elemental"))
+        self.assertEqual(kind("stat.cbt.damage_dealt.scale_channel_force.modifier_percentage"), ("stat.cbt.damage_dealt.scale_channel_@.modifier_percentage", "force"))
+        self.assertIsNone(kind("stat.abl.cost.force"), "a resource, not a kind of attack")
+
     def test_a_whole_damage_type(self):
         self.assertEqual(self.reached("STAT_melee", amount_percent=0.03),
-                         ("+3% melee damage bonus", "every melee attack", {"abl.slash": "melee hits only", "abl.jab": ""}))
+                         ("+3% melee damage bonus", "", {"abl.slash": "melee hits only", "abl.jab": ""}))
         self.assertEqual(self.reached("STAT_armor", amount_min=0.1, amount_max=0.1), ("+10% armor penetration", "you", {}))
 
     def test_named_abilities(self):
@@ -215,7 +251,7 @@ class ResultsTests(unittest.TestCase):
     def test_debuffs_reach_your_hits_and_buffs_on_you_do_not(self):
         amount = {"amount_min": 0.07, "amount_max": 0.07}
         self.assertEqual(self.reached("STAT_taken", "conSlotEffectNegative", **amount),
-                         ("+7% internal damage taken", "every internal attack against that enemy",
+                         ("+7% internal damage taken", "the enemy",
                           {"abl.slash": "internal hits only", "abl.burn": ""}))
         self.assertEqual(self.reached("STAT_taken", **amount)[1:], ("you", {}))
         self.assertEqual(self.reached("STAT_melee", "conSlotEffectNegative", amount_percent=-0.05)[1:], ("the enemy", {}))
@@ -1037,11 +1073,61 @@ class AttackListTests(unittest.TestCase):
         self.assertEqual(read_list(self.path, stamp("today")), {"fights": {}, "of": 0})
 
 
+class TagTests(unittest.TestCase):
+    """The tag pages: who has a tag and who uses it, only from the stored fields."""
+
+    PAYLOAD = {
+        "fqn": "abl.a", "name": "Hit", "tags": ["tag.own", "123"], "conditions": {"list": [{"type": "has_effect", "tags": ["tag.before"]}]},
+        "stat_changes": [{"name": "STAT_x", "value": 1, "impact": {"fqn": "tag.stat"}, "requires_tag": "tag.need"}],
+        "effects": [{"number": 1, "name": "Hit", "tags": ["tag.own"], "branches": []},
+                    {"number": 2, "name": "Burn_2", "tags": ["tag.dot"], "stack_charge": {"relevant_tags": "tag.limit"}, "branches": [{
+                        "conditions": {"list": [{"type": "has_effect", "actor": "target", "tags": ["tag.check"]}]},
+                        "triggers": [{"trigger": "on_damage_dealt", "tags": ["tag.react"], "excluded_tags": ["tag.not"]}],
+                        "actions": [{"action_type": "dispel", "tags": ["tag.gone"], "ints": {"conditional_tag": "tag.need"}}]}]}],
+    }
+
+    def index(self):
+        return viewer_tags.tag_index([(self.PAYLOAD, viewer_data.mentions(self.PAYLOAD))], {})
+
+    def test_who_has_it(self):
+        has = {tag: row["has"]["abl.a"] for tag, row in self.index().items() if row["has"]}
+        self.assertEqual(has, {"tag.own": {"self": True, "effects": ["Hit"]}, "tag.dot": {"self": False, "effects": ["Burn"]}})
+
+    def test_every_way_to_use_one(self):
+        uses = {tag: [(row["how"], row["in"]) for row in found["uses"]["abl.a"]] for tag, found in self.index().items() if found["uses"]}
+        self.assertEqual(uses, {
+            "tag.stat": [("changes", None)], "tag.gone": [("removes", "Burn")], "tag.check": [("checks for", "Burn")], "tag.react": [("reacts to", "Burn")],
+            "tag.not": [("leaves out", "Burn")], "tag.before": [("checks for", None)], "tag.limit": [("checks for", "Burn")],
+            "tag.need": [("checks for", None), ("checks for", "Burn")]})
+
+    def test_most_used_first_and_what_nobody_has_last(self):
+        index = {"tag.a": {"has": {1: 0}, "uses": {}}, "tag.b": {"has": {}, "uses": {1: 0, 2: 0}}, "tag.c": {"has": {1: 0}, "uses": {1: 0}}}
+        self.assertEqual([row[0] for row in viewer_tags.counted(index)], ["tag.c", "tag.a", "tag.b"])
+
+
+VIEWER_DB = Path(__file__).resolve().parents[1] / "data" / "extractor" / "viewer" / "live.db"
+
+
+@unittest.skipUnless(VIEWER_DB.is_file(), "no node viewer database on this computer")
+class RealTagTests(unittest.TestCase):
+    def test_no_stored_tag_is_missed(self):
+        data = viewer_data.ViewerData(VIEWER_DB)
+        self.addCleanup(data.close)
+        index = data._tags_of("")
+        for fqn, text in data._db.execute("SELECT fqn, json FROM payloads").fetchall():
+            for tag in set(re.findall(r'"(tag\.[^"]+)"', text)):
+                self.assertTrue(fqn in index[tag]["has"] or fqn in index[tag]["uses"], f"{fqn} {tag}")
+        page = data.tag("tag.abl.sith_inquisitor.sinister_succor_dot", "dis.assassin.hatred")
+        self.assertEqual([row["name"] for row in page["uses"]], ["Leeching Strike"])
+        self.assertIn("tag.abl.sith_inquisitor.sinister_succor_dot", [row["fqn"] for row in data.search("sinister succor dot")])
+
+
 class ServerTests(unittest.TestCase):
     def setUp(self):
         data = SimpleNamespace(
             meta={"built": "now", "nodes": 1, "pts": False}, game_changed=lambda: False, disciplines=lambda: [],
             node=lambda key, dis: {"key": key} if key == "abl.a" else None, search=lambda q: [],
+            tags=lambda dis: [["tag.a", 1, 2]], tag=lambda key, dis: {"tag": key} if key == "tag.a" else None,
             bosses=lambda: [], players=lambda: [], boss=lambda key, dis, gear: {"key": key, "gear": gear} if key == "abl.f" else None,
             discipline=lambda fqn: None, class_map=lambda fqn: {"links": []} if fqn == "dis.a" else None,
         )
@@ -1067,6 +1153,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual((status, json.loads(body)), (200, {"key": "abl.a"}))
         self.assertEqual(json.loads(self.get("/api/search?q=zzz")[1]), [])
         self.assertEqual(json.loads(self.get("/api/map?fqn=dis.a")[1]), {"links": []})
+        self.assertEqual(json.loads(self.get("/api/tags")[1]), [["tag.a", 1, 2]])
+        self.assertEqual(json.loads(self.get("/api/tag?key=tag.a&dis=dis.a")[1]), {"tag": "tag.a"})
+        self.assertEqual(self.get("/api/tag?key=nope")[0], 404)
         self.assertEqual(json.loads(self.get("/api/bosses")[1]), {"raids": [], "players": []})
         self.assertEqual(json.loads(self.get("/api/attacks")[1]), {"fights": {}, "of": 0})
         self.assertEqual(json.loads(self.get("/api/boss?key=abl.f&dis=dis.a")[1]), {"key": "abl.f", "gear": True})

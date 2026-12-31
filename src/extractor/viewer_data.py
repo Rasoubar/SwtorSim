@@ -111,8 +111,9 @@ from extractor.viewer_bosses import (
     worth_listing,
 )
 from extractor.viewer_attacks import saved_plan
-from extractor.viewer_fights import fight_plan
+from extractor.viewer_fights import fight_plan, plain
 from extractor.viewer_story import Story, handed_on, story
+from extractor.viewer_tags import counted, is_tag, tag_index
 from extractor.viewer_effects import (
     DAMAGE_TYPES,
     Known,
@@ -121,6 +122,8 @@ from extractor.viewer_effects import (
     asked_abilities,
     asks_whether_you_have,
     buff_as_ability,
+    description_numbers,
+    text_condition,
     effect_holders,
     changes,
     checks_effect,
@@ -505,6 +508,13 @@ class _LazyIndex:
         return entry
 
 
+# The unlocked class buffs (`tal.legacy.buff_unlock.*`) are named after the two classes that share one.
+CLASS_BUFFS = {"agent_smuggler": "Agent and Smuggler", "consular_inquisitor": "Consular and Inquisitor", "knight_warrior": "Knight and Warrior",
+               "trooper_bounty_hunter": "Trooper and Bounty Hunter"}
+RESOURCES = {"ablForceCost": "Force", "ablEnergyCost": "energy", "ablActionPointCost": "action points"}
+DESCRIPTION_KEY = "2806211896052149513"  # the normal description in `locTextRetrieverMap`, the same for every node
+
+
 def _walk(value: Any):
     """Every dict inside a decoded payload."""
     if isinstance(value, dict):
@@ -761,6 +771,7 @@ class ViewerData:
         self._gone: frozenset[str] = frozenset()
         self._named_in: dict[str, set[str]] = {}  # filled by _read_names, like the next one
         self._effect_tags: dict[str, set[str]] = {}
+        self._tag_index: dict[str, dict[str, Any]] | None = None
         self._class_parts: set[str] | None = None
         self._names_of: dict[str, set[str]] | None = None
         self._mentions_of: dict[str, list[str]] = {}
@@ -947,18 +958,24 @@ class ViewerData:
         return result
 
     def _resources(self, payload: dict[str, Any]) -> dict[str, str]:
-        """Effect number -> the resource its restore action names (`effAction_RestoreForce`), read from the raw node."""
-        numbers = {str(e["number"]) for e in payload.get("effects") or [] for b in e["branches"]
-                   if any(a["action_type"] == "energy_recovery" for a in b.get("actions") or [])}
+        """"effect.branch.action" -> the resource a restore action names (`effAction_RestoreForce`), read from the raw node. One
+        effect can restore several, in the same order there."""
+        places: dict[str, list[str]] = {}
+        for effect in payload.get("effects") or []:
+            for b, branch in enumerate(effect["branches"]):
+                for a, action in enumerate(branch.get("actions") or []):
+                    if action["action_type"] == "energy_recovery":
+                        places.setdefault(str(effect["number"]), []).append(f"{effect['number']}.{b}.{a}")
         result: dict[str, str] = {}
-        for number, actions in self._raw_actions(payload["fqn"], numbers).items():
-            kinds = actions & {"RestoreForce", "RestoreEnergy", "RestoreHeat", "RestoreAmmo"}
-            if len(kinds) == 1:
-                kind = kinds.pop().removeprefix("Restore")
-                result[number] = kind if kind == "Force" else kind.lower()
+        for number, actions in self._raw_actions(payload["fqn"], set(places)).items():
+            kinds = [action.removeprefix("Restore") for action in actions if action in ("RestoreForce", "RestoreEnergy", "RestoreHeat", "RestoreAmmo")]
+            if len(set(kinds)) == 1:
+                kinds = kinds[:1] * len(places[number])
+            if len(kinds) == len(places[number]):
+                result.update(zip(places[number], (kind if kind == "Force" else kind.lower() for kind in kinds)))
         return result
 
-    def _raw_actions(self, fqn: str, numbers: set[str]) -> dict[str, set[str]]:
+    def _raw_actions(self, fqn: str, numbers: set[str]) -> dict[str, list[str]]:
         """Effect number -> the actions its raw node names (`effAction_...`), also those the readable decode leaves out."""
         if not numbers:
             return {}
@@ -966,12 +983,12 @@ class ViewerData:
             "SELECT id, fqn, class_id, class, bucket, style, bitset, offset FROM nodes WHERE fqn >= ? AND fqn < ?",
             (fqn + "/", fqn + "0"),
         ).fetchall()
-        found: dict[str, set[str]] = {}
+        found: dict[str, list[str]] = {}
         for row in rows:
             number = row[1].rsplit("/", 1)[-1]
             if number in numbers:
                 text = json.dumps(self._record(NodeIndexEntry(*row)).resolved_fields)
-                found.setdefault(number, set()).update(re.findall(r'"effAction_(\w+)"', text))
+                found.setdefault(number, []).extend(re.findall(r'"effAction_(\w+)"', text))
         return found
 
     def _cooldown_effects(self, whole: dict[str, Any], when: dict[str, Any], loaded: list[Loaded], rows: dict[str, Any]) -> dict[str, Any]:
@@ -1027,8 +1044,8 @@ class ViewerData:
         result["results"] = results(payload, [(other.payload, other.hits) for other in loaded], self._stats)
         resources = self._resources(payload)
         for place, row in result["results"].items():
-            if row["kind"] == "energy_recovery" and place.split(".")[0] in resources:
-                row["text"] = row["text"].removesuffix("energy") + resources[place.split(".")[0]]
+            if row["kind"] == "energy_recovery" and place in resources:
+                row["text"] = row["text"].removesuffix("energy") + resources[place]
             for target in row["targets"]:
                 target.update({key: rows[target["fqn"]].get(key) for key in ("name", "icon", "item", "status", "level")})
         own_triggers = [
@@ -1061,6 +1078,10 @@ class ViewerData:
                 continue
             texts = []
             for need in link["needs"]:
+                shared = [CLASS_BUFFS.get(fqn.rsplit(".", 1)[-1]) if ".buff_unlock." in fqn else None for fqn in need["any"]]
+                if all(shared):
+                    texts.append(f"if you {'have' if need['has'] else 'do not have'} the unlocked {' or '.join(shared)} class buff")
+                    continue
                 info = [known.get(fqn) or {} for fqn in need["any"]]
                 picked, have = ("picked", "have") if need["has"] else ("didn't pick", "don't have")
                 name = " or ".join(dict.fromkeys(one.get("item") or one.get("name") or " ".join(fqn.split(".")[-2:]).replace("_", " ") for one, fqn in zip(info, need["any"])))
@@ -1172,6 +1193,29 @@ class ViewerData:
         payload = buff_as_ability(stored, fqn) if own and always_on(own) else stored
         return payload, switched_places(payload, known, fqn) if asks_whether_you_have(payload, fqn) else None
 
+    def _part_names(self, switcher: str, switched: str, known: Known) -> dict[str, list[str]]:
+        """What having one ability switches `on` and `off` in another: the names of those effects, or of what those steps apply.
+        Empty if one of them has no name of its own, so that nothing is left out silently."""
+        stored = self._stored(switched)
+        if not stored:
+            return {}
+        payload, places = self._switched(stored, known, switcher)
+        effects = {str(effect["number"]): effect for effect in payload.get("effects") or []}
+        found: dict[str, list[str]] = {}
+        for side, those in (("on", (places or {}).get("gained", [])), ("off", (places or {}).get("lost", []))):
+            for place in those:
+                number, _, branch = place.partition(".")
+                effect = effects.get(number) or {}
+                called = [effects.get(str(action["effect"])) or {} for action in effect["branches"][int(branch)].get("actions") or []
+                          if action["action_type"] == "call_effect"] if branch and effect else []
+                for one in called or [effect]:
+                    name = str(one.get("name") or "")
+                    if not name or re.search(r"_\d+$", name) or name == payload.get("name"):
+                        return {}
+                    if name not in found.setdefault(side, []):
+                        found[side].append(name)
+        return found
+
     def _switched_by(self, fqn: str, found: dict[str, Any]) -> list[str]:
         """What the discipline can have that switches on part of this ability."""
         stored = self._stored(fqn)
@@ -1187,17 +1231,22 @@ class ViewerData:
         self._read_names()
         return self._names_of.get(name, set())
 
-    def _tagged(self, tag: str, fqn: str) -> list[dict[str, Any]]:
-        """Who goes by a tag, by combat style. Only styles that can have `fqn`."""
+    def _styles(self) -> dict[str, set[str]]:
+        """Which combat styles list an ability, talent or gear effect."""
         if self._styles_of is None:
             self._styles_of = {}
             for one in self.disciplines():
                 for group in self._view(one["fqn"])["groups"]:
                     for row in group["entries"]:
                         self._styles_of.setdefault(row["fqn"], set()).add(one["style"])
+        return self._styles_of
+
+    def _tagged(self, tag: str, fqn: str) -> list[dict[str, Any]]:
+        """Who goes by a tag, by combat style. Only styles that can have `fqn`."""
+        styles = self._styles()
         nodes = [{"fqn": key, **row} for key, row in self.summaries(list(self._going_by(tag))).items()]
         nodes.sort(key=lambda row: (row["name"] or "", row["fqn"]))
-        found = {style: [row for row in nodes if style in self._styles_of.get(row["fqn"], ())] for style in sorted(self._styles_of.get(fqn, ()))}
+        found = {style: [row for row in nodes if style in styles.get(row["fqn"], ())] for style in sorted(styles.get(fqn, ()))}
         return [{"style": style, "nodes": rows} for style, rows in found.items() if rows]
 
     def _reaches_nothing(self, fqn: str, payload: dict[str, Any], results: dict[str, Any]) -> dict[str, Any]:
@@ -1255,10 +1304,30 @@ class ViewerData:
                     if other not in has:
                         own[key].append({**found["rows"][other], "links": []})
                     row = has.get(other) or own[key][-1]
-                    row["links"].append({"how": "changes", "what": "switches on part of it", "via": fqn if key == "affects" else other, "place": "0"})
+                    switcher, switched = (fqn, other) if key == "affects" else (other, fqn)
+                    link = {"how": "changes", "what": "switches on part of it", "via": switcher, "place": "0"}
+                    parts = self._part_names(switcher, switched, found["known"])
+                    row["links"].append({**link, "parts": parts} if parts else link)
             return {"switches": switches, "choices": self._choices(fqn, discipline)}
         tags = {name for row in own["results"].values() if row for name in row["named"] if name.startswith("tag.")}
         return {"switches": switches, "none": self._reaches_nothing(fqn, payload, own["results"]), "tagged": {tag: self._tagged(tag, fqn) for tag in sorted(tags)}}
+
+    def _versions(self, record: Any, discipline: str) -> dict[str, Any]:
+        """The descriptions of a node: `base`, the normal one, and `versions` with the condition the files store for each.
+        `fits` says for the class whether each version is the right one, what it needs if that depends, and stays apart."""
+        fields = {item["name"]: item["value"] for item in record.resolved_fields}
+        texts = (fields.get("locTextRetrieverMap") or {}).get("resolved_by_key") or {} if isinstance(fields.get("locTextRetrieverMap"), dict) else {}
+        found = {"base": texts.get(DESCRIPTION_KEY), "versions": [], "fits": []}
+        rows = (self._class(discipline) or {"rows": {}})["rows"] if discipline else {}
+        read = lambda fqn: plain(self._record(entry).resolved_fields) if (entry := self._entry("fqn", fqn)) else {}
+        name = lambda fqn: (rows.get(fqn) or self.summaries([fqn]).get(fqn) or {}).get("name") or words(fqn.rsplit(".", 1)[-1])
+        for row in plain(fields.get("ablDescriptionConditionalIds") or []):
+            text = texts.get(str(row["value"]))
+            if text:
+                node = read(str(row["key"]))
+                found["versions"].append({"text": text, "when": text_condition(node, self.disciplines(), "", {}, read, name)[1], "condition": str(row["key"])})
+                found["fits"].append(list(text_condition(node, self.disciplines(), discipline, rows, read, name)) if discipline else [None, found["versions"][-1]["when"]])
+        return found
 
     def node(self, key: str, discipline: str | None = None) -> dict[str, Any] | None:
         """One node by FQN or ID: raw resolved fields, the readable decode, who uses it and what changes it."""
@@ -1284,6 +1353,9 @@ class ViewerData:
                 "class": entry.base_class_name,
                 "name": (payload or {}).get("name") or name,
                 "texts": sorted({text for text in texts.values() if text != name}, key=len, reverse=True),
+                "numbers": description_numbers(plain(next((item["value"] for item in record.resolved_fields if item["name"] == "ablDescriptionTokens"), [])), payload) if payload else [],
+                **self._versions(record, discipline or ""),
+                "resource": next((RESOURCES[item["name"]] for item in record.resolved_fields if item["name"] in RESOURCES), None),
                 "payload": payload,
                 "callers": effect_callers(payload or {}),
                 "cast_by": self._cast_by(entry.fqn) if payload else [],
@@ -1680,8 +1752,45 @@ class ViewerData:
         modes = self._fight_names()[key]["modes"]
         return fight_plan(self, key, [mode for mode in MODES if mode in modes], self._plan_cache)
 
+    def _tags_of(self, discipline: str) -> dict[str, dict[str, Any]] | None:
+        """`tag_index` of what a discipline can have, or with "" of every ability, talent and gear effect of players."""
+        if discipline:
+            found = self._class(discipline)
+            if found is None:
+                return None
+            if "tag_index" not in found:
+                found["tag_index"] = tag_index(((one.payload, one.mentions) for one in found["loaded"]), self._stats)
+            return found["tag_index"]
+        if self._tag_index is None:
+            payloads = (json.loads(text) for text, in self._db.execute("SELECT json FROM payloads ORDER BY fqn"))
+            self._tag_index = tag_index(((payload, mentions(payload)) for payload in payloads), self._stats)
+        return self._tag_index
+
+    def tags(self, discipline: str = "") -> list[list[Any]] | None:
+        """Every tag that a discipline (or with "" any player ability) has or uses, with how many do."""
+        with self._lock:
+            index = self._tags_of(discipline)
+            return None if index is None else counted(index)
+
+    def tag(self, tag: str, discipline: str = "") -> dict[str, Any] | None:
+        """Who has a tag and who uses it, and the same two numbers for all classes together."""
+        with self._lock:
+            index, nobody = self._tags_of(discipline), {"has": {}, "uses": {}}
+            if index is None or not is_tag(tag):
+                return None
+            row, everywhere = index.get(tag, nobody), self._tags_of("").get(tag, nobody)
+            known = self._class(discipline)["rows"] if discipline else {key: {**one, "styles": sorted(self._styles().get(key, ()))}
+                                                                         for key, one in self.summaries([*row["has"], *row["uses"]]).items()}
+
+        def rows(part: dict[str, Any], key: str) -> list[dict[str, Any]]:
+            shown = ("name", "item", "icon", "kind", "status", "level", "styles")
+            made = [{"fqn": fqn, **{name: known[fqn][name] for name in shown if known[fqn].get(name)}, key: value} for fqn, value in part.items()]
+            return sorted(made, key=lambda one: ((one.get("item") or one.get("name") or one["fqn"]).lower(), one["fqn"]))
+
+        return {"tag": tag, "has": rows(row["has"], "on"), "uses": rows(row["uses"], "links"), "everywhere": [len(everywhere["has"]), len(everywhere["uses"])]}
+
     def search(self, text: str, limit: int = 200) -> list[dict[str, Any]]:
-        """Combat names first, then node paths; every word has to appear. A number looks up that node ID."""
+        """Combat names first, then tags, then node paths; every word has to appear. A number looks up that node ID."""
         words = text.lower().split()
         if not words:
             return []
@@ -1701,6 +1810,9 @@ class ViewerData:
                 (*likes, limit),
             ):
                 hits.setdefault(fqn, {"fqn": fqn, "name": name, "icon": icon, "kind": kind})
+            for tag, has, uses in counted(self._tags_of("")):
+                if len(hits) < limit and all(word in tag or word in tag.replace("_", " ") for word in words):
+                    hits[tag] = {"fqn": tag, "tag": [has, uses]}
             if len(hits) < limit:
                 for fqn, cls in self._db.execute(
                     f"SELECT fqn, class FROM nodes WHERE {where('fqn')} AND fqn NOT LIKE '%/%' LIMIT ?",

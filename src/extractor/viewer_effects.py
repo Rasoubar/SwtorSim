@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any, NamedTuple
+from typing import Any, Callable, NamedTuple
 
 from extractor.mod_stats import decode_stat_name
 
@@ -66,6 +66,32 @@ def stat_scope(path: str) -> Scope | None:
     return Scope(side, scale[1] if scale else None)
 
 
+_KINDS = "elemental|internal|energy|kinetic|melee|ranged|force|tech"
+# Stat names of the files as players read them. What is not here keeps its name in the files.
+_READS = {
+    "range max": "maximum range", "charges max": "maximum charges", "effect charges max": "maximum effect charges",
+    "effect charges initial": "effect charges at the start", "casting": "cast time", "channeling": "channel time", "charges recharge": "recharge time",
+    "effect tick": "time between ticks", "effect trigger proc chance percent": "proc chance", "spell haste rating": "alacrity rating",
+    "attack power rating": "power rating", "critical chance rating": "critical rating", "glance chance rating": "shield rating",
+    "glance absorb rating": "absorption rating", "cbtstealtheffectivelevel": "stealth level", "force regen rate": "force regeneration",
+    "force force regen rate": "force regeneration", "bonus general": "experience bonus",
+}
+
+
+def readable(label: str) -> str:
+    """`damage reduction elemental` -> `elemental damage reduction`; the game calls a glance a shield."""
+    label = re.sub(rf"^(damage reduction|healing power) ({_KINDS})$", r"\2 \1", _READS.get(label, label))
+    return label.replace("glance chance", "shield chance").replace("glance absorb", "shield absorption")
+
+
+def one_kind(path: str) -> tuple[str, str] | None:
+    """(the stat for any kind, this kind) of a stat the files keep once for each damage type or kind of attack."""
+    found = re.search(rf"(?<=[._])({_KINDS})(?=\.|$)", path)
+    if not found or path.startswith(("stat.abl.cost", "stat.att")) or "regen" in path:
+        return None
+    return path[:found.start()] + "@" + path[found.end():], found[1]
+
+
 def stat_label(path: str) -> str:
     """`stat.cbt.damage_dealt.scale_channel_force.modifier_percentage` -> `force damage dealt`."""
     parts = path.split(".")[1:]
@@ -78,7 +104,7 @@ def stat_label(path: str) -> str:
     if parts[:2] in (["force", "force_max"], ["force", "force_regen_rate"]):
         parts = parts[1:]
     text = re.sub(r"_(modifier_)?percentage\b", "", " ".join(parts)).replace("_", " ")
-    return {"rtg": f"{text} rating", "eff": f"effect {text}"}.get(group, text)
+    return readable({"rtg": f"{text} rating", "eff": f"effect {text}"}.get(group, text))
 
 
 def amount_text(value: float, percent: bool, path: str = "") -> str:
@@ -109,6 +135,95 @@ def hits(payload: dict[str, Any]) -> list[dict[str, Any]]:
                     "tags": {*(payload.get("tags") or []), *(effect.get("tags") or []), *(action.get("tags") or [])},
                 })
     return result
+
+
+def description_numbers(tokens: Any, payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """What stands behind <<1>>, <<2>>... in an ability's description, from its `ablDescriptionTokens`: each names an effect and
+    whether its duration, damage, healing or shield is meant. Only a duration is one number for everybody; for the rest `note`
+    has the stored parts, because the result depends on the player's stats."""
+    effects = {str(effect["number"]): effect for effect in payload.get("effects") or []}
+    kinds = {"Damage": "damage", "Healing": "heal", "Absorption": "absorb_damage"}
+    found = []
+    for token in tokens if isinstance(tokens, list) else []:
+        kind, effect = str(token.get("ablDescriptionTokenType")).removeprefix("ablDescriptionTokenType"), effects.get(str(token.get("ablDescriptionTokenEffect")))
+        times = token.get("ablDescriptionTokenMultiplier") or 1.0
+        row: dict[str, Any] = {"kind": kind.lower()}
+        if kind == "Duration" and effect and effect.get("duration"):
+            row["seconds"] = round(effect["duration"] * times, 3)
+        elif kind in kinds:
+            branches = (effect or {}).get("branches") or []
+            meant = [b for b in branches if str(b.get("index")) == str(token.get("ablDescriptionTokenSubEffect"))] or branches
+            action = next((a for b in meant for a in b.get("actions") or [] if a["action_type"] == kinds[kind]), None)
+            values = {**(action or {}), **((action or {}).get("floats") or {})}
+            parts = [f"{words} {values[key]:.4g}" for key, words in (("coeff", "coefficient"), ("healing_power_coefficient", "coefficient"), ("shp_min", "standard health"),
+                     ("standard_health_percent_min", "standard health")) if isinstance(values.get(key), (int, float)) and values[key]]
+            if "hand" in values:
+                parts.append(f"{100 * (1 + (values.get('amp') or 0)):.4g}% weapon damage")
+            row["note"] = (", ".join(parts) or "no numbers stored in that effect") + (f", counted {times:g} times" if times != 1 else "")
+        found.append(row)
+    return found
+
+
+# Base classes as the conditions name them -> as the disciplines do.
+_ORIGINS = {"spy": "agent", "jedi_wizard": "jedi_consular", "sith_sorcerer": "sith_inquisitor"}
+_FACTIONS = {"1086966210362573345": "in the Republic"}  # the faction `cnd.global.is_rep` asks for
+_PHASES = {"phsTypeFlashpoint": "flashpoints", "phsTypeRaid": "operations"}
+
+
+def _any_of(names: list[str]) -> str:
+    names = list(dict.fromkeys(names))
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}" if names else ""
+
+
+def text_condition(node: dict[str, Any], classes: list[dict[str, Any]], discipline: str, rows: dict[str, dict[str, Any]],
+                   read: Callable[[str], dict[str, Any]], name: Callable[[str], str], deep: int = 0) -> tuple[bool | None, str]:
+    """(whether a `cnd.*` node holds for a discipline, what it asks for). None: it depends on a choice, the fight, or something the
+    files do not explain. Without a discipline every answer is None. `rows` is what the discipline loads."""
+    mine = next((row for row in classes if row["fqn"] == discipline), None)
+    answers: list[bool | None] = []
+    said: list[str] = []
+    asked = {str(one.get("cndDisciplineId")) for one in node.get("cndConditions") or [] if str(one.get("cndConditionType")).endswith("_IsDiscipline")}
+    if asked:  # every discipline of a class is the class
+        styles = {style: {row["fqn"] for row in classes if row["style"] == style} for style in dict.fromkeys(row["style"] for row in classes)}
+        whole = [style for style, those in styles.items() if len(those) > 1 and those <= asked]
+        said.append(_any_of([*whole, *(row["name"] for row in classes if row["fqn"] in asked and row["style"] not in whole)]) or "a discipline that no longer exists")
+    for one in node.get("cndConditions") or []:
+        kind, holds = str(one.get("cndConditionType")).removeprefix("cndConditionType_"), None
+        keys = lambda field: {str(row["key"]).rsplit(".", 1)[-1] for row in one.get(field) or [] if row.get("value")}
+        if kind == "IsDiscipline":
+            holds = one.get("cndDisciplineId") == discipline if mine else None
+        elif kind in ("HasTalent", "HasAbility"):
+            fqn = str(one.get("cndTalentId") or one.get("cndAbilityId"))
+            row = rows.get(fqn)
+            if row and row.get("status") == "choice":
+                said.append(f"if you picked {name(fqn)} (level {row['level']})")
+            elif row and row.get("status") == "gear":
+                said.append(f"with {row.get('item') or name(fqn)}")
+            else:
+                holds = bool(row) if mine else None
+                said.append(f"if you have {name(fqn)}")
+        elif kind == "OfClass":
+            styles, origins = keys("cndOfClassAdvClasses"), {_ORIGINS.get(key, key) for key in keys("cndOfClassClasses") | keys("cndOfClassCombatClasses")}
+            meant = [row for row in classes if row["fqn"].split(".")[1] in styles or row["origin"] in origins]
+            holds = (mine in meant) if mine and meant else None
+            said.append(_any_of([row["style"] for row in meant]) or f"a class the page does not know ({_any_of(sorted(styles | origins))})")
+        elif kind == "WithEffect":
+            said.append("while you have " + _any_of([name(str(row["key"])) for row in one.get("cndWithEffectEffects") or []]))
+        elif kind == "IsPhaseType":
+            said.append(f"in {_PHASES.get(str(one.get('cndPhaseType')), str(one.get('cndPhaseType')))}")
+        elif kind == "NestedConditional" and deep < 5:
+            holds, inner = text_condition(read(str(one.get("cndNestedConditionalId"))), classes, discipline, rows, read, name, deep + 1)
+            said.append(inner)
+        elif kind == "OfFaction":
+            said.append(_FACTIONS.get(str(one.get("cndOfFactionFaction")), "in a certain faction"))
+        # What is left, like the value of a game variable, stays unknown and unnamed.
+        answers.append(holds if holds is None or not one.get("cndNegate") else not holds)
+    stop = str(node.get("cndLogic")).endswith("_Or")
+    said = list(dict.fromkeys(said))
+    if stop and len(said) > 1 and all(text.startswith("in ") for text in said):
+        said = ["in " + _any_of([text[3:] for text in said])]
+    answer = stop if stop in answers else None if None in answers or not answers else not stop
+    return answer, (" or " if stop else " and ").join(said)
 
 
 def on_enemy(effect: dict[str, Any], payload: dict[str, Any]) -> bool:
@@ -788,10 +903,15 @@ def results(payload: dict[str, Any], others: list[tuple[dict[str, Any], list[dic
                     targets.append({"fqn": other["fqn"], "part": part})
         scope, holder = scope_text(row), holders.get(int(row["place"].split(".")[0]) if row["place"][0].isdigit() else None, "you")
         if scope == "you" and holder not in ("you", "unsure"):
-            scope = "whoever has it" if holder == "any" else "the target"
+            scope = "everyone who gets this buff" if holder == "any" else "the target"
+        kind = one_kind(row["stat"]) if row["stat"] else None
+        if kind and scope and scope.startswith(f"every {kind[1]} attack"):  # the name of the stat says it
+            scope = "the enemy" if scope.endswith("that enemy") else ""
         result[row["place"]] = {"text": f"{row['amount']} {row['label']}".strip(), "stat": row["stat"],
                                 "scope": scope, "kind": row["kind"], "named": row["named"], "targets": targets,
                                 "version": stronger.get(row["place"])}
+        if kind:
+            result[row["place"]]["kinds"] = {"stat": kind[0], "one": kind[1]}
         if row["scope"] and row["scope"].kind in DAMAGE_TYPES.values() and not row["named"]:
             result[row["place"]]["weapon_note"] = True  # weapon hits store no damage type, so they are not listed
     return result

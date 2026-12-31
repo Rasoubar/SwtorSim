@@ -47,6 +47,13 @@ class ClassFileTests(unittest.TestCase):
         self.assertEqual(made["nodes"]["abl.b"], {**NOTHING, "affects": ["dis.x.y"]})
 
 
+class TagsFileTests(unittest.TestCase):
+    def test_a_page_for_every_tag_of_the_list(self):
+        data = SimpleNamespace(tags=lambda dis: [["tag.b", 1, 1], ["tag.a", 1, 0]], tag=lambda tag, dis: {"tag": tag, "dis": dis})
+        self.assertEqual(viewer_export.tags_file(data, "dis.x"), {
+            "list": [["tag.b", 1, 1], ["tag.a", 1, 0]], "of": {"tag.a": {"tag": "tag.a", "dis": "dis.x"}, "tag.b": {"tag": "tag.b", "dis": "dis.x"}}})
+
+
 class FightFileTests(unittest.TestCase):
     @staticmethod
     def boss(key, dis, gear=True):

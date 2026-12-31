@@ -218,6 +218,8 @@ class Story(Files):
             return Said(f"{who} {'has' if has else 'does not have'} {some(names)}", "has", names, not has, one.get("tags"))
         if kind == "in_range":
             low, high = 10 * (floats.get("min") or 0), 10 * (floats.get("max") or 0)
+            if low and not high:  # only a lower limit
+                return f"{who} is {said('more', 'less')} than {number(low)}m away"
             if low:
                 return f"{who} is {said('', 'not ')}between {number(low)}m and {number(high)}m away"
             return f"{who} is {said('within', 'more than')} {number(high)}m{said('', ' away')}"
@@ -234,7 +236,7 @@ class Story(Files):
         if kind == "if_health" and floats.get("health_percent") and compare:
             return f"{who} is at {COMPARE[OPPOSITE[compare] if no else compare]} {number(floats['health_percent'])}% health"
         if kind == "if_stack_charge" and one.get("count"):
-            return f"it has {said('', 'not ')}{COMPARE.get(compare or 'gte')} {one['count']} stack{'s' * (one['count'] != 1)}"
+            return f"it has {said('', 'not ')}{COMPARE.get(compare or 'eq')} {one['count']} stack{'s' * (one['count'] != 1)}"
         state = {"is_in_cover": "in cover", "is_not_in_cover": "in cover", "is_stealthed": "in stealth", "is_not_stealthed": "in stealth", "is_companion": "a companion",
                  "is_dual_wielding": "using two weapons", "is_not_dual_wielding": "using two weapons"}.get(kind)
         if state:
