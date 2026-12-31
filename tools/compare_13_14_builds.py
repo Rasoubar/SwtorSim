@@ -8,6 +8,8 @@ relic_fqns are replaced for the two arms:
   1.4: data/builds/L85_14gcd_red.json    + Mastery + Power relics
 
 Relic FQNs default to the Mastery / Crit / Power entries in dr_config.json.
+After each spec the script reports rotation stalls and deadlocks for both
+the 1.3 and 1.4 arms when they occur. Average stalled time below 1s is ignored.
 
 Usage:
     python3 tools/compare_13_14_builds.py
@@ -44,6 +46,9 @@ DEFAULT_RELICS = {
     "Crit": "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating",
 }
 
+# Ignore stall reports whose average (BATCH) or total (TEST) stalled time is below this.
+MIN_REPORTED_STALL_SECONDS = 1.0
+
 
 def _format_dps(dps: float) -> str:
     return f"{dps:,.0f}".replace(",", "'")
@@ -64,9 +69,65 @@ def _dps_from_sim(sim: Any) -> float:
     return float(sim.tracker.total_damage) / eff_dur
 
 
-def _run_cfg(cfg: Any) -> float:
+def _format_seeds(seeds: list[Any] | None) -> str:
+    if not seeds:
+        return ""
+    shown = list(seeds)[:10]
+    extra = "..." if len(seeds) > 10 else ""
+    return f"; seeds {shown}{extra}"
+
+
+def _stall_deadlock_warnings_from_batch(summary: dict[str, Any], iterations: int) -> list[str]:
+    """Build stall / deadlock warning lines from a Monte Carlo summary."""
+    warnings: list[str] = []
+    stalled = int(summary.get("stalled_runs_count", 0) or 0)
+    deadlocked = int(summary.get("deadlocked_runs_count", 0) or 0)
+    if stalled > 0:
+        avg = float(summary.get("avg_stalled_time", 0.0) or 0.0)
+        if avg >= MIN_REPORTED_STALL_SECONDS:
+            msg = f"stalls detected ({stalled}/{iterations} runs, avg {avg:.2f}s stalled)"
+            msg += _format_seeds(list(summary.get("stalled_seeds") or []))
+            warnings.append(msg)
+    if deadlocked > 0:
+        msg = f"deadlock detected ({deadlocked}/{iterations} runs)"
+        msg += _format_seeds(list(summary.get("deadlocked_seeds") or []))
+        warnings.append(msg)
+    return warnings
+
+
+def _stall_deadlock_warnings_from_sim(sim: Any, seed: Any = None) -> list[str]:
+    """Build stall / deadlock warning lines from a single TEST fight."""
+    tracker = getattr(sim, "tracker", None)
+    if tracker is None:
+        return []
+    warnings: list[str] = []
+    stall_events = list(getattr(tracker, "stall_events", []) or [])
+    if stall_events:
+        stalled_time = float(getattr(tracker, "total_stalled_time", 0.0) or 0.0)
+        if stalled_time >= MIN_REPORTED_STALL_SECONDS:
+            stall_word = "stall" if len(stall_events) == 1 else "stalls"
+            msg = f"stalls detected ({len(stall_events)} {stall_word}, {stalled_time:.2f}s stalled)"
+            if seed is not None:
+                msg += f"; seed {seed}"
+            warnings.append(msg)
+    if getattr(tracker, "permanent_stall", False):
+        msg = "deadlock detected (1/1 runs)"
+        if seed is not None:
+            msg += f"; seeds [{seed}]"
+        if stall_events:
+            last = stall_events[-1]
+            start = float(last.get("start", 0.0) or 0.0)
+            step_index = last.get("step_index")
+            step_info = last.get("step_info")
+            msg += f"; stopped at {start:.2f}s on step #{step_index}: {step_info}"
+        warnings.append(msg)
+    return warnings
+
+
+def _run_cfg(cfg: Any) -> tuple[float, list[str]]:
     random.seed(getattr(cfg, "seed", None))
     mode = (getattr(cfg, "mode", "TEST") or "TEST").upper()
+    seed = getattr(cfg, "seed", 42)
     with contextlib.redirect_stdout(io.StringIO()):
         inputs = load_from_run_config(cfg)
         tester = Tester(
@@ -77,7 +138,7 @@ def _run_cfg(cfg: Any) -> float:
             dummy_hp=cfg.dummy_hp,
             debuff_module=inputs.debuff_module,
             enable_stem_matching=getattr(cfg, "enable_stem_matching", False),
-            seed=getattr(cfg, "seed", 42),
+            seed=seed,
             gcd_stall=getattr(cfg, "gcd_stall", 0.0),
             incoming_attack_interval=getattr(cfg, "incoming_attack_interval", 0.0),
             incoming_avoid_chance=getattr(cfg, "incoming_avoid_chance", 0.0),
@@ -87,10 +148,12 @@ def _run_cfg(cfg: Any) -> float:
             iterations = int(getattr(cfg, "iterations", 50) or 50)
             harvested = tester._run_parallel_tests(iterations)
             summary = Tester._aggregate_results(harvested)
-            return float(summary["avg_dps"])
+            return float(summary["avg_dps"]), _stall_deadlock_warnings_from_batch(
+                summary, iterations
+            )
         if mode == "TEST":
             sim, _player, _target = tester.run_test(show_buffs=False)
-            return _dps_from_sim(sim)
+            return _dps_from_sim(sim), _stall_deadlock_warnings_from_sim(sim, seed)
         raise ValueError(f"unsupported mode {mode!r}")
 
 
@@ -181,6 +244,8 @@ def main() -> int:
     rows: list[tuple[str, float, float]] = []
     skipped_override = 0
     failed = 0
+    stalled_arms = 0
+    deadlocked_arms = 0
 
     for spec in specs:
         name = spec["name"]
@@ -197,10 +262,17 @@ def main() -> int:
             base = load_run_config(str(abs_path), environment=environment)
             cfg_13 = replace(base, stats_path=BUILD_13, relic_fqns=list(relics_13))
             cfg_14 = replace(base, stats_path=BUILD_14, relic_fqns=list(relics_14))
-            dps_13 = _run_cfg(cfg_13)
-            dps_14 = _run_cfg(cfg_14)
+            dps_13, warn_13 = _run_cfg(cfg_13)
+            dps_14, warn_14 = _run_cfg(cfg_14)
             rows.append((name, dps_14, dps_13))
             print(f"[OK] {name}")
+            for arm, warnings in (("1.3", warn_13), ("1.4", warn_14)):
+                for warning in warnings:
+                    print(f"[WARN] {name} {arm}: {warning}")
+                    if warning.startswith("stalls detected"):
+                        stalled_arms += 1
+                    elif warning.startswith("deadlock detected"):
+                        deadlocked_arms += 1
         except Exception as exc:
             print(f"[SKIP] {name}: {exc}")
             failed += 1
@@ -223,6 +295,15 @@ def main() -> int:
         f"[OK] Done: {len(rows)} compared, "
         f"{skipped_override} skipped (stats_override), {failed} failed"
     )
+    if stalled_arms or deadlocked_arms:
+        print(
+            f"[WARN] Rotation issues: {stalled_arms} "
+            f"{'arm' if stalled_arms == 1 else 'arms'} stalled, "
+            f"{deadlocked_arms} "
+            f"{'arm' if deadlocked_arms == 1 else 'arms'} deadlocked"
+        )
+    else:
+        print("[OK] No rotation stalls or deadlocks")
     return 0 if failed == 0 else 1
 
 

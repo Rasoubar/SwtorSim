@@ -89,17 +89,23 @@
                     }
                 },
                 {
-                    "ability_id": "lightning_torrent",
+                    "ability_id": "thundering_blast",
                     "rules": {}
                 },
                 {
-                    "ability_id": "thundering_blast",
+                    "ability_id": "lightning_torrent",
                     "rules": {}
                 },
                 {
                     "ability_id": "crushing_darkness",
                     "rules": {
                         "caster_has_buff": "Force Flash"
+                    }
+                },
+                {
+                    "ability_id": "shock",
+                    "rules": {
+                        "target_has_debuff": "Crushed (Crushing Darkness)"
                     }
                 },
                 {
@@ -110,12 +116,6 @@
                     "ability_id": "halted_offensive",
                     "rules": {
                         "caster_has_buff": "Lightning Storm"
-                    }
-                },
-                {
-                    "ability_id": "shock",
-                    "rules": {
-                        "target_has_debuff": "Crushed (Crushing Darkness)"
                     }
                 },
                 {
