@@ -47,6 +47,9 @@ class StringTable:
     def get(self, string_id: str | int) -> str | None:
         return self._by_id.get(str(string_id))
 
+    def items(self):
+        return self._by_id.items()
+
     def __contains__(self, string_id: str | int) -> bool:
         return str(string_id) in self._by_id
 

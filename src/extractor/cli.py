@@ -23,8 +23,11 @@ from extractor.config import (
 )
 from extractor.abilities import build_abilities
 from extractor.adrenals import build_adrenals
+from extractor.classic import ClassicTrees, build_skill_trees
+from extractor.classic_gear import ClassicGear, build_gear
 from extractor.combat_curves import build_combat_curves
 from extractor.disciplines import build_disciplines
+from extractor.mod_stats import use_stat_labels_from
 from extractor.talents import build_talents
 from extractor.dump import write_node_dump
 from extractor.extract import extract_relevant_files
@@ -72,7 +75,13 @@ def build_parser() -> argparse.ArgumentParser:
             "even if cached copies exist"
         ),
     )
-    parser.add_argument(
+    environment = parser.add_mutually_exclusive_group()
+    environment.add_argument(
+        "--classic",
+        action="store_true",
+        help="Extract a SWTOR Classic client (skill trees, no disciplines) to data/extractor/classic/",
+    )
+    environment.add_argument(
         "--pts",
         action="store_true",
         help="Use PTS (_test_) archives instead of live",
@@ -141,6 +150,9 @@ def run_extraction(config: ExtractorConfig) -> Path | None:
     store.build_index(gom)
 
     strings = StringResolver(resources_root)
+    if config.classic:
+        return _build_classic(config, gom, store, strings, tag_resolver, hash_dictionary)
+
     dis_roots = discover_dis_nodes(store)
     if not dis_roots:
         raise RuntimeError(
@@ -281,6 +293,58 @@ def run_extraction(config: ExtractorConfig) -> Path | None:
     return index_path
 
 
+def _build_classic(
+    config: ExtractorConfig,
+    gom: GomLookup,
+    store: BucketStore,
+    strings: StringResolver,
+    tag_resolver: TagResolver,
+    hash_dictionary: dict[int, str],
+) -> Path | None:
+    """SWTOR Classic: start from the skill tree packages and player gear; there are no disciplines or tacticals."""
+    use_stat_labels_from(config.work_dir / "resources" / "systemgenerated" / "client.gom")
+    classic = ClassicTrees(store, gom, strings)
+    packages = classic.package_fqns()
+    gear = ClassicGear(store, gom, strings)
+    items = gear.items()
+    records = traverse_combat_graph(
+        store,
+        gom,
+        strings,
+        roots=packages,
+        additional_roots=[*packages, *gear.ability_roots(items)],
+        tag_resolver=tag_resolver,
+    )
+
+    index_path = None if config.parsed_only else write_node_dump(records, config.output_dir, packages)
+    parsed_dir = config.data_dir / "parsed"
+    icon_stems: set[str] = set()
+    talent_count = build_talents(records, parsed_dir, icon_stems=icon_stems, all_ranks=True)
+    ability_count, ability_icons = build_abilities(records, parsed_dir)
+    icon_stems |= ability_icons
+    class_count = build_skill_trees(classic, config.data_dir / "skill_trees")
+    build_combat_curves(store, gom, config.data_dir / "combat_curves.json")
+    item_counts = build_gear(gear, items, config.data_dir)
+    if config.extract_icons:
+        icon_count = extract_ability_icons(
+            icon_stems,
+            assets_path=config.assets_path,
+            output_dir=config.icons_dir,
+            hash_dictionary=hash_dictionary,
+        )
+        print(f"Wrote {icon_count} icon files to {config.icons_dir}")
+    if not config.keep_work_files and config.work_dir.exists():
+        shutil.rmtree(config.work_dir, ignore_errors=True)
+
+    print(f"Wrote items to {config.data_dir / 'items'}: {item_counts}")
+    print(f"Wrote {class_count} skill tree files to {config.data_dir / 'skill_trees'}")
+    print(f"Wrote {talent_count} talent files to {parsed_dir / 'tal'}")
+    print(f"Wrote {ability_count} ability files to {parsed_dir / 'abl'}")
+    if index_path is not None:
+        print(f"Wrote {len(records)} nodes to {config.output_dir}")
+    return index_path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -289,6 +353,7 @@ def main(argv: list[str] | None = None) -> int:
         assets_path=args.assets,
         force_hash_update=args.force_hash_update,
         pts=args.pts,
+        classic=args.classic,
         keep_work_files=args.keep_work,
         item_rating=(
             args.item_rating

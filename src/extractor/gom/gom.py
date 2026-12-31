@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 from extractor.config import DATA_DIR
-from extractor.gom.client_gom import ClientGomData, enum_ref_for_field, load_client_gom
+from extractor.gom.client_gom import ClientGomData, DomType, enum_ref_for_field, load_client_gom
 
 GOM_JS_FILENAME = "gom.js"
 
@@ -80,6 +80,11 @@ class GomLookup:
             if type_name != str(enum_type_id):
                 return f"{type_name}[{index}]"
         return str(index)
+
+    def field_type(self, field_id: int | str) -> DomType | None:
+        if self._client_gom is None:
+            return None
+        return self._client_gom.field_types.get(str(field_id))
 
     def field_enum_ref(self, field_id: str) -> str | None:
         if self._client_gom is None:

@@ -565,6 +565,15 @@ def get_stat_labels() -> dict[str, str]:
     return _STAT_LABELS
 
 
+def use_stat_labels_from(client_gom_path: Path) -> None:
+    """Name stats by this client's own list. SWTOR Classic numbers them differently from 368 on."""
+    global _STAT_LABELS
+    labels = _labels_from_client_gom(client_gom_path)
+    if labels is None:
+        raise RuntimeError(f"No stat names in {client_gom_path}")
+    _STAT_LABELS = labels
+
+
 def decode_stat_name(raw: Any, labels: dict[str, str] | None = None) -> str:
     if labels is None:
         labels = get_stat_labels()

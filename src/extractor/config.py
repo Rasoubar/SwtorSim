@@ -14,7 +14,6 @@ FNV1A64_JS_URL = (
 DATA_DIR = Path("data/extractor")
 WORK_DIR = Path("data/extractor/live/extract_work")
 OUTPUT_DIR = Path("data/extractor/live/extracted")
-ICONS_DIR = Path("data/extractor/live/icons")
 
 # FQN prefixes whose nodes are followed during combat graph traversal.
 COMBAT_FQN_PREFIXES = (
@@ -122,6 +121,7 @@ class ExtractorConfig:
     assets_path: Path
     force_hash_update: bool = False
     pts: bool = False
+    classic: bool = False
     keep_work_files: bool = False
     item_rating: int = DEFAULT_ITEM_RATING
     extract_icons: bool = False
@@ -130,27 +130,25 @@ class ExtractorConfig:
     patch: str | None = None
 
     @property
+    def environment(self) -> str:
+        if self.classic:
+            return "classic"
+        return "pts" if self.pts else "live"
+
+    @property
     def data_dir(self) -> Path:
         if self.output_dir_override:
             return self.output_dir_override
-        if self.pts:
-            return Path("data/extractor/pts")
-        return Path("data/extractor/live")
+        return DATA_DIR / self.environment
 
     @property
     def work_dir(self) -> Path:
-        if self.pts:
-            return Path("data/extractor/pts/extract_work")
-        return WORK_DIR
+        return DATA_DIR / self.environment / "extract_work"
 
     @property
     def icons_dir(self) -> Path:
-        if self.pts:
-            return Path("data/extractor/pts/icons")
-        return ICONS_DIR
+        return DATA_DIR / self.environment / "icons"
 
     @property
     def output_dir(self) -> Path:
-        if self.pts:
-            return Path("data/extractor/pts/extracted")
-        return OUTPUT_DIR
+        return DATA_DIR / self.environment / "extracted"
