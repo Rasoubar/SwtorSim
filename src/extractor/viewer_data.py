@@ -71,7 +71,6 @@ from extractor.stb import StringTable
 from extractor.strings import StringResolver
 from extractor.talents import _build_talent_payload
 from extractor.viewer_bosses import (
-    KEPT_UP,
     ARMOR,
     DIFFICULTY,
     MINOR,
@@ -95,7 +94,6 @@ from extractor.viewer_bosses import (
     is_leftover,
     is_minor,
     lair_folder,
-    kept_up,
     lasting,
     modes_of,
     most,
@@ -1484,21 +1482,20 @@ class ViewerData:
         return str(self._fields(discipline).get("disDisciplineRole")).removeprefix("chrRole")
 
     def players(self) -> list[dict[str, Any]]:
-        """Every discipline with its role in the game files (Tank, Healer or DPS) `base`: the armor of its kind of gear and
-        what its passives always add, and `kept`: what passives add that it can always keep up."""
+        """Every discipline with its role in the game files (Tank, Healer or DPS) and `base`: the armor of its kind of gear and
+        what its passives always add."""
         with self._lock:
             if self._players is None:
-                self._players = [{**row, "role": self._role(row["fqn"]), **self._base(row["fqn"])} for row in self.disciplines()]
+                self._players = [{**row, "role": self._role(row["fqn"]), "base": self._base(row["fqn"])} for row in self.disciplines()]
             return self._players
 
-    def _base(self, discipline: str) -> dict[str, Any]:
+    def _base(self, discipline: str) -> dict[str, float]:
         view = self._view(discipline) or {"groups": []}
         listed = {row["fqn"]: row["status"] for group in view["groups"] for row in group["entries"]}
         has = {fqn for fqn, status in listed.items() if status == "loaded"}
         kind = next((kind for kind in ("heavy", "medium") if f"abl.player.proficiency.armor.{kind}" in listed), "light")  # hidden entries
-        rows = {fqn: self._db.execute("SELECT json FROM payloads WHERE fqn = ? AND kind != 'active'", (fqn,)).fetchone() for fqn in sorted(has)}
-        passives = {fqn: json.loads(row[0]) for fqn, row in rows.items() if row}
-        return {"base": {"armor": ARMOR[kind], **lasting(passives.values())}, "kept": kept_up(passives[fqn] for fqn in sorted(KEPT_UP & passives.keys()))}
+        rows = (self._db.execute("SELECT json FROM payloads WHERE fqn = ? AND kind != 'active'", (fqn,)).fetchone() for fqn in sorted(has))
+        return {"armor": ARMOR[kind], **lasting(json.loads(row[0]) for row in rows if row)}
 
     def _fight_attacks(self, key: str) -> list[dict[str, Any]]:
         """Attacks of a fight, one row for each part the game names or that hits differently. The same attack of several
@@ -1539,10 +1536,12 @@ class ViewerData:
                 row = rows.setdefault((group, name or path[-1], inner, kind), {
                     "name": part or words(path[-1]), "named": bool(part), "part_of": (name or words(path[-1])) if inner else None,
                     "icon": payload.get("icon"), "group": group, "fqns": [],
-                    "modes": set(), "cooldowns": set(), "users": [], "adds": [], "hits": kinds, "accuracy": [],
+                    "modes": set(), "cooldowns": set(), "users": [], "adds": [], "hits": kinds, "accuracy": [], "accuracy_assumed": False,
                     "use": (payload.get("activation") or {}).get("type")})
                 row["fqns"].append(fqn)
-                row["accuracy"].append(accuracy_of(fqn, boosts, owners))
+                gives, assumed = accuracy_of(fqn, boosts, owners)
+                row["accuracy"].append(gives)
+                row["accuracy_assumed"] |= assumed
                 row["modes"] |= there & modes
                 row["adds"] = list(dict.fromkeys([*row["adds"], *(npc["name"] or words(npc["fqn"].rsplit(".", 1)[1]) for npc in adds)]))
                 row["users"] = list(dict.fromkeys([*row["users"], *users.get(fqn, [])]))
@@ -1551,6 +1550,7 @@ class ViewerData:
         result = sorted(rows.values(), key=lambda r: (r["group"], not (r["users"] or r["adds"]), r["name"]))
         for row in result:
             row["accuracy"] = in_all(row["accuracy"])
+            row["accuracy_assumed"] &= bool(row["accuracy"])
         self._attacks[key] = result
         self._awhile[key] = for_a_while({fqn: payload for fqn, payload in payloads.items() if not is_leftover(fqn)}, boosts)
         while len(self._attacks) > 6:

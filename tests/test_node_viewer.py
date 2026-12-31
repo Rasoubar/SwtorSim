@@ -1,6 +1,7 @@
 """Game node viewer: what a discipline loads, what changes an ability, and the local-only server."""
 
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -547,12 +548,12 @@ class BossAccuracyTests(unittest.TestCase):
         boss, add = {"fqn": "npc.boss"}, {"fqn": "npc.add"}
         boosts = {"abl.x.boss.passive": {"melee": 1.1}}
         owners = {"abl.x.boss.passive": [boss], "abl.x.boss.cannon": [boss, {"fqn": "npc.cine_boss"}], "abl.x.boss.lent": [add], "abl.x.adds.bite": [add]}
-        self.assertEqual(of("abl.x.boss.cannon", boosts, owners), {"melee": 1.1})
-        self.assertEqual(of("abl.x.boss.lent", boosts, owners), {}, "in the boss's folder, but an add uses it")
-        self.assertEqual(of("abl.x.adds.bite", boosts, owners), {})
-        self.assertEqual(of("abl.x.boss.scripted", boosts, owners), {"melee": 1.1}, "no enemy lists it: its folder decides")
-        self.assertEqual(of("abl.x.adds.scripted", boosts, owners), {})
-        self.assertEqual(of("abl.x.boss.cannon", {}, owners), {}, "a normal boss")
+        self.assertEqual(of("abl.x.boss.cannon", boosts, owners), ({"melee": 1.1}, False))
+        self.assertEqual(of("abl.x.boss.lent", boosts, owners), ({}, False), "in the boss's folder, but an add uses it")
+        self.assertEqual(of("abl.x.adds.bite", boosts, owners), ({}, False))
+        self.assertEqual(of("abl.x.boss.scripted", boosts, owners), ({"melee": 1.1}, True), "no enemy lists it: its folder decides, and that is assumed")
+        self.assertEqual(of("abl.x.adds.scripted", boosts, owners), ({}, False))
+        self.assertEqual(of("abl.x.boss.cannon", {}, owners), ({}, False), "a normal boss")
 
     def test_a_row_of_several_difficulties_has_what_all_of_them_have(self):
         in_all = viewer_bosses_module.in_all
@@ -594,20 +595,21 @@ class BossAccuracyTests(unittest.TestCase):
             self.assertEqual(boss["awhile"], [])
             json.dumps(boss)  # sent and exported as JSON
 
-    def test_what_kept_up_passives_give_comes_from_the_files(self):
-        root = Path(__file__).resolve().parents[1] / "data" / "extractor" / "live" / "parsed"
-        given = {}
-        for fqn in sorted(viewer_bosses_module.KEPT_UP):
-            file = root.joinpath(*fqn.split(".")).with_suffix(".json")
-            if not file.is_file():
-                self.skipTest("no extracted data on this computer")
-            given[fqn.rsplit(".", 1)[1], fqn.split(".")[1]] = viewer_bosses_module.kept_up([json.loads(file.read_text(encoding="utf-8"))])
-        barricade = [{"name": "Blade Barricade", "defense": 0.05, "resist": 0.05}]
-        self.assertEqual(given, {
-            ("blade_barricade", "sith_warrior"): barricade, ("blade_barricade", "jedi_knight"): barricade,
-            ("frenzied_sabers", "sith_warrior"): [{"name": "Frenzied Sabers", "defense": 0.06, "resist": 0.0}],
-            ("saber_screen", "jedi_knight"): [{"name": "Saber Screen", "defense": 0.06, "resist": 0.0}]})
-        self.assertEqual(viewer_bosses_module.kept_up([self.passive(self.stats("defense", 0.05))]), [], "always there: on the character sheet")
+    def test_sizes_are_sent_as_numbers(self):
+        """The page works with these; it must never read them out of the text."""
+        row = lambda kind, amount, channels=None, **more: {"kind": kind, "amount": amount, "channels": channels, "stacks": 1, "most": None, "late": False, "types": None, **more}
+        size = lambda *args, **more: tuple(viewer_bosses_module.protection_size(row(*args, **more)).values())
+        self.assertEqual(size("defense", 0.35, {"melee", "ranged"}), ("defense", 35.0, 1, None, False))
+        self.assertEqual(size("defense", 2.0, {"force", "tech"}), ("resist", 200.0, 1, None, False))
+        self.assertEqual(size("defense", 200.0, {"melee"}), ("defense", None, 1, None, False), "full defense")
+        self.assertEqual(size("armor", 0.4, stacks=5, most=[8, "Talent"], late=True), ("armor", 40.0, 5, [8, "Talent"], True))
+        self.assertEqual([size(kind, 1.0)[1] for kind in ("reflect", "absorb_pool", "heal_fixed")], [0, 0, 0], "no percentage")
+        self.assertEqual(viewer_bosses_module.protection_detail(row("armor", 0.4, stacks=5, most=[8, "Talent"], tick=None, when="", needs=[])), "per stack, up to 5 (8 with Talent)")
+
+    def test_the_page_reads_no_numbers_from_text(self):
+        page = (Path(__file__).resolve().parents[1] / "tools" / "node_viewer_ui.html").read_text(encoding="utf-8")
+        found = re.search(r"\b[po]\.(text|detail)\.match|\.test\([po]\.(text|detail)\)", page)
+        self.assertIsNone(found and found[0])
 
 
 class CooldownTests(unittest.TestCase):

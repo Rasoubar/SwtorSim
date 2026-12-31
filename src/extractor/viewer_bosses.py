@@ -358,7 +358,7 @@ def with_more_stacks(payload: dict[str, Any], extra: dict[str, int], fqn: str, t
         if more <= 0 or (charge.get("max") or 0) <= 1:
             return effect
         most = charge["max"] + more
-        return {**effect, "stack_charge": {**charge, **({"with": f"{most} with {talent}"} if talent else {"max": most})}}
+        return {**effect, "stack_charge": {**charge, **({"with": [most, talent]} if talent else {"max": most})}}
     return {**payload, "effects": [raised(effect) for effect in payload.get("effects") or []]} if extra else payload
 
 
@@ -486,32 +486,6 @@ def lasting(payloads: Iterable[dict[str, Any]]) -> dict[str, float]:
                     if action["action_type"] == "modify_stat" and action.get("stat") in _LASTING:
                         total[_LASTING[action["stat"]]] += action.get("amount_percent") or action.get("amount_max") or 0.0
     return {name: round(value, 4) for name, value in total.items()}
-
-
-# Passives a rotation can always keep up: Retaliation / Riposte every 6s for 10s, and the hits of Ataru [choice]. Only which ones is
-# chosen here; what they give is read from the files.
-KEPT_UP = frozenset({
-    "abl.sith_warrior.skill.immortal.blade_barricade", "abl.jedi_knight.skill.defense.blade_barricade",
-    "abl.sith_warrior.skill.carnage.frenzied_sabers", "abl.jedi_knight.skill.combat.saber_screen",
-})
-
-
-def kept_up(payloads: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """[{name, defense, resist}] of `KEPT_UP` passives: what their buffs give with every stack. Not on the character sheet."""
-    rows = []
-    for payload in payloads:
-        row = {"name": payload.get("name"), "defense": 0.0, "resist": 0.0}
-        for effect in payload.get("effects") or []:
-            if not effect.get("duration") or effect.get("slot_type") == "conSlotEffectNegative":
-                continue
-            charge = effect.get("stack_charge") or {}
-            stacks = (charge.get("max") or 1) if charge.get("scales_with_stack_charge") else 1
-            gives = _accuracies([action for branch in effect["branches"] for action in branch.get("actions") or []], "defense")
-            row["defense"] += stacks * gives.get("melee", 0.0)
-            row["resist"] += stacks * gives.get("force", 0.0)
-        if row["defense"] or row["resist"]:
-            rows.append({**row, "defense": round(row["defense"], 4), "resist": round(row["resist"], 4)})
-    return rows
 
 
 def _pool(floats: dict[str, Any]) -> list[float] | None:
@@ -693,20 +667,23 @@ def always_accurate(payload: dict[str, Any]) -> dict[str, float]:
     return {channel: amount for channel, amount in _accuracies(actions, "accuracy").items() if amount > 0}
 
 
-def accuracy_of(fqn: str, boosts: dict[str, dict[str, float]], owners: dict[str, list[dict[str, Any]]]) -> dict[str, float]:
-    """{channel: accuracy} the user of an ability always has. `boosts`: by passive, from `always_accurate`. The passive counts if an
-    enemy lists both. If no enemy lists one of the two (newer bosses get them by script), it counts for its own folder [choice]."""
+def accuracy_of(fqn: str, boosts: dict[str, dict[str, float]], owners: dict[str, list[dict[str, Any]]]) -> tuple[dict[str, float], bool]:
+    """({channel: accuracy} the user of an ability always has, whether that is assumed). `boosts`: by passive, from `always_accurate`.
+    The passive counts if an enemy lists both. If no enemy lists one of the two (newer bosses get them by script), it counts for its
+    own folder [choice]: that is assumed, and the page says so."""
     def listed(ability: str) -> set[str]:
         return {npc["fqn"] for npc in owners.get(ability) or []}
 
     total: dict[str, float] = {}
+    assumed = False
     mine, home = listed(fqn), fqn.rsplit(".", 1)[0]
     for passive, gives in boosts.items():
         theirs = listed(passive)
         if mine & theirs if mine and theirs else passive.rsplit(".", 1)[0] == home:
+            assumed = assumed or not (mine and theirs)
             for channel, amount in gives.items():
                 total[channel] = round(total.get(channel, 0.0) + amount, 4)
-    return total
+    return total, assumed
 
 
 def in_all(found: list[dict[str, float]]) -> dict[str, float]:
@@ -813,10 +790,23 @@ def works(protection: dict[str, Any], hit: dict[str, Any]) -> bool | None:
     return None if unknown else True
 
 
+def protection_size(row: dict[str, Any]) -> dict[str, Any]:
+    """The same protection in numbers, for the page to work with. `amount`: percent for each stack, None for "full defense" and 0
+    for what has no percentage. `most`: [stacks, talent] if a talent allows more."""
+    resist = row["kind"] == "defense" and row["channels"] and row["channels"] <= {"force", "tech"}
+    no_percent = row["kind"] in ("reflect", "absorb_pool", "heal_fixed")
+    return {"kind": "resist" if resist else row["kind"], "amount": None if _is_full(row) else 0 if no_percent else round(row["amount"] * 100, 1),
+            "stacks": row["stacks"], "most": row.get("most"), "late": bool(row.get("late"))}
+
+
+def _is_full(row: dict[str, Any]) -> bool:
+    return row["kind"] == "defense" and row["amount"] >= 10  # Force Barrier stores 20000%
+
+
 def protection_text(row: dict[str, Any]) -> str:
     amount = f"{round(row['amount'] * 100, 1):g}%"
-    if row["kind"] == "defense" and row["amount"] >= 10:
-        return "full defense"  # Force Barrier stores 20000%
+    if _is_full(row):
+        return "full defense"
     resist = row["channels"] and row["channels"] <= {"force", "tech"}
     return {"defense": f"+{amount} {'resist' if resist else 'defense'}", "accuracy": f"-{amount} boss accuracy", "weaken": f"boss deals {amount} less damage",
             "reduction": f"+{amount} damage reduction", "armor": f"+{amount} armor", "taken": f"-{amount} damage taken", "area": f"-{amount} area damage taken",
@@ -829,7 +819,7 @@ def protection_detail(row: dict[str, Any]) -> str:
     """How a protection comes about, for the small print: stacks, ticks and what sets it off."""
     parts = ["fixed amount"] if row["kind"] in ("absorb_pool", "heal_fixed") else []
     if row["stacks"] > 1:
-        parts.append(f"per stack, up to {row['stacks']}" + (f" ({row['most']})" if row.get("most") else ""))
+        parts.append(f"per stack, up to {row['stacks']}" + (" ({} with {})".format(*row["most"]) if row.get("most") else ""))
     if row["tick"]:
         parts.append(f"every {row['tick']:g}s")
     if row.get("late"):
@@ -924,7 +914,7 @@ def answer(rows: list[dict[str, Any]], kinds: list[dict[str, Any]]) -> dict[str,
         sure = True in found
         part = {
             "level": "unknown" if not sure else "health" if row["kind"].startswith("heal") else "full" if strong(row) and all(found) else "part",
-            "text": protection_text(row), "detail": protection_detail(row),
+            "text": protection_text(row), "detail": protection_detail(row), **protection_size(row),
             "heal": row["kind"] in _HEALS, "why": list(dict.fromkeys(filter(None, (reason(row, k) for k, ok in zip(kinds, found) if ok is (True if sure else None))))),
             "needs": row["needs"], "minor": is_minor(row), "from": row.get("from"),
             "seconds": row["seconds"],

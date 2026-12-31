@@ -731,26 +731,25 @@ function stat(player, name) {
 /* ---- a boss with more accuracy than normal, from `always_accurate` in viewer_bosses.py ----
    Chance to be hit = its accuracy - your defense, at most 100%.
    - BOSS_ACCURACY: what every boss has without a boost. Not in the game files [choice].
-   - `player.kept`: passives a rotation can always keep up, from `kept_up` in viewer_bosses.py. They are not in "Your stats",
-     which is the character sheet. */
+   Buffs that build up in a fight are not counted. */
 const BOSS_ACCURACY = 100;
 const wayOf = channel => ["melee", "ranged"].includes(channel) ? "defense" : ["force", "tech"].includes(channel) ? "resist" : "";
 const avoids = (defense, boost) => 100 - Math.max(0, Math.min(100, BOSS_ACCURACY + boost - defense));
 /* What a cooldown is worth against such a boss: one sum for each kind of hit it works on. Null if there is nothing to work out:
    a boss without a boost, another kind of protection, or a hit the files say nothing about. */
-const sizeOf = p => p.text === "full defense" ? Infinity : parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) * Number(p.detail.match(/per stack, up to (\d+)/)?.[1] || 1);
+const sizeOf = p => p.amount === null ? Infinity : p.amount * p.stacks;
 const DODGES = ["defense", "resist", "accuracy"];
 function sumsOf(p, a, player, parts = []) {
   const boosts = a.accuracy || {}, kind = kindOf(p);
   if (!Object.keys(boosts).length || !DODGES.includes(kind) || !["full", "part"].includes(p.level) || a.hits.some(h => !h.channel)) return null;
   /* What the same cooldown gives at the same time counts too: Saber Ward has 50% for 12s and, with Blade Turning, 100% more for 2s. */
-  const adds = sizeOf(p), others = parts.filter(o => o !== p && DODGES.includes(kindOf(o)) && o.level !== "unknown" && !o.needs.length && !/once it ends|per stack/.test(o.detail) && (o.seconds || 0) >= (p.seconds || 0));
+  const adds = sizeOf(p), others = parts.filter(o => o !== p && DODGES.includes(kindOf(o)) && o.level !== "unknown" && !o.needs.length && !o.late && o.stacks === 1 && (o.seconds || 0) >= (p.seconds || 0));
   const channels = [...new Set(a.hits.map(h => h.channel))].filter(c => !p.only.length || p.only.includes(c));
   if (!channels.some(c => boosts[c])) return null;
   return channels.map(channel => {
-    const boost = Math.round(1000 * (boosts[channel] || 0)) / 10, way = wayOf(channel), { have, own } = stat(player, way), up = (player.kept || []).filter(x => x[way]), name = listWords(up.map(x => x.name)), kept = Math.round(1000 * up.reduce((sum, x) => sum + x[way], 0)) / 10;
-    const also = others.filter(o => !o.only.length || o.only.includes(channel)).map(o => [o.from, sizeOf(o)]), total = also.reduce((sum, [, size]) => sum + size, have + kept + adds);
-    return { channel, way, boost, have, own, kept, name, adds, also, total, chance: Math.round(avoids(total, boost)) };
+    const boost = Math.round(1000 * (boosts[channel] || 0)) / 10, way = wayOf(channel), { have, own } = stat(player, way);
+    const also = others.filter(o => !o.only.length || o.only.includes(channel)).map(o => [o.from, sizeOf(o)]), total = also.reduce((sum, [, size]) => sum + size, have + adds);
+    return { channel, way, boost, have, own, adds, also, total, chance: Math.round(avoids(total, boost)) };
   });
 }
 /* The attack with its answers for this player: a protection that cannot make the hit miss is gone, one that sometimes can shows
@@ -771,9 +770,9 @@ function againstAccuracy(a, player) {
 function sumBox(answer, cooldown) {
   const row = (name, value, cls) => el("div", { class: cls }, el("span", {}, name), el("span", {}, value)), pct = n => n === Infinity ? "all" : `${num(n)}%`;
   return (answer.sums || []).flatMap(({ part, sums }) => sums.filter(x => x.boost).map(x => el("div", { class: "sum" },
-    row(`${x.own ? "Your" : "Assumed"} ${x.way} (${x.own ? "your " : ""}stats)`, pct(x.have)), x.kept ? row(`${x.name} up`, "+" + pct(x.kept)) : null,
+    row(`${x.own ? "Your" : "Assumed"} ${x.way} (${x.own ? "your " : ""}stats)`, pct(x.have)),
     x.also.map(([from, size]) => row(from || cooldown, "+" + pct(size))), row((part.from || cooldown) + (part.seconds && x.also.length ? `, for ${num(part.seconds)}s` : "") + (part.needs.length ? `, only ${part.needs.join(" and ")}` : ""), "+" + pct(x.adds)), row("Together", pct(x.total), "total"),
-    el("small", {}, `The attacker has +${num(x.boost)}% ${x.channel} accuracy, so the first ${num(BOSS_ACCURACY + x.boost - 100)}% do nothing. ${x.chance === 100 ? "This is enough to avoid every hit" : x.chance ? `That leaves a chance of about ${x.chance}% to avoid it` : "This is not enough to avoid a hit"}, if bosses normally have ${BOSS_ACCURACY}% accuracy.`)))).filter(Boolean);
+    el("small", {}, `The attacker has +${num(x.boost)}% ${x.channel} accuracy, so the first ${num(BOSS_ACCURACY + x.boost - 100)}% do nothing. ${x.chance === 100 ? "This is enough to avoid every hit" : x.chance ? `That leaves a chance of about ${x.chance}% to avoid it` : "This is not enough to avoid a hit"}, if bosses normally have ${BOSS_ACCURACY}% accuracy${x.way === "defense" ? ` and every character has ${BASIC.defense}% defense` : ""}. That is assumed: the files do not say it.`)))).filter(Boolean);
 }
 const CHANNEL_ORDER = ["melee", "ranged", "force", "tech"];
 const channelWords = list => list.length === 4 ? "all" : listWords([...list].sort((x, y) => CHANNEL_ORDER.indexOf(x) - CHANNEL_ORDER.indexOf(y)).map(c => c === "force" ? "Force" : c));
@@ -782,8 +781,8 @@ const listWords = list => list.length < 2 ? list.join("") : list.slice(0, -1).jo
 function accuracyNote(b) {
   const users = new Map();
   for (const a of b.attacks) for (const [channel, amount] of Object.entries(a.accuracy || {})) {
-    const all = a.users.length ? a.users : a.adds, real = all.filter(x => !/^cine /i.test(x)), who = real.length ? real : all, key = who.map(x => x.toLowerCase()).join("|");
-    const one = users.get(key) || users.set(key, { who, amounts: new Map() }).get(key);
+    const all = a.users.length ? a.users : a.adds, key = all.map(x => x.toLowerCase()).join("|");
+    const one = users.get(key) || users.set(key, { who: all, amounts: new Map() }).get(key);
     one.amounts.set(amount, new Set([...(one.amounts.get(amount) || []), channel]));
   }
   if (users.size > 1) users.delete("");  // attacks no enemy lists, next to those of a known one
@@ -817,13 +816,13 @@ const range = (sizes, between) => [...new Set([sizes[0], sizes[sizes.length - 1]
 /* What the other abilities add that can be up all the time, like Dark Ward (20s, every 15s): the estimates count them as on [choice].
    Only what needs nothing else, is no minor effect and does not have to build up. */
 function alwaysUp(cooldowns, answers, own) {
-  return cooldowns.flatMap((c, i) => i === own || !c.cooldown ? [] : answers[i].parts.filter(p => p.level === "part" && !p.minor && !p.needs.length && !p.only.length && p.seconds >= c.cooldown && !/per stack/.test(p.detail))
-    .map(p => ({ name: c.name, kind: kindOf(p), amount: parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) })));
+  return cooldowns.flatMap((c, i) => i === own || !c.cooldown ? [] : answers[i].parts.filter(p => p.level === "part" && !p.minor && !p.needs.length && !p.only.length && p.seconds >= c.cooldown && p.stacks === 1)
+    .map(p => ({ name: c.name, kind: kindOf(p), amount: p.amount || 0 })));
 }
 function worth(p, hits, player, up = []) {
   const now = (name, ...kinds) => { const { have, own } = stat(player, name), more = up.filter(x => kinds.includes(x.kind)); return { have: have + more.reduce((sum, x) => sum + x.amount, 0), own, on: more.length ? ` (with ${more.map(x => x.name).join(" and ")} up)` : "" }; };
   if (p.chance) return [`About ${p.chance} to avoid it, see the sum below`];
-  const kind = kindOf(p), stacks = Number(p.detail.match(/per stack, up to (\d+)/)?.[1] || 1), amount = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0) * stacks;
+  const kind = kindOf(p), stacks = p.stacks, amount = (p.amount || 0) * stacks;
   if (p.level !== "part" && !(p.pools?.length && p.level !== "unknown")) return [];
   const at = stacks > 1 ? ` at ${stacks} stacks` : "", groups = [...new Set(hits.map(drGroup))].sort();
   if (p.pools?.length) {
@@ -833,7 +832,7 @@ function worth(p, hits, player, up = []) {
   if (!amount) return [];
   if (kind === "dmg taken" || kind === "area taken" || kind === "absorb") return stacks > 1 ? [] : [`The hit gets ${num(amount)}% smaller`];
   if (kind === "armor") {
-    const dr = now("dr0", "DR"), [, top, talent] = p.detail.match(/\((\d+) with ([^)]+)\)/) || [], smaller = more => Math.round(100 * (fromArmor(player.base, more / 100) - fromArmor(player.base)) / (100 - dr.have));
+    const dr = now("dr0", "DR"), [top, talent] = p.most || [], smaller = more => Math.round(100 * (fromArmor(player.base, more / 100) - fromArmor(player.base)) / (100 - dr.have));
     return [`A kinetic or energy hit gets about ${smaller(amount)}% smaller${at}${top ? `, ${smaller(amount / stacks * top)}% at ${top} with ${talent}` : ""}, ${basedOn(dr.own, num(dr.have) + "% DR", dr.on)}`];
   }
   if (kind === "defense" || kind === "resist") {
@@ -854,7 +853,7 @@ function worth(p, hits, player, up = []) {
 /* One answer in full. In the table it is a mark; the words are in its tooltip and in the box a click opens. Healing does not
    depend on the attack: it has its own line above the table. */
 const onHit = a => a.parts.filter(p => p.level !== "health");
-const effectWords = p => { const area = p.text.match(/^-([\d.]+%) area damage taken$/); return area ? `${area[1]} less damage from area attacks` : p.text[0].toUpperCase() + p.text.slice(1); };
+const effectWords = p => p.kind === "area" ? `${num(p.amount)}% less damage from area attacks` : p.text[0].toUpperCase() + p.text.slice(1);
 function answerFull(a, minor, seconds, teach, size = () => []) {
   if (!onHit(a).length) return [el("div", { class: "no" }, "Does nothing against it"), a.why_not.length ? el("small", {}, teach ? `Because ${thisIs(a.why_not)}.` : a.why_not.join(", ")) : null,
     ...(teach && !a.why_not.includes("\"god\" damage") ? teach.filter(r => !["Healing", "Max health"].includes(r.what) && (minor || !r.minor)).map(r => el("small", {}, `${r.what} works on: ${r.on}`)) : [])];
@@ -868,8 +867,8 @@ function answerFull(a, minor, seconds, teach, size = () => []) {
 const LEVELS = ["full", "part", "unknown"];
 /* An effect that ends before the ability does, like the 2 of 12 seconds in which Saber Ward avoids everything. */
 const isBrief = (p, seconds) => Boolean(p.seconds && seconds && p.seconds < seconds);
-const kindOf = p => KINDS_OF_EFFECT.find(([find]) => find.test(p.text))?.[1];
-const KINDS_OF_EFFECT = [[/armor/, "armor"], [/area damage/, "area taken"], [/damage reduction/, "DR"], [/damage taken/, "dmg taken"], [/shield chance/, "shield"], [/shield absorption/, "shield abs."], [/defense/, "defense"], [/resist/, "resist"], [/accuracy/, "accuracy"], [/^boss deals/, "boss dmg"], [/^absorb/, "absorb"], [/^reflect/, "reflect"]];
+const kindOf = p => KINDS_OF_EFFECT[p.kind];
+const KINDS_OF_EFFECT = { armor: "armor", area: "area taken", reduction: "DR", taken: "dmg taken", shield_chance: "shield", shield_absorb: "shield abs.", defense: "defense", resist: "resist", accuracy: "accuracy", weaken: "boss dmg", absorb: "absorb", absorb_pool: "absorb", reflect: "reflect" };
 /* The marks of a cell: a check if something always covers the whole hit, else every effect with its size, and dashed the ones
    that need something. Of two of the same kind the larger. A shield shows how much damage it takes. */
 /* A cooldown that hands the attack to someone else, like Force Shroud with the Damage Mark: from `_answers` in viewer_data.py. */
@@ -888,7 +887,7 @@ function marksAlone(a, minor, seconds, player) {
   const marks = new Map();
   for (const p of [...firm, ...shown.filter(p => p.needs.length)]) {
     const cond = p.needs.length ? " cond" : "", kind = p.level === "part" ? kindOf(p) || "part" : "";
-    const size = parseFloat(p.text.match(/\d[\d.]*(?=%)/)?.[0] || 0), stacks = p.detail.match(/per stack, up to (\d+)/)?.[1] || 1, brief = isBrief(p, seconds) ? ` ${num(p.seconds)}s` : "", key = p.level + cond + kind + brief, had = marks.get(key);
+    const size = p.amount || 0, stacks = p.stacks, brief = isBrief(p, seconds) ? ` ${num(p.seconds)}s` : "", key = p.level + cond + kind + brief, had = marks.get(key);
     const takes = shieldSizes(p, player), sum = takes.length ? takes[takes.length - 1] : size * stacks;
     if (!had || sum > had.sum) marks.set(key, { cls: p.level + cond, sum, kind: (p.chance && p.level === "part" ? "to avoid" : kind) + brief, text: p.chance && p.level === "part" ? p.chance : p.level === "full" ? "\u2713" : p.level === "unknown" ? "?" : takes.length ? range(takes, "\u2013") : size ? `${["accuracy", "boss dmg", "dmg taken", "area taken"].includes(kind) ? "-" : ""}${size}%${stacks > 1 ? "\u00d7" + stacks : ""}` : "" });
   }
@@ -920,7 +919,7 @@ const cooldownTime = c => [c.seconds && `lasts ${num(c.seconds)}s`, c.cooldown ?
 function healLine(b, listed, minor, name) {
   const heals = listed.map(i => [b.cooldowns[i], (b.attacks[0]?.answers[i].parts || []).filter(p => p.level === "health" && (minor || !p.minor))]).filter(([, parts]) => parts.length);
   const healing = ([c, parts]) => el("span", { title: [c.name, cooldownTime(c), ...parts.map(p => [p.text, p.detail, p.from && "from " + p.from, p.needs.length && "only " + p.needs.join(" and ")].filter(Boolean).join(", "))].join("\n") },
-    icon(c.icon), name(c), parts.map((p, n) => [n ? " + " : null, el("span", { class: "amount" }, /^heals$/i.test(p.text) && p.detail ? p.detail : p.text.replace(/^heals /i, "")), p.needs.length ? el("span", { class: "if" }, "only " + p.needs.join(" and ")) : null]));
+    icon(c.icon), name(c), parts.map((p, n) => [n ? " + " : null, el("span", { class: "amount" }, p.kind === "heal_fixed" && p.detail ? p.detail : p.text.replace(/^heals /i, "")), p.needs.length ? el("span", { class: "if" }, "only " + p.needs.join(" and ")) : null]));
   return heals.length ? el("div", { class: "heals" }, el("b", {}, "Heals you, whatever the attack:"), heals.map(healing)) : null;
 }
 
@@ -928,7 +927,7 @@ function healLine(b, listed, minor, name) {
 function healChips(b, listed, minor) {
   const heals = listed.map(i => [b.cooldowns[i], (b.attacks[0]?.answers[i].parts || []).filter(p => p.level === "health" && (minor || !p.minor))]).filter(([, parts]) => parts.length);
   return heals.length ? el("div", { class: "heals" }, el("b", {}, "Heals:"), heals.map(([c, parts]) => {
-    const sizes = parts.map(p => (p.text + " " + p.detail).match(/\d[\d.]*%/)?.[0]).filter(Boolean);
+    const sizes = parts.filter(p => p.amount).map(p => num(p.amount) + "%");
     return el("button", { type: "button", onclick: e => showWhy(e.currentTarget, el("h4", {}, c.name), parts.map(p => el("div", { class: "effect" }, [p.text, p.detail, p.from && "from " + p.from, p.needs.length && "only " + p.needs.join(" and ")].filter(Boolean).join(", "))), el("small", {}, cooldownTime(c))) }, icon(c.icon), c.name, el("span", { class: "amount" }, sizes.length ? sizes[0] + (parts.length > 1 ? " +" : "") : "heals"));
   })) : null;
 }
@@ -1002,7 +1001,7 @@ async function bossView(s, key) {
   const columns = listed.filter(i => b.attacks.some(a => onHit(a.answers[i]).length) || !b.attacks[0]?.answers[i].parts.length), cooldowns = columns.map(i => b.cooldowns[i]);
   /* "Force Charge (Light)" and "Force Charge (Dark)" with the same hits and the same answers are one row. */
   const alike = new Map(), short = name => name.replace(/\s*\([^()]*\)$/, "");
-  for (const a of b.attacks) { const k = JSON.stringify([short(a.name), a.group, a.part_of, a.users, a.adds, a.modes, a.cooldowns, a.hits, a.answers, a.accuracy]); alike.set(k, [...(alike.get(k) || []), a]); }
+  for (const a of b.attacks) { const k = JSON.stringify([short(a.name), a.group, a.part_of, a.users, a.adds, a.modes, a.cooldowns, a.hits, a.answers, a.accuracy, a.accuracy_assumed]); alike.set(k, [...(alike.get(k) || []), a]); }
   const rows = [...alike.values()].map(same => same.length > 1 ? { ...same[0], name: short(same[0].name), also: same.map(a => a.name) } : same[0]);
   const groups = new Map();
   for (const a of rows) groups.set(a.group, [...(groups.get(a.group) || []), a]);
@@ -1014,7 +1013,7 @@ async function bossView(s, key) {
   const attack = a => {
     const who = a.users.length ? a.users : a.adds, same = who.length === 1 && who[0].toLowerCase() === a.group.toLowerCase();
     const users = who.length ? (a.users.length ? "Used by " : who.length > 1 ? "Used by one or more adds: " : "Used by an add: ") + who.join(", ") : "No enemy lists it: started by a script, or unused";
-    const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same || (phone() && who.length === 1 && who[0] === fightName(b)) ? "" : who.length ? users : "user not known"].filter(Boolean).join(" \u00b7 ");
+    const notes = [a.named ? "" : "no in-game name", a.part_of ? "Part of " + a.part_of : "", missingModes(a, b.modes), same || (phone() && who.length === 1 && who[0] === fightName(b)) ? "" : who.length ? users : "user not known", a.accuracy_assumed ? (who.length ? "accuracy partly assumed: some versions of it have no listed user" : "accuracy assumed from its folder") : ""].filter(Boolean).join(" \u00b7 ");
     return el("tr", { class: a.name === s.hit || a.also?.includes(s.hit) ? "mine" : null }, el("td", { title: [users, ...(a.also || [])].join("\n") }, nodeLink(a.fqns[0], a.name), notes ? el("small", {}, notes) : null),
       el("td", { class: "hit" }, a.hits.map(h => el("button", { type: "button", class: "learn", title: "What this means", onclick: e => showWhy(e.currentTarget, el("h4", {}, hitText(h)), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it."), phone() && el("small", {}, users)) }, hitText(h)))),
       el("td", { class: "every" }, a.cooldowns.length && !a.part_of ? a.cooldowns.map(num).join(" / ") + "s" : phone() ? "" : "-"),

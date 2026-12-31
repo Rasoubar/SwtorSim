@@ -4,6 +4,14 @@
 
 ## Completed Fixes
 
+### 161. Node viewer: no hand-made parts in the sums against accurate bosses (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
+- **Sizes are sent as numbers:** the page read percentages, stacks and "once it ends" out of its own display text. `protection_size` now sends `kind`, `amount`, `stacks`, `most` and `late` with every protection, and all estimates of the page use those. Checked on all 1,186 protections of the 48 disciplines, with and without gear: the same numbers as the text.
+- **Removed `KEPT_UP` / `kept_up` (#159, #160):** a typed list of passives (Blade Barricade, Frenzied Sabers, Saber Screen) that counted as always up. Chances to avoid a hit no longer include them.
+- **Assumed accuracy is marked:** an attack no enemy lists gets the accuracy of its folder **[choice]**. `accuracy_of` now says so (`accuracy_assumed`), and the page writes it under the attack.
+- The note above the table no longer leaves out users whose name starts with "Cine".
+- **Still assumed, and the sum says so:** bosses normally have 100% accuracy and every character 10% defense. The files have neither.
+- **Tests:** `test_sizes_are_sent_as_numbers`, `test_the_page_reads_no_numbers_from_text` and changes in `BossAccuracyTests` (`tests/test_node_viewer.py`). No engine or combat-math change, no database rebuild.
+
 ### 160. Node viewer: marker buffs say who uses them, and the other faction's parts are left out (`tools/node_viewer_ui.html`)
 - **Bug:** Volt Flux said "runs a game script the data does not describe". Its script is empty (`custom` with `param1` 0 and no text), so there is nothing to describe **[data]**. 113 actions of player abilities are like that. The line is gone; the ones that do name a script keep it.
 - **New:** an effect that does nothing itself says which abilities ask for it, and what they then do as far as that is hitting an area: "Only a marker, used by Volt Rush, which then hits up to 8 enemies within 8m" (`readersOf`, `withMarker`).
