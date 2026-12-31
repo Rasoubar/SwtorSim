@@ -137,7 +137,7 @@ def _talent_icon(record: NodeRecord) -> str | None:
     return f"{val}.png"
 
 
-def _build_talent_payload(record: NodeRecord, *, all_ranks: bool = False) -> dict[str, Any]:
+def _build_talent_payload(record: NodeRecord) -> dict[str, Any]:
     rank_list = _field_value(record, "talRankList")
     stat_changes: list[dict[str, Any]] = []
     if isinstance(rank_list, dict) and rank_list.get("list"):
@@ -151,9 +151,6 @@ def _build_talent_payload(record: NodeRecord, *, all_ranks: bool = False) -> dic
         "tags": _tags_from_record(record),
         "stat_changes": stat_changes,
     }
-    if all_ranks:
-        ranks = rank_list.get("list") if isinstance(rank_list, dict) else None
-        payload["ranks"] = [_stat_changes_from_rank_block(rank) for rank in ranks or []]
     icon = _talent_icon(record)
     if icon:
         payload["icon"] = icon
@@ -164,13 +161,8 @@ def build_talents(
     records: dict[str, NodeRecord],
     output_dir: Path,
     icon_stems: set[str] | None = None,
-    *,
-    all_ranks: bool = False,
 ) -> int:
-    """Build trimmed talent JSON files from extracted node records.
-
-    `all_ranks` adds `ranks`, the stat changes for each number of points spent (SWTOR Classic skill trees).
-    """
+    """Build trimmed talent JSON files from extracted node records."""
     output_dir.mkdir(parents=True, exist_ok=True)
 
     count = 0
@@ -180,7 +172,7 @@ def build_talents(
             continue
         if record.entry.base_class_name != "talTalent":
             continue
-        payload = _build_talent_payload(record, all_ranks=all_ranks)
+        payload = _build_talent_payload(record)
         if icon_stems is not None and payload.get("icon"):
             stem = payload["icon"]
             if stem.endswith(".png"):
