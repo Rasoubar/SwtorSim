@@ -4,6 +4,16 @@
 
 ## Completed Fixes
 
+### 162. Crit or Mastery: one chart per spec instead of the two diminishing-return plots (`src/diminishing_returns/`, `data/diminishing_returns/dr_config.json`)
+- **New chart** `figures/dr/crit_vs_mastery_<spec>.png` replaces `drMPC_*` and `relics_*`: DPS per stat point moved from Mastery to Crit for the run config's build, Mastery + Crit relics in red and Mastery + Power in blue, each with its 95% band, a red-to-blue gradient covering both pairs where the relic switch is uncertain, and the Crit stop. A console table lists switch and stop with ranges.
+- **Fit fixed:** the old surface had no x^2 term (crit chance times crit damage). Level and Mastery terms are now linear in 1, x, x^2, and only the constant may be negative **[choice]**: a stat never lowers DPS and Mastery never loses value to more Crit.
+- **Relics are compared at their own stop:** the old derivative plot used the run config's pair at every Crit Rating. The chart switches to the better pair.
+- **Sampling:** 4000 fights per pair, Mastery jitter only (+/-4500); the "no relics" runs are gone; 600 Power + Crit fights are a check with a `[WARN]`.
+- **Command line:** `--spec`, `--refit` takes several files, fights are always saved, `--debug` removed. Old `raw_*.npz` files are refused. A spec's run config no longer has to wear two of the three relics.
+- **Removed** the unused square-root and LOESS fits.
+- **Locked-up fights are left out** with a `[WARN]` and a count **[choice]**: on Annihilation, Carnage, Rage and Vengeance, 0.2-0.4% of fights stall for good and deal 4-20% of normal DPS, which skewed their results. The cutoff is half the fitted DPS. The cause of the stalls is not fixed.
+- **Tests:** new `tests/test_diminishing_returns.py`. No engine or combat-math change, so simulator DPS cannot change.
+
 ### 161. Node viewer: no hand-made parts in the sums against accurate bosses (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
 - **Sizes are sent as numbers:** the page read percentages, stacks and "once it ends" out of its own display text. `protection_size` now sends `kind`, `amount`, `stacks`, `most` and `late` with every protection, and all estimates of the page use those. Checked on all 1,186 protections of the 48 disciplines, with and without gear: the same numbers as the text.
 - **Removed `KEPT_UP` / `kept_up` (#159, #160):** a typed list of passives (Blade Barricade, Frenzied Sabers, Saber Screen) that counted as always up. Chances to avoid a hit no longer include them.

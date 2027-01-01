@@ -332,13 +332,32 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 
 ## 4. Auxiliary Tools & Utilities
 
-### 4.1 Diminishing Returns Curve Fitter (`src/diminishing_returns/main.py`)
+### 4.1 Crit or Mastery chart (`src/diminishing_returns/main.py`)
 
-Sweeps a stat through the simulator and plots diminishing returns. The default config is `data/diminishing_returns/dr_config.json`.
+Answers two questions for the build in a spec's run config: at my Crit Rating, do I wear Mastery + Crit or Mastery + Power relics, and at what Crit Rating do I stop adding Crit and take Mastery instead? The build's GCD, stim, Alacrity and Power stay as they are. The default config is `data/diminishing_returns/dr_config.json`.
 
 ```bash
-python src/diminishing_returns/main.py
+python src/diminishing_returns/main.py --spec Hatred      # one spec ("Hatred" or "Serenity"); repeat --spec for more
+python src/diminishing_returns/main.py                    # all specs in the config
+python src/diminishing_returns/main.py --refit figures/dr/raw_Hatred_Serenity.npz   # redraw without simulating
 ```
+
+Each spec writes `figures/dr/crit_vs_mastery_<spec>.png`, saves its fights to `figures/dr/raw_<spec>.npz`, and the run ends with a table of all switches and stops.
+
+**Reading the chart**
+- The height of the line is the DPS gained by moving **one stat point** from Mastery to Crit. Above 0 take Crit, below 0 take Mastery.
+- Red: Mastery + Crit relics. Blue: Mastery + Power relics. The line is the average, the band in the same color its 95% confidence.
+- Where the relic switch is uncertain, the band covers both pairs and shades from red to blue, and both lines are drawn.
+- "Relic switch": Crit Rating where both pairs give the same DPS. "Stop Crit": where the line reaches zero. Both with their 95% range.
+
+The ranges cover the randomness of the simulated fights, not errors in the rotation or the engine, and they describe the average: a single fight varies far more.
+
+**Method**
+- `samples_per_variant` fights per relic pair, Crit spread over the sweep plus 1000, Mastery `jitter` around the build, the same seeds for both pairs.
+- Fit per pair: DPS is linear in Mastery, and its level and Mastery terms are linear in 1, x and x^2, where x is the game's crit curve (crit chance times crit damage gives x^2). No term may go negative.
+- A fight with less than half the expected DPS under any pair (a locked-up rotation) is left out of all pairs, with a `[WARN]` giving the count. The saved fights keep it.
+- 95% ranges: the fights are resampled 1000 times and refitted.
+- `power_crit_check_samples` fights with Power + Crit relics are not on the chart; a `[WARN]` is printed if that pair is clearly better than both others.
 
 ### 4.2 Combat Log Parser (`tools/parse_combat_log.py`)
 

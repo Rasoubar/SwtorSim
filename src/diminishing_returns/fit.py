@@ -1,27 +1,36 @@
-"""DPS surface on the game's critical-rating curves.
+"""Crit against Mastery: the fit, the relic switch, the Crit stop and their ranges.
 
-At base mastery m0 and base power p0 the surface is
+Per relic pair, at the build's Mastery m0,
 
-    DPS(c, m, p) = S(c) + (m - m0) * gM(c) + (p - p0) * gP(c)
+    DPS(c, m) = S(c) + (m - m0) * M(c)
 
-S, gM, and gP are linear in the sim's diminishing-return curve for Critical
-Rating. Critical chance and critical damage use that curve. When the two share
-a cap and a divisor, the basis is 1 and the curve, so each slope moves in one
-direction. When they differ, the basis is 1, the chance curve, and the damage
-curve. There is no square and no product.
+S and M are linear in 1, x and x^2, where x is the sim's diminishing-return
+curve for Critical Rating: DPS holds crit chance times crit damage, which is
+x^2. When chance and damage use different curves p and d, the terms are 1, p, d
+and p * d. Only the constant of S is free; every other coefficient is held at
+zero or above, so a stat never lowers DPS and never loses value to more Crit.
 
-    dDPS/dCrit = S'(c)
-    dDPS/dMastery = gM(c)
-    dDPS/dPower = gP(c)
+The chart line is the DPS gained per point moved from Mastery to Crit,
+dDPS/dc - dDPS/dm, at m0. The relic switch is where both chart pairs give the
+same DPS. The Crit stop is where the line of the better pair reaches zero. The
+95% ranges come from refitting resampled fights, both pairs together.
 
-Each evaluated curve also carries its ordinary-least-squares standard error.
+A position of +inf means "above the plotted Crit" and -inf "below it".
 """
 
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 
-_CURVE_COUNT = 4
+RESAMPLES = 1000
+GRID_STEP = 1.0
+# Standard errors a pair must lead both chart pairs by to count as clearly better.
+CLEAR_LEAD_SIGMAS = 3.0
+# A fight below this share of the fitted DPS is broken (a locked-up rotation), not unlucky.
+LOCKED_UP_SHARE = 0.5
+# Mastery is fitted per this many points, which keeps the design well conditioned.
+_MASTERY_UNIT = 1000.0
 
 
 @dataclass(frozen=True)
@@ -44,46 +53,34 @@ class CritCurves:
 
 
 @dataclass
-class SurfaceFit:
-    """Coefficients and covariance for one relic variant."""
+class PairLine:
+    """One relic pair: DPS per point moved from Mastery to Crit, with its 95% limits."""
 
-    curves: CritCurves
-    coefficients: np.ndarray
-    covariance: np.ndarray
-    residual_std: float
-
-    def evaluate(self, crit) -> "SurfaceValues":
-        """Evaluates level, slopes, and their 1σ standard errors."""
-        crit = np.asarray(crit, dtype=float).reshape(-1)
-        values, derivs = _features(crit, self.curves)
-        level, mastery, power = self.coefficients
-        width = level.shape[0]
-        return SurfaceValues(
-            crit=crit,
-            dps=values @ level,
-            dps_per_crit=derivs @ level,
-            dps_per_mastery=values @ mastery,
-            dps_per_power=values @ power,
-            dps_sigma=_spread(values, self.covariance[:width, :width]),
-            dps_per_crit_sigma=_spread(derivs, self.covariance[:width, :width]),
-            dps_per_mastery_sigma=_spread(values, self.covariance[width:2 * width, width:2 * width]),
-            dps_per_power_sigma=_spread(values, self.covariance[2 * width:, 2 * width:]),
-        )
+    key: str
+    values: np.ndarray
+    low: np.ndarray
+    high: np.ndarray
 
 
 @dataclass
-class SurfaceValues:
-    """DPS, its three stat slopes, and a 1σ standard error for each."""
+class Position:
+    """A Crit Rating with its 95% range."""
 
-    crit: np.ndarray
-    dps: np.ndarray
-    dps_per_crit: np.ndarray
-    dps_per_mastery: np.ndarray
-    dps_per_power: np.ndarray
-    dps_sigma: np.ndarray
-    dps_per_crit_sigma: np.ndarray
-    dps_per_mastery_sigma: np.ndarray
-    dps_per_power_sigma: np.ndarray
+    value: float
+    low: float
+    high: float
+
+
+@dataclass
+class Analysis:
+    """Everything the chart needs. ``left`` is the better pair at the low end."""
+
+    grid: np.ndarray
+    left: PairLine
+    right: PairLine
+    switch: Position
+    stop: Position
+    extra_switches: list[float]
 
 
 def crit_curve(rating, cap: float, divisor: float, level: int):
@@ -100,358 +97,295 @@ def crit_curve(rating, cap: float, divisor: float, level: int):
     return value, derivative
 
 
-def fit_surface(
+def basis(rating, curves: CritCurves) -> tuple[np.ndarray, np.ndarray]:
+    """Fit terms and their derivatives with respect to rating, one column per term."""
+    _validate_curves(curves)
+    chance, chance_slope = crit_curve(rating, curves.chance_cap, curves.chance_divisor, curves.level)
+    one, zero = np.ones_like(chance), np.zeros_like(chance)
+    if curves.shared:
+        values = (one, chance, chance * chance)
+        slopes = (zero, chance_slope, 2.0 * chance * chance_slope)
+    else:
+        damage, damage_slope = crit_curve(rating, curves.damage_cap, curves.damage_divisor, curves.level)
+        values = (one, chance, damage, chance * damage)
+        slopes = (zero, chance_slope, damage_slope, chance_slope * damage + chance * damage_slope)
+    return np.column_stack(values), np.column_stack(slopes)
+
+
+def fit_pair(crit, mastery, dps, mastery0: float, curves: CritCurves) -> np.ndarray:
+    """Coefficients of one relic pair: the level terms, then the Mastery terms per 1000."""
+    design, dps = _design(crit, mastery, dps, mastery0, curves)
+    scale = _column_scale(design)
+    scaled = design / scale
+    return _solve_bounded(scaled.T @ scaled, scaled.T @ dps) / scale
+
+
+def locked_up_fights(
     crit,
     mastery,
-    power,
-    dps,
+    dps: dict[str, np.ndarray],
+    check_dps,
+    check_index: np.ndarray,
     mastery0: float,
-    power0: float,
     curves: CritCurves,
-) -> SurfaceFit:
-    """Fits the crit-curve surface and the coefficient covariance."""
-    _validate_curves(curves)
+) -> np.ndarray:
+    """Marks the fights in which any relic pair did almost no damage.
+
+    A rotation that waits forever on one step leaves a fraction of the normal DPS.
+    The whole fight is marked, so all pairs keep the same fights. Check fights are
+    measured against the last chart pair, which is close enough at this cutoff.
+    """
+    values, _ = basis(crit, curves)
+    delta = (np.asarray(mastery, dtype=float) - mastery0) / _MASTERY_UNIT
+    locked = np.zeros(len(crit), dtype=bool)
+    for response in dps.values():
+        keep = np.ones(len(crit), dtype=bool)
+        # Refit without the marked fights, which pull the first fit down.
+        for _ in range(3):
+            beta = fit_pair(crit[keep], mastery[keep], response[keep], mastery0, curves)
+            half = values.shape[1]
+            expected = values @ beta[:half] + delta * (values @ beta[half:])
+            keep = response >= LOCKED_UP_SHARE * expected
+        locked |= ~keep
+    locked[check_index] |= np.asarray(check_dps) < LOCKED_UP_SHARE * expected[check_index]
+    return locked
+
+
+def analyze(
+    crit,
+    mastery,
+    dps: dict[str, np.ndarray],
+    mastery0: float,
+    build_crit: float,
+    curves: CritCurves,
+    pairs: tuple[str, str],
+    sweep_min: float,
+    sweep_max: float,
+    seed: int,
+    resamples: int = RESAMPLES,
+) -> Analysis:
+    """Fits both chart pairs and finds the switch, the stop and their 95% ranges.
+
+    Fight i of both pairs has the same crit, mastery and seed, so one resample
+    draws the same fights for both.
+    """
+    grid = np.linspace(sweep_min, sweep_max, int(round((sweep_max - sweep_min) / GRID_STEP)) + 1)
+    values, slopes = basis(grid, curves)
+    terms = values.shape[1]
+
+    designs, responses = [], []
+    for key in pairs:
+        design, response = _design(crit, mastery, dps[key], mastery0, curves)
+        designs.append(design)
+        responses.append(response)
+    design = designs[0]
+    n = design.shape[0]
+    scale = _column_scale(design)
+    scaled = design / scale
+
+    def solve(weights):
+        weighted = scaled * weights[:, None]
+        gram = weighted.T @ scaled
+        return [_solve_bounded(gram, weighted.T @ response) / scale for response in responses]
+
+    point = solve(np.ones(n))
+    rng = np.random.default_rng(seed)
+    sampled = [solve(np.bincount(rng.integers(0, n, n), minlength=n).astype(float)) for _ in range(resamples)]
+    boots = [np.array([item[index] for item in sampled]) for index in (0, 1)]
+
+    def line(beta):
+        return beta[..., :terms] @ slopes.T - beta[..., terms:] @ values.T / _MASTERY_UNIT
+
+    def level(beta):
+        return beta[..., :terms] @ values.T
+
+    # The left pair is the one that leads at the low end of the sweep.
+    first = level(point[0]) - level(point[1])
+    order = (0, 1) if first[0] > 0.0 else (1, 0)
+    left_index, right_index = order
+
+    difference = level(point[left_index]) - level(point[right_index])
+    crossings = _falling_zeros(grid, difference)
+    switch_value = _switch_position(grid, difference)
+    boot_difference = level(boots[left_index]) - level(boots[right_index])
+    switch = _position(switch_value, [_switch_position(grid, row) for row in boot_difference])
+
+    lines = []
+    for index in order:
+        samples = line(boots[index])
+        low, high = np.percentile(samples, (2.5, 97.5), axis=0)
+        lines.append(PairLine(pairs[index], line(point[index]), low, high))
+
+    def stop_of(betas, switch_at):
+        left, right = betas[left_index], betas[right_index]
+
+        def total(position):
+            # Along the chart a Crit point costs a Mastery point.
+            term_values, _ = basis(np.array([position]), curves)
+            lost = (position - build_crit) / _MASTERY_UNIT
+            return max(
+                float((term_values @ beta[:terms] - lost * (term_values @ beta[terms:]))[0])
+                for beta in (left, right)
+            )
+
+        return _stop_position(grid, line(left), line(right), switch_at, total)
+
+    stop = _position(
+        stop_of(point, switch_value),
+        [
+            stop_of((boots[0][i], boots[1][i]), _switch_position(grid, boot_difference[i]))
+            for i in range(resamples)
+        ],
+    )
+    return Analysis(
+        grid=grid,
+        left=lines[0],
+        right=lines[1],
+        switch=switch,
+        stop=stop,
+        extra_switches=[float(value) for value in crossings[1:]],
+    )
+
+
+def clearly_better_range(
+    crit,
+    mastery,
+    check_dps,
+    chart_dps: list[np.ndarray],
+    mastery0: float,
+    curves: CritCurves,
+    sweep_min: float,
+    sweep_max: float,
+) -> tuple[float, float] | None:
+    """Crit range where the checked pair clearly beats every chart pair, or None.
+
+    All DPS arrays are of the same fights (same crit, mastery and seeds), so the
+    differences are fitted and shared luck cancels.
+    """
+    grid = np.linspace(sweep_min, sweep_max, 181)
+    values, _ = basis(grid, curves)
+    terms = values.shape[1]
+    ahead = np.ones(grid.shape[0], dtype=bool)
+    for other in chart_dps:
+        design, difference = _design(
+            crit, mastery, np.asarray(check_dps, dtype=float) - np.asarray(other, dtype=float), mastery0, curves
+        )
+        scale = _column_scale(design)
+        scaled = design / scale
+        inverse = np.linalg.pinv(scaled.T @ scaled)
+        beta = inverse @ (scaled.T @ difference)
+        residual = difference - scaled @ beta
+        variance = float(residual @ residual) / (design.shape[0] - design.shape[1])
+        features = values / scale[:terms]
+        error = np.sqrt(np.maximum(
+            np.sum((features @ inverse[:terms, :terms]) * features, axis=1) * variance, 0.0
+        ))
+        ahead &= features @ beta[:terms] > CLEAR_LEAD_SIGMAS * error
+    if not ahead.any():
+        return None
+    return float(grid[ahead][0]), float(grid[ahead][-1])
+
+
+def _design(crit, mastery, dps, mastery0, curves):
     crit = np.asarray(crit, dtype=float).reshape(-1)
     mastery = np.asarray(mastery, dtype=float).reshape(-1)
-    power = np.asarray(power, dtype=float).reshape(-1)
     dps = np.asarray(dps, dtype=float).reshape(-1)
-    n = crit.shape[0]
-    if not (mastery.shape[0] == power.shape[0] == dps.shape[0] == n):
-        raise ValueError("crit, mastery, power, and dps must have the same length.")
+    if not (crit.shape == mastery.shape == dps.shape):
+        raise ValueError("crit, mastery, and dps must have the same length.")
     if not np.all(np.isfinite(dps)):
         raise ValueError("dps contains non-finite values.")
+    values, _ = basis(crit, curves)
+    delta = ((mastery - mastery0) / _MASTERY_UNIT)[:, None]
+    design = np.hstack((values, delta * values))
+    if crit.shape[0] <= design.shape[1]:
+        raise ValueError(f"Need more than {design.shape[1]} samples to fit the crit curves, got {crit.shape[0]}.")
+    if np.linalg.matrix_rank(design / _column_scale(design)) < design.shape[1]:
+        raise ValueError("Crit-curve design is singular: the fights do not vary Crit and Mastery enough.")
+    return design, dps
 
-    values, _derivs = _features(crit, curves)
-    mastery_delta = (mastery - mastery0)[:, None]
-    power_delta = (power - power0)[:, None]
-    design = np.hstack((values, mastery_delta * values, power_delta * values))
-    n_coeff = design.shape[1]
-    if n <= n_coeff:
-        raise ValueError(
-            f"Need more than {n_coeff} samples to fit the crit curves, got {n}."
-        )
 
+def _column_scale(design: np.ndarray) -> np.ndarray:
     scale = np.linalg.norm(design, axis=0)
     scale[scale == 0.0] = 1.0
-    scaled = design / scale
-    beta_scaled, _, _, _ = np.linalg.lstsq(scaled, dps, rcond=None)
-    beta = beta_scaled / scale
-    residual = dps - design @ beta
-    dof = n - n_coeff
-    sigma2 = float(np.dot(residual, residual) / dof)
-    gram = scaled.T @ scaled
-    try:
-        cov_scaled = sigma2 * np.linalg.inv(gram)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("Crit-curve design is singular, so the fit has no standard error.") from exc
-    covariance = cov_scaled / np.outer(scale, scale)
-    return SurfaceFit(
-        curves=curves,
-        coefficients=beta.reshape(3, values.shape[1]),
-        covariance=covariance,
-        residual_std=float(np.sqrt(np.mean(residual**2))),
-    )
+    return scale
 
 
-def _features(rating, curves: CritCurves):
-    """Basis values and derivatives. Columns are level terms, in fit order."""
-    chance, chance_slope = crit_curve(
-        rating, curves.chance_cap, curves.chance_divisor, curves.level
-    )
-    if curves.shared:
-        values = np.column_stack((np.ones_like(chance), chance))
-        derivs = np.column_stack((np.zeros_like(chance), chance_slope))
-        return values, derivs
+def _solve_bounded(gram: np.ndarray, moment: np.ndarray) -> np.ndarray:
+    """Least squares with every coefficient but the first at zero or above.
 
-    damage, damage_slope = crit_curve(
-        rating, curves.damage_cap, curves.damage_divisor, curves.level
-    )
-    values = np.column_stack((np.ones_like(chance), chance, damage))
-    derivs = np.column_stack((np.zeros_like(chance), chance_slope, damage_slope))
-    return values, derivs
-
-
-def _spread(features: np.ndarray, covariance: np.ndarray) -> np.ndarray:
-    """Pointwise standard error of features @ beta for one coefficient block."""
-    projected = features @ covariance
-    variance = np.sum(projected * features, axis=1)
-    return np.sqrt(np.maximum(variance, 0.0))
-
-
-# Keeps the square-root slope finite at zero crit: 1 / (2 sqrt(c + shift)).
-SQRT_SHIFT = 1000.0
-
-
-def _sqrt_basis(crit: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Values and crit derivatives of 1, sqrt(c + 1000), c, c^2."""
-    shifted = np.sqrt(crit + SQRT_SHIFT)
-    values = np.column_stack((np.ones_like(crit), shifted, crit, crit**2))
-    derivs = np.column_stack((
-        np.zeros_like(crit),
-        0.5 / shifted,
-        np.ones_like(crit),
-        2.0 * crit,
-    ))
-    return values, derivs
-
-
-@dataclass
-class SqrtPolynomialFit:
-    """Level, mastery slope, and power slope share one crit curve.
-
-    At the build's mastery and power,
-
-        DPS(c) = b0 + b1 sqrt(c + 1000) + b2 c + b3 c^2
-
-    The mastery and power slopes use that same shape in crit. The crit slope
-    is the derivative of the level, evaluated at the build.
+    Solves the normal equations with each possible set of coefficients pinned to
+    zero and keeps the best feasible one. The system has at most 8 unknowns.
     """
-
-    coefficients: np.ndarray
-    covariance: np.ndarray
-    residual_std: float
-
-    def evaluate(self, crit) -> SurfaceValues:
-        """Evaluates level, slopes, and their 1σ standard errors."""
-        crit = np.asarray(crit, dtype=float).reshape(-1)
-        if np.any(crit < 0.0):
-            raise ValueError("Crit rating must be non-negative for the square-root fit.")
-        basis, deriv = _sqrt_basis(crit)
-        zeros = np.zeros_like(basis)
-        level = np.hstack((basis, zeros, zeros))
-        crit_slope = np.hstack((deriv, zeros, zeros))
-        mastery_slope = np.hstack((zeros, basis, zeros))
-        power_slope = np.hstack((zeros, zeros, basis))
-        beta = self.coefficients
-        return SurfaceValues(
-            crit=crit,
-            dps=level @ beta,
-            dps_per_crit=crit_slope @ beta,
-            dps_per_mastery=mastery_slope @ beta,
-            dps_per_power=power_slope @ beta,
-            dps_sigma=_spread(level, self.covariance),
-            dps_per_crit_sigma=_spread(crit_slope, self.covariance),
-            dps_per_mastery_sigma=_spread(mastery_slope, self.covariance),
-            dps_per_power_sigma=_spread(power_slope, self.covariance),
-        )
+    size = moment.shape[0]
+    plain = np.linalg.solve(gram, moment)
+    if np.all(plain[1:] >= 0.0):
+        return plain
+    best, best_score = None, np.inf
+    for pinned_count in range(1, size):
+        for pinned in combinations(range(1, size), pinned_count):
+            free = [index for index in range(size) if index not in pinned]
+            beta = np.zeros(size)
+            beta[free] = np.linalg.solve(gram[np.ix_(free, free)], moment[free])
+            if np.any(beta[1:] < 0.0):
+                continue
+            score = float(beta @ gram @ beta - 2.0 * beta @ moment)
+            if score < best_score:
+                best, best_score = beta, score
+    return best
 
 
-def fit_sqrt_polynomial(crit, mastery, power, dps, mastery0: float, power0: float) -> SqrtPolynomialFit:
-    """Fits the square-root crit curve for the level and for both stat slopes."""
-    crit = np.asarray(crit, dtype=float).reshape(-1)
-    mastery = np.asarray(mastery, dtype=float).reshape(-1)
-    power = np.asarray(power, dtype=float).reshape(-1)
-    dps = np.asarray(dps, dtype=float).reshape(-1)
-    n = crit.shape[0]
-    if not (mastery.shape[0] == power.shape[0] == dps.shape[0] == n):
-        raise ValueError("crit, mastery, power, and dps must have the same length.")
-    if np.any(crit < 0.0) or not np.all(np.isfinite(dps)):
-        raise ValueError("crit must be non-negative and dps must be finite.")
-    if n <= 12:
-        raise ValueError(f"Need more than 12 samples to fit the square-root polynomial, got {n}.")
+def _falling_zeros(grid: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """Positions where values go from positive to zero or below."""
+    index = np.flatnonzero((values[:-1] > 0.0) & (values[1:] <= 0.0))
+    share = values[index] / (values[index] - values[index + 1])
+    return grid[index] + share * (grid[index + 1] - grid[index])
 
-    basis, _deriv = _sqrt_basis(crit)
-    mastery_delta = (mastery - mastery0)[:, None]
-    power_delta = (power - power0)[:, None]
-    design = np.hstack((basis, mastery_delta * basis, power_delta * basis))
-    scale = np.linalg.norm(design, axis=0)
-    scale[scale == 0.0] = 1.0
-    scaled = design / scale
-    beta_scaled, _, _, _ = np.linalg.lstsq(scaled, dps, rcond=None)
-    beta = beta_scaled / scale
-    residual = dps - design @ beta
-    dof = n - design.shape[1]
-    sigma2 = float(np.dot(residual, residual) / dof)
-    try:
-        covariance = sigma2 * np.linalg.inv(scaled.T @ scaled) / np.outer(scale, scale)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("Square-root design is singular, so the fit has no standard error.") from exc
-    return SqrtPolynomialFit(
-        coefficients=beta,
-        covariance=covariance,
-        residual_std=float(np.sqrt(np.mean(residual**2))),
-    )
+
+def _switch_position(grid: np.ndarray, difference: np.ndarray) -> float:
+    """Where the left pair stops leading. +inf if it never does, -inf if it never led."""
+    if difference[0] <= 0.0:
+        return -np.inf
+    zeros = _falling_zeros(grid, difference)
+    return float(zeros[0]) if zeros.size else np.inf
+
+
+def _stop_position(grid, left_line, right_line, switch: float, total) -> float:
+    """Where adding Crit stops paying, along the better pair's line.
+
+    With several places where the line turns negative, the one with the most DPS
+    wins. +inf: Crit still pays at the top of the sweep. -inf: it never pays.
+    """
+    line = np.where(grid < switch, left_line, right_line)
+    index = np.flatnonzero((line[:-1] > 0.0) & (line[1:] <= 0.0))
+    candidates: list[tuple[float, float]] = []
+    for i in index:
+        if grid[i] < switch <= grid[i + 1]:
+            position = switch
+        else:
+            position = grid[i] + line[i] / (line[i] - line[i + 1]) * (grid[i + 1] - grid[i])
+        candidates.append((float(position), float(position)))
+    if line[0] <= 0.0:
+        candidates.append((-np.inf, float(grid[0])))
+    if line[-1] > 0.0:
+        candidates.append((np.inf, float(grid[-1])))
+    if len(candidates) == 1:
+        return candidates[0][0]
+    return max(candidates, key=lambda item: total(item[1]))[0]
+
+
+def _position(value: float, samples: list[float]) -> Position:
+    # "lower" and "higher" take real samples, so infinities never get interpolated.
+    low = float(np.quantile(samples, 0.025, method="lower"))
+    high = float(np.quantile(samples, 0.975, method="higher"))
+    return Position(float(value), low, high)
 
 
 def _validate_curves(curves: CritCurves) -> None:
     if isinstance(curves.level, bool) or not isinstance(curves.level, int) or curves.level < 1:
         raise ValueError("Crit curve level must be a positive integer.")
-    for name, value in (
-        ("chance_cap", curves.chance_cap),
-        ("damage_cap", curves.damage_cap),
-    ):
+    for name, value in (("chance_cap", curves.chance_cap), ("damage_cap", curves.damage_cap)):
         if value <= 0.01:
             raise ValueError(f"{name} must be greater than 0.01.")
-    for name, value in (
-        ("chance_divisor", curves.chance_divisor),
-        ("damage_divisor", curves.damage_divisor),
-    ):
+    for name, value in (("chance_divisor", curves.chance_divisor), ("damage_divisor", curves.damage_divisor)):
         if value <= 0.0:
             raise ValueError(f"{name} must be positive.")
-    if _features(np.array([0.0, 1.0]), curves)[0].shape[1] > _CURVE_COUNT:
-        raise ValueError("Crit curve basis is wider than expected.")
-
-
-# Fraction of fights inside each local window. Wider windows smooth more and
-# hold the slope level for longer at the ends of the sweep.
-LOESS_SPAN = 0.8
-_RESIDUAL_GRID = 51
-
-
-@dataclass
-class LoessFit:
-    """Local-linear LOESS of the same mastery and power surface.
-
-    Around a crit value c0 the fit is
-
-        DPS = a + b (c - c0) + gM (m - m0) + gP (p - p0)
-
-    with tricube weights in crit. Then a is DPS, b is the crit slope, and gM
-    and gP are the mastery and power slopes. The 1σ bands are the sandwich
-    standard errors of those four coefficients.
-    """
-
-    crit: np.ndarray
-    mastery: np.ndarray
-    power: np.ndarray
-    dps: np.ndarray
-    mastery0: float
-    power0: float
-    span: float
-    residual_std: float
-    _sigma2: float
-
-    def evaluate(self, crit) -> SurfaceValues:
-        """Evaluates level, slopes, and their 1σ standard errors at each crit."""
-        query = np.asarray(crit, dtype=float).reshape(-1)
-        beta, meat = _loess_coefficients(
-            self.crit, self.mastery, self.power, self.dps,
-            query, self.mastery0, self.power0, self.span,
-        )
-        scale = np.sqrt(self._sigma2)
-        spread = scale * np.sqrt(np.maximum(meat, 0.0))
-        return SurfaceValues(
-            crit=query,
-            dps=beta[:, 0],
-            dps_per_crit=beta[:, 1],
-            dps_per_mastery=beta[:, 2],
-            dps_per_power=beta[:, 3],
-            dps_sigma=spread[:, 0],
-            dps_per_crit_sigma=spread[:, 1],
-            dps_per_mastery_sigma=spread[:, 2],
-            dps_per_power_sigma=spread[:, 3],
-        )
-
-
-def fit_loess(
-    crit,
-    mastery,
-    power,
-    dps,
-    mastery0: float,
-    power0: float,
-    span: float = LOESS_SPAN,
-) -> LoessFit:
-    """Fits a LOESS surface. Crit is sorted once; each query builds its own window."""
-    if isinstance(span, bool) or not isinstance(span, (int, float)) or not 0.0 < float(span) <= 1.0:
-        raise ValueError("LOESS span must be greater than 0 and at most 1.")
-    crit = np.asarray(crit, dtype=float).reshape(-1)
-    mastery = np.asarray(mastery, dtype=float).reshape(-1)
-    power = np.asarray(power, dtype=float).reshape(-1)
-    dps = np.asarray(dps, dtype=float).reshape(-1)
-    n = crit.shape[0]
-    if not (mastery.shape[0] == power.shape[0] == dps.shape[0] == n):
-        raise ValueError("crit, mastery, power, and dps must have the same length.")
-    if not np.all(np.isfinite(dps)):
-        raise ValueError("dps contains non-finite values.")
-    if n < 8:
-        raise ValueError(f"Need at least 8 samples for LOESS, got {n}.")
-
-    order = np.argsort(crit, kind="mergesort")
-    fit = LoessFit(
-        crit=crit[order],
-        mastery=mastery[order],
-        power=power[order],
-        dps=dps[order],
-        mastery0=float(mastery0),
-        power0=float(power0),
-        span=float(span),
-        residual_std=0.0,
-        _sigma2=0.0,
-    )
-    grid = np.linspace(float(fit.crit[0]), float(fit.crit[-1]), _RESIDUAL_GRID)
-    beta, _meat = _loess_coefficients(
-        fit.crit, fit.mastery, fit.power, fit.dps,
-        grid, fit.mastery0, fit.power0, fit.span,
-    )
-    predicted = (
-        np.interp(crit, grid, beta[:, 0])
-        + (mastery - mastery0) * np.interp(crit, grid, beta[:, 2])
-        + (power - power0) * np.interp(crit, grid, beta[:, 3])
-    )
-    residual = dps - predicted
-    fit.residual_std = float(np.sqrt(np.mean(residual**2)))
-    fit._sigma2 = float(np.dot(residual, residual) / n)
-    return fit
-
-
-def _loess_coefficients(crit, mastery, power, dps, query, mastery0, power0, span):
-    """Returns coefficients and sandwich diagonals at each query crit."""
-    n = crit.shape[0]
-    k = min(n, max(8, int(np.ceil(span * n))))
-    beta = np.empty((query.shape[0], 4))
-    meat = np.empty((query.shape[0], 4))
-    for index, c0 in enumerate(query):
-        beta[index], meat[index] = _loess_at(
-            crit, mastery, power, dps, float(c0), mastery0, power0, k
-        )
-    return beta, meat
-
-
-def _loess_at(crit, mastery, power, dps, c0, mastery0, power0, k):
-    left, right = _neighborhood(crit, c0, k)
-    window = slice(left, right)
-    cw = crit[window]
-    half_width = max(c0 - float(cw[0]), float(cw[-1]) - c0)
-    if half_width <= 0.0:
-        raise ValueError("LOESS window has no crit range, so the crit slope is undefined.")
-    distance = np.abs(cw - c0) / half_width
-    weight = (1.0 - np.minimum(distance, 1.0) ** 3) ** 3
-    weight[distance >= 1.0] = 0.0
-    keep = weight > 0.0
-    if int(keep.sum()) < 8:
-        raise ValueError("LOESS window has fewer than 8 fights with positive weight.")
-    design = np.column_stack((
-        np.ones(int(keep.sum())),
-        cw[keep] - c0,
-        mastery[window][keep] - mastery0,
-        power[window][keep] - power0,
-    ))
-    weighted = weight[keep]
-    response = dps[window][keep]
-    gram = design.T @ (weighted[:, None] * design)
-    moment = design.T @ ((weighted**2)[:, None] * design)
-    try:
-        beta = np.linalg.solve(gram, design.T @ (weighted * response))
-        inverse = np.linalg.inv(gram)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("LOESS design is singular at this crit value.") from exc
-    sandwich = inverse @ moment @ inverse
-    return beta, np.diag(sandwich)
-
-
-def _neighborhood(crit, c0: float, k: int) -> tuple[int, int]:
-    """Index range of the k crit samples closest to c0. Crit must be sorted."""
-    n = crit.shape[0]
-    right = int(np.searchsorted(crit, c0, side="right"))
-    left = right
-    while right - left < k:
-        if left == 0:
-            return 0, k
-        if right == n:
-            return n - k, n
-        if (c0 - float(crit[left - 1])) <= (float(crit[right]) - c0):
-            left -= 1
-        else:
-            right += 1
-    return left, right

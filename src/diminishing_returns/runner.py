@@ -1,26 +1,27 @@
-"""Run the sim over a crit sweep and fit the diminishing-return slopes."""
+"""Run the sim over a crit sweep and hand the fights to the crit-or-Mastery fit."""
 
 import os
 import random
 import sys
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from multiprocessing import Pool, cpu_count
 
 import numpy as np
 
 from src.diminishing_returns.config import (
-    PAIR_COLORS,
-    PAIR_LABELS,
+    CHART_PAIRS,
+    CHECK_PAIR,
     VARIANT_ORDER,
     DrConfig,
     SpecEntry,
     alacrity_rating_of,
     build_stat_name,
-    mpc_relic_subtitle,
+    relic_line,
     with_relics,
 )
-from src.diminishing_returns.fit import CritCurves, fit_surface
+from src.diminishing_returns.fit import Analysis, CritCurves, analyze, clearly_better_range, locked_up_fights
 from src.diminishing_returns.raw import RawRun, load_raw, raw_results_path, save_raw
 from src.swtorsim.combat_curves import (
     CRITICAL_CHANCE_TARGET,
@@ -38,8 +39,7 @@ from src.swtorsim.settings import (
 )
 from src.swtorsim.setup import prepare_simulation
 
-GRID_POINTS = 201
-# Fights continue past the plotted max so the 1σ band is not estimated on the edge.
+# Fights continue past the plotted max so the curve is not fitted on its edge.
 FIT_MARGIN = 1000.0
 
 _STATE: dict = {}
@@ -47,86 +47,86 @@ _STATE: dict = {}
 
 @dataclass
 class SpecResult:
-    """Curves for one spec, ready to plot."""
+    """One spec, ready to plot."""
 
     name: str
-    crit: np.ndarray
-    mastery_slope: np.ndarray
-    power_slope: np.ndarray
-    crit_slope: np.ndarray
-    mastery_sigma: np.ndarray
-    power_sigma: np.ndarray
-    crit_sigma: np.ndarray
-    sweep_label: str
-    xlabel: str
-    relic_gains: list[tuple[str, str, np.ndarray]]
+    analysis: Analysis
+    alacrity: float
     gear_label: str
-    relic_label: str
     game_version: str
     author: str
-    build_dps: float | None
 
 
-def run_specs(dr: DrConfig, debug: bool = False) -> list[SpecResult]:
-    """Runs every spec in the config and returns its fitted curves."""
+def run_specs(dr: DrConfig, names: list[str] | None = None) -> Iterator[SpecResult]:
+    """Simulates the selected specs (all by default) and yields each as it finishes."""
     if not dr.specs:
         raise ValueError("DR config has no specs.")
+    selected = select_specs(dr, names)
     set_stem_matching(dr.specs[0].run_config.enable_stem_matching)
-    return [run_spec(dr, spec, index, debug=debug) for index, spec in enumerate(dr.specs)]
+    return (run_spec(dr, dr.specs[index], index) for index in selected)
 
 
-def run_spec(dr: DrConfig, spec: SpecEntry, spec_index: int, debug: bool = False) -> SpecResult:
-    """Samples one spec under four relic setups, then fits the slopes."""
+def select_specs(dr: DrConfig, names: list[str] | None) -> list[int]:
+    """Indices of the named specs. A name may be either half of 'Hatred/Serenity'."""
+    if not names:
+        return list(range(len(dr.specs)))
+    selected: list[int] = []
+    for name in names:
+        wanted = name.strip().casefold()
+        found = [
+            index for index, spec in enumerate(dr.specs)
+            if wanted == spec.name.casefold() or wanted in spec.name.casefold().split("/")
+        ]
+        if not found:
+            known = ", ".join(spec.name for spec in dr.specs)
+            raise ValueError(f"No DR spec named '{name}'. Known specs: {known}.")
+        selected.extend(index for index in found if index not in selected)
+    return selected
+
+
+def run_spec(dr: DrConfig, spec: SpecEntry, spec_index: int) -> SpecResult:
+    """Simulates one spec under the relic pairs, saves the fights, then fits them."""
     started = time.perf_counter()
-    print(f"\n{spec.name}: {dr.samples_per_variant} samples x {len(VARIANT_ORDER)} relic variants")
-    print(f"Sampling through {dr.sweep_max + FIT_MARGIN:g}; plots end at {dr.sweep_max:g}")
+    check_count = min(dr.power_crit_check_samples, dr.samples_per_variant)
+    print(
+        f"\n{spec.name}: {dr.samples_per_variant} fights per chart relic pair, "
+        f"{check_count} for the {relic_line(CHECK_PAIR)} check"
+    )
     reference = _load_quietly(spec.run_config)
     build_stats = reference.stats_config["stats"]
-    crit, mastery, power, seeds = _sample_design(dr, build_stats, spec_index)
-    dps = _run_variants(dr, spec, crit, mastery, power, seeds)
+    crit, mastery, seeds = _sample_design(dr, build_stats, spec_index)
+    check_index = np.linspace(0, len(crit) - 1, check_count).round().astype(int)
+    indices = {key: np.arange(len(crit)) for key in CHART_PAIRS}
+    indices[CHECK_PAIR] = check_index
+    dps = _run_variants(dr, spec, crit, mastery, seeds, indices)
 
-    mastery0 = float(build_stats["Mastery"])
-    power0 = float(build_stats["Power"])
-    build_crit = float(build_stats[build_stat_name(dr.sweep_stat)])
-    if debug:
-        path = save_raw(RawRun(
-            spec_name=spec.name,
-            pair_key=spec.pair_key,
-            sweep_stat=dr.sweep_stat,
-            crit=crit,
-            mastery=mastery,
-            power=power,
-            seeds=seeds,
-            dps=dps,
-            mastery0=mastery0,
-            power0=power0,
-            build_crit=build_crit,
-            sweep_min=dr.sweep_min,
-            sweep_max=dr.sweep_max,
-        ), raw_results_path(spec.name))
-        print(f"Saved raw results to {path}")
-    return _fit_result(
-        dr, spec.name, spec.pair_key, crit, mastery, power, dps,
-        mastery0, power0, build_crit, dr.sweep_stat, dr.sweep_min, dr.sweep_max, started,
+    run = RawRun(
+        spec_name=spec.name,
+        crit=crit,
+        mastery=mastery,
+        seeds=seeds,
+        dps=dps,
+        check_index=check_index,
+        mastery0=float(build_stats["Mastery"]),
+        build_crit=float(build_stats[build_stat_name(dr.sweep_stat)]),
+        alacrity=alacrity_rating_of(spec.run_config),
+        sweep_min=dr.sweep_min,
+        sweep_max=dr.sweep_max,
     )
+    path = save_raw(run, raw_results_path(spec.name))
+    print(f"Saved fights to {path}")
+    result = _fit_result(dr, run)
+    print(f"Finished {spec.name} in {time.perf_counter() - started:.1f}s")
+    return result
 
 
 def refit_raw(path: str, dr: DrConfig) -> SpecResult:
-    """Fits and returns curves from a debug archive, without simulating."""
-    raw = load_raw(path)
-    print(
-        f"\nRefitting {raw.spec_name} from {path} ({len(raw.crit)} samples)"
-    )
-    if raw.sweep_min != dr.sweep_min or raw.sweep_max != dr.sweep_max:
-        print(
-            f"  saved sweep is {raw.sweep_min:g}..{raw.sweep_max:g}; "
-            "the plot uses that range"
-        )
-    return _fit_result(
-        dr, raw.spec_name, raw.pair_key, raw.crit, raw.mastery, raw.power, raw.dps,
-        raw.mastery0, raw.power0, raw.build_crit, raw.sweep_stat,
-        raw.sweep_min, raw.sweep_max, time.perf_counter(),
-    )
+    """Fits saved fights again, without simulating."""
+    run = load_raw(path)
+    print(f"\nRefitting {run.spec_name} from {path} ({len(run.crit)} fights per chart pair)")
+    if run.sweep_min != dr.sweep_min or run.sweep_max != dr.sweep_max:
+        print(f"  saved sweep is {run.sweep_min:g}..{run.sweep_max:g}; the plot uses that range")
+    return _fit_result(dr, run)
 
 
 def _crit_curves(level: int) -> CritCurves:
@@ -162,88 +162,45 @@ def _crit_curves_for_spec(dr: DrConfig, spec_name: str) -> CritCurves:
         set_data_environment(previous)
 
 
-def _fit_result(
-    dr: DrConfig,
-    spec_name: str,
-    pair_key: str,
-    crit,
-    mastery,
-    power,
-    dps,
-    mastery0: float,
-    power0: float,
-    build_crit: float,
-    sweep_stat: str,
-    sweep_min: float,
-    sweep_max: float,
-    started: float,
-) -> SpecResult:
-    """Fits each relic variant and packages the curves for plotting."""
-    curves = _crit_curves_for_spec(dr, spec_name)
-    fits = {
-        key: fit_surface(crit, mastery, power, dps[key], mastery0, power0, curves)
-        for key in VARIANT_ORDER
-    }
-    for key in VARIANT_ORDER:
-        fit = fits[key]
-        print(f"  {key}: residual std {fit.residual_std:,.0f} DPS")
-
-    grid = np.linspace(sweep_min, sweep_max, GRID_POINTS)
-    chosen = fits[pair_key].evaluate(grid)
-    relic_gains = []
-    for key in VARIANT_ORDER:
-        if key == "none":
-            continue
-        # The four variants share seeds, so the relic gain is fit on the paired
-        # DPS difference. Its standard error then leaves out noise that cancels.
-        gain = fit_surface(
-            crit, mastery, power, dps[key] - dps["none"], mastery0, power0, curves
-        ).evaluate(grid)
-        relic_gains.append((PAIR_LABELS[key], PAIR_COLORS[key], gain.dps, gain.dps_sigma))
-
-    if sweep_min <= build_crit <= sweep_max:
-        at_build = fits[pair_key].evaluate(np.array([build_crit]))
-        build_dps = float(at_build.dps[0])
-        print(f"DPS {(spec_name + ':').ljust(22)}{round(build_dps)}")
+def _fit_result(dr: DrConfig, run: RawRun) -> SpecResult:
+    """Fits the saved fights and warns about anything the chart cannot show."""
+    curves = _crit_curves_for_spec(dr, run.spec_name)
+    locked = locked_up_fights(
+        run.crit, run.mastery, {key: run.dps[key] for key in CHART_PAIRS},
+        run.dps[CHECK_PAIR], run.check_index, run.mastery0, curves,
+    )
+    if locked.any():
         print(
-            f"  at {sweep_stat} {build_crit:g}: "
-            f"Mastery {at_build.dps_per_mastery[0]:.3f} ± {at_build.dps_per_mastery_sigma[0]:.3f}, "
-            f"Power {at_build.dps_per_power[0]:.3f} ± {at_build.dps_per_power_sigma[0]:.3f}, "
-            f"Crit {at_build.dps_per_crit[0]:.3f} ± {at_build.dps_per_crit_sigma[0]:.3f} DPS per point"
+            f"[WARN] {run.spec_name}: left out {int(locked.sum())} of {len(locked)} fights with less than half "
+            "the expected DPS (locked-up rotation)."
         )
-    else:
-        build_dps = None
+    kept = ~locked
+    analysis = analyze(
+        run.crit[kept], run.mastery[kept], {key: run.dps[key][kept] for key in CHART_PAIRS},
+        run.mastery0, run.build_crit, curves, CHART_PAIRS, run.sweep_min, run.sweep_max, dr.seed,
+    )
+    if analysis.extra_switches:
+        places = ", ".join(f"{value:.0f}" for value in analysis.extra_switches)
+        print(f"[WARN] {run.spec_name}: the relic pairs also cross at {places} Crit; the chart shows the first switch.")
+    check_kept = kept[run.check_index]
+    checked = run.check_index[check_kept]
+    better = clearly_better_range(
+        run.crit[checked], run.mastery[checked], run.dps[CHECK_PAIR][check_kept],
+        [run.dps[key][checked] for key in CHART_PAIRS],
+        run.mastery0, curves, run.sweep_min, run.sweep_max,
+    )
+    if better is not None:
         print(
-            f"Build {sweep_stat} {build_crit:g} is outside "
-            f"{sweep_min:g}..{sweep_max:g}, so fitted DPS at the build is omitted."
-        )
-    print(f"Finished {spec_name} in {time.perf_counter() - started:.1f}s")
-
-    xlabel = "Crit Rating" if sweep_stat in ("Crit Rating", "Critical Rating") else sweep_stat
-    sweep_label = "Crit" if sweep_stat in ("Crit Rating", "Critical Rating") else sweep_stat
-    spec = next((item for item in dr.specs if item.name == spec_name), None)
-    if spec is None:
-        names = ", ".join(item.name for item in dr.specs) or "none"
-        raise ValueError(
-            f"No DR spec named '{spec_name}' to take Alacrity Rating from ({names})."
+            f"[WARN] {run.spec_name}: {relic_line(CHECK_PAIR)} are clearly better than both chart pairs "
+            f"from {better[0]:.0f} to {better[1]:.0f} Crit."
         )
     return SpecResult(
-        name=spec_name,
-        crit=chosen.crit,
-        mastery_slope=chosen.dps_per_mastery,
-        power_slope=chosen.dps_per_power,
-        crit_slope=chosen.dps_per_crit,
-        mastery_sigma=chosen.dps_per_mastery_sigma,
-        power_sigma=chosen.dps_per_power_sigma,
-        crit_sigma=chosen.dps_per_crit_sigma,
-        sweep_label=sweep_label,
-        xlabel=xlabel,
-        relic_gains=relic_gains,
+        name=run.spec_name,
+        analysis=analysis,
+        alacrity=run.alacrity,
         gear_label=dr.gear_label,
-        relic_label=mpc_relic_subtitle(alacrity_rating_of(spec.run_config), pair_key),
         game_version=dr.game_version,
         author=dr.author,
-        build_dps=build_dps,
     )
 
 
@@ -252,13 +209,14 @@ def _sample_design(dr: DrConfig, build_stats: dict, spec_index: int):
     n = dr.samples_per_variant
     crit = np.linspace(dr.sweep_min, dr.sweep_max + FIT_MARGIN, n)
     mastery = float(build_stats["Mastery"]) + rng.uniform(-dr.jitter_mastery, dr.jitter_mastery, n)
-    power = float(build_stats["Power"]) + rng.uniform(-dr.jitter_power, dr.jitter_power, n)
     seeds = rng.integers(0, 2**31, size=n)
-    return crit, mastery, power, seeds
+    return crit, mastery, seeds
 
 
-def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) -> dict[str, np.ndarray]:
-    n = len(crit)
+def _run_variants(
+    dr: DrConfig, spec: SpecEntry, crit, mastery, seeds, indices: dict[str, np.ndarray]
+) -> dict[str, np.ndarray]:
+    """DPS per relic pair, for the fights each pair's ``indices`` name."""
     variants = dr.variant_relics()
     rc = spec.run_config
     payload = {
@@ -287,9 +245,9 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
         ],
     }
     tasks = [
-        (key, float(crit[i]), float(mastery[i]), float(power[i]), int(seeds[i]))
+        (key, float(crit[i]), float(mastery[i]), int(seeds[i]))
         for key in VARIANT_ORDER
-        for i in range(n)
+        for i in indices[key]
     ]
     cores = cpu_count() or 1
     chunksize = max(1, len(tasks) // (cores * 8))
@@ -305,10 +263,8 @@ def _run_variants(dr: DrConfig, spec: SpecEntry, crit, mastery, power, seeds) ->
                 elapsed = time.perf_counter() - started
                 print(f"  {done}/{len(tasks)} fights  {done / elapsed:,.0f} fights/s", flush=True)
 
-    return {
-        key: harvested[index * n:(index + 1) * n]
-        for index, key in enumerate(VARIANT_ORDER)
-    }
+    ends = np.cumsum([len(indices[key]) for key in VARIANT_ORDER])
+    return dict(zip(VARIANT_ORDER, np.split(harvested, ends[:-1])))
 
 
 def _initializer(payload: dict) -> None:
@@ -336,7 +292,7 @@ def _initializer(payload: dict) -> None:
 
 
 def _worker(task) -> float:
-    variant_key, sweep_value, mastery, power, seed = task
+    variant_key, sweep_value, mastery, seed = task
     old = sys.stdout
     sys.stdout = open(os.devnull, "w")
     try:
@@ -347,7 +303,7 @@ def _worker(task) -> float:
             "class_name": base["class_name"],
             "level": base["level"],
             "stats": _fight_stats(
-                base["stats"], _STATE["sweep_stat"], sweep_value, mastery, power
+                base["stats"], _STATE["sweep_stat"], sweep_value, mastery
             ),
         }
         sim, _player, target = prepare_simulation(
@@ -387,12 +343,11 @@ def _load_for_dr(run_config):
     return load_from_run_config(run_config)
 
 
-def _fight_stats(base_stats: dict, sweep_stat: str, sweep_value: float, mastery: float, power: float) -> dict:
-    """The base stats, with the swept rating and the jittered mastery and power written over them."""
+def _fight_stats(base_stats: dict, sweep_stat: str, sweep_value: float, mastery: float) -> dict:
+    """The base stats, with the swept rating and the jittered mastery written over them."""
     stats = dict(base_stats)
     stats[build_stat_name(sweep_stat)] = sweep_value
     stats["Mastery"] = mastery
-    stats["Power"] = power
     return stats
 
 
