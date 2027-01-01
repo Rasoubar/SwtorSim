@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 from pathlib import Path
 from src.swtorsim.combat_math import accuracy_roll
-from src.swtorsim.effects import damage_stack_multiplier
+from src.swtorsim.effects import damage_stack_multiplier, runs_side_by_side
 from src.swtorsim.entities import Dummy, Player
 from src.swtorsim.events import (
     ChargeRestoreEvent,
@@ -315,8 +315,8 @@ class Effect:
         branch_context = dict(context) if context else {}
         branch_context.pop("proc_caller_tags", None)
         branch_context.pop("called_effect_tags", None)
-        existing_tags = set(branch_context.get("effect_tags") or ())
-        branch_context["effect_tags"] = existing_tags | set(self.tags or ())
+        # A hit carries its own effect's tags (plus its ability's), never those of the effect that started it [log].
+        branch_context["effect_tags"] = set(self.tags or ())
         branch_context["effect"] = self
         executed_branches = set()
         for branch in self.branches:
@@ -395,8 +395,8 @@ class Effect:
         branch_context = dict(context) if context else {}
         branch_context.pop("proc_caller_tags", None)
         branch_context.pop("called_effect_tags", None)
-        existing_tags = set(branch_context.get("effect_tags") or ())
-        branch_context["effect_tags"] = existing_tags | set(self.tags or ())
+        # A hit carries its own effect's tags (plus its ability's), never those of the effect that started it [log].
+        branch_context["effect_tags"] = set(self.tags or ())
         branch_context["effect"] = self
 
         single_instance = int((self.stack_charge or {}).get("nr_occurances", 0) or 0) == 1
@@ -478,7 +478,11 @@ class Effect:
                 else (self.name or str(id(self)))
             )
             existing = effect_target.effects.get(canonical_id)
-            was_refreshed = existing is not None and not getattr(existing, "is_expired", False)
+            was_refreshed = (
+                existing is not None
+                and not getattr(existing, "is_expired", False)
+                and not runs_side_by_side(self, existing)
+            )
             old_stacks = getattr(existing, "stacks", 0) if was_refreshed else 0
             called_tags = frozenset((context or {}).get("called_effect_tags") or ())
             if self._starts_combat(sim, caster, effect_target):

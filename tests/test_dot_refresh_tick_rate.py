@@ -39,6 +39,7 @@ TEST_DOT = {
             "duration": 18.0,
             "tick_interval": 3.0,
             "effIgnoreAlacrity": False,
+            "stack_charge": {"nr_occurances": 1},  # as every real DoT; without a limit it would not refresh
         }
     ],
 }

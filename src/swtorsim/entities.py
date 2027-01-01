@@ -17,7 +17,14 @@ from src.swtorsim.combat_math import calc_dr
 from src.swtorsim.settings import get_default_combat_distance, get_default_discipline
 from src.swtorsim.run_config import is_target_state_effect
 from src.swtorsim.modifiers import LIMIT_MAX
-from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
+from src.swtorsim.effects import (
+    ActiveEffect,
+    EffectCollection,
+    _effect_charge_mods,
+    base_effect_key,
+    reconcile_charge_caps,
+    runs_side_by_side,
+)
 from src.swtorsim.unlocks import blocked_by_missing_buff, note_buff_unlocks
 
 # Crowd-control tags the operation training dummy's in-game buff grants immunity to (Grant Immunity actions).
@@ -174,7 +181,7 @@ class Entity:
             duration = base_duration
 
         is_passive = bool(getattr(effect, "is_passive", False))
-        expires_at = (current_time + duration) if (duration > 0.0 and not is_passive) else None
+        expires_at = (current_time + duration) if duration > 0.0 else None
 
         effect_instance = ActiveEffect.from_effect(
             ability=ability,
@@ -200,8 +207,17 @@ class Entity:
         else:
             canonical_id = raw_effect_name or effect_instance.name or f"effect_{id(effect_instance)}"
 
+        # An effect without a stack limit gets a slot of its own next to its running copies (effects.py ::
+        # runs_side_by_side); everything below then treats it as a fresh application.
         effect_key = canonical_id
-        display_name = raw_effect_name or effect_instance.name or effect_key
+        copy_number = 1
+        while True:
+            running = dict.get(self.effects, effect_key)
+            if running is None or getattr(running, "is_expired", False) or not runs_side_by_side(effect, running):
+                break
+            copy_number += 1
+            effect_key = f"{canonical_id}#{copy_number}"
+        display_name = raw_effect_name or effect_instance.name or canonical_id
 
         raw_tick = float(getattr(effect, "tick_interval", 0.0) or 0.0)
         if raw_tick > 0.0 and caster is not None and hasattr(caster, "calculate_effect_tick"):
@@ -478,6 +494,14 @@ class Entity:
         """Override in subclasses to perform entity-specific stat math."""
         pass
 
+    def _has_running_copy(self, effect_key) -> bool:
+        """Whether another side-by-side copy of this effect is still up."""
+        base = base_effect_key(effect_key)
+        return any(
+            not getattr(eff, "is_expired", False) and base_effect_key(key) == base
+            for key, eff in self.effects.items()
+        )
+
     def cleanup_expired_effects(self, expired_keys: list):
         """Removes expired effects and triggers stat recalculation if any affected stats."""
         if not expired_keys:
@@ -493,9 +517,10 @@ class Entity:
             if hasattr(popped_effect, "is_expired"):
                 popped_effect.is_expired = True
             display_name = getattr(popped_effect, "name", None) or getattr(popped_effect, "fqn", None) or r_id
-            if sim_ref is not None and hasattr(sim_ref, "tracker") and sim_ref.tracker is not None and hasattr(sim_ref.tracker, "log_effect_removed"):
+            still_shown = self._has_running_copy(r_id)  # side-by-side copies share one uptime row
+            if not still_shown and sim_ref is not None and hasattr(sim_ref, "tracker") and sim_ref.tracker is not None and hasattr(sim_ref.tracker, "log_effect_removed"):
                 sim_ref.tracker.log_effect_removed(self.name, display_name, getattr(sim_ref, "current_time", 0.0))
-            if sim_ref is not None and getattr(sim_ref, "tracer", None) is not None:
+            if not still_shown and sim_ref is not None and getattr(sim_ref, "tracer", None) is not None:
                 sim_ref.tracer.record_buff_expired(getattr(sim_ref, "current_time", 0.0), self.name, display_name)
             owner_id = getattr(popped_effect, "owner_id", None)
             if owner_id and sim_ref is not None and hasattr(sim_ref, "triggers"):

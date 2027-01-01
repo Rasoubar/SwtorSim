@@ -2,6 +2,9 @@
 
 import random
 from typing import Any, TYPE_CHECKING
+
+from src.swtorsim.effects import base_effect_key
+
 if TYPE_CHECKING:
     from entities import Player, Dummy
 
@@ -366,7 +369,7 @@ def get_caster_buff_stacks(caster: "Player", buff_name: str | None = None, tags:
             if (
                 target_norm == str(eff_name).strip().lower().replace("_", " ")
                 or target_norm == str(eff_fqn).strip().lower().replace("_", " ")
-                or target_norm == str(eff_key).strip().lower().replace("_", " ")
+                or target_norm == base_effect_key(eff_key).strip().lower().replace("_", " ")
             ):
                 st = int(getattr(eff, "stacks", None) or getattr(eff, "charges", 1) or 1)
                 best_stacks = max(best_stacks, st)
@@ -442,7 +445,7 @@ def _effect_name_matches(eff, key, name: str) -> bool:
     return target_norm in {
         str(eff_name).strip().lower().replace("_", " "),
         str(eff_fqn).strip().lower().replace("_", " "),
-        str(key).strip().lower().replace("_", " "),
+        base_effect_key(key).strip().lower().replace("_", " "),
     }
 
 

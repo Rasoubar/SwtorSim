@@ -127,6 +127,7 @@ class TestAllThreeModifiers(unittest.TestCase):
             eff_ignore_alacrity=True,
             is_passive=False,
             tags=["tag.abl.agent.corrosive_dart_dot"],
+            stack_charge={"nr_occurances": 1},  # as the real Corrosive Dart; without a limit it would not refresh
         )
         target = Player("Target")
 

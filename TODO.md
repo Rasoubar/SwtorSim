@@ -50,6 +50,15 @@
 - [ ] **Lightning preset is timed for the old cooldowns:** it lost 3.8% DPS. Rework the rotation.
 - [ ] **Cooldown start is measured on Ambush only:** check another cast bar (Thundering Blast), a channel and a charge ability in a log. Channels and charges still start at the press.
 
+## Critical Tactics from Surgical Probe (2027-01-01, needs an idea)
+- [ ] **The sim gives Critical Tactics on every Surgical Probe / Emergency Medpac with Tactician; the game only sometimes** (`docs/engine_mechanics.md` 7.2 step 9, the one-step rule of 2026-12-04). No saved preset is affected.
+  - **Data:** on a probe, Tactical Advantage (tag `finishing_move`, starts at 1 charge) starts Tactical Medicine (only tag `tactical_medicine`) and then loses 1 charge. Tactician gives Critical Tactics on receiving, or refreshing, an effect tagged `finishing_move` from yourself (`Actor` 2). By the data alone a probe should never do it.
+  - **Logs, Critical Tactics at the same moment:** Advantage gained once (0 -> 1) and never changed: 26 of 27. One left after spending (2 -> 1): 0 of 85. Two or three, one spent: 5 of 243, all 5 from 3. A fresh Advantage spent on something that does not start Tactical Medicine (Toxic Haze, Laceration, Bushwhack, ...): 0 of 339.
+  - **Question:** why does Tactical Medicine count as `finishing_move` only for an Advantage that was gained once and never changed?
+  - **Any answer must also fit Pyrotech:** Superheated Flamethrower does pass its tag on after going from 1 to 2 charges (13,281 of 13,334 Searing Waves). Differences: the effect it starts has no tags, and Flame Dissipation accepts effects from anyone (`Actor` 1).
+  - **Ruled out:** "only effects without tags take the starter's" (wrong for the fresh Advantage); a difference in the `CallEffect` settings (identical); buffs, crit, target, player.
+  - **Unproven idea:** the tag is always passed on, but once the charges changed the event no longer counts as "from you".
+
 ## Found while writing docs/findings.md (2026-12-25)
 - [ ] **Retest how a cast-speed bonus adds up** (`docs/findings.md` CAST-3, CHANNEL-8): the 2026-12-06 numbers can't be reproduced and don't settle adding against multiplying. Test: 10 Chain Lightnings queued behind another ability, 10.52% Alacrity, Polarity Shift up. Bars of 2.0 s mean adding (what the sim does), 1.9 s multiplying. The formula is frozen, so a change needs the user's go-ahead.
 - [ ] **`tests/test_early_end_success.py` is missing:** the 2026-12-13 CHANGELOG entry and the early-end item above name it, but it was never in git. Nothing tests that a channel ended early counts as completed (CHANNEL-6).

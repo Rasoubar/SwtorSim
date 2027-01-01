@@ -573,7 +573,7 @@ class ActiveEffect:
 
         duration = float(effect_node.get("duration", 0.0) or 0.0)
 
-        if is_passive:
+        if is_passive and duration <= 0.0:  # a passive effect with a duration ends [log] (Contracted Defense_3)
             computed_expires_at = None
         elif expires_at is not None:
             computed_expires_at = expires_at
@@ -643,7 +643,7 @@ class ActiveEffect:
         is_passive = bool(getattr(effect, "is_passive", False))
         duration = float(getattr(effect, "duration", 0.0) or 0.0)
 
-        if is_passive:
+        if is_passive and duration <= 0.0:  # a passive effect with a duration ends [log] (Contracted Defense_3)
             computed_expires_at = None
         elif expires_at is not None:
             computed_expires_at = expires_at
@@ -777,6 +777,25 @@ def parse_tags(raw_tags) -> frozenset | None:
     if isinstance(raw_tags, str):
         return frozenset([raw_tags])
     return frozenset(raw_tags)
+
+
+def runs_side_by_side(effect, existing) -> bool:
+    """Whether applying ``effect`` leaves its running instance ``existing`` alone and adds another one next to it.
+
+    The game's stack limit (effStackLimit, parsed as ``stack_charge["nr_occurances"]``) says how many instances may
+    exist; 1 refreshes the running one. A timed effect without a limit runs once per application, each with its own
+    timer and its own on_apply / on_pre_remove [log: Dual Saber Throw, Dark Echo, Hyper, Contracted Defense].
+    Permanent effects (no duration, or an instance that never ends) keep refreshing [log: Thundering Blast_7]."""
+    return (
+        float(getattr(effect, "duration", 0.0) or 0.0) > 0.0
+        and not (getattr(effect, "stack_charge", None) or {}).get("nr_occurances")
+        and getattr(existing, "expires_at", None) is not None
+    )
+
+
+def base_effect_key(key) -> str:
+    """The canonical id (``<fqn>:<number>``) of an effect key: side-by-side copies are stored as ``<id>#2``, ``#3``..."""
+    return str(key).split("#", 1)[0]
 
 
 class EffectCollection(dict):
