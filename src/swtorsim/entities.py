@@ -284,6 +284,7 @@ class Entity:
         )
         nr_occurances = int(stack_charge.get("nr_occurances", 1) or 1)
         rel_tags_raw = stack_charge.get("relevant_tags")
+        carried_stacks = None
 
         if is_by_tag and rel_tags_raw and existing is None:
             rel_tags = {rel_tags_raw} if isinstance(rel_tags_raw, str) else set(rel_tags_raw)
@@ -310,6 +311,8 @@ class Entity:
                 if rel_tags & set(eff_tags):
                     if nr_occurances == 1:
                         replaced = existing_eff
+                        if not is_dummy_debuff and getattr(existing_eff, "max_stacks", 1) > 1:
+                            carried_stacks = getattr(existing_eff, "stacks", 1)
                         self._drop_replaced_effect(existing_k, existing_eff, sim)
                     if is_dummy_debuff or nr_occurances != 1:
                         existing = existing_eff
@@ -337,6 +340,11 @@ class Entity:
                 effect_instance.expires_at = max(existing.expires_at, expires_at)
             # A refresh does not re-run on_apply, so what that first application granted stays with the effect.
             effect_instance.immunities |= set(getattr(existing, "immunities", ()) or ())
+        elif carried_stacks is not None and effect_instance.initial_stacks < effect_instance.max_stacks:
+            # Replacing another ability's effect by tag counts on from its stacks, like a refresh (Voltage of Lacerate
+            # and Voltaic Slash, Dark Protection of Stealth and Harnessed Darkness). The log line says "1 charges", but
+            # the next application adds none: 0 of 400 and 0 of 1,119, against 83% and 93% after a fresh one.
+            effect_instance.stacks = min(effect_instance.max_stacks, carried_stacks + 1)
 
         if getattr(sim, "frame_timing", False):
             existing_due = None

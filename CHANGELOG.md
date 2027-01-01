@@ -6010,3 +6010,13 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Found, not changed:** the saved Carnage rotation can run out of Rage and then press nothing for the rest of the fight (1 of 400 fights, seed 200097, old and new engine alike).
 - **Open:** Critical Tactics from Surgical Probe (`TODO.md`).
 - **Tests:** new `tests/test_effect_instances_and_tags.py` (14; 8 fail on the old engine, the others guard what must not change). `test_dot_refresh_tick_rate.py` and `test_all_three_modifiers.py`: their made-up DoTs got the stack limit 1 every real DoT has. Full suite: 1,597 tests, the same 39 failures as before; `test_cast_activation_lifecycle_and_deferred_damage` also fails now and then on both engines (a random miss). Traced debug copies regenerated. `dist/` not rebuilt.
+
+## 2027-01-01 - A by-tag replacement counts on from the old stacks (Voltage, Dark Protection)
+- **Bug (reported by a player):** Voltaic Slash after Lacerate started Voltage again at 1 stack instead of keeping it. Same the other way round.
+- **Cause:** the two Voltages are different effects that replace each other by tag, and `entities.py :: Entity.apply_effect` started the new one at its initial stacks.
+- **Rule [log]:** the new effect gets the old stacks + 1, up to its maximum, if both can hold several. One that starts full stays full. Duration is its own. It also covers Dark Protection (Stealth, Harnessed Darkness) and the Republic mirrors of both; no other pair of player abilities in the live data can switch this way in one fight.
+- **Evidence:** the log prints "1 charges" on a switch, but the next application logs "2 charges" in 0 of 400 Voltage switches (417 of 504 after a fresh Voltaic Slash one) and in 0 of 1,119 switches from Stealth's Dark Protection (14,099 of 15,102 after a fresh one). Reaping Strike crits of one player with the tactical: 0.79 at 1 Voltage, 1.00 at 2, 0.97 after a switch from 1 (7 hits).
+- **DPS:** saved Deception preset 51,937 +-24 -> 52,479 +-25 (+1.0%, 1,500 fights each): its opener goes Lacerate, Lacerate, Voltaic Slash and then stayed at 1 stack for 14 s. `dps_baseline --compare` (one fight per preset, seed 42): Deception 51,876 -> 51,765 (luck of one fight), the other 22 identical.
+- **Website:** `dist/` rebuilt, with this and the entry above. Files that are not in git (local test rotations, a test build, `workshop.py`) were left out of the asset zip; `tools/build_web_release.py` alone would have packed them.
+- **Not done:** the C# copy `fast-deception` still has the old rule.
+- **Tests:** 3 new in `tests/test_stack_refresh_reset.py`. Full suite: the same 38 failures before and after.
