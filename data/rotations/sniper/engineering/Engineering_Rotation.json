@@ -38,13 +38,6 @@
             "ability_id": "plasma_probe"
         },
         {
-            "type": "optional",
-            "ability_id": "adrenaline_probe",
-            "rules": {
-                "caster_has_buff": "Systems Upgrade"
-            }
-        },
-        {
             "type": "fixed",
             "ability_id": "corrosive_dart"
         },
@@ -66,15 +59,15 @@
             "ability_id": "series_of_shots"
         },
         {
-            "type": "fixed",
-            "ability_id": "plasma_probe"
-        },
-        {
             "type": "optional",
             "ability_id": "adrenaline_probe",
             "rules": {
                 "caster_has_buff": "Systems Upgrade"
             }
+        },
+        {
+            "type": "fixed",
+            "ability_id": "plasma_probe"
         },
         {
             "type": "priority_block",
@@ -98,6 +91,10 @@
             "type": "priority_block",
             "name": "Priority Window 18",
             "pool": [
+                {
+                    "ability_id": "takedown",
+                    "rules": {}
+                },
                 {
                     "ability_id": "fragmentation_grenade",
                     "rules": {}
