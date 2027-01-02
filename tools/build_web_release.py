@@ -29,6 +29,7 @@ SHARE_IMAGE_JS_PATH = SWTORSIM_ROOT / "tools" / "share_image.js"
 TUTORIAL_JS_PATH = SWTORSIM_ROOT / "tools" / "tutorial_showcase.js"
 CREDITS_JS_PATH = SWTORSIM_ROOT / "tools" / "credits_modal.js"
 SAVE_FILE_JS_PATH = SWTORSIM_ROOT / "tools" / "save_file.js"
+PRESETS_PAGE_PATH = SWTORSIM_ROOT / "tools" / "presets_ui.html"
 PRIVACY_PAGE_PATH = SWTORSIM_ROOT / "tools" / "privacy.html"
 CREDITS_MD_PATH = SWTORSIM_ROOT / "CREDITS.md"
 DEBUGGER_UI_PATH = SWTORSIM_ROOT / "tools" / "debugger_ui.html"
@@ -46,6 +47,7 @@ MAINTENANCE_ENTRYPOINTS = (
     "rotation_chart.html",
     "galactic_axiom.html",
     "dps_leaderboard.html",
+    "presets.html",
     "timeline.html",
     "map.html",
     "debugger.html",
@@ -58,6 +60,7 @@ from src.swtorsim.settings import get_game_patch, stamp_game_patch
 from tools.build_chart_catalog import write_chart_data
 from tools.build_leaderboard_rules import write_leaderboard_rules
 from tools.build_shipped_presets import write_shipped_presets
+from tools.measure_presets import measure_presets
 from tools.bundle_pyodide_assets import build_asset_bundle
 
 
@@ -257,6 +260,9 @@ def build_web_release(
     shutil.copy2(SAVE_FILE_JS_PATH, DIST_DIR / "save_file.js")
     print("[OK] Copied dist/save_file.js (asks before an import replaces a file)")
 
+    shutil.copy2(PRESETS_PAGE_PATH, DIST_DIR / "presets.html")
+    print("[OK] Copied dist/presets.html (presets for everyone)")
+
     shutil.copy2(PRIVACY_PAGE_PATH, DIST_DIR / "privacy.html")
     print("[OK] Copied dist/privacy.html (privacy page)")
 
@@ -323,6 +329,7 @@ def build_web_release(
         print(f"[FAIL] dps_leaderboard_ui.html not found at {LEADERBOARD_UI_PATH}")
 
     print(f"[OK] Listed {write_shipped_presets()} presets in functions/_lib/shipped_presets.generated.js")
+    measure_presets()
 
     lb_rules = write_leaderboard_rules(env="live", patch=active_patch, dist_dir=DIST_DIR)
     print(

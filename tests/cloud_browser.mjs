@@ -43,8 +43,8 @@ export class Browser {
   get files() { return JSON.parse(this.store.get("swtor_custom_files") || "{}"); }
   set files(v) { this.store.set("swtor_custom_files", JSON.stringify(v)); }
 
-  async open({ confirm = () => true, search = "" } = {}) {
-    const tab = new Tab(this, confirm, search);
+  async open({ confirm = () => true, search = "", pathname = "/index.html" } = {}) {
+    const tab = new Tab(this, confirm, search, pathname);
     this.tabs.push(tab);
     await tab.fire("DOMContentLoaded");
     return tab;
@@ -72,13 +72,13 @@ export class Browser {
 
 class Tab {
   /** `frozen`: a page kept in the background gets no events, and its timers wait. */
-  constructor(browser, confirm, search) {
+  constructor(browser, confirm, search, pathname) {
     const header = new FakeElement();
     const listeners = {};
     const listen = (type, fn) => (listeners[type] ??= []).push(fn);
-    const tab = Object.assign(this, { browser, header, listeners, dialogs: [], timers: [], frozen: false, workerFiles: {} });
+    const tab = Object.assign(this, { browser, header, listeners, dialogs: [], timers: [], frozen: false, workerFiles: {}, workers: 0 });
     this.window = {
-      location: { protocol: "https:", hostname: "swtorsim.test", port: "", pathname: "/index.html", search, origin: ORIGIN, href: ORIGIN },
+      location: { protocol: "https:", hostname: "swtorsim.test", port: "", pathname, search, origin: ORIGIN, href: ORIGIN },
       localStorage: {
         getItem: (k) => browser.store.get(k) ?? null,
         setItem: (k, v) => {
@@ -100,12 +100,14 @@ class Tab {
       navigator: { hardwareConcurrency: 1, userAgent: "test", get onLine() { return !browser.offline; } },
       // The engine's worker: ready at once, keeps the files it is given, and has nothing to report.
       Worker: class {
+        constructor() { tab.workers += 1; }
         postMessage({ id, action, payload }) {
           browser.pending += 1;
           setImmediate(() => {
             if (action === "WRITE_VIRTUAL_FILE") tab.workerFiles[payload.path] = payload.content;
             if (action === "DELETE_VIRTUAL_FILE") delete tab.workerFiles[payload.path];
-            const result = action === "READ_VIRTUAL_FILE" ? { content: tab.workerFiles[payload.path] ?? readText(payload.path) } : {};
+            const result = action === "READ_VIRTUAL_FILE" ? { content: tab.workerFiles[payload.path] ?? readText(payload.path) }
+              : action === "CHECK_ROTATION_FILE" ? { content: JSON.stringify(payload.content), warnings: [] } : {};
             this.onmessage({ data: action === "INIT" ? { type: "READY" } : { id, result } });
             browser.pending -= 1;
           });

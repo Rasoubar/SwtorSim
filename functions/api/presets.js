@@ -9,7 +9,8 @@ import { PayloadError } from "../_lib/payload_schema.js";
 import { resolveRoles, roleRefusal } from "../_lib/roles.js";
 import { jsonResponse, verifyOrigin } from "../_lib/security.js";
 import { cleanDisplayName, getSession } from "../_lib/session.js";
-import { presetFiles, presetName, shippedPreset } from "../_lib/shared_presets.js";
+import { PRESET_DPS } from "../_lib/preset_dps.generated.js";
+import { presetDps, presetFiles, presetName, shippedPreset } from "../_lib/shared_presets.js";
 import { SHIPPED_PRESETS } from "../_lib/shipped_presets.generated.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -34,35 +35,54 @@ async function publicFiles(request, env) {
   return jsonResponse({ files }, 200, headers);
 }
 
-/** All presets with who changed them last, for the members' dialog. */
-async function manageList(env, roles) {
-  const { results } = await env.DB.prepare(CURRENT).all();
+/** DPS of a built-in preset, as tools/measure_presets.py measured it; null when the preset has changed since. */
+function shippedDps(name) {
+  const measured = PRESET_DPS[name];
+  return measured && measured.hash === SHIPPED_PRESETS[name].hash ? measured.dps : null;
+}
+
+/** All presets for the presets page. Who changed them, and what can be done about it, is for members only. */
+async function listPresets(request, env) {
+  const session = env.DB ? await getSession(request, env) : null;
+  const roles = session ? await resolveRoles(session.sub, env) : { axiom: false, admin: false };
+  const { results } = env.DB ? await env.DB.prepare(CURRENT).all() : { results: [] };
   const rows = new Map((results || []).map((row) => [row.name, row]));
   const names = [...new Set([...Object.keys(SHIPPED_PRESETS), ...rows.keys()])].sort((a, b) => a.localeCompare(b));
-  return jsonResponse({
-    presets: names.map((name) => {
-      const row = rows.get(name);
-      const shipped = shippedPreset(name);
-      const changed = Boolean(row && row.files_json);
-      return {
-        name,
-        built_in: Boolean(shipped),
-        spec_path: shipped ? shipped.spec_path : "",
+  const presets = [];
+  for (const name of names) {
+    const row = rows.get(name);
+    const shipped = shippedPreset(name);
+    const changed = Boolean(row && row.files_json);
+    if (!shipped && !changed && !roles.axiom) continue; // deleted; members can bring it back
+    const files = changed ? JSON.parse(row.files_json) : {};
+    const config = changed ? JSON.parse(files[`data/run_config/${name}.json`]) : shipped || {};
+    const preset = {
+      name,
+      class: config.class || "",
+      spec: config.spec || "",
+      spec_path: config.spec_path || "",
+      built_in: Boolean(shipped),
+      changed,
+      dps: changed ? presetDps(name, files) : shipped ? shippedDps(name) : null,
+      saved_at: row ? row.saved_at : 0,
+    };
+    if (roles.axiom) {
+      Object.assign(preset, {
         version: row ? row.id : 0,
-        changed,
         // The site has since been updated with another built-in version, which the members' version still hides.
         built_in_is_newer: Boolean(changed && shipped && row.shipped_hash !== shipped.hash),
         can_remove: changed && (Boolean(shipped) || roles.admin),
         saved_by: row ? row.saved_by_name : "",
-        saved_at: row ? row.saved_at : 0,
-      };
-    }),
-  });
+      });
+    }
+    presets.push(preset);
+  }
+  return jsonResponse({ can_edit: roles.axiom, role_unknown: Boolean(roles.unverified), presets });
 }
 
 async function history(env, name) {
   const { results } = await env.DB.prepare(
-    "SELECT id, files_json IS NULL AS removed, saved_by_name, saved_at FROM shared_presets WHERE name = ? ORDER BY id DESC"
+    "SELECT id, files_json, saved_by_name, saved_at FROM shared_presets WHERE name = ? ORDER BY id DESC"
   )
     .bind(name)
     .all();
@@ -70,7 +90,8 @@ async function history(env, name) {
     name,
     versions: (results || []).map((row) => ({
       id: row.id,
-      removed: Boolean(row.removed),
+      removed: !row.files_json,
+      dps: row.files_json ? presetDps(name, JSON.parse(row.files_json)) : null,
       saved_by: row.saved_by_name,
       saved_at: row.saved_at,
     })),
@@ -91,13 +112,13 @@ async function requireMember(request, env) {
 
 export async function onRequestGet(context) {
   const { request, env } = context;
-  if (!env.DB) return jsonResponse({ files: {} });
   const params = new URL(request.url).searchParams;
-  if (!params.has("manage") && !params.has("history")) return publicFiles(request, env);
+  if (params.has("list")) return listPresets(request, env);
+  if (!env.DB) return jsonResponse({ files: {} });
+  if (!params.has("history")) return publicFiles(request, env);
 
-  const { refused, roles } = await requireMember(request, env);
+  const { refused } = await requireMember(request, env);
   if (refused) return refused;
-  if (params.has("manage")) return manageList(env, roles);
   try {
     return await history(env, presetName(params.get("history")));
   } catch (err) {
@@ -178,7 +199,7 @@ async function storedName(env, raw) {
   return row ? row.name : name;
 }
 
-/** Save a preset for everyone: { name, base_version, run_config, rotation, stats }. */
+/** Save a preset for everyone: { name, base_version, run_config, rotation, stats, dps }. */
 export function onRequestPut(context) {
   const { env } = context;
   return write(context, async (body) => {

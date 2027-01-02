@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SwtorSim - Presets</title>
+<style>
+  :root {
+    --bg-base: #eef5fa; --bg-panel: #ffffff; --bg-card: #ffffff; --bg-input: #ffffff; --border: #c3d3e0; --text-main: #0c2138;
+    --text-muted: #51657a; --accent: #c2540a; --accent-bg: #ffeada; --green: #15803d; --amber: #b45309; --red: #dc2626;
+  }
+  [data-theme="dark"] {
+    --bg-base: #0e121a; --bg-panel: #141a24; --bg-card: #1c2331; --bg-input: #10141d; --border: #2b374c; --text-main: #f1f5f9;
+    --text-muted: #94a6bd; --accent: #ff8a3d; --accent-bg: rgba(255, 120, 24, 0.14); --green: #22c55e; --amber: #f59e0b; --red: #f87171;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg-base); color: var(--text-main); font: 14px/1.5 Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 18px; background: var(--bg-panel); border-bottom: 1px solid var(--border); }
+  header a { color: var(--accent); }
+  .header-controls { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 18px 60px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .top h1 { flex: 1; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+  .row { display: grid; grid-template-columns: minmax(0, 1.6fr) 90px minmax(0, 1.5fr) 140px; gap: 12px; align-items: center; padding: 9px 10px; border-top: 1px solid var(--border); }
+  .row > :nth-child(2) { font-variant-numeric: tabular-nums; }
+  .row.head { border-top: 0; margin-top: 22px; padding-bottom: 5px; align-items: end; }
+  .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 4px; margin-left: 7px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+  button, .btn { font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main); cursor: pointer; text-decoration: none; display: inline-block; }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  button:disabled { opacity: 0.55; cursor: default; border-color: var(--border); }
+  button.main { background: #d4570a; border-color: #d4570a; color: #fff; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=text], input[type=search], select { font: inherit; padding: 6px 9px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg-input); color: var(--text-main); max-width: 100%; }
+  .editor { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin: 4px 0 14px; }
+  .editor .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .editor select { flex: 1; min-width: 190px; }
+  .editor fieldset { border: 0; padding: 0; margin: 0 0 12px; display: flex; gap: 6px 18px; flex-wrap: wrap; align-items: center; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; }
+  th, td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; overflow-wrap: anywhere; }
+  th { font-weight: 400; color: var(--text-muted); font-size: 13px; }
+  th:first-child { width: 120px; }
+  .good { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
+  .status { min-height: 21px; margin: 8px 0; }
+  .version { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--border); }
+  @media (max-width: 700px) {
+    .row { grid-template-columns: minmax(0, 1fr) auto; }
+    .row .wide { display: none; }
+    .row .actions { grid-column: 1 / -1; justify-content: flex-start; }
+    th:first-child { width: 86px; }
+  }
+</style>
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem("swtorsim_theme") === "light" ? "light" : "dark"; } catch (_) {}
+</script>
+</head>
+<body>
+<header>
+  <a href="index.html">&larr; Simulator</a>
+  <div class="header-controls"></div>
+</header>
+<main>
+  <div class="top">
+    <h1>Presets</h1>
+    <input type="search" id="search" placeholder="Search" aria-label="Search presets">
+    <button type="button" id="addBtn" hidden>Add preset</button>
+  </div>
+  <p class="muted">Ready-made setups with gear, skill tree, stats, rotation and fight settings. DPS is the average of 100 fights with the preset's own settings.</p>
+  <div id="notice" class="status" role="status"></div>
+  <div id="addPanel"></div>
+  <div id="list"></div>
+</main>
+<script src="pyodide_client.js"></script>
+<script>
+  const FIGHTS = 100; // also in tools/measure_presets.py
+
+  // --- What differs between two setups ---
+
+  // Settings of a fight, with the value the simulator uses when a setup does not name one. Two versions are measured in
+  // the same fight, so these say when their own ones differ.
+  const FIGHT_SETTINGS = {
+    level: 85, duration: 1000, dummy_hp: 10000000, target_start_hp_pct: 100, target_end_hp_pct: 0, seed: 42, combat_distance: 4,
+    gcd_stall: 0, unlock_delay: 0.2, enable_channel_early_end: true, enable_frame_timing: true, enable_stem_matching: false,
+    training_dummy_armor_debuff: true, training_dummy_debuffs: null, target_states: [], starting_buffs: {}, in_flashpoint_operation: true,
+    incoming_attack_interval: 0, incoming_avoid_chance: 0, incoming_shield_chance: 0, player_max_health: 700000,
+  };
+  const words = (key) => key.replace(/_/g, " ").replace(/\b(hp|gcd)\b/g, (c) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const number = (value) => Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const show = (value) => (value === true ? "on" : value === false ? "off" : typeof value === "number" ? number(value)
+    : value === null || same(value, []) || same(value, {}) ? "none" : typeof value === "object" ? JSON.stringify(value).replace(/["[\]{}]/g, "").replace(/,/g, ", ") : String(value));
+
+  function fightSettings(config) {
+    return Object.fromEntries(Object.entries(FIGHT_SETTINGS).map(([key, usual]) => [key, config[key] ?? usual]));
+  }
+
+  function rotationParts(rotation) {
+    const file = Array.isArray(rotation) ? { sequence: rotation } : rotation;
+    const { sequence, steps, blocks = [], ...rest } = file;
+    return { steps: [...(sequence || steps || []), ...blocks.flatMap((b) => [{ block: b.name, leave: b.leave }, ...b.steps])], rest };
+  }
+
+  /** How many steps differ: the longest common part of both lists stays, the rest was added, removed or changed. */
+  function changedSteps(a, b) {
+    const [x, y] = [a, b].map((steps) => steps.map((step) => JSON.stringify(step)));
+    let before = new Array(y.length + 1).fill(0);
+    for (const step of x) {
+      const row = [0];
+      for (let j = 1; j <= y.length; j++) row[j] = step === y[j - 1] ? before[j - 1] + 1 : Math.max(before[j], row[j - 1]);
+      before = row;
+    }
+    return Math.max(x.length, y.length) - before[y.length];
+  }
+
+  /** Names of a setup's gear. `relics` maps a relic's id to its name. */
+  function gearOf(setup, relics) {
+    const config = setup.content.run_config;
+    const name = (list, id) => (list || []).find((item) => item.fqn === id)?.name || words(String(id).split(".").pop());
+    const list = (ids, toName) => (ids || []).filter(Boolean).map(toName).sort().join(", ") || "none";
+    return {
+      Tactical: list([config.tactical_fqn], (id) => name(setup.gear.tacticals, id)),
+      Implants: list(config.legendary_fqns, (id) => name(setup.gear.legendaries, id)),
+      Relics: list(config.relic_fqns, (id) => relics[id] || words(String(id).replace(/^.*\.relic\./, "").replace(/\.scales_with.*$/, "").replace(/\./g, " "))),
+    };
+  }
+
+  const weapons = (config) => ["main_hand", "off_hand"].map((key) => (config[key] && config[key].max > 0 ? `${number(config[key].min)}-${number(config[key].max)}` : "none")).join(" / ");
+
+  /** { rows: [[what, now, new]], same: [what] } between two setups as SwtorPresets.read gives them. */
+  function compareSetups(now, next, relics = {}) {
+    const rows = [];
+    const unchanged = [];
+    const add = (label, a, b) => (a === b ? unchanged.push(label) : rows.push([label, a, b]));
+
+    const [oldRotation, newRotation] = [now, next].map((setup) => rotationParts(setup.checked_rotation));
+    const changed = changedSteps(oldRotation.steps, newRotation.steps);
+    const other = [...new Set([...Object.keys(oldRotation.rest), ...Object.keys(newRotation.rest)])]
+      .filter((key) => key !== "notes" && !same(oldRotation.rest[key], newRotation.rest[key]));
+    const labels = { pre_combat: "before the pull", weave: "use on cooldown", pull_conditions: "start of the fight", pull_max_wait: "start of the fight", default_lead_time: "default lead" };
+    const count = (steps) => `${steps.length} step${steps.length === 1 ? "" : "s"}`;
+    if (changed || other.length) {
+      const what = [changed ? `${changed} changed` : "", ...new Set(other.map((key) => labels[key] || words(key)))].filter(Boolean).join(", ");
+      rows.push(["Rotation", count(oldRotation.steps), `${count(newRotation.steps)} (${what})`]);
+    } else unchanged.push("rotation");
+
+    const [oldGear, newGear] = [gearOf(now, relics), gearOf(next, relics)];
+    for (const key of Object.keys(oldGear)) add(key, oldGear[key], newGear[key]);
+
+    const [a, b] = [now.content.run_config, next.content.run_config];
+    const pick = (setup, level) => {
+      const slot = (setup.content.run_config.choices || {})[level];
+      return setup.gear.skill_tree?.[level]?.[slot]?.[0]?.name || (slot === undefined ? "none" : `option ${slot}`);
+    };
+    const levels = [...new Set([...Object.keys(a.choices || {}), ...Object.keys(b.choices || {})])].filter((level) => pick(now, level) !== pick(next, level));
+    if (levels.length) rows.push(["Skill tree", ...[now, next].map((setup) => levels.map((level) => `${level}: ${pick(setup, level)}`).join(", "))]);
+    else unchanged.push("skill tree");
+
+    const [oldStats, newStats] = [now.content.stats, next.content.stats];
+    const stats = [...new Set([...Object.keys(oldStats), ...Object.keys(newStats)])].filter((key) => Number(oldStats[key] || 0) !== Number(newStats[key] || 0));
+    if (stats.length) rows.push(["Stats", ...[oldStats, newStats].map((all) => stats.map((key) => `${key} ${number(all[key] || 0)}`).join(", "))]);
+    else unchanged.push("stats");
+    add("Weapon damage", weapons(a), weapons(b));
+
+    const [oldFight, newFight] = [fightSettings(a), fightSettings(b)];
+    const fight = Object.keys(FIGHT_SETTINGS).filter((key) => !same(oldFight[key], newFight[key]));
+    if (fight.length) rows.push(["Fight settings", ...[oldFight, newFight].map((all) => fight.map((key) => `${words(key)}: ${show(all[key])}`).join(", "))]);
+    else unchanged.push("fight settings");
+    return { rows, same: unchanged.map((label) => label.toLowerCase()) };
+  }
+
+  /** The DPS cell of the new version. Within the margin of both measurements there is no winner. */
+  function dpsVerdict(now, next) {
+    const text = `${number(Math.round(next.dps))} ± ${number(Math.round(next.margin))}`;
+    if (!now) return [text, ""];
+    const diff = next.dps - now.dps;
+    const percent = `${diff >= 0 ? "+" : ""}${((diff / now.dps) * 100).toFixed(1)}%`;
+    if (Math.abs(diff) <= Math.hypot(now.margin, next.margin)) return [`${text} (${percent}, too close to call)`, ""];
+    return [`${text} (${percent})`, diff > 0 ? "good" : "warn"];
+  }
+
+  // --- The page ---
+
+  const el = (tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  };
+  const byId = (id) => document.getElementById(id);
+  const title = (name) => name.replace(/_/g, " ");
+  const message = (err) => String((err && err.message) || err);
+  const day = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const button = (text, onClick, className) => {
+    const node = el("button", text, className);
+    node.type = "button";
+    node.addEventListener("click", onClick);
+    return node;
+  };
+
+  let presets = [];
+  let canEdit = false;
+  let editor = null; // the open one: { preset (null: adding), close }
+
+  function say(text, className = "") {
+    byId("notice").textContent = text;
+    byId("notice").className = `status ${className}`;
+  }
+
+  async function getJson(url, options) {
+    const res = await fetch(url, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error !== undefined) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function load() {
+    const data = await getJson("/api/presets?list=1", { cache: "no-store" });
+    presets = data.presets;
+    canEdit = data.can_edit;
+    byId("addBtn").hidden = !canEdit;
+    if (data.role_unknown) say("Discord could not be reached, so your Axiom role is not known right now.", "warn");
+    render();
+  }
+
+  function lastChange(preset) {
+    const by = preset.saved_by ? ` by ${preset.saved_by}` : "";
+    if (preset.changed) return `${preset.built_in ? "Changed" : "Added"}${by}, ${day(preset.saved_at)}`;
+    if (!preset.built_in) return `Deleted${by}, ${day(preset.saved_at)}`;
+    return "Built-in";
+  }
+
+  function presetRow(preset) {
+    const row = el("div", "", "row");
+    row.dataset.preset = preset.name;
+    const name = el("div", "");
+    name.appendChild(el("strong", title(preset.name)));
+    if (preset.spec && preset.spec.toLowerCase() !== title(preset.name).toLowerCase()) name.appendChild(el("span", ` ${preset.spec}`, "muted"));
+    if (preset.changed) name.appendChild(el("span", preset.built_in ? "Changed" : "Added", "tag"));
+    if (preset.built_in_is_newer) name.appendChild(el("div", "The site has a newer built-in version, which this one hides.", "muted warn"));
+    const actions = el("div", "", "actions");
+    if (preset.changed || preset.built_in) {
+      const open = el("a", "Try it", "btn");
+      open.href = simulatorUrl(preset);
+      open.target = "_blank";
+      actions.appendChild(open);
+    }
+    if (canEdit) actions.appendChild(button(preset.changed || preset.built_in ? "Edit" : "History", () => openEditor(preset)));
+    row.append(name, el("div", preset.dps ? number(Math.round(preset.dps)) : "-"), el("div", lastChange(preset), "muted"), actions);
+    return row;
+  }
+
+  const simulatorUrl = (preset) => `index.html?config=${encodeURIComponent(`data/run_config/${preset.name}.json`)}`;
+
+  /** Presets by class; those of one discipline stay together, the built-in one first. */
+  function groups(all, query) {
+    const found = all.filter((p) => [title(p.name), p.class, p.spec].join(" ").toLowerCase().includes(query));
+    const order = (a, b) => a.spec.localeCompare(b.spec) || b.built_in - a.built_in || a.name.localeCompare(b.name);
+    const classes = [...new Set(found.map((p) => p.class || "Deleted"))].sort((a, b) => (a === "Deleted") - (b === "Deleted") || a.localeCompare(b));
+    return classes.map((name) => [name, found.filter((p) => (p.class || "Deleted") === name).sort(order)]);
+  }
+
+  function render() {
+    if (editor) editor.close();
+    const list = byId("list");
+    list.textContent = "";
+    const shown = groups(presets, byId("search").value.trim().toLowerCase());
+    if (!shown.length) list.appendChild(el("p", "No preset matches.", "muted"));
+    for (const [name, members] of shown) {
+      const head = el("div", "", "row head");
+      head.append(el("h2", name), el("span", "DPS", "muted"), el("span", "Last change", "muted wide"));
+      list.appendChild(head);
+      for (const preset of members) list.appendChild(presetRow(preset));
+    }
+  }
+
+  // --- Changing a preset ---
+
+  let relicNames = null;
+  async function relics() {
+    relicNames ??= Object.fromEntries((await getJson("/api/catalog")).relics.map((relic) => [relic.fqn, relic.label.replace(/ \([^()]*\)$/, "")]));
+    return relicNames;
+  }
+
+  async function measure(setup, fight, onProgress) {
+    const timer = setInterval(async () => {
+      const progress = await getJson("/api/progress").catch(() => null);
+      if (progress && progress.running) onProgress(progress.completed);
+    }, 700);
+    try {
+      const { class: className, ...config } = setup.content.run_config;
+      const result = await getJson("/api/simulate", {
+        method: "POST",
+        body: JSON.stringify({ ...config, ...fight, class_name: className, mode: "BATCH", iterations: FIGHTS }),
+      });
+      if (result.cancelled) throw new Error("Cancelled");
+      return { dps: result.dps, margin: result.ci_95 };
+    } finally {
+      clearInterval(timer);
+    }
+  }
+
+  function openEditor(preset) {
+    if (editor) editor.close();
+    say("");
+    const box = el("section", "", "editor");
+    box.setAttribute("aria-label", preset ? `Edit ${title(preset.name)}` : "Add a preset");
+    const inUse = Boolean(preset && (preset.changed || preset.built_in));
+    const state = { open: true, run: 0, measuring: false, busy: false, dps: null, next: null };
+    const status = el("div", "", "status");
+    status.setAttribute("role", "status");
+    const tell = (text, className = "") => {
+      status.textContent = text;
+      status.className = `status ${className}`;
+    };
+    const stopMeasuring = () => {
+      state.run += 1;
+      if (state.measuring) fetch("/api/simulate_cancel", { method: "POST" });
+      state.measuring = false;
+    };
+    const close = () => {
+      state.open = false;
+      stopMeasuring();
+      box.remove();
+      window.removeEventListener("focus", fillSetups);
+      editor = null;
+    };
+    editor = { preset, close };
+
+    const select = el("select");
+    select.id = "setupSelect";
+    const table = el("table");
+    const unchanged = el("p", "", "muted");
+    const nameInput = el("input");
+    nameInput.type = "text";
+    nameInput.maxLength = 60;
+    nameInput.placeholder = "Name of the new preset";
+    nameInput.setAttribute("aria-label", "Name of the new preset");
+    const asNew = () => !inUse || box.querySelector("input[name=target]:checked").value === "new";
+    const publish = button("Publish for everyone", () => act(save), "main");
+
+    /** Lists the user's setups that fit: those of the preset's discipline, or all of them for a new preset. */
+    function fillSetups() {
+      const files = window.SwtorPresets.filesKey();
+      if (files === state.files || state.busy) return;
+      state.files = files;
+      const chosen = select.value;
+      const mine = window.SwtorPresets.mine().filter((setup) => !inUse || setup.spec_path === preset.spec_path);
+      select.textContent = "";
+      const first = el("option", mine.length ? "Pick one of your saved setups" : "You have no saved setup that fits");
+      first.value = "";
+      select.appendChild(first);
+      for (const setup of mine) {
+        const option = el("option", setup.name);
+        option.value = setup.path;
+        select.appendChild(option);
+      }
+      select.value = mine.some((setup) => setup.path === chosen) ? chosen : "";
+      if (chosen) act(compare); // its files may have changed
+    }
+
+    function refreshButton() {
+      publish.disabled = state.busy || !state.next || !state.dps;
+    }
+
+    async function act(work) {
+      try {
+        await work();
+      } catch (err) {
+        if (state.open) tell(message(err), "bad");
+      }
+      refreshButton();
+    }
+
+    function drawTable(rows, now, next, nowText = "measuring...") {
+      table.textContent = "";
+      const line = (cells, tag, classes = []) => {
+        const tr = el("tr");
+        cells.forEach((text, i) => tr.appendChild(el(i ? tag : "th", text, classes[i])));
+        table.appendChild(tr);
+      };
+      line(inUse ? ["", "Now", "New"] : ["", "New"], "th");
+      const [text, className] = next ? dpsVerdict(now, next) : ["measuring...", "muted"];
+      if (inUse) line(["DPS", now ? `${number(Math.round(now.dps))} ± ${number(Math.round(now.margin))}` : nowText, text], "td", ["", "", className]);
+      else line(["DPS", text], "td", ["", className]);
+      for (const row of rows) line(row, "td");
+    }
+
+    /** Shows what would change, then measures both versions in the fight of the one in use. */
+    async function compare() {
+      stopMeasuring();
+      const run = state.run;
+      Object.assign(state, { next: null, dps: null });
+      refreshButton();
+      table.textContent = "";
+      unchanged.textContent = "";
+      if (!select.value) return tell("");
+      tell("Starting the simulator...");
+      const names = await relics();
+      const next = await window.SwtorPresets.read(select.value);
+      const path = `data/run_config/${preset ? preset.name : ""}.json`;
+      // A built-in preset without a rotation has nothing to compare with.
+      const now = inUse ? await window.SwtorPresets.read(path).catch(() => null) : null;
+      if (run !== state.run) return;
+      let rows;
+      if (now) {
+        const result = compareSetups(now, next, names);
+        rows = result.rows;
+        unchanged.textContent = result.rows.length ? `The same: ${result.same.join(", ")}.` : "Both versions are the same.";
+      } else {
+        rows = Object.entries(gearOf(next, names));
+        if (inUse) rows = rows.map(([label, value]) => [label, "", value]);
+      }
+      state.next = next;
+      state.measuring = true;
+      const fight = now ? fightSettings(now.content.run_config) : {};
+      const own = fightSettings(next.content.run_config);
+      const progress = (label) => (done) => run === state.run && tell(`${label}: ${done} of ${FIGHTS} fights`);
+      try {
+        const nowText = now ? "measuring..." : "-";
+        drawTable(rows, null, null, nowText);
+        tell(now ? "Measuring the version in use..." : "Measuring...");
+        const nowDps = now && await measure(now, fight, progress("Measuring the version in use"));
+        if (run !== state.run) return;
+        drawTable(rows, nowDps, null, nowText);
+        const nextDps = await measure(next, fight, progress("Measuring the new version"));
+        if (run !== state.run) return;
+        drawTable(rows, nowDps, nextDps, nowText);
+        // The list shows each preset in its own fight.
+        const listed = now && !same(fight, own) ? await measure(next, {}, progress("Measuring the new version with its own fight settings")) : nextDps;
+        if (run !== state.run) return;
+        state.dps = listed.dps;
+        tell(next.warnings.length ? `The rotation has warnings: ${next.warnings.slice(0, 5).join(" ")}` : "", "warn");
+      } finally {
+        if (run === state.run) state.measuring = false;
+      }
+    }
+
+    async function change(method, body, done) {
+      state.busy = true;
+      refreshButton();
+      try {
+        await window.SwtorPresets.request(method, body);
+      } finally {
+        state.busy = false;
+      }
+      await load(); // draws the list again, without the editor
+      say(done, "good");
+    }
+
+    async function save() {
+      const name = asNew() ? nameInput.value.trim() : preset.name;
+      if (!name) throw new Error("Give the new preset a name.");
+      const existing = presets.find((p) => p.name.toLowerCase() === name.toLowerCase() || title(p.name).toLowerCase() === name.toLowerCase());
+      if (asNew() && existing && (existing.built_in || existing.changed)) throw new Error(`There already is a preset named ${title(existing.name)}.`);
+      const question = asNew() ? `Add ${name} as a preset for everyone?` : `Replace the ${title(name)} preset for everyone?`;
+      if (!window.confirm(question)) return;
+      tell("Publishing...");
+      await change("PUT", { name: existing ? existing.name : name, base_version: existing ? existing.version : 0, ...state.next.content, dps: state.dps },
+        `${title(name)} is live for everyone. Pages that are already open get it when they are reloaded.`);
+    }
+
+    const versions = el("div");
+    async function showHistory() {
+      const data = await getJson(`/api/presets?history=${encodeURIComponent(preset.name)}`, { cache: "no-store" });
+      versions.textContent = "";
+      if (!data.versions.length) versions.appendChild(el("p", "Nobody has changed this preset yet.", "muted"));
+      for (const version of data.versions) {
+        const what = version.removed ? (preset.built_in ? "Built-in version" : "Deleted") : "Saved";
+        const line = el("div", "", "version");
+        const dps = version.dps ? `, ${number(Math.round(version.dps))} DPS` : "";
+        line.appendChild(el("span", `${new Date(version.saved_at).toLocaleString()}: ${what}${version.saved_by ? ` by ${version.saved_by}` : ""}${dps}`, "muted"));
+        if (version.id === preset.version) line.appendChild(el("span", "In use", "muted"));
+        else if (!version.removed) {
+          line.appendChild(button("Restore", () => act(async () => {
+            if (!window.confirm(`Give everyone ${title(preset.name)} from ${new Date(version.saved_at).toLocaleString()}?`)) return;
+            await change("POST", { name: preset.name, base_version: preset.version, restore: version.id }, `${title(preset.name)} is restored for everyone.`);
+          })));
+        }
+        versions.appendChild(line);
+      }
+    }
+
+    async function remove() {
+      const question = preset.built_in ? `Give everyone the built-in ${title(preset.name)} preset again?` : `Delete the ${title(preset.name)} preset for everyone?`;
+      if (!window.confirm(`${question} You can undo this under History.`)) return;
+      await change("DELETE", { name: preset.name, base_version: preset.version },
+        preset.built_in ? `Everyone has the built-in ${title(preset.name)} preset again.` : `${title(preset.name)} is deleted.`);
+    }
+
+    if (!preset || inUse) {
+      const line = el("div", "", "line");
+      const label = el("label", inUse ? "New version" : "Setup");
+      label.htmlFor = select.id;
+      const open = el("a", inUse ? "Open in simulator" : "Open the simulator", "btn");
+      open.href = inUse ? simulatorUrl(preset) : "index.html";
+      open.target = "_blank";
+      open.title = "Change the setup there and press Save Config. It then shows up in this list.";
+      line.append(label, select, open);
+      box.appendChild(line);
+      const target = el("fieldset");
+      if (inUse) {
+        for (const [value, text] of [["replace", `Replace ${title(preset.name)}`], ["new", "Add as another preset"]]) {
+          const option = el("label", "");
+          const radio = el("input");
+          radio.type = "radio";
+          radio.name = "target";
+          radio.value = value;
+          radio.checked = value === "replace";
+          radio.addEventListener("change", () => { nameInput.hidden = !asNew(); });
+          option.append(radio, ` ${text}`);
+          target.appendChild(option);
+        }
+        nameInput.hidden = true;
+      }
+      target.appendChild(nameInput);
+      box.append(target, table, unchanged, status);
+      select.addEventListener("change", () => act(compare));
+      window.addEventListener("focus", fillSetups); // back from the simulator with a new setup
+    } else {
+      box.appendChild(status);
+    }
+
+    const actions = el("div", "", "line");
+    if (!preset || inUse) actions.appendChild(publish);
+    if (preset) actions.appendChild(button("History", () => act(showHistory)));
+    if (preset && preset.can_remove) actions.appendChild(button(preset.built_in ? "Use built-in" : "Delete", () => act(remove)));
+    actions.appendChild(button("Close", close));
+    box.append(actions, versions);
+
+    const row = preset && [...byId("list").children].find((node) => node.dataset && node.dataset.preset === preset.name);
+    if (row) row.after(box);
+    else byId("addPanel").appendChild(box);
+    if (!preset || inUse) fillSetups();
+    else act(showHistory);
+    refreshButton();
+    box.scrollIntoView({ block: "nearest" });
+  }
+
+  byId("addBtn").addEventListener("click", () => openEditor(null));
+  byId("search").addEventListener("input", render);
+  load().catch((err) => say(`The presets could not be loaded: ${message(err)}`, "bad"));
+</script>
+</body>
+</html>

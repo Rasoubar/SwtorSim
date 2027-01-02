@@ -6108,3 +6108,10 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Casts before the pull** count as casts again (the "was used" rule of blocks and the damage per cast need them); only APM leaves them out (`metrics.py :: pre_combat_casts`).
 - **DPS:** the same as master in all 23 presets that run (seed 42). No combat-math change. `dist/` rebuilt.
 - **Tests:** two more in `tests/test_cloud_payloads.mjs`, one each in `tests/test_rotation_parse.py` and `tests/test_ability_breakdown_casts.py`.
+
+## 2027-01-02 - Presets page instead of the "Presets for Everyone" window
+- **Page (user's choice of four ideas):** `tools/presets_ui.html`, `presets.html` on the site, linked from the settings and account menus. Everyone sees all presets by class, with DPS and the date of the last change, and can open one in the simulator. A discipline can have several presets.
+- **Changing (Axiom members):** pick a saved setup of the same discipline, see what differs (rotation, gear, skill tree, stats, weapons, fight settings) and the DPS of both versions in the same fight, then replace the preset or add another one. History, restore and "Use built-in" are in the same place.
+- **DPS:** 100 fights. Members' presets keep theirs in `data/preset_info/<name>.json` among the preset's files, so no database change. Built-in ones come from the new `tools/measure_presets.py`; after an engine change run it with `--all`.
+- **Server:** `GET /api/presets?list=1` replaces `?manage=1`; names of members stay visible to members only.
+- **Tests:** new `tests/test_presets_page.mjs` (8); `tests/test_cloud_presets.mjs` 18 -> 21. No combat-math change.

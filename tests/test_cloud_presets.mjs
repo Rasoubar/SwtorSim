@@ -13,7 +13,6 @@ import { MOD as ADMIN, ORIGIN, USER_A, USER_B, call, makeEnv, readText, runTests
 
 const VISITOR = { id: "100000000000000003", username: "visitor", global_name: "Visitor" };
 const ROLE = "300000000000000001";
-const NEW = "+new";
 const CONFIG = "data/run_config/Hatred.json";
 const ROTATION = "data/rotations/assassin/hatred/Hatred_Rotation.json";
 const readJson = (rel) => JSON.parse(readText(rel).replace(/^\uFEFF/, ""));
@@ -45,8 +44,8 @@ async function uploadChart(env, user) {
   return (await axiom.onRequestPost({ env, request: new Request(ORIGIN, { method: "POST", headers, body: form }) })).status;
 }
 const publicFiles = async (env) => (await call(presets.onRequestGet, env)).data.files;
-const manage = async (env, user, name) =>
-  (await call(presets.onRequestGet, env, { user, path: "/?manage=1" })).data.presets.find((p) => p.name === name);
+const list = async (env, user) => (await call(presets.onRequestGet, env, { user, path: "/?list=1" })).data;
+const listed = async (env, user, name) => (await list(env, user)).presets.find((p) => p.name === name);
 
 let guilds = 0;
 /** A Discord server of its own (the answers are remembered per server); `answer(userId)` is what Discord says. */
@@ -155,10 +154,14 @@ await runTests({
       assert.equal((await put(env, user, payload())).status, status);
       assert.equal((await restore(env, user, { name: "Hatred", base_version: version, restore: version })).status, status);
       assert.equal((await remove(env, user, { name: "Hatred", base_version: version })).status, status);
-      for (const path of ["/?manage=1", "/?history=Hatred"]) assert.equal((await call(presets.onRequestGet, env, { user, path })).status, status);
+      assert.equal((await call(presets.onRequestGet, env, { user, path: "/?history=Hatred" })).status, status);
     }
-    const open = (await call(presets.onRequestGet, env)).data;
-    assert.doesNotMatch(JSON.stringify(open), /Alice|100000000000000001/);
+    for (const user of [null, VISITOR]) {
+      for (const path of ["/", "/?list=1"]) {
+        assert.doesNotMatch(JSON.stringify((await call(presets.onRequestGet, env, { user, path })).data), /Alice|100000000000000001/);
+      }
+      assert.equal((await list(env, user)).can_edit, false);
+    }
     const foreign = new Request(ORIGIN, { method: "PUT", headers: { Origin: "https://evil.example" }, body: "{}" });
     assert.equal((await presets.onRequestPut({ request: foreign, env })).status, 403);
   },
@@ -192,7 +195,7 @@ await runTests({
     const env = setup();
     const answers = await Promise.all([put(env, USER_A, payload()), put(env, USER_B, payload())]);
     assert.deepEqual(answers.map((a) => a.status).sort(), [200, 409]);
-    const again = await put(env, USER_B, { ...payload(), base_version: (await manage(env, USER_B, "Hatred")).version });
+    const again = await put(env, USER_B, { ...payload(), base_version: (await listed(env, USER_B, "Hatred")).version });
     assert.equal(again.status, 200);
   },
   async "history, restore and going back to the built-in version"() {
@@ -216,11 +219,11 @@ await runTests({
     const body = { ...payload(), name: "Hatred AoE" };
     const { version } = (await put(env, USER_A, body)).data;
     assert.ok("data/rotations/assassin/hatred/Hatred AoE_Preset.json" in (await publicFiles(env)));
-    assert.equal((await manage(env, USER_A, "Hatred AoE")).can_remove, false);
-    assert.equal((await manage(env, ADMIN, "Hatred AoE")).can_remove, true);
+    assert.equal((await listed(env, USER_A, "Hatred AoE")).can_remove, false);
+    assert.equal((await listed(env, ADMIN, "Hatred AoE")).can_remove, true);
     assert.equal((await remove(env, USER_A, { name: "Hatred AoE", base_version: version })).status, 403);
     assert.equal((await put(env, USER_B, { ...body, name: "hatred aoe", base_version: version })).data.name, "Hatred AoE");
-    const now = (await manage(env, ADMIN, "Hatred AoE")).version;
+    const now = (await listed(env, ADMIN, "Hatred AoE")).version;
     const gone = (await remove(env, ADMIN, { name: "Hatred AoE", base_version: now })).data.version;
     assert.deepEqual(await publicFiles(env), {});
     const back = (await restore(env, USER_A, { name: "Hatred AoE", base_version: gone, restore: version })).data.version;
@@ -230,9 +233,9 @@ await runTests({
   async "members see that the site has a newer built-in version"() {
     const env = setup();
     await put(env, USER_A, payload());
-    assert.equal((await manage(env, USER_A, "Hatred")).built_in_is_newer, false);
+    assert.equal((await listed(env, USER_A, "Hatred")).built_in_is_newer, false);
     env.sqlite.exec("UPDATE shared_presets SET shipped_hash = 'older'");
-    assert.equal((await manage(env, USER_A, "Hatred")).built_in_is_newer, true);
+    assert.equal((await listed(env, USER_A, "Hatred")).built_in_is_newer, true);
   },
   async "only the last 30 versions are kept, and the page's copy is reused until something changes"() {
     const env = setup();
@@ -267,7 +270,7 @@ await runTests({
     assert.deepEqual(Object.keys(visitor.files), ["data/builds/custom/mine.json"]);
     await visitor.signIn(VISITOR);
     const signedIn = await visitor.open();
-    assert.ok(![...signedIn.header.all()].some((e) => e.text === "Presets for Everyone"));
+    assert.deepEqual([...signedIn.header.all()].filter((e) => /^Presets/.test(e.text)).map((e) => e.text), ["Presets"]);
   },
   async "a site without server functions works with the built-in presets"() {
     const browser = new Browser(setup());
@@ -276,34 +279,69 @@ await runTests({
     assert.deepEqual(tab.workerFiles, {});
     assert.ok((await tab.load("x")).error === undefined);
   },
-  async "a member replaces a preset from the dialog and goes back"() {
+  async "the list shows every preset with its DPS and last change"() {
+    const env = setup();
+    const before = await list(env, null);
+    assert.deepEqual(before.presets.map((p) => p.name).sort(), Object.keys(SHIPPED_PRESETS).sort());
+    for (const preset of before.presets) {
+      if (SHIPPED_PRESETS[preset.name].rotation_path) assert.ok(preset.dps > 1000, `${preset.name}: run tools/measure_presets.py`);
+    }
+    await put(env, USER_A, { ...payload(), dps: 56420.04 });
+    await put(env, USER_A, { ...payload(), name: "Hatred AoE", dps: 90000 });
+    const hatred = await listed(env, VISITOR, "Hatred");
+    assert.deepEqual([hatred.dps, hatred.changed, hatred.built_in, hatred.class], [56420, true, true, "Assassin"]);
+    assert.ok(hatred.saved_at > 0 && !("saved_by" in hatred) && !("version" in hatred));
+    assert.equal((await listed(env, USER_B, "Hatred")).saved_by, "Alice");
+    const added = await listed(env, null, "Hatred AoE");
+    assert.deepEqual([added.dps, added.built_in, added.spec], [90000, false, "Hatred"], "one discipline can have several presets");
+    await remove(env, ADMIN, { name: "Hatred AoE", base_version: (await listed(env, ADMIN, "Hatred AoE")).version });
+    assert.equal(await listed(env, VISITOR, "Hatred AoE"), undefined, "visitors do not see deleted presets");
+    assert.equal((await listed(env, USER_A, "Hatred AoE")).changed, false, "members can bring them back");
+    for (const dps of ["1", -1, 0, 1e7, {}]) assert.equal((await put(env, USER_B, { ...payload("Deception"), dps })).status, 400);
+  },
+  async "every version in the history keeps its DPS"() {
+    const env = setup();
+    const first = (await put(env, USER_A, { ...payload(), dps: 50000 })).data.version;
+    const second = (await put(env, USER_A, { ...payload(), dps: 51000, base_version: first })).data.version;
+    const { versions } = (await call(presets.onRequestGet, env, { user: USER_A, path: "/?history=Hatred" })).data;
+    assert.deepEqual(versions.map((v) => v.dps), [51000, 50000]);
+    await restore(env, USER_A, { name: "Hatred", base_version: second, restore: first });
+    assert.equal((await listed(env, null, "Hatred")).dps, 50000);
+  },
+  async "the list works without a database"() {
+    const { DB: _DB, ...env } = setup();
+    const { presets: all, can_edit } = await list(env, USER_A);
+    assert.deepEqual([all.length, can_edit], [Object.keys(SHIPPED_PRESETS).length, false]);
+  },
+  async "a member reads a setup and publishes it; the engine waits until then"() {
     const env = setup();
     const browser = new Browser(env);
     await browser.signIn(USER_A);
     const mine = "data/run_config/custom/mine.json";
-    const config = { ...readJson(CONFIG), seed: 99, stats_override: { Mastery: 12345 } };
-    browser.files = { [mine]: JSON.stringify(config) };
-    const tab = await browser.open();
-    await tab.click("Presets for Everyone");
-    const find = (test) => [...tab.window.document.body.all()].filter(test);
-    const button = (label) => find((e) => e.text === label && e.listeners.click).at(-1);
-    const [setupSelect, targetSelect] = find((e) => !e.text && e.children.some((c) => c.value !== undefined && !c.children.length));
-    assert.deepEqual(setupSelect.children.map((c) => c.value), [mine]);
-    assert.equal(targetSelect.value, NEW, "no setup is chosen yet in this fake page");
-    setupSelect.value = mine;
-    setupSelect.listeners.change();
-    assert.equal(targetSelect.value, "Hatred", "the preset of the same discipline is suggested");
-    button("Update for everyone").listeners.click();
+    browser.files = { [mine]: JSON.stringify({ ...readJson(CONFIG), seed: 99, stats_override: { Mastery: 12345 } }), "data/builds/custom/x.json": "{}" };
+    const tab = await browser.open({ pathname: "/presets" });
+    assert.equal(tab.workers, 0, "looking at the page starts no engine");
+    const page = tab.window.SwtorPresets;
+    assert.deepEqual(JSON.parse(JSON.stringify(page.mine())), [{ path: mine, name: "mine", spec_path: readJson(CONFIG).spec_path }]);
+    const key = page.filesKey();
+    const reading = page.read(mine);
+    await tab.settle();
+    const setupRead = await reading;
+    assert.ok(tab.workers > 0);
+    assert.equal(setupRead.content.stats.Mastery, 12345);
+    await page.request("PUT", { name: "Hatred", base_version: 0, ...setupRead.content, dps: 50000 });
     await tab.settle();
     const saved = JSON.parse((await publicFiles(env))[CONFIG]);
     assert.equal(saved.seed, 99);
     assert.equal(JSON.parse((await publicFiles(env))[saved.stats_path]).Mastery, 12345);
-    assert.match(tab.window.document.body.textContent, /live for everyone/);
     assert.equal(tab.workerFiles[CONFIG], (await publicFiles(env))[CONFIG], "the member's own page has it at once");
-
-    button("Use built-in").listeners.click();
+    await assert.rejects(page.request("PUT", { name: "Hatred", base_version: 0, ...setupRead.content }), /changed by someone else/);
+    const { version } = await listed(env, USER_A, "Hatred");
+    await page.request("DELETE", { name: "Hatred", base_version: version });
     await tab.settle();
-    assert.deepEqual(await publicFiles(env), {});
     assert.equal(tab.workerFiles[CONFIG], undefined);
+    assert.equal(page.filesKey(), key);
+    browser.files = { ...browser.files, "data/builds/custom/x.json": "[]" };
+    assert.notEqual(page.filesKey(), key, "the page notices that a file was saved in another tab");
   },
 });

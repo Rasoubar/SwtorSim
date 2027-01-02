@@ -57,6 +57,20 @@ function cleanPresetConfig(raw) {
   return { ...config, mode: raw.mode === "TEST" ? "TEST" : "BATCH", off_hand: config.off_hand ?? null };
 }
 
+// The DPS travels as a small file of its own, so that every version in the history keeps the one it was saved with.
+const infoPath = (name) => `data/preset_info/${name}.json`;
+
+/** The DPS saved with a preset's files, or null. */
+export function presetDps(name, files) {
+  return files[infoPath(name)] ? JSON.parse(files[infoPath(name)]).dps : null;
+}
+
+function infoFile(name, dps) {
+  if (dps === undefined || dps === null) return {};
+  if (typeof dps !== "number" || !(dps > 0 && dps < 1e6)) fail("The DPS must be a number below 1,000,000.");
+  return { [infoPath(name)]: JSON.stringify({ dps: Math.round(dps * 10) / 10 }) };
+}
+
 const sameStats = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** Checks a preset sent by an Axiom member and returns its files as { path: content }. Throws PayloadError. */
@@ -94,5 +108,6 @@ export function presetFiles(name, body) {
     }),
     [rotationPath]: json(rotation),
     ...(builtInStats ? {} : { [statsPath]: json(stats) }),
+    ...infoFile(name, body.dps),
   };
 }
