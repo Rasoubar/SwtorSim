@@ -1,6 +1,7 @@
 /**
- * Saving a file whose name may be taken, shared by the simulator and the Rotation Builder.
- * The server answers 409 with `exists` instead of replacing a file; the user then decides.
+ * The user's own files, shared by the simulator and the Rotation Builder.
+ * Saving one whose name may be taken: the server answers 409 with `exists` instead of replacing a file; the user decides.
+ * And the flag that says where a file is: "preset", "cloud" or "local".
  */
 (function (global) {
   "use strict";
@@ -55,5 +56,41 @@
     }
   }
 
+  const FILE_FLAGS = {
+    cloud: "Yours, and saved in your account: you have it on every device you sign in on",
+    local: "Yours, and only on this device",
+    preset: "Comes with SwtorSim, for everyone",
+  };
+
+  /** Returns path => "cloud" | "local" | "preset". Ask again for a new list: a file can move to the cloud any time. */
+  function fileFlags() {
+    const cloud = new Set(global.SwtorFiles ? global.SwtorFiles.cloudPaths() : []);
+    return (path) => (!`/${path}`.includes("/custom/") ? "preset" : cloud.has(path) ? "cloud" : "local");
+  }
+
+  /** Puts the files of a dropdown under a Cloud, Local and Preset heading. Options without a value stay on top. */
+  function groupByFlag(select) {
+    const flag = fileFlags();
+    const options = [...select.options].filter((option) => option.value);
+    const heading = (option) => flag(option.value).replace(/^./, (c) => c.toUpperCase());
+    if (options.every((option) => option.parentElement.label === heading(option))) return; // do not disturb an open dropdown
+    const chosen = select.value;
+    const old = [...select.querySelectorAll("optgroup")];
+    for (const [name, title] of Object.entries(FILE_FLAGS)) {
+      const members = options.filter((option) => flag(option.value) === name);
+      if (!members.length) continue;
+      const group = document.createElement("optgroup");
+      group.label = heading(members[0]);
+      group.title = title;
+      group.append(...members);
+      select.append(group);
+    }
+    old.forEach((group) => group.remove());
+    select.value = chosen;
+  }
+
   global.saveFile = saveFile;
+  global.FILE_FLAGS = FILE_FLAGS;
+  global.fileFlags = fileFlags;
+  global.groupByFlag = groupByFlag;
 })(window);

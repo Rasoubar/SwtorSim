@@ -510,6 +510,10 @@
     color: var(--amber);
   }
 
+  /* Where a config is: "preset" (quiet), "cloud", "local" */
+  .pp-tag.flag-preset, .sp-tag.flag-preset { background: var(--bg-input); color: var(--text-muted); }
+  .pp-tag.flag-cloud, .sp-tag.flag-cloud { background: var(--cyan-bg); color: var(--cyan); }
+
   .pp-twin {
     margin-left: auto;
     background: none;
@@ -600,7 +604,7 @@
     box-shadow: 0 1px 0 0 var(--green);
   }
 
-  /* Dropdown group headers ("Custom" / "Pre-set") in orange; their options stay in the normal text color. */
+  /* Dropdown group headers ("Cloud", "Local", "Preset") in orange; their options stay in the normal text color. */
   optgroup {
     color: var(--accent);
     font-weight: 700;
@@ -4085,7 +4089,7 @@
   let PINNED_BASELINE = null;
   let RUN_HISTORY = [];
 
-  // Display name for a file in a Custom / Pre-set dropdown: file name without ".json", underscores as spaces.
+  // Display name for a file in a dropdown: file name without ".json", underscores as spaces.
   function dropdownFileName(item) {
     const base = String(item.name || item.label || item.path || "").split("/").pop();
     return base.replace(/\.json$/i, "").replace(/_/g, " ");
@@ -4292,7 +4296,7 @@
       `<button type="button" class="sp-tab${k === START_TAB ? " on" : ""}" data-tab="${k}">${l}<span class="sp-count">${pickerTabItems(entries, k).length}</span></button>`).join("") + "</div>";
     const items = pickerTabItems(entries, START_TAB);
     const box = e => `<button type="button" class="sp-box${e.path === current ? " on" : ""}" data-path="${escHtml(e.path)}" title="${escHtml(e.name)}">` +
-      (e.custom ? '<span class="sp-tag">custom</span>' : "") + `<b>${escHtml(e.name)}</b></button>`;
+      `<span class="sp-tag flag-${e.flag}" title="${FILE_FLAGS[e.flag]}">${e.flag}</span>` + `<b>${escHtml(e.name)}</b></button>`;
     if (!items.length) return html + '<div class="empty-state" style="padding:20px;">Nothing here.</div>';
     if (START_TAB === "custom" || START_TAB === "other") return html + '<div class="sp-grid">' + items.map(box).join("") + "</div>";
     const groups = {};
@@ -4420,10 +4424,11 @@
   function pickerEntries() {
     const sel = document.getElementById("presetConfigSelect");
     const names = {};
+    const flag = fileFlags();
     Array.from(sel.options).forEach(o => { if (o.value) names[o.value] = o.textContent.trim(); });
     return ((typeof CATALOG !== "undefined" && CATALOG && CATALOG.run_configs) || [])
       .filter(rc => names[rc.path])
-      .map(rc => ({ ...rc, name: names[rc.path], custom: !!rc.is_custom || String(rc.path).includes("/custom/") }));
+      .map(rc => ({ ...rc, name: names[rc.path], custom: !!rc.is_custom || String(rc.path).includes("/custom/"), flag: flag(rc.path) }));
   }
   function pickerTabItems(entries, tab) {
     if (tab === "custom") return entries.filter(e => e.custom);
@@ -4458,7 +4463,7 @@
     const presets = entries.filter(e => !e.custom);
     const query = PICKER_QUERY.trim().toLowerCase();
     panel.textContent = "";
-    const addItem = (e, grouped, showFaction) => {
+    const addItem = (e, showFaction) => {
       const row = document.createElement("div");
       row.className = "pp-item" + (e.path === current ? " loaded" : "");
       row.dataset.path = e.path;
@@ -4477,12 +4482,11 @@
           row.appendChild(fac);
         }
       }
-      if (e.custom && grouped) {
-        const tag = document.createElement("span");
-        tag.className = "pp-tag";
-        tag.textContent = "custom";
-        row.appendChild(tag);
-      }
+      const tag = document.createElement("span");
+      tag.className = `pp-tag flag-${e.flag}`;
+      tag.textContent = e.flag;
+      tag.title = FILE_FLAGS[e.flag];
+      row.appendChild(tag);
       const twin = e.twin_key ? presets.find(x => x.disc_key === e.twin_key) : null;
       if (twin) {
         const tw = document.createElement("button");
@@ -4507,7 +4511,7 @@
         panel.appendChild(empty);
         return;
       }
-      hits.forEach(e => panel.appendChild(addItem(e, true, true)));
+      hits.forEach(e => panel.appendChild(addItem(e, true)));
       panel.querySelector(".pp-item")?.classList.add("kbd");
       return;
     }
@@ -4533,7 +4537,7 @@
       return;
     }
     if (PICKER_TAB === "custom") {
-      items.forEach(e => panel.appendChild(addItem(e, false, false)));
+      items.forEach(e => panel.appendChild(addItem(e, false)));
       return;
     }
     const groups = {};
@@ -4552,7 +4556,7 @@
         renderPresetPicker();
       });
       panel.appendChild(head);
-      if (!closed) list.forEach(e => panel.appendChild(addItem(e, true, false)));
+      if (!closed) list.forEach(e => panel.appendChild(addItem(e, false)));
     });
   }
   // Arrow keys move a highlight over the visible rows; Enter loads it.
@@ -5056,24 +5060,18 @@
         const prevVal = selectElem.value;
         selectElem.innerHTML = defaultPlaceholder ? `<option value="">${defaultPlaceholder}</option>` : "";
 
-        const isCustom = it => !!it.is_custom || !!(it.path && it.path.includes("/custom/"));
-        // Custom (user-saved) first, then the shipped pre-sets; same group names as the rotation dropdown.
-        [["Custom", true], ["Pre-set", false]].forEach(([label, custom]) => {
-          const group = (items || []).filter(it => isCustom(it) === custom);
-          if (group.length === 0) return;
-          const optGroup = document.createElement("optgroup");
-          optGroup.label = label;
-          group.forEach(it => {
-            const opt = document.createElement("option");
-            opt.value = it.path;
-            opt.textContent = dropdownFileName(it);
-            optGroup.appendChild(opt);
-          });
-          selectElem.appendChild(optGroup);
+        (items || []).forEach(it => {
+          const opt = document.createElement("option");
+          opt.value = it.path;
+          opt.textContent = dropdownFileName(it);
+          selectElem.appendChild(opt);
         });
+        groupByFlag(selectElem);
 
         if (prevVal && Array.from(selectElem.options).some(o => o.value === prevVal)) {
           selectElem.value = prevVal;
+        } else {
+          selectElem.selectedIndex = 0;
         }
       }
 
@@ -5248,20 +5246,13 @@
       emptyOpt.textContent = `(No rotations found for ${specSlug || classSlug})`;
       rotSel.appendChild(emptyOpt);
     } else {
-      // Custom (user-saved, data/rotations/custom/) first, then the shipped pre-sets.
-      [["Custom", true], ["Pre-set", false]].forEach(([label, custom]) => {
-        const group = specRotations.filter(it => !!it.is_custom === custom);
-        if (group.length === 0) return;
-        const optGroup = document.createElement("optgroup");
-        optGroup.label = label;
-        group.forEach(it => {
-          const opt = document.createElement("option");
-          opt.value = it.path;
-          opt.textContent = dropdownFileName(it);
-          optGroup.appendChild(opt);
-        });
-        rotSel.appendChild(optGroup);
+      specRotations.forEach(it => {
+        const opt = document.createElement("option");
+        opt.value = it.path;
+        opt.textContent = dropdownFileName(it);
+        rotSel.appendChild(opt);
       });
+      groupByFlag(rotSel);
     }
 
     if (prevVal && Array.from(rotSel.options).some(o => o.value === prevVal)) {
@@ -8746,6 +8737,14 @@
       await applyPresetRunConfig(path, parsed);
     }
   );
+
+  // A file reached the cloud, or the user signed in or out: the flags change, the lists stay.
+  window.onSwtorCloudChanged = () => {
+    if (!CATALOG) return;
+    ["presetConfigSelect", "buildSelect", "rotationSelect"].forEach(id => groupByFlag(document.getElementById(id)));
+    if (!document.getElementById("presetPickerPanel").hidden) renderPresetPicker();
+    renderStartPanel();
+  };
 
   // Cross-tab synchronization hook
   window.onSwtorCustomFilesChanged = () => {

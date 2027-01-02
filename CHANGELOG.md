@@ -6115,3 +6115,20 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **DPS:** 100 fights. Members' presets keep theirs in `data/preset_info/<name>.json` among the preset's files, so no database change. Built-in ones come from the new `tools/measure_presets.py`; after an engine change run it with `--all`.
 - **Server:** `GET /api/presets?list=1` replaces `?manage=1`; names of members stay visible to members only.
 - **Tests:** new `tests/test_presets_page.mjs` (8); `tests/test_cloud_presets.mjs` 18 -> 21. No combat-math change.
+
+## 2027-01-02 - Presets must be possible in the game
+- **Before:** the preset server only checked names and number formats; 99,999 Mastery, five relics or another class's tactical were accepted.
+- **Now:** presets go through the leaderboard's rules for stats, weapons, tactical, implants, relics, skill tree and abilities (`functions/_lib/legality.js :: setupViolations`, shared with `validateLeaderboardLegality`). Fight settings stay free, because the tank presets use their own. All built-in presets pass.
+- **Page:** problems show before the measuring (`PUT` with `check`). A stored preset that a patch has made impossible is marked for members, and such a version cannot be restored.
+- **Tests:** two more in `tests/test_cloud_presets.mjs` (23).
+
+## 2027-01-02 - Flags "preset", "cloud" and "local" instead of "custom"
+- **Meaning:** preset = comes with SwtorSim for everyone (built-in or published by Axiom members); cloud = the user's own, and its latest version is in their account; local = the user's own, only on this device. The desktop version has no account, so its own files are local.
+- **Where:** run config picker and start cards; the dropdowns for run configs, builds and rotations (simulator and Rotation Builder) use the same three as headings. They change by themselves when a file is uploaded or the user signs in or out.
+- **Code:** `tools/save_file.js :: fileFlags, groupByFlag`; `tools/web/pyodide_client.js :: SwtorFiles.cloudPaths`.
+- **Tests:** one more in `tests/test_cloud_sync.mjs` (21).
+
+## 2027-01-02 - Players' saved setups do not follow online presets
+- **Problem:** a replaced preset overwrote the built-in rotation file, so every saved setup that used that rotation changed with it. A setup based on an added preset would have lost its rotation when the preset was deleted.
+- **Fix:** an online preset always has files of its own (`functions/_lib/shared_presets.js`, `<name>_Preset.json`); saving or importing a setup that uses them copies them to the user's files (`tools/web/pyodide_client.js :: withOwnFiles`). Presets published before this keep the old path until they are published again.
+- **Tests:** one more in `tests/test_cloud_presets.mjs` (24).

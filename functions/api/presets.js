@@ -10,7 +10,7 @@ import { resolveRoles, roleRefusal } from "../_lib/roles.js";
 import { jsonResponse, verifyOrigin } from "../_lib/security.js";
 import { cleanDisplayName, getSession } from "../_lib/session.js";
 import { PRESET_DPS } from "../_lib/preset_dps.generated.js";
-import { presetDps, presetFiles, presetName, shippedPreset } from "../_lib/shared_presets.js";
+import { presetDps, presetFiles, presetName, shippedPreset, storedProblems } from "../_lib/shared_presets.js";
 import { SHIPPED_PRESETS } from "../_lib/shipped_presets.generated.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -73,6 +73,7 @@ async function listPresets(request, env) {
         built_in_is_newer: Boolean(changed && shipped && row.shipped_hash !== shipped.hash),
         can_remove: changed && (Boolean(shipped) || roles.admin),
         saved_by: row ? row.saved_by_name : "",
+        problems: changed ? storedProblems(name, files) : [],
       });
     }
     presets.push(preset);
@@ -199,12 +200,13 @@ async function storedName(env, raw) {
   return row ? row.name : name;
 }
 
-/** Save a preset for everyone: { name, base_version, run_config, rotation, stats, dps }. */
+/** Save a preset for everyone: { name, base_version, run_config, rotation, stats, dps }. With `check` it only says whether it could. */
 export function onRequestPut(context) {
   const { env } = context;
   return write(context, async (body) => {
     const name = await storedName(env, body.name);
     const files = JSON.stringify(presetFiles(name, body));
+    if (body.check) return { refused: jsonResponse({ ok: true }) };
     if (!shippedPreset(name)) {
       const { n } = await env.DB.prepare("SELECT COUNT(DISTINCT name) AS n FROM shared_presets WHERE name <> ?").bind(name).first();
       if (n >= MAX_ADDED_PRESETS) return { refused: jsonResponse({ error: "There are too many presets." }, 400) };
@@ -224,6 +226,10 @@ export function onRequestPost(context) {
     if (!row) return { refused: jsonResponse({ error: "That version no longer exists." }, 404) };
     if (!row.files_json && !shippedPreset(name) && !roles.admin) {
       return { refused: jsonResponse({ error: "Only an admin can delete a preset." }, 403) };
+    }
+    const problems = row.files_json ? storedProblems(name, JSON.parse(row.files_json)) : [];
+    if (problems.length) {
+      return { refused: jsonResponse({ error: `This version is not possible in the game:\n${problems.join("\n")}` }, 400) };
     }
     return { name, files: row.files_json };
   });

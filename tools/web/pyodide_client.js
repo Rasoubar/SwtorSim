@@ -721,6 +721,26 @@
     return { question: jsonAnswer({ exists: true, error: `You already have a file named ${filename}.`, filename, free_filename: baseName(free) }, 409) };
   }
 
+  /**
+   * A setup of the user must not change or break when an Axiom member changes a preset, so the preset's rotation and
+   * stats it uses become files of the user. Returns the setup with their paths, and the files to store with it.
+   */
+  function withOwnFiles(config, filename) {
+    const stem = filename.replace(/\.json$/i, "");
+    const files = [];
+    const own = { ...config };
+    for (const [key, folder, what] of [["rotation_path", "rotations", "rotation"], ["stats_path", "builds", "stats"]]) {
+      const content = state.sharedFiles[config[key]];
+      if (content === undefined) continue;
+      const subfolder = config[key].split("/").slice(2, -1).concat("").join("/"); // "assassin/hatred/"
+      const wanted = `data/${folder}/custom/${subfolder}${ownFileName(`${stem}_${what}.json`, folder)}`;
+      const { path } = placeFile(wanted, content, "keep");
+      own[key] = path;
+      files.push([path, content]);
+    }
+    return { config: own, files };
+  }
+
   function reportRenamed() {
     const names = renamedFiles.splice(0);
     if (!names.length) return;
@@ -1312,6 +1332,10 @@
           }
         }
 
+        const own = category === "run_config" && importContent && typeof importContent === "object" && !Array.isArray(importContent)
+          ? withOwnFiles(importContent, filename) : { config: importContent, files: [] };
+        importContent = own.config;
+
         const vPath = `${relFolder}/${filename}`;
         let contentStr = typeof importContent === "string" ? importContent : JSON.stringify(importContent, null, 2);
         let warnings = [];
@@ -1325,6 +1349,7 @@
 
         const { path, question } = placeFile(vPath, contentStr, payload.on_conflict);
         if (question) return question;
+        for (const [ownPath, ownContent] of own.files) await storeCustomFile(ownPath, ownContent);
         await storeCustomFile(path, contentStr);
         return jsonAnswer({ ok: true, path, filename: baseName(path), warnings });
       }
@@ -1402,12 +1427,15 @@
           }
           content = clean;
         }
+        const own = isBuild ? { config: content, files: [] } : withOwnFiles(content, filename);
+        content = own.config;
 
         // Stored as a custom file (same folders the catalog and the storage loader use), so it shows up in the lists.
         const wanted = (isBuild ? "data/builds/custom/" : "data/run_config/custom/") + filename;
         const contentStr = JSON.stringify(content, null, 2);
         const { path, question } = placeFile(wanted, contentStr, onConflict);
         if (question) return question;
+        for (const [ownPath, ownContent] of own.files) await storeCustomFile(ownPath, ownContent);
         await storeCustomFile(path, contentStr);
 
         // Also offer a download copy as a backup.
@@ -1746,7 +1774,18 @@
     cloudState.status = status;
     cloudState.lastError = error;
     updateCloudSyncUI();
+    if (typeof window.onSwtorCloudChanged === "function") window.onSwtorCloudChanged();
   }
+
+  // For the pages' "cloud" and "local" flags.
+  window.SwtorFiles = {
+    // The user's files whose latest version is in their account. One that was just edited is not, until it is uploaded.
+    cloudPaths() {
+      if (!cloudState.signedIn || !cloudState.syncEnabled) return [];
+      const { files } = readSynced();
+      return Object.entries(ownFiles(currentFiles())).filter(([path, content]) => files[path] === contentHash(content)).map(([path]) => path);
+    }
+  };
 
   function loginUrl() {
     return `/api/auth/login?return_to=${encodeURIComponent(window.location.pathname + window.location.search)}`;
@@ -2061,7 +2100,7 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    await loadSharedPresets();
+    if (!body.check) await loadSharedPresets();
     return data;
   }
 

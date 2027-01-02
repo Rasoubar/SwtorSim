@@ -5,6 +5,7 @@
  * same allowlist as leaderboard submissions (payload_schema.js), and their paths are decided here, never by the page.
  */
 
+import { setupViolations } from "./legality.js";
 import { PayloadError, cleanRotation, cleanRunConfig, cleanStats } from "./payload_schema.js";
 import { VALID_DISCIPLINES } from "./security.js";
 import { SHIPPED_BUILDS, SHIPPED_PRESETS } from "./shipped_presets.generated.js";
@@ -71,6 +72,18 @@ function infoFile(name, dps) {
   return { [infoPath(name)]: JSON.stringify({ dps: Math.round(dps * 10) / 10 }) };
 }
 
+/** What is no longer possible in the game about a stored preset: it may be older than the rules or the game patch. */
+export function storedProblems(name, files) {
+  try {
+    const config = JSON.parse(files[`data/run_config/${name}.json`]);
+    const stats = files[config.stats_path] ? JSON.parse(files[config.stats_path]) : SHIPPED_BUILDS[config.stats_path];
+    if (!stats) return ["Its stats are missing."];
+    return setupViolations({ stats, runConfig: config, rotation: JSON.parse(files[config.rotation_path]) });
+  } catch (_e) {
+    return ["Its files are damaged."];
+  }
+}
+
 const sameStats = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** Checks a preset sent by an Axiom member and returns its files as { path: content }. Throws PayloadError. */
@@ -89,10 +102,12 @@ export function presetFiles(name, body) {
   const rotation = cleanRotation(Array.isArray(body.rotation) ? { steps: body.rotation } : body.rotation);
   const stats = cleanStats(body.stats);
   if (!Object.keys(stats).length) fail("The preset has no stats.");
+  const problems = setupViolations({ stats, runConfig: config, rotation });
+  if (problems.length) fail(`This setup is not possible in the game:\n${problems.join("\n")}`);
 
-  // No built-in file ends in "_Preset", so a member's preset never lands on a file that another one uses. Built-in
-  // builds are shared by many presets: changed stats get a file of their own.
-  const rotationPath = (shipped && shipped.rotation_path) || `data/rotations/${spec[1]}/${spec[2]}/${name}_Preset.json`;
+  // Files of its own (no built-in one ends in "_Preset"): the built-in rotation and builds stay as they are, because
+  // other presets and the setups that players saved use them too.
+  const rotationPath = `data/rotations/${spec[1]}/${spec[2]}/${name}_Preset.json`;
   const builtInStats = Object.keys(SHIPPED_BUILDS).find((path) => sameStats(SHIPPED_BUILDS[path], stats));
   const statsPath = builtInStats || `data/builds/${name}_Preset.json`;
 

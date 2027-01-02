@@ -171,6 +171,29 @@ async function randomWork(seed, { wipes }) {
 }
 
 await runTests({
+  async "files are marked as in the cloud only while their latest version is there"() {
+    const env = makeEnv();
+    const browser = new Browser(env);
+    const mine = "data/builds/custom/mine.json";
+    const opened = "data/builds/custom/lb_hatred_0123abcd.json";
+    browser.files = { [mine]: "{}", [opened]: "{}" };
+    const inCloud = (tab) => [...tab.window.SwtorFiles.cloudPaths()];
+    const visitor = await browser.open();
+    assert.deepEqual(inCloud(visitor), [], "signed out: only on this device");
+    visitor.close();
+    await browser.signIn(USER_A);
+    const tab = await browser.open();
+    let told = 0;
+    tab.window.onSwtorCloudChanged = () => { told += 1; };
+    assert.deepEqual(inCloud(tab), [mine], "an opened leaderboard build is never uploaded");
+    browser.offline = true;
+    await tab.save("mine.json", { Mastery: 1 });
+    assert.deepEqual(inCloud(tab), [], "the edit is only here so far");
+    browser.offline = false;
+    await tab.fire("online");
+    assert.deepEqual(inCloud(tab), [mine]);
+    assert.ok(told > 0, "the page is told, so that it can show it");
+  },
   async "an edit made on the laptop survives a save from a PC tab left open"() {
     const { pcTab, laptopTab, allHave, laptop } = await twoDevices({ "rot.json": "old" });
     await edit(laptopTab, "rot.json", "laptop");

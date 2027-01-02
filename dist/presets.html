@@ -45,7 +45,7 @@
   th { font-weight: 400; color: var(--text-muted); font-size: 13px; }
   th:first-child { width: 120px; }
   .good { color: var(--green); } .warn { color: var(--amber); } .bad { color: var(--red); }
-  .status { min-height: 21px; margin: 8px 0; }
+  .status { min-height: 21px; margin: 8px 0; white-space: pre-line; }
   .version { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--border); }
   @media (max-width: 700px) {
     .row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -241,6 +241,7 @@
     if (preset.spec && preset.spec.toLowerCase() !== title(preset.name).toLowerCase()) name.appendChild(el("span", ` ${preset.spec}`, "muted"));
     if (preset.changed) name.appendChild(el("span", preset.built_in ? "Changed" : "Added", "tag"));
     if (preset.built_in_is_newer) name.appendChild(el("div", "The site has a newer built-in version, which this one hides.", "muted warn"));
+    if (preset.problems && preset.problems.length) name.appendChild(el("div", `Not possible in the game: ${preset.problems.join(" ")}`, "muted bad"));
     const actions = el("div", "", "actions");
     if (preset.changed || preset.built_in) {
       const open = el("a", "Try it", "btn");
@@ -401,6 +402,8 @@
       tell("Starting the simulator...");
       const names = await relics();
       const next = await window.SwtorPresets.read(select.value);
+      // Before the measuring, which takes a while.
+      await window.SwtorPresets.request("PUT", { check: true, name: inUse ? preset.name : "New preset", ...next.content });
       const path = `data/run_config/${preset ? preset.name : ""}.json`;
       // A built-in preset without a rotation has nothing to compare with.
       const now = inUse ? await window.SwtorPresets.read(path).catch(() => null) : null;

@@ -104,12 +104,12 @@ class BrowserBuildTargetsCustomTests(unittest.TestCase):
 class RotationDropdownGroupsTests(unittest.TestCase):
     def test_simulator_groups_and_delete_guard(self):
         html = _read("tools/simulator_ui.html")
-        self.assertIn('[["Custom", true], ["Pre-set", false]]', html)
+        self.assertIn("groupByFlag(rotSel);", html)
         guard = _slice(html, "function canDeleteSelected", 400)
         self.assertNotIn('startsWith("data/rotations/")', guard)
 
     def test_builder_groups(self):
-        self.assertIn('[["Custom", true], ["Pre-set", false]]', _read("tools/rotation_builder_ui.html"))
+        self.assertIn("groupByFlag(rotSel);", _read("tools/rotation_builder_ui.html"))
 
 
 if __name__ == "__main__":

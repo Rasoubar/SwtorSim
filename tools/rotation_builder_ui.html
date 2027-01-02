@@ -364,7 +364,7 @@
     border-color: var(--accent);
   }
 
-  /* Dropdown group headers ("Custom" / "Pre-set") in orange; their options stay in the normal text color. */
+  /* Dropdown group headers ("Cloud", "Local", "Preset") in orange; their options stay in the normal text color. */
   optgroup {
     color: var(--accent);
     font-weight: 700;
@@ -2119,6 +2119,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     // In web mode, the native <a href="index.html" target="_blank"> opens a clean new tab without reload
   });
 
+  window.onSwtorCloudChanged = () => {
+    ["runConfigSelect", "existingRotationSelect"].forEach(id => groupByFlag(document.getElementById(id)));
+  };
   window.onSwtorCustomFilesChanged = () => {
     loadWorkspaceCatalog(false);
   };
@@ -2194,9 +2197,10 @@ async function loadWorkspaceCatalog(isInitial = false, preferredSavedPath = null
   for (const rc of workspaceCatalog.run_configs || []) {
     const opt = document.createElement("option");
     opt.value = rc.path;
-    opt.textContent = rc.label;
+    opt.textContent = rc.label.replace(/^custom\//, "");
     rcSel.appendChild(opt);
   }
+  groupByFlag(rcSel);
 
   // Populate Existing Rotations dropdown
   populateExistingRotationsSelect(prevRot);
@@ -2315,20 +2319,13 @@ function populateExistingRotationsSelect(preferredPath = null) {
     emptyOpt.textContent = `(No rotations found for ${specSlug || classSlug})`;
     rotSel.appendChild(emptyOpt);
   } else {
-    // Custom (user-saved, data/rotations/custom/) first, then the shipped pre-sets.
-    for (const [label, custom] of [["Custom", true], ["Pre-set", false]]) {
-      const group = specRotations.filter(r => !!r.is_custom === custom);
-      if (group.length === 0) continue;
-      const optGroup = document.createElement("optgroup");
-      optGroup.label = label;
-      for (const rot of group) {
-        const opt = document.createElement("option");
-        opt.value = rot.path;
-        opt.textContent = String(rot.name || rot.label || "").split("/").pop().replace(/\.json$/i, "").replace(/_/g, " ");
-        optGroup.appendChild(opt);
-      }
-      rotSel.appendChild(optGroup);
+    for (const rot of specRotations) {
+      const opt = document.createElement("option");
+      opt.value = rot.path;
+      opt.textContent = String(rot.name || rot.label || "").split("/").pop().replace(/\.json$/i, "").replace(/_/g, " ");
+      rotSel.appendChild(opt);
     }
+    groupByFlag(rotSel);
   }
 
   if (cur && Array.from(rotSel.options).some(o => o.value === cur)) {

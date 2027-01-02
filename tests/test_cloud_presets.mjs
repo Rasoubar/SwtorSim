@@ -14,7 +14,7 @@ import { MOD as ADMIN, ORIGIN, USER_A, USER_B, call, makeEnv, readText, runTests
 const VISITOR = { id: "100000000000000003", username: "visitor", global_name: "Visitor" };
 const ROLE = "300000000000000001";
 const CONFIG = "data/run_config/Hatred.json";
-const ROTATION = "data/rotations/assassin/hatred/Hatred_Rotation.json";
+const ROTATION = "data/rotations/assassin/hatred/Hatred_Preset.json";
 const readJson = (rel) => JSON.parse(readText(rel).replace(/^\uFEFF/, ""));
 
 function setup() {
@@ -28,7 +28,7 @@ function payload(name = "Hatred") {
     name,
     base_version: 0,
     run_config: config,
-    rotation: readJson(config.rotation_path || ROTATION),
+    rotation: config.rotation_path ? readJson(config.rotation_path) : { steps: [{ type: "fixed", ability_id: "rail_shot" }] },
     stats: { ...readJson(config.stats_path), ...config.stats_override },
   };
 }
@@ -126,7 +126,7 @@ await runTests({
       const { stats_override, stats_path, rotation_path, ...settings } = sent.run_config;
       const { stats_path: newStats, rotation_path: newRotation, ...newSettings } = config;
       assert.deepEqual(newSettings, settings, name);
-      if (rotation_path) assert.equal(newRotation, rotation_path);
+      assert.notEqual(newRotation, rotation_path, "the built-in rotation stays as it is for setups that use it");
       assert.deepEqual(files[newStats] ? JSON.parse(files[newStats]) : readJson(newStats), sent.stats, name);
       if (!stats_override) assert.equal(newStats, stats_path, "unchanged built-in stats are not copied");
       const steps = (r) => (Array.isArray(r) ? r : r.sequence ?? r.steps).map((s) => [s.type ?? "fixed", s.ability_id, s.pool?.map((p) => [p.ability_id, p.rules ?? {}]), s.rules && Object.keys(s.rules).length ? s.rules : undefined]);
@@ -190,6 +190,45 @@ await runTests({
     }
     assert.equal((await put(env, USER_A, { ...payload(), pad: "a".repeat(300_000) })).status, 413);
     assert.deepEqual(await publicFiles(env), {});
+  },
+  async "a setup that is not possible in the game is refused"() {
+    const env = setup();
+    const other = readJson("data/run_config/Arsenal.json");
+    const bad = [
+      ["exceed in-game budget", (b) => { b.stats.Mastery = 99999; }],
+      ["Force-Tech Power", (b) => { b.stats["Force-Tech Power"] = 20000; }],
+      ["Tactical 'abl.itm.tactical.none' is not legal", (b) => { b.run_config.tactical_fqn = "abl.itm.tactical.none"; }],
+      ["Tactical .* is not legal", (b) => { b.run_config.tactical_fqn = other.tactical_fqn; }],
+      ["Duplicate Legendary", (b) => { b.run_config.legendary_fqns = Array(2).fill(b.run_config.legendary_fqns[0]); }],
+      ["At most 2 Relics", (b) => { b.run_config.relic_fqns.push("abl.itm.relic.onuse.dps_power.scales_with_item_rating"); }],
+      ["Main-hand weapon range", (b) => { b.run_config.main_hand = { min: 50000, max: 90000 }; }],
+      ["Off-hand weapon damage", (b) => { b.run_config.off_hand = { min: 100, max: 200 }; }],
+      ["skill-tree choice '9'", (b) => { b.run_config.choices["23"] = 9; }],
+      ["'rail_shot', which is not a Hatred ability", (b) => { b.rotation = { steps: [{ type: "fixed", ability_id: "rail_shot" }] }; }],
+    ];
+    for (const [reason, change] of bad) {
+      const body = payload();
+      change(body);
+      const res = await put(env, USER_A, body);
+      assert.equal(res.status, 400, reason);
+      assert.match(res.data.error, new RegExp(reason));
+    }
+    assert.equal((await put(env, USER_A, { ...payload(), check: true })).status, 200);
+    assert.deepEqual(await publicFiles(env), {}, "nothing was saved, not by a check either");
+  },
+  async "a stored preset that is not possible any more is marked and cannot be restored"() {
+    const env = setup();
+    const first = (await put(env, USER_A, payload())).data.version;
+    assert.deepEqual((await listed(env, USER_A, "Hatred")).problems, []);
+    const files = JSON.parse(env.sqlite.prepare("SELECT files_json FROM shared_presets").get().files_json);
+    files[CONFIG] = files[CONFIG].replace(readJson(CONFIG).tactical_fqn, "abl.itm.tactical.gone");
+    env.sqlite.prepare("UPDATE shared_presets SET files_json = ?").run(JSON.stringify(files));
+    assert.match((await listed(env, USER_A, "Hatred")).problems[0], /abl\.itm\.tactical\.gone/);
+    assert.ok(!("problems" in (await listed(env, VISITOR, "Hatred"))));
+    const second = (await put(env, USER_A, { ...payload(), base_version: first })).data.version;
+    const res = await restore(env, USER_A, { name: "Hatred", base_version: second, restore: first });
+    assert.equal(res.status, 400);
+    assert.match(res.data.error, /not possible in the game/);
   },
   async "two members saving the same version: the second is told"() {
     const env = setup();
@@ -271,6 +310,35 @@ await runTests({
     await visitor.signIn(VISITOR);
     const signedIn = await visitor.open();
     assert.deepEqual([...signedIn.header.all()].filter((e) => /^Presets/.test(e.text)).map((e) => e.text), ["Presets"]);
+  },
+  async "a saved setup does not change or break when its preset does"() {
+    const env = setup();
+    const changed = payload();
+    changed.stats.Mastery -= 1;
+    const { version } = (await put(env, USER_A, changed)).data;
+    const player = new Browser(env);
+    await player.signIn(VISITOR);
+    const tab = await player.open();
+    const online = JSON.parse(tab.workerFiles[CONFIG]);
+    const save = (url, body) => tab.request(url, { filename: "My Hatred.json", ...body });
+    const saved = await save("/api/run_config/save", { run_config: online });
+    const mine = JSON.parse(player.files[saved.path]);
+    assert.equal(mine.rotation_path, "data/rotations/custom/assassin/hatred/My Hatred_rotation.json");
+    assert.equal(mine.stats_path, "data/builds/custom/My Hatred_stats.json");
+    assert.equal(player.files[mine.rotation_path], tab.workerFiles[ROTATION]);
+    assert.equal(JSON.parse(player.files[mine.stats_path]).Mastery, changed.stats.Mastery);
+    await save("/api/run_config/save", { run_config: online });
+    assert.equal(Object.keys(player.files).length, 3, "saving again makes no more copies");
+
+    await remove(env, USER_A, { name: "Hatred", base_version: version });
+    const later = await player.open();
+    assert.equal(later.workerFiles[ROTATION], undefined);
+    assert.ok(later.workerFiles[mine.rotation_path] && later.workerFiles[mine.stats_path]);
+
+    await tab.request("/api/custom_file/import", { category: "run_config", filename: "Other.json", content: online });
+    assert.match(JSON.parse(player.files["data/run_config/custom/Other.json"]).rotation_path, /custom\/assassin\/hatred\/Other_rotation/);
+    const builtIn = await save("/api/run_config/save", { filename: "Plain.json", run_config: readJson("data/run_config/Deception.json") });
+    assert.equal(JSON.parse(player.files[builtIn.path]).rotation_path, readJson("data/run_config/Deception.json").rotation_path);
   },
   async "a site without server functions works with the built-in presets"() {
     const browser = new Browser(setup());
