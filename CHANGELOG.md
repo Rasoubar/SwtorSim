@@ -4,6 +4,26 @@
 
 ## Completed Fixes
 
+### 164. The web release builds from any folder (`tools/build_web_release.py`)
+- **Problem:** started from `tools/` (as PyCharm does), the build stopped at the node viewer with `No such file or directory: 'data\\extractor\\gom.js'`. The file was there; the data paths are relative to `SwtorSim/`.
+- **New:** the script switches to `SwtorSim/` first, like `web_gui.py` and `rotation_builder.py`. A relative `--dist-dir` still counts from the folder it was started in.
+- **Checked:** a full build started from `tools/` into a temporary folder. No automated test. No engine or combat-math change.
+
+### 163. A called effect that fails its conditions still passes on the calling proc's tags (`src/swtorsim/abilities.py`)
+- **Problem:** in a duel log (2027-01-02) a hit that broke Mind Trap restarted Gyroscopic Alignment Jets in 2 of 2 cases. In the sim it did not: Mind Trap calls Sapped Mind, which fails its condition (Insulation, which no class gets), and the call ended silently.
+- **New:** when a proc on the event bus called the effect and its conditions fail, `Effect._announce_passed_on_tags` dispatches `on_effect_received` with the calling proc's tags **[log]**. The failed effect's own tags stay silent, and a target immune to the effect hears nothing. That the failed call is the cause is inferred.
+- **Scope:** only Mind Trap and Mind Maze reach it in the live data. All 23 saved presets that load give the same DPS to the cent (Shieldtech has no rotation and was skipped). Critical Tactics is unchanged and still open in `TODO.md`.
+- **Tests:** `tests/test_failed_call_passes_tags.py` (5). Full suite: the same 33 failures before and after. Traced engine copy regenerated. No combat-math change.
+
+### 162. Node viewer: moves without damage are sorted by what they do in the fight plan (`src/extractor/viewer_story.py`, `src/extractor/viewer_fights.py`, `src/extractor/viewer_attacks.py`, `tools/node_viewer_ui.html`)
+- **Problem:** Zorn's Emboldened stood only in "Moves without damage", though it makes every player within 30m Fearful (+100% damage received from several attacks in 8 Veteran). Reported by the user.
+- **New:** `gives` tells the visible effects of a move without damage: on whom, how long, what they do, else the game's own text. Visible means its own icon and not marked as hidden (`visible`) **[data]**; there is no limit on the duration.
+- **Also a line** for what hidden effects do: pulls, stuns, teleports, kills, enrages, heals, and damage that only the attack page found (`gives` entries without a `name`). About 160 moves more.
+- Moves that only make immune are one line, grouped by what to (`immune`). The rest is in a closed "Internal steps": nothing stored that players see, or only results in `SMALL` (taunts, clean-up, phases) **[choice]**. "Moves without damage" is gone.
+- Results name "movement speed" instead of `aiwalkspeed`, `airunspeed` and `airunbackspeed`.
+- Kept fight plans are also worked out again after a change to `viewer_story.py` or `viewer_effects.py`.
+- **Tests:** `test_moves_without_damage_that_give_an_effect`, `test_what_players_see` (`tests/test_node_viewer_fights.py`). No engine or combat-math change, no database rebuild. The website shows it after the next export.
+
 ### 161. Node viewer: no hand-made parts in the sums against accurate bosses (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
 - **Sizes are sent as numbers:** the page read percentages, stacks and "once it ends" out of its own display text. `protection_size` now sends `kind`, `amount`, `stacks`, `most` and `late` with every protection, and all estimates of the page use those. Checked on all 1,186 protections of the 48 disciplines, with and without gear: the same numbers as the text.
 - **Removed `KEPT_UP` / `kept_up` (#159, #160):** a typed list of passives (Blade Barricade, Frenzied Sabers, Saber Screen) that counted as always up. Chances to avoid a hit no longer include them.

@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from extractor.viewer_data import ViewerData  # noqa: E402
 from extractor.viewer_fights import SELF, Plan, label_hash, truth  # noqa: E402
+from extractor.viewer_story import visible  # noqa: E402
 
 DB = Path(__file__).resolve().parents[1] / "data" / "extractor" / "viewer" / "live.db"
 
@@ -75,6 +76,30 @@ class FightTests(unittest.TestCase):
         for name in ("Dread Master Raptus", "Dread Master Tyrans"):
             with self.subTest(name):
                 self.assertIn(("use", [15.0], 0), self.causes(self.boss(key, name))[3])
+
+    def test_moves_without_damage_that_give_an_effect(self):
+        """Emboldened deals no damage, but what it gives is told; a move that only talks to the script stays without."""
+        for mode, amount in (("8S", "+25%"), ("8V", "+100%")):
+            with self.subTest(mode):
+                zorn = next(e for e in Plan(self.data, "abl.qtr.1x2.raid.denova.boss.troll", mode, self.cache).page() if e["who"][0]["name"] == "Zorn")
+                rows = {row["name"]: row for row in zorn["rows"]}
+                fearful, emboldened = rows["Emboldened"]["gives"]  # and not that it removes stuns
+                self.assertEqual((fearful["name"], fearful["on"], fearful["facts"]), ("Fearful", "every player within 30m", ["lasts 15s"]))
+                self.assertEqual(fearful["does"], [f"{amount} damage received from several attacks"])
+                self.assertEqual((emboldened["name"], emboldened["on"], emboldened["does"]), ("Emboldened", "itself", []))
+                self.assertIn("extreme damage", emboldened["text"])
+                self.assertEqual(rows["Flurry"]["gives"], [], "an attack with damage")
+                self.assertTrue(rows["Enrage"]["gives"][0]["does"][0].endswith("damage done"), "a hidden effect that does something")
+
+    def test_moves_without_damage_are_sorted(self):
+        enemies = Plan(self.data, next(key for key in self.data._raid_fights() if key.endswith(".reek")), "8V", self.cache).page()
+        rows = {row["name"]: row for enemy in enemies for row in enemy["rows"]}
+        self.assertEqual([g["does"] for g in rows["Grapple"]["gives"]], [["pulls to the caster"]])
+        self.assertEqual((rows["Taunt Immunity"]["gives"], rows["Taunt Immunity"]["immune"]), ([], ["taunts"]))
+
+    def test_what_players_see(self):
+        self.assertTrue(visible({"icon": "a.png"}))
+        self.assertFalse(visible({"icon": "a.png", "is_hidden": True}) or visible({"name": "Marker"}) or visible(None))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ from typing import Any, Callable
 
 WORKING = 120  # seconds without a new fight after which nobody is working on the list any more
 _RULES = ("viewer_bosses.py", "viewer_data.py", "viewer_effects.py")
-_PLAN_RULES = ("viewer_bosses.py", "viewer_fights.py")
+_PLAN_RULES = ("viewer_bosses.py", "viewer_effects.py", "viewer_fights.py", "viewer_story.py")
 
 
 def list_path(db_path: Path) -> Path:

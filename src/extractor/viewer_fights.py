@@ -516,7 +516,8 @@ class Plan(Files):
                 "away": self._away(row["fqn"], stats, spawned), "name": self.name(row["fqn"]), "named": bool(payload.get("name")), "icon": payload.get("icon"),
                 "cooldown": round((payload.get("cooldown") or 0) + change, 2), "time": payload.get("activation"),
                 "range": payload.get("max_range"), "needs": self.waits_for(row["fqn"]),
-                "hits": self._hits(row["fqn"], steps),
+                "hits": (hits := self._hits(row["fqn"], steps)),
+                **({"gives": [], "immune": []} if hits or spawned else self._gives(row["fqn"])),
                 "phases_set": sorted({step["phase"] for step in steps if step["kind"] == "phase" and not step.get("early")})}
 
     def _hits(self, fqn: str, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -529,6 +530,11 @@ class Plan(Files):
                     if hit not in found:
                         found.append(hit)
         return found
+
+    def _gives(self, fqn: str) -> dict[str, Any]:
+        """What a move without damage gives and does, also through the abilities it sets off."""
+        from extractor.viewer_story import gives  # that module builds on this one
+        return self._keep("gives", (self.mode, fqn), lambda: gives(self.data, fqn, self.mode, self.cache))
 
     def _away(self, fqn: str, stats: Any, spawned: list[str]) -> dict[str, Any] | None:
         """An effect of the ability that makes its user immune to all damage: for how long at most, and what ends it early."""
@@ -635,7 +641,7 @@ class Plan(Files):
                 {"group": e["why"] == "group", "script": words(e["script"].rsplit(".", 1)[1].removeprefix("inst_")),
                  "people": self.people(e["users"])} for e in row["away"]["ends"]]}
             out.append({"fqn": row["fqn"], "name": row["name"], "named": row["named"], "icon": row["icon"], "cooldown": row["cooldown"], "time": row["time"],
-                        "hits": row["hits"], "spawns": self.people(row["spawns"]), "unnamed": row["unnamed"], "away": away, "phases": row["phases"]})
+                        "hits": row["hits"], "gives": row["gives"], "immune": row["immune"], "spawns": self.people(row["spawns"]), "unnamed": row["unnamed"], "away": away, "phases": row["phases"]})
         return {"who": self.people(idents), "rows": out, "gates": sorted(gates, key=lambda g: g["after"] or ""),
                 "timers": self.timers(enemy)}
 

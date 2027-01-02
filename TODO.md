@@ -57,6 +57,7 @@
   - **Question:** why does Tactical Medicine count as `finishing_move` only for an Advantage that was gained once and never changed?
   - **Any answer must also fit Pyrotech:** Superheated Flamethrower does pass its tag on after going from 1 to 2 charges (13,281 of 13,334 Searing Waves). Differences: the effect it starts has no tags, and Flame Dissipation accepts effects from anyone (`Actor` 1).
   - **Ruled out:** "only effects without tags take the starter's" (wrong for the fresh Advantage); a difference in the `CallEffect` settings (identical); buffs, crit, target, player.
+  - **It must also fit Mind Trap (2027-01-02):** broken by a hit, it passes its `sleep` tag on through Sapped Mind, even though Sapped Mind cannot start (Gyroscopic Alignment Jets restarted 2 of 2 times; not when Mind Trap ran out, not from hits around a stun). It has no charges, so it does not say why a second Advantage gain stops the passing. In the sim since CHANGELOG #163.
   - **Unproven idea:** the tag is always passed on, but once the charges changed the event no longer counts as "from you".
 
 ## Found while writing docs/findings.md (2026-12-25)

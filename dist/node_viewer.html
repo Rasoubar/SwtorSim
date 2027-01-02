@@ -386,7 +386,7 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
 /* Fight plan */
 .pcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; padding: 4px 12px 12px; } .pcard { border: 1px solid var(--card-line); border-radius: 7px; padding: 8px 11px; }
 .pcard h4 { margin: 0; } .pcard .why { color: var(--accent); font-size: 13px; line-height: 1.3; margin-bottom: 7px; } .pcard .own { margin-top: 6px; } .pcard .own small { display: block; color: var(--muted); }
-.pcard .does .learn, .plantable .does .learn { display: inline; } .nodmg { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); } .plantable .also { color: var(--muted); font-size: 13px; }
+.pcard .does .learn, .plantable .does .learn { display: inline; } .nodmg { margin: 0; padding: 9px 12px; border-top: 1px solid var(--line); } .pcard .nodmg { padding: 6px 0 0; margin-top: 7px; font-size: 13px; } .nodmg summary { cursor: pointer; } .gives small { display: block; color: var(--muted); } .plantable .also { color: var(--muted); font-size: 13px; }
 .modes { display: flex; flex-wrap: wrap; gap: 4px; } .modes button { min-height: 28px; padding: 2px 9px; } .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .bar .tabs a { margin-right: 12px; } .bar .tabs a[aria-current] { font-weight: 600; color: var(--accent); }
 .plan { margin: 0 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none; } .plan > h3 { margin: 10px 12px 4px; } .plan > p { margin: 0 12px 4px; } .adds > summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
@@ -403,7 +403,7 @@ main.raidpage { grid-template-columns: 236px minmax(0, 1fr); }
   .plantable .grp { padding: 6px 12px; background: var(--stripe); }
 }
 </style>
-<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "9463d8eef7d11207";</script>
+<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "7b81263d804b27b6";</script>
 </head>
 <body>
 <header id="top">
@@ -1105,22 +1105,35 @@ function hitLines(r) {
 const hitButton = (h, text) => el("button", { type: "button", class: "learn", onclick: e => showWhy(e.currentTarget, el("h4", {}, text), lessonsOf(h).length ? lessonsOf(h).map(lesson) : el("small", {}, "The files do not say more about it.")) }, text);
 function planDoes(r) {
   const out = hitLines(r).map(x => el("div", { class: x.also ? "also" : null, title: x.parts.join("\n") }, x.also ? "+ " : "", x.label ? x.label + ": " : "", hitButton(x.hit, x.text)));
+  for (const g of r.gives || []) out.push(!g.name ? el("div", { class: "gives", title: g.does.length > 4 ? g.does.join("\n") : null }, firstUp(g.does.slice(0, 4).join(", ")) + (g.does.length > 4 ? ` and ${g.does.length - 4} more` : ""), g.on ? el("small", {}, "on " + g.on) : null) : el("div", { class: "gives", title: g.text }, el("b", {}, g.name), [g.on ? " on " + g.on : "", ...g.facts].filter(Boolean).join(", ").replace(/^(?=[^ ])/, ", "),
+    g.does.length || g.text ? el("small", {}, firstUp(g.does.join(", ") || g.text)) : null));
   if (r.spawns.length) out.push(el("div", { class: "brings" }, "Brings ", planPeople(r.spawns)));
   if (r.unnamed) out.push(el("div", { class: "brings" }, "Brings enemies the files do not name"));
   if (r.away) out.push(el("div", { class: "away" }, `Immune to all damage${r.away.hidden ? " and hidden" : ""}${r.away.seconds ? ` for up to ${num(r.away.seconds)}s` : ""}`),
     r.away.ends.length ? el("small", {}, "Ends early when ", listed([...new Map(r.away.ends.map(e => [JSON.stringify(e.people), e])).values()].map(e => [planPeople(e.people, "or"), " dies"]), "or")) : null);
   return out.filter(Boolean);
 }
-const planWorks = r => r.hits.length || r.spawns.length || r.unnamed || r.away;
+const planWorks = r => r.hits.length || r.gives?.length || r.spawns.length || r.unnamed || r.away;
 function planEnemy(e) {
   const every = e.rows.filter(r => r.phases.includes(0) || !r.phases.length || (e.phases.length > 1 && e.phases.every(p => r.phases.includes(p.phase)))), first = e.gates.find(g => !g.after);
   const again = r => !r.cooldown ? "" : r.cooldown >= 1000 ? "once" : `${num(r.cooldown)}s`;
   const waits = r => [first?.waits[r.fqn] != null ? `first after ${num(first.waits[r.fqn] + first.at)}s` : "", ...e.gates.filter(g => g.after && g.waits[r.fqn] != null).map(g => `${num(g.waits[r.fqn])}s after ${g.after}`)].filter(Boolean);
-  const row = r => el("tr", {}, el("td", {}, el("div", { class: "atk" }, icon(r.icon), el("div", {}, nodeLink(r.fqn, r.name), r.named ? null : el("small", {}, "no in-game name")))),
+  const row = r => el("tr", {}, el("td", {}, el("div", { class: "atk" }, icon(r.icon || r.gives?.[0]?.icon), el("div", {}, nodeLink(r.fqn, r.name), r.named ? null : el("small", {}, "no in-game name")))),
     el("td", { class: "does" }, planDoes(r)), el("td", { class: "num", "data-label": "Use" }, castText(r.time)),
     el("td", { class: "num", "data-label": "Again after" }, again(r) || "\u2013", waits(r).map(x => el("small", {}, x))));
   const once = rows => rows.filter((r, i) => rows.findIndex(o => o.name === r.name) === i);
-  const quiet = (rows, label) => rows.length ? el("p", { class: "nodmg" }, el("span", { class: "lbl" }, label + " "), once(rows).map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.name)])) : null;
+  /* Several versions of a move without damage that say exactly the same are one line. */
+  const told = r => r.hits.length || r.spawns.length || r.unnamed || r.away ? r.fqn : JSON.stringify([r.name, r.time, r.cooldown, waits(r), r.gives]);
+  const unlike = rows => rows.filter((r, i) => rows.findIndex(o => told(o) === told(r)) === i);
+  const names = rows => once(rows).map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.name)]);
+  /* Moves that do nothing else: those that make immune as one line by kind, and the steps players do not see in a closed one. */
+  const quiet = rows => {
+    const safe = rows.filter(r => r.immune?.length), steps = rows.filter(r => !r.immune?.length), kinds = new Map();
+    for (const r of safe) kinds.set(r.fqn, [...new Set(r.immune)].sort().join(", "));
+    const same = [...new Set(kinds.values())].map(kind => [kind, safe.filter(r => kinds.get(r.fqn) === kind)]);
+    return [same.length ? el("div", { class: "nodmg" }, el("span", { class: "lbl" }, "Immune to "), same.map(([kind, list], i) => [i ? "; " : "", kind.split(", ").length > 4 ? el("button", { type: "button", class: "learn", style: "display:inline", onclick: e => showWhy(e.currentTarget, el("h4", {}, "Immune to"), el("div", {}, kind)) }, `${kind.split(", ").length} kinds of effects`) : kind, " (", names(list), ")"])) : null,
+      steps.length ? el("details", { class: "nodmg" }, el("summary", { class: "lbl" }, `Internal steps (${once(steps).length})`), names(steps)) : null].filter(Boolean);
+  };
   /* A phase as a card: what starts it and what it adds. A phase with everything of others only names those. */
   const own = new Map(e.phases.map(p => [p.phase, e.rows.filter(r => !every.includes(r) && r.phases.includes(p.phase))]));
   const card = (p, at) => {
@@ -1130,17 +1143,17 @@ function planEnemy(e) {
     const left = mine.filter(r => !inside.some(o => own.get(o.phase).includes(r)));
     return el("div", { class: "pcard" }, el("h4", {}, `Phase ${p.phase}`), el("div", { class: "why" }, upper([phaseWhy(p, 2)])),
       inside.length ? el("div", {}, same ? `The same as phase ${same.phase}` : ["Everything from phase", inside.length > 1 ? "s " : " ", listed(inside.map(o => String(o.phase)), "and")]) : null,
-      left.filter(planWorks).map(r => el("div", { class: "own" }, nodeLink(r.fqn, r.name), el("small", {}, [castText(r.time), again(r) && (again(r) === "once" ? "once" : `again after ${again(r)}`), ...waits(r)].filter(Boolean).join(", ")), el("div", { class: "does", style: "border:0;padding:0;margin:0" }, planDoes(r)))),
-      left.some(r => !planWorks(r)) ? el("div", { class: "own" }, el("small", {}, "Without damage: ", once(left.filter(r => !planWorks(r))).map((r, i) => [i ? ", " : "", nodeLink(r.fqn, r.name)]))) : null,
+      unlike(left.filter(planWorks)).map(r => el("div", { class: "own" }, nodeLink(r.fqn, r.name), el("small", {}, [castText(r.time), again(r) && (again(r) === "once" ? "once" : `again after ${again(r)}`), ...waits(r)].filter(Boolean).join(", ")), el("div", { class: "does", style: "border:0;padding:0;margin:0" }, planDoes(r)))),
+      quiet(left.filter(r => !planWorks(r))),
       mine.length ? null : el("div", { class: "lbl" }, "No attacks of its own"));
   };
-  const works = every.filter(planWorks);
+  const works = unlike(every.filter(planWorks));
   return el("section", { class: "plan" }, el("h3", {}, planPeople(e.who)),
     e.joins.length ? el("p", { class: "lbl" }, "Joins when ", listed(e.joins.map(j => [planPeople(j.who, "or"), j.count > 1 ? ` have died, ${j.count} in all` : " dies"]), "or")) : null,
     e.timers.map(t => el("p", { class: "lbl" }, `Timer: ${Math.floor(t.seconds / 60)}:${String(Math.round(t.seconds % 60)).padStart(2, "0")} after it enters combat${t.damage ? `, then it deals ${num(t.damage * 100)}% more damage` : ""}`)),
     e.phases.length ? el("div", { class: "pcards" }, e.phases.map(card)) : null,
-    works.length ? el("table", { class: "plantable" }, el("thead", {}, el("tr", {}, [e.phases.length ? "In every phase" : "Attack", "How it hits", "Use", "Again after"].map(x => el("th", { scope: "col" }, x)))), el("tbody", {}, works.map(row))) : null,
-    quiet(every.filter(r => !planWorks(r)), "Moves without damage:"));
+    works.length ? el("table", { class: "plantable" }, el("thead", {}, el("tr", {}, [e.phases.length ? "In every phase" : "Attack", "What it does", "Use", "Again after"].map(x => el("th", { scope: "col" }, x)))), el("tbody", {}, works.map(row))) : null,
+    quiet(every.filter(r => !planWorks(r))));
 }
 async function planView(s, key) {
   const data = await getBosses(), fight = data.raids.flatMap(r => r.fights).find(f => f.key === s.boss);
@@ -1154,7 +1167,7 @@ async function planView(s, key) {
   const bosses = plan.filter(e => e.boss), adds = plan.filter(e => !e.boss);
   $("#right").replaceChildren(el("div", { class: "bar" }, el("h2", {}, fightName(fight)), bossTabs(s),
       el("div", { class: "modes", role: "group", "aria-label": "Mode" }, modes.map(m => el("button", { type: "button", "aria-pressed": String(m === mode), onclick: () => { kept("mode", m); location.hash = link({ mode: m }); } }, MODE_LABEL[m]))),
-      el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"), el("p", { class: "text" }, `Everything here comes from the game files by fixed rules, not from combat logs, and was not tested in fights.\n\nPhase numbers are the ones in the boss's own data. Players may count them differently, and some are only a short step between two others. They are in the order the files suggest: the start of the fight, then falling health, and a phase that follows an attack comes after that attack's phase. Where nothing says what starts a phase, the page says so.\n\nThe attacks of a phase are in the order the boss prefers them: it takes the highest one that is ready. "Again after" is the stored cooldown, so the shortest wait and not a timetable. "First after" counts from the start.\n\nThe files do not say in words who an attack is aimed at or where to stand. Abilities without a name, damage or adds are left out.\n\nClick an attack to follow it from start to end.`))),
+      el("details", { style: "flex:1 1 100%" }, el("summary", { class: "lbl" }, "How to read this"), el("p", { class: "text" }, `Everything here comes from the game files by fixed rules, not from combat logs, and was not tested in fights.\n\nPhase numbers are the ones in the boss's own data. Players may count them differently, and some are only a short step between two others. They are in the order the files suggest: the start of the fight, then falling health, and a phase that follows an attack comes after that attack's phase. Where nothing says what starts a phase, the page says so.\n\nThe attacks of a phase are in the order the boss prefers them: it takes the highest one that is ready. "Again after" is the stored cooldown, so the shortest wait and not a timetable. "First after" counts from the start.\n\nThe files do not say in words who an attack is aimed at or where to stand. A move without damage has its own line if the files store something it does to a player or to an enemy. Those that only make immune are one line, and steps without a stored result for players are under "Internal steps". Some of those may still matter: what only the script of a fight does is not in the files in a readable form. Abilities without a name, damage or adds are left out.\n\nClick an attack to follow it from start to end.`))),
     el("div", { class: "scroll" }, plan.length ? [...bosses.map(planEnemy), adds.length ? el("details", { class: "adds", open: !bosses.length }, el("summary", {}, `Other enemies (${adds.length})`), adds.map(planEnemy)) : null].filter(Boolean) : el("p", { class: "empty" }, "The files list no attacks for this mode.")));
 }
 

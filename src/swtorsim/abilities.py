@@ -439,6 +439,28 @@ class Effect:
                         sim.schedule_relative(delay, timer)
                     break
 
+    def _announce_passed_on_tags(self, sim, caster, effect_target, ability, context) -> None:
+        """Announces the calling proc's tags when this called effect fails its own conditions.
+
+        Mind Trap broken by a hit calls Sapped Mind, which never starts (nobody has Insulation), yet Gyroscopic
+        Alignment Jets restarts as if it received Mind Trap's sleep tag; it does not when Mind Trap runs out [log: 2 of 2
+        breaks, 2027-01-02]. That the failed call is the cause is inferred. This effect's own tags are not announced:
+        nothing was received, and no log shows it. Without passed-on tags (any call not made by a bus proc) this does
+        nothing."""
+        passed_on = frozenset((context or {}).get("called_effect_tags") or ())
+        if not passed_on or ability is None or effect_target is None or not hasattr(sim, "triggers"):
+            return
+        if hasattr(effect_target, "is_immune_to_effect") and effect_target.is_immune_to_effect(self):
+            return
+        sim.triggers.dispatch("on_effect_received", sim, {
+            "caster": caster or effect_target,
+            "target": effect_target,
+            "tags": passed_on,
+            "effect_tags": passed_on,
+            "ability_spec": getattr(ability, "fqn", None),
+            "include_effect_refreshes": False,
+        })
+
     def execute(self, sim, caster, target, context=None, ability=None):
         """Resolves an effect: routes persistent effects to actor, or resolves instant branches."""
         effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context, self.conditions)
@@ -461,6 +483,7 @@ class Effect:
 
         if self.conditions:
             if not validate_all(self.conditions, caster, effect_target, sim=sim, context=context):
+                self._announce_passed_on_tags(sim, caster, effect_target, ability, context)
                 return
 
         if hasattr(effect_target, "is_immune_to_effect") and effect_target.is_immune_to_effect(self):

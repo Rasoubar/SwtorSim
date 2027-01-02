@@ -406,7 +406,7 @@ class Story(Files):
                         self._mark(markers)
                         continue
                     text = f"{row['amount']} {row['label']}".strip() + (f" for {listed(names, 'and')}" if names else "")
-                    found.append(re.sub(r"\bforce\b", "Force", text))
+                    found.append(re.sub(r"\bforce\b", "Force", re.sub(r"\bai(walk|run|runback)speed\b", "movement speed", text)))
             elif kind in ("dispel", "modify_stack_charge", "modify_active_duration"):
                 names, markers = self.named(action.get("tags") or [])
                 amount = floats.get("amount_max") or 0
@@ -666,6 +666,7 @@ class Story(Files):
         """Short names, no clean-up of its own effects, twins and repeats together."""
         own, titles = self.steps, {box["id"]: box["title"] for box in self.boxes.values()}
         self.aims = {self._short(text) for link in self.links for text in link["when"] if text.kind == "aim"}
+        self.whom = self.aims | {self._short(text) for box in self.boxes.values() for line in box["lines"] for text in line["when"] if text.kind == "aim"}
         for box in self.boxes.values():
             groups: dict[str, list[dict[str, Any]]] = {}
             for line in box["lines"]:
@@ -735,6 +736,58 @@ class Story(Files):
         use = payload.get("activation") or {}
         return {"fqn": self.fqn, "mode": self.mode, "boxes": boxes, "links": self.links, "behind": list(self.behind), "cut": len(boxes) >= MOST,
                 "time": {"type": use.get("type"), "duration": use.get("duration") or 0}, "cooldown": payload.get("cooldown") or 0}
+
+
+IMMUNITY = "immune to "
+# Results that alone do not make a move worth a line: who the boss looks at, clean-up, and phases, which the plan tells anyway.
+STEALTH = re.compile(r"stealth level|cbtstealthdetect")  # how well it is hidden or sees others, next to "goes into stealth"
+SMALL = ("taunts", "removes ", "starts phase ", "changes how long ")
+
+
+def visible(effect: dict[str, Any] | None) -> bool:
+    """Whether players see an effect as a buff or debuff: it has its own icon and is not marked as hidden."""
+    return bool(effect and effect.get("icon") and not effect.get("is_hidden"))
+
+
+def _brief(result: str) -> str:
+    """A result for one line: no long list of the attacks it is about, and plain names for a few stats."""
+    if (full := re.fullmatch(r"heals: ([\d.]+)% of maximum health", result)) and float(full[1]) >= 100:
+        return "heals to full"
+    result = result.replace("health max", "maximum health").replace("effect action ballistic impulse momentum", "knockback strength")
+    what, about, names = result.partition(" for ")
+    if not about or len(re.split(r", | and ", names)) <= 3:
+        return result
+    return f"{what} {'from' if 'received' in what else 'with'} several attacks"
+
+
+def gives(data: "ViewerData", fqn: str, mode: str, cache: dict[Any, Any]) -> dict[str, Any]:
+    """What a move of a boss without damage gives and does, all from the files: first the visible buffs and debuffs, on whom, for
+    how long and what they do (without a stored result it is the game's own text), then the other results without a `name`, by
+    who gets them. Results of the kinds in `SMALL` are left out there, and immunities stand in `immune`."""
+    told = Story(data, fqn, mode, cache)
+    page = told.tell()
+    found: list[dict[str, Any]] = []
+    rest: dict[str, list[str]] = {}
+    immune: list[str] = []
+    for box in page["boxes"] if page else []:
+        on = [link["who"][0] for link in page["links"] if link["to"] == box["id"] and link["who"]]
+        if box["effect"] is None or not visible(told._effect((box["fqn"], box["effect"]))):
+            for line in box["lines"]:
+                if line["does"].startswith(IMMUNITY) and line["does"] != IMMUNITY + "everything":
+                    immune += re.split(r", | and ", line["does"].removeprefix(IMMUNITY))
+                elif not line["does"].startswith(SMALL) and not STEALTH.search(line["does"]):
+                    whom = [text for text in line["when"] if text in told.whom] or on
+                    rest.setdefault(listed(whom, "or"), []).append(_brief(line["does"]))
+            continue
+        row = {"name": box["title"], "icon": box["icon"], "on": listed(on, "or"), "facts": box["facts"],
+               "does": list(dict.fromkeys(_brief(line["does"]) for line in box["lines"])), "text": box["text"]}
+        if row not in found:
+            found.append(row)
+    said = {result for row in found for result in row["does"]}
+    for whom, results in rest.items():
+        if results := [result for result in dict.fromkeys(results) if result not in said]:
+            found.append({"name": None, "icon": None, "on": whom, "facts": [], "does": results, "text": None})
+    return {"gives": found, "immune": list(dict.fromkeys(immune))}
 
 
 def handed_on(data: "ViewerData", fqn: str, modes: list[str], cache: dict[Any, Any]) -> list[dict[str, Any]]:

@@ -10,6 +10,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import time
@@ -356,6 +357,9 @@ if __name__ == "__main__":
         help="Optional output directory (defaults to dist/).",
     )
     args = parser.parse_args()
+    if args.dist_dir:
+        args.dist_dir = args.dist_dir.resolve()
+    os.chdir(SWTORSIM_ROOT)  # the data folders (data/extractor/...) are relative to it, whatever folder this was started from
     if args.maintenance:
         build_maintenance_release(dist_dir=args.dist_dir)
     else:
