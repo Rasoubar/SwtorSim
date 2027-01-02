@@ -2,7 +2,7 @@
   "class": "Sniper",
   "spec": "Marksmanship",
   "spec_path": "data/extractor/live/disciplines/sniper/marksmanship.json",
-  "stats_path": "data/builds/L85_14gcd_red.json",
+  "stats_path": "data/builds/L85_13gcd_yellow.json",
   "environment": "live",
   "main_hand": {
     "min": 3556,
@@ -11,7 +11,7 @@
   "off_hand": null,
   "rotation_path": "data/rotations/sniper/marksmanship/Marksmanship_Rotation.json",
   "choices": {
-    "23": 3,
+    "23": 2,
     "27": 3,
     "39": 3,
     "43": 3,
@@ -27,7 +27,7 @@
   ],
   "relic_fqns": [
     "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
-    "abl.itm.relic.onhit.dps_power.scales_with_item_rating"
+    "abl.itm.relic.onhit.dps_critrating.scales_with_item_rating"
   ],
   "mode": "BATCH",
   "iterations": 100,

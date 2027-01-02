@@ -6,14 +6,16 @@ This guide covers how to configure, run, and customize simulations in **SwtorSim
 
 ## 1. Running Simulations
 
+> Activate the virtual environment first (see [Quickstart](../README.md#quickstart)).
+
 SwtorSim provides three ways to run simulations:
 
 ### A. Local Web GUI Dashboard (Recommended)
 
 Launch the interactive browser interface:
 
-```powershell
-.\.venv\Scripts\python.exe main.py --web
+```bash
+python main.py --web
 ```
 
 - Starts a local multi-threaded HTTP server on `http://127.0.0.1:8787` (automatically increments the port if `8787` is busy) and opens your default web browser.
@@ -22,18 +24,23 @@ Launch the interactive browser interface:
   - **Loadout Configuration**: Pick Origin Story / Class, Discipline, Skill Tree Choices (with tier-by-tier visual icon cards), Tactical item, two Legendary Implants, and two Relics.
   - **Character Stats Editor**: Load or customize character stat profiles (`Mastery`, `Power`, `Critical Rating`, `Alacrity Rating`, `Accuracy Rating`, `Mainhand` / `Offhand` weapon damage).
   - **Simulation Settings**: Choose `TEST` (single verbose run with combat log and buff/debuff uptime table) or `MONTE_CARLO` (multi-core statistical run with DPS histogram and execute-phase breakdown), fight duration, dummy HP, combat distance, and engine toggles.
+  - **Compare rotations** (optional): a switch that works in TEST, BATCH and HP RANGE. Add up to three more rotations of the discipline; they run with the same setup and seeds. The *Rotations & HP Range* tab shows the DPS of each and, per ability, the DPS and casts per minute gained or lost against the selected rotation. A lead smaller than the random spread reads "Too close to call"; single TEST fights can be decided by luck.
+  - **Boss HP range** (optional): pick the *HP RANGE* mode (next to TEST and BATCH) to run a batch at several HP values, for example 5M to 10M in steps of 0.25M, with or without Compare. The *Rotations & HP Range* tab shows DPS at each HP and the average over the range. Kill time decides whether the last burst fits, so one HP value can favor the wrong rotation.
+  - Compare and HP RANGE start at 20 fights per batch and keep their own count, so the one of a normal batch does not change. The number of fights is shown before you start.
+  - **Self-healing**: the *Self-Healing / s* tile and the *Healing* tab show how much you heal yourself: leech, heals that are a share of your max health, and normal heals. It is what you would heal if you were always hurt; overhealing is not taken off and heals from other players are not included. *Your max health* (Engine Mechanics & Toggles) sizes the heals that are a share of it and never changes your damage. In a single run the combat log lists every heal (filter *Heals*).
+  - **Absorbs**: the *Healing* tab also lists your absorb shields, such as Static Barrier or Shield Probe: absorb per second, size, how many, and how many were replaced by a new one while still up. It is the most they could absorb if every one were used up, and it is never added to healing. Abilities that absorb a share of each hit (Saber Ward) are not included. The combat log has its own *Absorbs* filter.
   - **Integrated Rotation Builder**: Switch directly to the visual Rotation Builder tab to inspect, reorder, or create priority rotation steps and conditions.
 
 ### B. Command-Line Config Mode (`run_config.json`)
 
 To run headlessly using a JSON configuration file:
 
-```powershell
+```bash
 # Runs using run_config.json in the project root
-.\.venv\Scripts\python.exe run_sim.py
+python run_sim.py
 
 # Or pass a custom run configuration path to main.py
-.\.venv\Scripts\python.exe main.py --config path/to/my_run_config.json
+python main.py --config path/to/my_run_config.json
 ```
 
 - In **`TEST`** mode, the terminal prints every ability cast, damage hit, DoT tick, and buff expiration, followed by an overall DPS summary, execute-phase (`<30% HP`) DPS summary, and an active buff/debuff uptime report.
@@ -43,8 +50,8 @@ To run headlessly using a JSON configuration file:
 
 If you prefer a guided terminal menu that prompts you step-by-step for discipline, stats, rotation, choices, tactical, legendaries, and relics:
 
-```powershell
-.\.venv\Scripts\python.exe main.py --interactive
+```bash
+python main.py --interactive
 ```
 
 At the end of the prompts, you can optionally save your selections back to `run_config.json`.
@@ -112,7 +119,10 @@ At the end of the prompts, you can optionally save your selections back to `run_
 | `training_dummy_armor_debuff` | `bool` | `true` | Applies the 7 standard Operations Training Dummy raid debuffs (*Sundered*, *Beat Down*, *Marked*, *Vulnerable*, *Susceptible*, *Assailable*, *Overwhelmed*). |
 | `target_states` | `list[str]` | `[]` | States other raid members keep on the boss, put on the dummy for the whole fight: `damage_over_time`, `bleed`, `burn`, `accuracy_reduced`. Each only marks the target (no damage, no stat change), so abilities that need it can be used, e.g. Rail Shot / High Impact Bolt need a DoT on the target. Your own DoT / bleed checks do not see them. Simulator page: *Kept on Target by the Raid*. |
 | `enable_stem_matching` | `bool` | `false` | Enables ability stem matching (so modifiers targeting a base ability FQN also match upgraded `_plus` variants). |
-| `enable_frame_timing` | `bool` | `true` | Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, counted from each channel's or cast's start; a press one step before a channel's last tick ends it and fires that tick at once; a DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time. Matches the combat logs (`docs/frame_timing_case.md`). |
+| `player_max_health` | `int` | `700000` | Your max health, for self-heals that are a share of it. Does not change damage. |
+| `enable_frame_timing` | `bool` | `true` | Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, counted from each channel's or cast's start; a press one step before a channel's last tick ends it and fires that tick at once; DoT ticks, effect expiries and effect timers land on steps counted from their application; events on one step run in the order they were exactly due, so an effect still covers a tick due before it ends. Proc rate limits stay on exact time. Matches the combat logs (`docs/frame_timing_case.md`). |
+| `enable_channel_early_end` | `bool` | `true` | Lets a different ability end a channel one 0.1 s step early without losing its last tick, as the game allows. `false`: every channel runs its full length. Recasting the same channel always waits for the full length. Needs `enable_frame_timing`. Simulator page: *Early Channel End*. |
+| `unlock_delay` | `float` | `0.2` | Seconds before an ability can be cast after you gain the buff it needs (e.g. Followthrough after Ambush), or after its cooldown is reset while you are free to act or channeling (e.g. Dual Saber Throw after Pulverize). `0` turns it off. Simulator page: *Unlock Delay*. |
 | `default_combat_distance` | `float` | `4.0` | Distance from player to target in meters (`0.0` to `35.0`). Used for distance-based projectiles and range checks. |
 | `in_flashpoint_operation` | `bool` | `true` | Marks the player as inside a Flashpoint/Operation (required by certain relic/implant conditions). |
 | `environment` | `string` | `"live"` | `"live"` (uses `data/extractor/`, Level 80) or `"pts"` (uses `data/extractor/pts/`, Level 85). |
@@ -172,8 +182,8 @@ At runtime, `resolve_skill_tree_fqns()` resolves these selections against the di
 
 You can create and edit rotations visually in your browser:
 
-```powershell
-.\.venv\Scripts\python.exe src/swtorsim/rotation_builder.py
+```bash
+python src/swtorsim/rotation_builder.py
 ```
 
 The Rotation Builder automatically inspects your selected Discipline, Skill Tree Choices, Tactical, Legendaries, and Relics to discover:
@@ -241,8 +251,55 @@ A rotation file contains a `"name"`, a boolean `"loop"`, and an ordered `"steps"
 | :--- | :--- | :--- |
 | `"fixed"` | **Blocking** | Waits until `ability_id` is off cooldown, affordable, and meets its ability conditions, then casts it and advances to the next step. |
 | `"priority_block"` | **Blocking** | Evaluates `pool` options in order from top to bottom. Casts the **first** option whose `rules` pass and whose ability can be cast, then advances. |
+| `"priority_block"` with `"optional": true` | **Non-Blocking** | Same, but if no option can be cast once the GCD (and any cast or channel) is over, the block is skipped and the next step is tried right away. In the Rotation Builder: **Skip if nothing can cast** on the block, or **Optional priority block** in the Visual Map's step menu (click the step number). Leave it off when the block has to wait for a short cooldown. |
 | `"optional"` | **Non-Blocking** | Evaluates `rules` and attempts to cast `ability_id` if valid (ideal for off-GCD buffs like *Recklessness*, *Polarity Shift*, or *Bloodthirst*). **Always advances** the rotation pointer even if the ability is on cooldown. |
 | `"loop_anchor"` | **Marker** | Marks the start of the repeating loop. Everything before `"loop_anchor"` executes once as the **Opener**; when the rotation reaches the end of `"steps"` and `"loop": true`, it jumps back to `"loop_anchor"`. |
+
+#### Blocks (extra steps outside the loop)
+
+A block is a group of steps that the rotation jumps into and comes back from, for example "after Rabid, repeat these casts until Berserk is used".
+
+In the Rotation Builder:
+
+1. **+ Extra Block** adds a block below the loop and an *Enter block* marker in it. Drag the marker to the place where the block should start, and choose the ability that must just have been used (or a rule, or nothing: then it always enters).
+2. Fill the block with steps and choose in its header what ends it. With nothing chosen, the steps run once.
+3. **+ Come Back At** (in the block's header) adds a marker for the step the rotation goes on with. Without it, it goes on right after the entry.
+
+**+ Opener Enters Here** lets the opener go on in the middle of the loop. The Visual Map shows each block as its own lane, the Cast Timeline has a row for the time spent in blocks, and the linter names blocks that can't work.
+
+The same in the JSON file:
+
+```json
+{
+  "sequence": [
+    { "type": "loop_anchor" },
+    { "type": "optional", "ability_id": "rabid", "rules": {} },
+    { "type": "block_enter", "block": "Rabid", "used": "rabid" },
+    { "type": "fixed", "ability_id": "ravage" },
+    { "type": "block_return", "block": "Rabid" },
+    { "type": "fixed", "ability_id": "massacre" }
+  ],
+  "blocks": [
+    {
+      "name": "Rabid",
+      "steps": [
+        { "type": "fixed", "ability_id": "massacre" },
+        { "type": "optional", "ability_id": "berserk", "rules": {} }
+      ],
+      "leave": { "used": "berserk" }
+    }
+  ]
+}
+```
+
+| Part | Meaning |
+| :--- | :--- |
+| `"block_enter"` | Where the block can start. `"used"`: only if that ability was cast since this marker was last passed (or since the loop began). `"rules"`: the conditions below. Neither: always. Decided when the next step is due. |
+| `"leave"` | When to leave: `"used"` = that ability was cast since the block started, and / or `"rules"`. Checked before every step, also while a step waits. Without it the steps run once. |
+| `"block_return"` | Where the rotation goes on afterwards. Without it: right after the entry. |
+| `"opener_return"` | The loop step the opener goes on with (first pass only). Needs a `"loop_anchor"` before it. |
+
+A block is also left after a pass in which nothing was cast, and after 20 passes. The simulator page then shows a warning (`stalls.block_limits` in the result). A block can't contain another block, and a block of the loop never returns into the opener.
 
 #### Supported Rotation Rule Conditions (`"rules"`)
 
@@ -264,7 +321,7 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 | `caster_energy` | `{"value": 40, "comparison": "gte"}` | Compares the caster's primary resource (Force / Energy / Heat) with `lt`, `lte`, `eq`, `gt`, or `gte`. |
 | `caster_energy_above` | `60` | Legacy name for `caster_energy` with `gte`. |
 | `caster_energy_below` | `40` | Legacy name for `caster_energy` with `lt`. |
-| `ability_cooldown` | `{"name": "eradicate", "value": 1.5, "comparison": "lt"}` | Compares remaining cooldown in seconds (`lt`, `lte`, `eq`, `gt`, `gte`). A charge ability uses the time until its next charge when none are left. `eq` is an exact second match. |
+| `ability_cooldown` | `{"name": "eradicate", "value": 1.5, "comparison": "lt"}` | Compares remaining cooldown in seconds (`lt`, `lte`, `eq`, `gt`, `gte`). A charge ability uses the time until its next charge when none are left. `eq` is an exact second match. A ready ability has 0 seconds left, so `eq` 0 means ready. |
 | `ability_charges` | `{"name": "volt rush", "value": 2, "comparison": "gte"}` | Compares the charges an ability holds right now (`lt`, `lte`, `eq`, `gt`, `gte`; default `gte`). An ability without charges holds 0. |
 | `ability_cooldown_under` | `{"name": "eradicate", "value": 1.5}` | Legacy name for `ability_cooldown` with `lt`. |
 | `ability_cooldown_above` | `{"name": "eradicate", "value": 1.5}` | Legacy name for `ability_cooldown` with `gt`. |
@@ -275,26 +332,45 @@ All conditions inside a `"rules"` dictionary must evaluate to `True` (logical `A
 
 ## 4. Auxiliary Tools & Utilities
 
-### 4.1 Diminishing Returns Curve Fitter (`src/diminishing_returns/main.py`)
+### 4.1 Crit or Mastery chart (`src/diminishing_returns/main.py`)
 
-Sweeps a stat through the simulator and plots diminishing returns. The default config is `data/diminishing_returns/dr_config.json`.
+Answers two questions for the build in a spec's run config: at my Crit Rating, do I wear Mastery + Crit or Mastery + Power relics, and at what Crit Rating do I stop adding Crit and take Mastery instead? The build's GCD, stim, Alacrity and Power stay as they are. The default config is `data/diminishing_returns/dr_config.json`.
 
-```powershell
-.\tools\pyclean.exe src/diminishing_returns/main.py
+```bash
+python src/diminishing_returns/main.py --spec Hatred      # one spec ("Hatred" or "Serenity"); repeat --spec for more
+python src/diminishing_returns/main.py                    # all specs in the config
+python src/diminishing_returns/main.py --refit figures/dr/raw_Hatred_Serenity.npz   # redraw without simulating
 ```
+
+Each spec writes `figures/dr/crit_vs_mastery_<spec>.png`, saves its fights to `figures/dr/raw_<spec>.npz`, and the run ends with a table of all switches and stops.
+
+**Reading the chart**
+- The height of the line is the DPS gained by moving **one stat point** from Mastery to Crit. Above 0 take Crit, below 0 take Mastery.
+- Red: Mastery + Crit relics. Blue: Mastery + Power relics. The line is the average, the band in the same color its 95% confidence.
+- Where the relic switch is uncertain, the band covers both pairs and shades from red to blue, and both lines are drawn.
+- "Relic switch": Crit Rating where both pairs give the same DPS. "Stop Crit": where the line reaches zero. Both with their 95% range.
+
+The ranges cover the randomness of the simulated fights, not errors in the rotation or the engine, and they describe the average: a single fight varies far more.
+
+**Method**
+- `samples_per_variant` fights per relic pair, Crit spread over the sweep plus 1000, Mastery `jitter` around the build, the same seeds for both pairs.
+- Fit per pair: DPS is linear in Mastery, and its level and Mastery terms are linear in 1, x and x^2, where x is the game's crit curve (crit chance times crit damage gives x^2). No term may go negative.
+- A fight with less than half the expected DPS under any pair (a locked-up rotation) is left out of all pairs, with a `[WARN]` giving the count. The saved fights keep it.
+- 95% ranges: the fights are resampled 1000 times and refitted.
+- `power_crit_check_samples` fights with Power + Crit relics are not on the chart; a `[WARN]` is printed if that pair is clearly better than both others.
 
 ### 4.2 Combat Log Parser (`tools/parse_combat_log.py`)
 
 Parses live SWTOR combat logs (StarParse format) to inspect ability hit counts, crit rates, tick intervals, and average hit sizes:
 
-```powershell
-.\.venv\Scripts\python.exe tools/parse_combat_log.py
+```bash
+python tools/parse_combat_log.py
 ```
 
 ### 4.3 Live Log vs. Simulator Modifier Validator (`tools/validate_modifiers_vs_log.py`)
 
 Compares simulated ability damage, critical hit multipliers, and active buff/debuff buckets directly against a live SWTOR combat log to verify mathematical parity:
 
-```powershell
-.\.venv\Scripts\python.exe tools/validate_modifiers_vs_log.py
+```bash
+python tools/validate_modifiers_vs_log.py
 ```

@@ -7,12 +7,22 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 from pathlib import Path
 from src.swtorsim.combat_math import accuracy_roll
-from src.swtorsim.effects import damage_stack_multiplier
+from src.swtorsim.effects import damage_stack_multiplier, runs_side_by_side
 from src.swtorsim.entities import Dummy, Player
-from src.swtorsim.events import ChargeRestoreEvent, DamageHit, HitGroup, ResourceGainEvent, frame_ceil
-from src.swtorsim.requirements import owner_effect_stacks, validate_all
+from src.swtorsim.events import (
+    ChargeRestoreEvent,
+    DamageHit,
+    HealHit,
+    HitGroup,
+    ResourceGainEvent,
+    frame_ceil,
+    is_pre_combat_active,
+    start_combat,
+)
+from src.swtorsim.requirements import is_ally_of, is_enemy_of, owner_effect_stacks, validate_all
 from src.swtorsim.engine import sim_log
 from src.swtorsim.metrics import has_proper_effect_name
+from src.swtorsim.unlocks import note_cooldown_reset, unlock_wait
 from src.swtorsim.triggers import _LIFECYCLE_TRIGGERS, _collect_trigger_mods, effective_proc_chance
 
 
@@ -20,25 +30,44 @@ from src.swtorsim.triggers import _LIFECYCLE_TRIGGERS, _collect_trigger_mods, ef
 # --- Effect Data Structures & Execution ---
 
 
-def _resolve_target_overrides(overrides, current_target, caster, context=None):
-    """Resolves extracted target_overrides against caster, enemy_target, and trigger context."""
+def _requires_friend(conditions) -> bool:
+    """True when the conditions ask for a friend or party member (not negated)."""
+    if isinstance(conditions, dict):
+        if conditions.get("type") in ("is_friend", "is_party_member"):
+            return not conditions.get("negated")
+        return any(_requires_friend(value) for value in conditions.values())
+    return isinstance(conditions, list) and any(_requires_friend(value) for value in conditions)
+
+
+def _resolve_target_overrides(overrides, current_target, caster, context=None, conditions=None):
+    """Resolves extracted target_overrides against caster, enemy_target, and trigger context.
+
+    ``conditions``: those of the branch or effect. In a healing run an area that asks for a friend finds the ally."""
     if not overrides:
         return current_target
+    if all(isinstance(o, dict) and o.get("type") == "companion" for o in overrides):
+        return None  # there is no companion
+    ally = getattr(caster, "ally", None)
     enemy_target = (
         (context or {}).get("enemy_target")
         or getattr(caster, "current_target", None)
         or current_target
     )
+    if ally is not None and enemy_target is ally:  # the context of a friendly cast
+        enemy_target = getattr(caster, "current_target", None)
     resolved = current_target
     for override in overrides:
         o_type = override.get("type") if isinstance(override, dict) else None
         if o_type == "caster":
             resolved = caster
         elif o_type in ("aoe_sphere", "aoe_cone"):
+            if ally is not None and _requires_friend(conditions):
+                resolved = ally
+                continue
             if caster is not None:
-                from src.swtorsim.events import is_pre_combat_active
                 if is_pre_combat_active(caster):
-                    # AoEs cast during pre-combat (out of range of the dummy) hit 0 targets.
+                    # Sphere / cone AoEs cast during pre-combat (out of range of the dummy) hit 0 targets; every other
+                    # pre-combat attack lands and can start the fight.
                     resolved = None
                     continue
             resolved = enemy_target
@@ -109,7 +138,7 @@ class Branch:
 
         Returns ``(branch_ran, branch_succeeded)``.
         """
-        actual_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        actual_target = _resolve_target_overrides(self.target_overrides, target, caster, context, self.conditions)
         if actual_target is None and self.target_overrides:
             return False, True
 
@@ -155,7 +184,7 @@ class Branch:
                         continue
 
                 action_source = source_name
-                if action_type == "damage":
+                if action_type in ("damage", "heal"):
                     action_source = damage_source_name(context, source_name)
 
                 success = execute_single_action(
@@ -241,6 +270,15 @@ class Effect:
         """True if the effect evaluates immediately and does not live on an actor."""
         return not self.is_persistent
 
+    def _starts_combat(self, sim, caster, effect_target) -> bool:
+        """Whether applying this lasting effect puts the player in combat (events.py :: start_combat): a debuff-slot
+        effect (``conSlotEffectNegative``) of the player on an enemy, hidden or not. Internal carriers
+        (``conSlotEffectOther``: Dual Saber Throw, Shoulder Cannon missiles) do not; their damage does [log].
+        Effects applied while the character loads never start the fight."""
+        if sim is None or self.slot_type != "conSlotEffectNegative" or getattr(sim, "loading", False):
+            return False
+        return bool(getattr(caster, "is_player", False)) and is_enemy_of(effect_target, caster)
+
     def _gate_branch_ran(self, index, trigger_name, executed_branches, caster, target, sim, context) -> bool:
         """Whether the else-gated branch ``index`` counts as having run for this event.
 
@@ -257,7 +295,7 @@ class Effect:
             return False
         if not gate.conditions:
             return True
-        gate_target = _resolve_target_overrides(gate.target_overrides, target, caster, context)
+        gate_target = _resolve_target_overrides(gate.target_overrides, target, caster, context, gate.conditions)
         if gate_target is None and gate.target_overrides:
             return False
         return bool(validate_all(gate.conditions, caster, gate_target, sim=sim, context=context))
@@ -277,8 +315,8 @@ class Effect:
         branch_context = dict(context) if context else {}
         branch_context.pop("proc_caller_tags", None)
         branch_context.pop("called_effect_tags", None)
-        existing_tags = set(branch_context.get("effect_tags") or ())
-        branch_context["effect_tags"] = existing_tags | set(self.tags or ())
+        # A hit carries its own effect's tags (plus its ability's), never those of the effect that started it [log].
+        branch_context["effect_tags"] = set(self.tags or ())
         branch_context["effect"] = self
         executed_branches = set()
         for branch in self.branches:
@@ -357,8 +395,8 @@ class Effect:
         branch_context = dict(context) if context else {}
         branch_context.pop("proc_caller_tags", None)
         branch_context.pop("called_effect_tags", None)
-        existing_tags = set(branch_context.get("effect_tags") or ())
-        branch_context["effect_tags"] = existing_tags | set(self.tags or ())
+        # A hit carries its own effect's tags (plus its ability's), never those of the effect that started it [log].
+        branch_context["effect_tags"] = set(self.tags or ())
         branch_context["effect"] = self
 
         single_instance = int((self.stack_charge or {}).get("nr_occurances", 0) or 0) == 1
@@ -368,8 +406,6 @@ class Effect:
                 for b in self.branches
                 for t in getattr(b, "triggers", [])
             ):
-                from src.swtorsim.events import is_pre_combat_active
-
                 active_effect.timer_expired = {
                     "caster": caster,
                     "ability": ability,
@@ -388,23 +424,46 @@ class Effect:
                         else 0.0
                     ) or float(t.get("delay", 0.0) or 0.0)
                     if delay > 0.0:
-                        from src.swtorsim.events import DelayedBranchEvent
+                        from src.swtorsim.events import DelayedBranchEvent, frame_ceil
 
-                        sim.schedule_relative(
-                            delay,
-                            DelayedBranchEvent(
-                                branch,
-                                caster,
-                                target,
-                                ability=ability,
-                                context=branch_context,
-                            ),
+                        timer = DelayedBranchEvent(
+                            branch,
+                            caster,
+                            target,
+                            ability=ability,
+                            context=branch_context,
                         )
+                        if getattr(sim, "frame_timing", False):
+                            timer.exact_due = sim.current_time + delay
+                            delay = frame_ceil(delay)  # an effect timer lands on its frame, like EffectExpire
+                        sim.schedule_relative(delay, timer)
                     break
+
+    def _announce_passed_on_tags(self, sim, caster, effect_target, ability, context) -> None:
+        """Announces the calling proc's tags when this called effect fails its own conditions.
+
+        Mind Trap broken by a hit calls Sapped Mind, which never starts (nobody has Insulation), yet Gyroscopic
+        Alignment Jets restarts as if it received Mind Trap's sleep tag; it does not when Mind Trap runs out [log: 2 of 2
+        breaks, 2027-01-02]. That the failed call is the cause is inferred. This effect's own tags are not announced:
+        nothing was received, and no log shows it. Without passed-on tags (any call not made by a bus proc) this does
+        nothing."""
+        passed_on = frozenset((context or {}).get("called_effect_tags") or ())
+        if not passed_on or ability is None or effect_target is None or not hasattr(sim, "triggers"):
+            return
+        if hasattr(effect_target, "is_immune_to_effect") and effect_target.is_immune_to_effect(self):
+            return
+        sim.triggers.dispatch("on_effect_received", sim, {
+            "caster": caster or effect_target,
+            "target": effect_target,
+            "tags": passed_on,
+            "effect_tags": passed_on,
+            "ability_spec": getattr(ability, "fqn", None),
+            "include_effect_refreshes": False,
+        })
 
     def execute(self, sim, caster, target, context=None, ability=None):
         """Resolves an effect: routes persistent effects to actor, or resolves instant branches."""
-        effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context)
+        effect_target = _resolve_target_overrides(self.target_overrides, target, caster, context, self.conditions)
         if effect_target is None and self.target_overrides:
             return
         if not self.target_overrides:
@@ -424,6 +483,7 @@ class Effect:
 
         if self.conditions:
             if not validate_all(self.conditions, caster, effect_target, sim=sim, context=context):
+                self._announce_passed_on_tags(sim, caster, effect_target, ability, context)
                 return
 
         if hasattr(effect_target, "is_immune_to_effect") and effect_target.is_immune_to_effect(self):
@@ -441,9 +501,15 @@ class Effect:
                 else (self.name or str(id(self)))
             )
             existing = effect_target.effects.get(canonical_id)
-            was_refreshed = existing is not None and not getattr(existing, "is_expired", False)
+            was_refreshed = (
+                existing is not None
+                and not getattr(existing, "is_expired", False)
+                and not runs_side_by_side(self, existing)
+            )
             old_stacks = getattr(existing, "stacks", 0) if was_refreshed else 0
             called_tags = frozenset((context or {}).get("called_effect_tags") or ())
+            if self._starts_combat(sim, caster, effect_target):
+                start_combat(sim, caster, effect_target)
             effect_key, effect_instance, duration = effect_target.apply_effect(
                 sim, ability, self, caster, extra_dispatch_tags=called_tags
             )
@@ -629,7 +695,6 @@ NOOP_ACTION_TYPES = frozenset(
         "taunt_damage_reduce",
         "ability_interrupt",
         "ability_activate",
-        "ability_deactivate",
         "set_posture",
         "revive",
         "summon_pet",
@@ -639,10 +704,9 @@ NOOP_ACTION_TYPES = frozenset(
         "modify_meta_stat",
         "apply_conditional_stat_mod",
         "apply_conditional_meta_stat_mod",
-        "heal",
         "regen_health",
         "spend_health",
-        "absorb_damage",
+        "absorb_damage",  # the live effect holds the size of its bubble (effects.py :: ActiveEffect.absorb_pool)
         "reflect_damage",
         "redirect_damage",
         "grant_temporary_ability_package",
@@ -664,6 +728,8 @@ def execute_single_action(sim, caster, target, action, source_name, ability=None
 
     if action_type == "damage":
         return handle_damage_action(sim, caster, target, action, source_name, delay, ability=ability, context=context)
+    elif action_type == "heal":
+        handle_heal_action(sim, caster, target, action, source_name, delay, ability=ability, context=context)
     elif action_type in (
         "resource_gain",
         "energy_recovery",
@@ -699,6 +765,8 @@ def execute_single_action(sim, caster, target, action, source_name, ability=None
         handle_set_effect_stack_charge(sim, caster, target, action, ability=ability, context=context)
     elif action_type in ("buff_remove", "remove_effect", "dispel"):
         handle_buff_remove_action(sim, caster, target, action, ability=ability, context=context)
+    elif action_type == "ability_deactivate":
+        handle_ability_deactivate(sim, caster, action, ability=ability, context=context)
     elif action_type == "execute_ability":
         handle_execute_ability(sim, caster, target, action)
     elif action_type == "invoke_projectile":
@@ -806,7 +874,9 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
     hand = action.get("hand", "main")
     if hand == "off" and getattr(caster, "stats", {}).get("Off_hand_max", 0) <= 0:
         return True
-    is_periodic = bool((context or {}).get("is_periodic", False)) or any(
+    # A weapon hit on an effect tick (Ravage, Mad Dash, Blade Barrage, Blade Blitz) is a direct hit unless the effect is
+    # tagged as periodic damage: it fires melee / ranged hit triggers such as Deadly Saber.
+    is_periodic = (bool((context or {}).get("is_periodic", False)) and "hand" not in action) or any(
         t.endswith(".periodic_damage") or t == "tag.abl.debuff.damage_over_time"
         for t in (context or {}).get("effect_tags", ())
     )
@@ -906,6 +976,29 @@ def handle_damage_action(sim, caster, target, action, source_name, delay, abilit
 
     return HitResult(hit_any, crit_any if (crit_known or crit_any) else None)
 
+
+
+def handle_heal_action(sim, caster, target, action, source_name, delay, ability=None, context=None):
+    """Schedules or executes a heal on the player, or on the ally of a healing run. Nobody else can be healed.
+
+    Nothing happens while the character is loaded: its passives are applied then, not cast."""
+    if (target is not caster and not is_ally_of(target, caster)) or getattr(sim, "loading", False):
+        return
+    ctx = context or {}
+    heal = HealHit(
+        caster,
+        target,
+        action,
+        source_name,
+        tags=set(action.get("tags") or ()) | set(getattr(ability, "tags", ()) or ()) | set(ctx.get("effect_tags") or ()),
+        ability_fqn=getattr(ability, "fqn", None),
+        stack_multiplier=ctx.get("stack_multiplier", 1),
+        is_periodic=bool(ctx.get("is_periodic", False)),
+    )
+    if delay > 0.0:
+        sim.schedule_relative(delay, heal)
+    else:
+        heal.resolve(sim)
 
 
 def handle_resource_gain_action(
@@ -1106,8 +1199,10 @@ def handle_cooldown_modification(sim, caster, action):
             if cooldown_dict[cd_key] <= sim.current_time:
                 del cooldown_dict[cd_key]
                 continue
+            ready_anyway_at = cooldown_dict[cd_key]
             if is_reset:
                 del cooldown_dict[cd_key]
+                note_cooldown_reset(caster, sim, abl, ready_anyway_at)
             else:
                 if is_pct:
                     scaled_cd = (
@@ -1121,6 +1216,7 @@ def handle_cooldown_modification(sim, caster, action):
                 new_cd = max(sim.current_time, cooldown_dict[cd_key] + delta)
                 if new_cd <= sim.current_time:
                     del cooldown_dict[cd_key]
+                    note_cooldown_reset(caster, sim, abl, ready_anyway_at)
                 else:
                     cooldown_dict[cd_key] = new_cd
 
@@ -1533,6 +1629,39 @@ def handle_buff_remove_action(sim, caster, target, action, ability=None, context
                     remove_effect_firing_pre_remove(sim, actor, k, fallback_caster=caster)
 
 
+# `ability_spec` of every ability_deactivate in the live data (21 abilities): the ability the action belongs to.
+_DEACTIVATE_SELF_SPEC = "16141085011603438878"
+
+
+def handle_ability_deactivate(sim, caster, action, ability=None, context=None):
+    """Switches the action's own ability off: removes the lasting passive entry effects it left on the caster.
+
+    Leaving Stealth ends Dark Embrace / Shadow's Respite this way; their on_pre_remove starts the 15 s version. Timed
+    effects and effects started by call_effect stay.
+    """
+    context = context or {}
+    owner_key = context.get("owner_effect_key")
+    if ability is None:
+        ability = getattr(context.get("active_effect"), "ability_ref", None)
+    fqn = getattr(ability, "fqn", None)
+    spec = (action.get("ints") or {}).get("ability_spec")
+    if not fqn or (spec and str(spec) not in (_DEACTIVATE_SELF_SPEC, fqn)):
+        return
+    entry_ids = set(getattr(ability, "entry_effect_ids", ()) or ())
+    keys = [
+        key for key, eff in caster.effects.items()
+        if key != owner_key
+        and getattr(eff, "fqn", None) == fqn
+        and getattr(eff, "number", None) in entry_ids
+        and getattr(eff, "is_passive", False)
+        and not getattr(eff, "duration", 0.0)
+        and not getattr(eff, "is_expired", False)
+    ]
+    for key in keys:
+        if key in caster.effects:  # an earlier removal can take this one with it
+            remove_effect_firing_pre_remove(sim, caster, key, fallback_caster=caster)
+
+
 def handle_execute_ability(sim, caster, target, action):
     """Executes entry effects of a sub-ability referenced by execute_ability."""
     ints = action.get("ints") or {}
@@ -1620,6 +1749,24 @@ class Ability:
         if self._requires_non_caster_target:
             return True
         return self._looks_hostile
+
+    def cast_target(self, caster, target):
+        """Who the cast lands on when the rotation aims at ``target``: that enemy, the ally of a healing run
+        (``friendly`` abilities), else the caster. A cast aimed at the caster stays there."""
+        if self.targets_enemy:
+            return target
+        ally = getattr(caster, "ally", None)
+        if ally is not None and target is not caster and getattr(self.blueprint, "target_rule", None) == "friendly":
+            return ally
+        return caster
+
+    def aimed_at_wrong_target(self, caster, target) -> bool:
+        """True for an ``attackable`` ability aimed at the caster or the ally: the game's ablTargetRule refuses it."""
+        return (
+            getattr(self.blueprint, "target_rule", None) == "attackable"
+            and target is not None
+            and not is_enemy_of(target, caster)
+        )
 
     def range_limits_m(self, caster) -> tuple[Optional[float], Optional[float]]:
         """(min, max) cast range in meters, or None for a side the data does not set.
@@ -1840,14 +1987,20 @@ class Ability:
         if cd_rem > 1e-4:
             return False
 
+        if unlock_wait(caster, self, sim.current_time) > 0.0:
+            return False
+
         modified_cost = caster.calculate_resource_cost(self.name, self.energy_cost, apply=False)
         if not caster.resource.can_afford(modified_cost):
+            return False
+
+        if self.aimed_at_wrong_target(caster, target):
             return False
 
         if not self.in_cast_range(caster, target):
             return False
 
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
         return validate_all(conds, caster, ability_target, sim=sim)
 
@@ -1872,16 +2025,23 @@ class Ability:
         if cd_rem > 1e-4:
             return False, f"On cooldown ({cd_rem:.2f}s remaining)"
 
+        wait = unlock_wait(caster, self, sim.current_time)
+        if wait > 0.0:
+            return False, f"Just unlocked (usable in {wait:.2f}s)"
+
         modified_cost = caster.calculate_resource_cost(self.name, self.energy_cost, apply=False)
         if not caster.resource.can_afford(modified_cost):
             return False, f"Insufficient resource (needs {modified_cost:.1f}, has {caster.resource.current:.1f})"
+
+        if self.aimed_at_wrong_target(caster, target):
+            return False, "Can only be aimed at an enemy"
 
         if not self.in_cast_range(caster, target):
             _min_m, max_m = self.range_limits_m(caster)
             dist = getattr(target, "combat_distance", None)
             return False, f"Out of range (max {max_m:g} m, target at {dist if dist is not None else '?'} m)"
 
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
         conds = self.conditions or getattr(self.blueprint, "conditions", None) or {}
         if not validate_all(conds, caster, ability_target, sim=sim):
             return False, "Conditions / requirements not met"
@@ -1890,19 +2050,20 @@ class Ability:
 
 
     def apply_cooldown_locks(self, caster, sim, converted_cast_time: float = 0.0, scaled_cast_time: float = 0.0):
-        """Deducts charges or sets cooldown, and sets GCD lockouts.
+        """Starts the timers that a press sets off: the GCD, and the cooldown or the recharge of a spent charge.
 
-        converted_cast_time: the data cast time of a cast whose cast time an effect reduced to 0 (see calculate_gcd).
-        scaled_cast_time: the scaled cast time of a timed cast (> 0), capping the GCD at ceil_0.1(scaled_cast_time)
-        when shorter than the ordinary GCD (see calculate_gcd).
+        Normally they all count from the press. There are two exceptions:
 
-        After an early end (finish_channel, ``caster.pulled_channel_end``):
-        - an instant's GCD counts from the later of now and the last tick's exact due time, and ends on the first frame
-          of the channel's frame grid at or after that time + the unrounded GCD [log] (docs/frame_timing_evidence.md
-          8.3: the user's Arsenal casts at 8.08% / 10.5%, Takedown at 8.02%, 13 of 13 parse cases). So it ends a frame
-          sooner than after a run-out when (frame - due time) + (GCD frame - exact GCD) reaches 0.1 s.
-        - a cast bar's GCD (``scaled_cast_time``), cooldowns and recharge count from the channel's normal end frame, as
-          before: cast bars that end a channel run a step longer in the logs (8.3); cooldowns are [choice] (no evidence).
+        - **An ability with a cast bar.** Its cooldown starts when the bar finishes (start_cooldown), so a cancelled cast
+          costs no cooldown. Only the GCD starts here. See CAST-1 in docs/findings.md. A charge is still spent at the
+          press; that is an assumption.
+        - **A press that ended a channel early.** An instant's GCD counts from the press, or from the moment the channel's
+          last tick was due if that is later. Everything else counts from the moment the channel would have ended. See
+          CHANNEL-4 in docs/findings.md; for cooldowns and recharges that is an assumption.
+
+        ``converted_cast_time``: the normal cast time of an ability that an effect made instant.
+        ``scaled_cast_time``: the cast time of an ability with a cast bar. A bar shorter than the GCD shortens the GCD.
+        For both, see Player.calculate_gcd.
         """
         start = early_end_clock_start(caster, sim.current_time)
         pulled_gcd_from = None if scaled_cast_time > 0.0 else early_end_gcd_start(caster, sim.current_time)
@@ -1916,6 +2077,7 @@ class Ability:
             else:
                 gcd = caster.calculate_gcd(self.base_gcd, ability=self)
             if pulled_gcd_from is not None and gcd > 0.0:
+                # After an early end: add the exact GCD first, then move the result to a step of that channel.
                 exact = caster.calculate_gcd(
                     self.base_gcd, ability=self, converted_cast_time=converted_cast_time, unrounded=True
                 )
@@ -1924,10 +2086,16 @@ class Ability:
                 caster.next_gcd = round(gcd_end + _gcd_stall_delay(caster), 4)
             else:
                 caster.next_gcd = round(start + gcd + _gcd_stall_delay(caster), 4)
+            caster.gcd_ends_at = caster.next_gcd
 
         if self.has_charges:
             self.consume_charge(caster, sim, start=start)
-        elif self.cooldown > 0.0:
+        elif scaled_cast_time <= 0.0:
+            self.start_cooldown(caster, start)
+
+    def start_cooldown(self, caster, start: float):
+        """Puts the ability on cooldown from ``start``. Abilities with charges recharge instead (consume_charge)."""
+        if self.cooldown > 0.0 and not self.has_charges:
             caster.cooldowns[self.name] = round(start + caster.calculate_cooldown(self.cooldown, ability=self), 4)
 
     def cast(self, caster, target, sim, allow_clip: bool = False):
@@ -1938,13 +2106,12 @@ class Ability:
         if getattr(caster, "active_channel", None) is not None:
             old_channel = caster.active_channel
             sim_log(sim, f"{caster.name} interrupted channel to cast {self.name}!")
-            finish_channel(old_channel, sim, successful=False, pull_last_tick=True)  # a press: may end it early [log]
+            finish_channel(old_channel, sim, successful=False, pull_last_tick=True)  # a press can keep the last tick
             caster.active_channel = None
             caster.is_channeling = False
-            # Frame timing: the channel's last tick (pulled by this press, or due now) can spend resource or change
-            # state, and the check above came before it: check the press again, as when the channel runs out and the
-            # next decision comes after its last tick [choice]. Without this the cast went ahead unpaid
-            # (resource.spend's False was ignored). Refused, the channel stays ended and the rotation decides again.
+            # The channel's last tick may just have spent the resource this press needs, so check the press again. If it
+            # can't be cast any more, the channel stays ended and the rotation decides anew. That is our choice.
+            # Without this check the ability was cast without being paid for.
             if getattr(old_channel, "on_frames", False) and not self.can_cast(caster, target, sim):
                 sim_log(sim, f"{caster.name} cannot cast {self.name} after {getattr(old_channel, 'name', 'the channel')}'s last tick")
                 return False
@@ -2042,15 +2209,7 @@ class Ability:
         defer_stealth_break = is_aggressive and resolves_now and hasattr(caster, "break_stealth")
         if is_aggressive and not defer_stealth_break and hasattr(caster, "break_stealth"):
             caster.break_stealth(sim)
-        if is_aggressive and not getattr(caster, "in_combat", False):
-            caster.in_combat = True
-            if sim is not None and hasattr(sim, "triggers"):
-                sim.triggers.dispatch(
-                    "on_enter_combat",
-                    sim,
-                    {"caster": caster, "target": target, "actor": caster},
-                )
-        ability_target = target if self.targets_enemy else caster
+        ability_target = self.cast_target(caster, target)
 
         # Route by channel or cast activation (resolved above, before resource spending)
         activation = object()
@@ -2065,7 +2224,7 @@ class Ability:
                     sim,
                     {
                         "caster": caster,
-                        "target": target,
+                        "target": ability_target if ability_target is getattr(caster, "ally", None) else target,
                         "enemy_target": target,
                         "ability_spec": self.fqn,
                         "tags": self.tags,
@@ -2115,21 +2274,20 @@ class Ability:
                 caster.break_stealth(sim)
 
         tracker = getattr(sim, "tracker", None)
-        pre_runner = getattr(sim, "pre_combat_runner", None)
-        in_pre_combat = pre_runner is not None and bool(getattr(pre_runner, "active", False))
-        if tracker is not None and not in_pre_combat:
+        if tracker is not None:
             tracker.log_cast(self.name or self.fqn, target)
+            if getattr(getattr(sim, "pre_combat_runner", None), "active", False):
+                tracker.pre_combat_casts += 1
 
         return True
 
     def _start_channel(self, caster, ability_target, sim, channel_duration: float):
-        """Starts a channel: a timer of the channel's length (ablChannelingTime after talents and Alacrity).
+        """Starts a channel. ``channel_duration`` is its length in the game data, before talents and Alacrity.
 
-        The channel does not tick. Its entry effects apply its passive effects ("during channel" in the game data:
-        effIsPassive, no duration); Effect.execute attaches every effect this ability applies while the channel is
-        active, apply_effect gives a passive effect no timer of its own, and the channel's end removes the passive
-        ones (finish_channel -> cleanup_channel_effects). A passive effect with a tick interval ticks itself on the
-        channel's clock (channel_tick_interval, ChannelEffectTick) until the channel ends.
+        In the game data a channel is only a timer. What you see ticking is an effect the ability puts on someone, marked
+        "during channel" (passive, with no duration of its own). Effect.execute links every effect the ability applies
+        to the running channel. The one with a tick interval then ticks by itself (ChannelEffectTick), and all of the
+        "during channel" ones are removed when the channel ends (finish_channel).
         """
         from src.swtorsim.effects import ActiveChannel
         from src.swtorsim.events import ChannelEffectTick, ChannelEndEvent, CHANNEL_END_MARGIN, channel_frame_time
@@ -2153,14 +2311,14 @@ class Ability:
         )
         channel.started_at = sim.current_time if sim is not None else None
         channel.ends_at = (channel.started_at + scaled_duration) if channel.started_at is not None else None
-        # Frame timing: every tick and the channel's end land on their 0.1 s server frame counted from the start
-        # [log] (events.py :: channel_frame_time); the channel's length itself is unchanged.
+        # The ticks and the channel's end land on 0.1 s steps, counted from the channel's start. Its length stays the
+        # same (CHANNEL-1 and CHANNEL-2 in docs/findings.md).
         channel.on_frames = bool(getattr(sim, "frame_timing", False)) and channel.started_at is not None
         if channel.on_frames:
             channel.ends_at = channel_frame_time(channel, scaled_duration)
-        # The length and the tick rate are both fixed here, before anything the channel causes (confirmed in game):
-        # Blazing Bolts' first hit adds a Supercharged Velocity stack (channel speed, stat 257) that must not touch
-        # this channel's length or ticks.
+        # Fix the length and the tick speed now, before the channel does anything. Blazing Bolts' first hit gives a speed
+        # buff (Supercharged Velocity), and in game that buff doesn't change the channel that gave it (CHANNEL-8 in
+        # docs/findings.md).
         tick_by_effect = {
             number: channel_tick_interval(caster, self, eff)
             for number, eff in self.effects.items()
@@ -2182,9 +2340,8 @@ class Ability:
                 schedule_next_decision(caster, getattr(caster, "current_target", ability_target), sim)
             return
 
-        # The channel's ticking effect(s): passive, with a tick interval, still on their holder. The data has exactly
-        # one per channel (none for Force Choke / Force Stasis); each ticks itself, the first one feeds the
-        # channel's tick record (clipping, timeline).
+        # Find the effect that ticks. The game data has exactly one per channel, and none for Force Choke and Force
+        # Stasis. Should there ever be more, they all tick, and the first one is used for the channel's tick count.
         ticking = [
             (holder, key, inst)
             for holder, key, inst in channel.attached_effects
@@ -2295,8 +2452,11 @@ def handle_reset_timer(sim, caster, target, action, ability=None, context=None):
     ticking = total_ticks > 0 and bool(tick_interval) and tick_interval > 0.0
 
     if duration > 0.0:
+        from src.swtorsim.events import frame_effect_end
         new_expires_at = current_time + duration
         active_effect.expires_at = new_expires_at
+        if getattr(sim, "frame_timing", False):
+            new_expires_at = frame_effect_end(active_effect, current_time, new_expires_at)
         # A ticking effect expires through its own final DotTick, exactly like a fresh application.
         # An EffectExpire at the same timestamp would be resolved first and swallow that last tick.
         if sim is not None and not ticking:
@@ -2311,10 +2471,14 @@ def handle_reset_timer(sim, caster, target, action, ability=None, context=None):
             from src.swtorsim.events import DotTick
             active_effect.tick_generation = getattr(active_effect, "tick_generation", 0) + 1
             source = getattr(active_effect, "caster_ref", None) or caster
-            sim.schedule_absolute(
-                current_time + tick_interval,
-                DotTick(source, owner_entity, active_effect, effect_key=effect_key),
+            tick = DotTick(
+                source,
+                owner_entity,
+                active_effect,
+                effect_key=effect_key,
+                frame_anchor=getattr(active_effect, "frame_anchor", None),
             )
+            sim.schedule_absolute(tick.next_tick_time(current_time), tick)
 
     # A reset is a refresh in the game: the effect's on_refresh branches run, as on a reapply [log] (a Vengeance parse
     # shows Bleeding (Shatter), whose tick branch also triggers on_refresh, dealing 2 instant ticks on every
@@ -2375,8 +2539,16 @@ def handle_modify_active_duration(sim, caster, target, action, ability=None, con
 
     for eff_key, active_eff in matching_effects:
         if active_eff.expires_at is not None:
-            new_expires_at = max(current_time, active_eff.expires_at + duration_delta)
-            active_eff.expires_at = new_expires_at
+            due_at = getattr(active_eff, "due_at", None)
+            if due_at is not None:
+                # Frame timing: move the exact end, then put it on its frame.
+                from src.swtorsim.events import frame_effect_end
+                new_expires_at = frame_effect_end(
+                    active_eff, active_eff.frame_anchor, max(current_time, due_at + duration_delta)
+                )
+            else:
+                new_expires_at = max(current_time, active_eff.expires_at + duration_delta)
+                active_eff.expires_at = new_expires_at
             if sim is not None:
                 from src.swtorsim.events import EffectExpire
                 sim.schedule_absolute(new_expires_at, EffectExpire(actor, eff_key, active_eff))
@@ -2493,8 +2665,8 @@ CHANNEL_TIME_STATS = frozenset({"63", "STAT_abl_time_channeling"})
 def _is_channel_bound(eff_inst) -> bool:
     """True for an effect that lasts exactly as long as the channel that applied it.
 
-    In the game data that is a passive effect (effIsPassive, shown as "during channel"); none of them has a duration
-    of its own. Instances without a blueprint fall back to "no duration of its own".
+    In the game data these are the passive effects (effIsPassive, shown as "during channel"). None of them has a
+    duration of its own. For an effect without game data we go by that: no duration means it belongs to the channel.
     """
     blueprint = getattr(eff_inst, "effect_blueprint", None)
     if blueprint is not None:
@@ -2503,11 +2675,11 @@ def _is_channel_bound(eff_inst) -> bool:
 
 
 def channel_tick_interval(caster, ability, effect) -> float:
-    """Tick interval of a channel's own effect: its tick after tick talents (stat 67), on the channel's clock.
+    """Seconds between a channel's ticks, after talents (stat 67) and speed bonuses.
 
-    The channel's clock is the one Player.calculate_channel_duration uses: the Alacrity stat plus the channel-speed
-    bonus (stat 257), or no scaling when the ability ignores Alacrity. So a channel-speed bonus speeds the ticks
-    with the channel: Penetrating Blasts keeps its 5 ticks under Sniper Volley's 10% **[log]**.
+    The ticks use the same speed as the channel itself: Alacrity plus the channel-speed bonus (stat 257), or neither if
+    the ability ignores Alacrity. So a buff that shortens the channel never costs a tick: Penetrating Blasts keeps its 5
+    ticks under Sniper Volley (CHANNEL-8 in docs/findings.md).
     """
     raw_tick = float(getattr(effect, "tick_interval", 0.0) or 0.0)
     if raw_tick <= 0.0:
@@ -2525,37 +2697,40 @@ def channel_tick_interval(caster, ability, effect) -> float:
 
 
 def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, pull_last_tick: bool = False) -> bool:
-    """Ends a channel however it ends: time up (successful), clipped by a cast, ability_cancel, or interrupt.
+    """Ends a channel, whatever ended it: its time ran out, another cast, a cancel or an interrupt.
 
-    Order: clear the caster's channel state; dispatch on_channeling_ended (the channel's own effect is still on and
-    subscribed, so its channel-end branches run, e.g. Kolto Waves' is_successful: false branch); remove the
-    channel's passive effects (cleanup_channel_effects, which runs their on_pre_remove); then, if asked, schedule
-    the caster's next decision. Returns False (and does nothing) if the channel already ended.
+    In this order:
 
-    ``pull_last_tick``: the channel is ended by a press (a cast clipping it, or a replayed cancel). With frame timing,
-    from ``events.channel_pull_time`` on, its last tick fires first (the early end) [log].
+    1. Ticks that still count land.
+    2. The caster is free again.
+    3. Everything that waits for "a channel ended" runs (on_channeling_ended). The channel's own effect is still on, so
+       it can react too, as Kolto Waves does when it is cut short.
+    4. The channel's "during channel" effects are removed.
+    5. If ``schedule_next``, the rotation is asked what to do next.
+
+    ``successful``: the channel ran its full length.
+    ``pull_last_tick``: a press ended it. If the press came late enough, the last tick still lands and the channel
+    counts as completed (CHANNEL-3 and CHANNEL-6 in docs/findings.md).
+
+    Returns False if the channel was already over, or if one of those last ticks ended it.
     """
     if channel is None or getattr(channel, "is_finished", False):
         return False
     early_end = False
     if not successful and sim is not None and getattr(channel, "on_frames", False):
-        # Frame timing: a clip / cancel / interrupt on the very frame a tick is due lets that tick land first [log]
-        # (logs show the last tick, the cancel and the next press on the same millisecond). Only a tick due now:
-        # every later tick is dropped as before. ChannelEndEvent does the same at a successful end.
-        # A press from one frame before the last tick's frame also fires that last tick (the early end, [log],
-        # events.py :: EARLY_END_FRAMES); an earlier press cuts the channel and loses it.
+        # Which ticks still land? One that is due at this very moment always does (CHANNEL-7 in docs/findings.md). The
+        # last tick also does if a press ended the channel at most one step before it (CHANNEL-3). All others are lost.
         from src.swtorsim.events import CHANNEL_END_MARGIN, channel_exact_end, channel_normal_end, channel_pull_time
         pull_at = channel_pull_time(channel) if pull_last_tick else None
         pulling = pull_at is not None and sim.current_time >= pull_at - CHANNEL_END_MARGIN
         early_end = pulling
         if pulling and getattr(channel, "caster", None) is not None:
-            # Early end: what the press starts counts its clocks from the channel's normal end, an instant's GCD from
-            # the later of the press and the last tick's exact due time (apply_cooldown_locks).
+            # Remember when this channel would have ended: the timers of the next ability need it (apply_cooldown_locks).
             channel.caster.pulled_channel_end = (
                 sim.current_time, channel_normal_end(channel), channel_exact_end(channel)
             )
         for tick_event in list(getattr(channel, "tick_events", ())):
-            # A tick run here may schedule the next one (still due now, or the last one to pull): check again.
+            # Running a tick can queue the next one, and that one may have to land now as well. So look again each time.
             while tick_event.due_at is not None:
                 due_now = tick_event.due_at <= sim.current_time + CHANNEL_END_MARGIN
                 is_last = (
@@ -2568,13 +2743,10 @@ def finish_channel(channel, sim, successful: bool, schedule_next: bool = False, 
                 if getattr(channel, "is_finished", False):
                     return False  # that tick cancelled the channel itself
     if early_end:
-        # An early end (a press inside the early-end window, last tick fired) counts as a completed channel: its
-        # is_successful = true end branches run (Maddening Torrent's Deathmark hit, Force Torrent's Force).
-        # [choice: no log shows an early-ended channel's end effect either way; the press and the last tick share
-        # one server step, so the channel ran its full length]. A press before the window, a cancel off the window
-        # and an interrupt stay unsuccessful.
+        # The channel counts as completed, so effects that need a full channel still happen (Maddening Torrent's
+        # Deathmark, Force Torrent's Force). This is an assumption: no log shows it (CHANNEL-6 in docs/findings.md).
         successful = True
-        channel.early_ended = True  # read by the Cast Timeline (cast_timeline.py): complete, not cut short
+        channel.early_ended = True  # tells the cast timeline (cast_timeline.py) that the channel was not cut short
     caster = getattr(channel, "caster", None)
     channel.is_finished = True
     if caster is not None and getattr(caster, "active_channel", None) is channel:
@@ -2663,7 +2835,10 @@ GCD_STALL_SECONDS = 0.1
 
 
 def _gcd_stall_delay(caster) -> float:
-    """Models client/server lag: with probability caster.gcd_stall the GCD is 0.1s longer (no RNG draw when 0)."""
+    """Lag model: sometimes makes the GCD 0.1 s longer. ``caster.gcd_stall`` is the chance.
+
+    At 0 no random number is drawn, so a fight with a fixed seed stays exactly the same.
+    """
     chance = getattr(caster, "gcd_stall", 0.0)
     if chance > 0.0 and random.random() < chance:
         return GCD_STALL_SECONDS
@@ -2671,12 +2846,14 @@ def _gcd_stall_delay(caster) -> float:
 
 
 def early_end_clock_start(caster, now: float) -> float:
-    """Time the clocks (GCD, cooldown, recharge) of something ``caster`` starts at ``now`` count from.
+    """When the timers of something ``caster`` starts at ``now`` begin to count.
 
-    ``now``, except right after an early end (finish_channel, pull_last_tick): from the press until the frame the
-    channel would have ended on, they count from that frame [log] (Ability.apply_cooldown_locks). The record is
-    ``caster.pulled_channel_end = (press time, normal end, exact due time of the last tick)``; a time before the press
-    (a new run) ignores it. An instant's GCD uses early_end_gcd_start instead.
+    Normally that is ``now``. Right after a channel was ended early, it is the moment that channel would have ended
+    (CHANNEL-4 in docs/findings.md; for cooldowns and recharges this is an assumption). An instant's GCD uses
+    early_end_gcd_start instead.
+
+    ``caster.pulled_channel_end`` holds the last early end: (press, normal end, exact time the last tick was due). One
+    left over from an earlier fight is ignored, because its press lies after ``now``.
     """
     record = getattr(caster, "pulled_channel_end", None)
     if not record or record[1] is None:
@@ -2688,11 +2865,10 @@ def early_end_clock_start(caster, now: float) -> float:
 
 
 def early_end_gcd_start(caster, now: float):
-    """``(time, frame anchor)`` the GCD of an instant ``caster`` starts at ``now`` counts from, right after an early end.
+    """When an instant's GCD begins to count right after a channel was ended early. ``None`` at any other time.
 
-    The time is the later of ``now`` and the pulled last tick's exact due time; the anchor is the channel's normal end
-    frame, on the channel's frame grid, from which the GCD's end is rounded up to a frame [log]
-    (Ability.apply_cooldown_locks). ``None`` when not right after an early end, as early_end_clock_start.
+    Returns ``(start, step)``. ``start`` is ``now``, or the exact time the last tick was due if that is later. ``step`` is
+    one of that channel's steps; the GCD ends on a step counted from there (CHANNEL-4 in docs/findings.md).
     """
     record = getattr(caster, "pulled_channel_end", None)
     if not record or len(record) < 3 or record[1] is None or record[2] is None:
@@ -2718,6 +2894,7 @@ def handle_global_cooldown(sim, caster, action):
     else:
         gcd = base_gcd
     caster.next_gcd = max(getattr(caster, "next_gcd", 0.0), round(sim.current_time + gcd, 4))
+    caster.gcd_ends_at = caster.next_gcd
 
 
 def handle_custom_action(sim, caster, target, action, context=None):

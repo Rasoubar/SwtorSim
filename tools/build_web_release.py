@@ -10,6 +10,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import time
@@ -37,6 +38,8 @@ GALACTIC_AXIOM_UI_PATH = SWTORSIM_ROOT / "tools" / "galactic_axiom_ui.html"
 GALACTIC_AXIOM_DIR = SWTORSIM_ROOT / "data" / "galactic_axiom"
 LEADERBOARD_UI_PATH = SWTORSIM_ROOT / "tools" / "dps_leaderboard_ui.html"
 MAINTENANCE_UI_PATH = SWTORSIM_ROOT / "tools" / "maintenance_ui.html"
+NODE_VIEWER_UI_PATH = SWTORSIM_ROOT / "tools" / "node_viewer_ui.html"
+NODE_VIEWER_DB_PATH = SWTORSIM_ROOT / "data" / "extractor" / "viewer" / "live.db"
 MAINTENANCE_ENTRYPOINTS = (
     "index.html",
     "rotation_builder.html",
@@ -46,6 +49,7 @@ MAINTENANCE_ENTRYPOINTS = (
     "timeline.html",
     "map.html",
     "debugger.html",
+    "node_viewer.html",
 )
 
 # Import bundle builder
@@ -103,6 +107,33 @@ def write_debugger_page(
     return True
 
 
+def write_node_viewer(dist_dir: Path, db_path: Path = NODE_VIEWER_DB_PATH) -> bool:
+    """Writes ``node_viewer.html`` and its files (``node_viewer/``, see src/extractor/viewer_export.py); False if there are none.
+
+    The files come from this computer's viewer database. Without one, those of the last release are kept.
+    """
+    if str(SWTORSIM_ROOT / "src") not in sys.path:
+        sys.path.insert(0, str(SWTORSIM_ROOT / "src"))
+    from extractor.viewer_export import current_files, read_stamp
+
+    target = dist_dir / "node_viewer"
+    files = current_files(db_path, say=print)
+    if files is None:
+        print("[WARN] No node viewer database here (run tools/node_viewer.py once): its files are kept from the last release.")
+        files = next((folder for folder in (target, DEFAULT_DIST_DIR / "node_viewer") if read_stamp(folder)), None)
+        if files is None:
+            print("[FAIL] There is no last release of the node viewer either: the page is left out.")
+            return False
+    if files != target:
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(files, target)
+    settings = f'<script>window.NODE_VIEWER_FILES = "node_viewer/"; window.NODE_VIEWER_VERSION = "{read_stamp(target)}";</script>\n</head>'
+    html = NODE_VIEWER_UI_PATH.read_text(encoding="utf-8")
+    (dist_dir / "node_viewer.html").write_text(html.replace("</head>", settings, 1), encoding="utf-8")
+    return True
+
+
 def build_web_release(
     dist_dir: Path | None = None,
     include_pts: bool = False,
@@ -115,7 +146,7 @@ def build_web_release(
     mode_label = "Live + PTS" if include_pts else "Live only"
     print(f"[INFO] Starting SwtorSim Web Release Build (v{build_version}, {mode_label}, Patch {active_patch})...")
     if not check_debug_engine_is_current():
-        print("[FAIL] The generated debug engine is stale: run tools/gen_debug_engine.py (with pyclean), then build again.")
+        print("[FAIL] The generated debug engine is stale: run tools/gen_debug_engine.py, then build again.")
         raise SystemExit(1)
     DIST_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -239,6 +270,10 @@ def build_web_release(
     if write_debugger_page(DIST_DIR, build_version, include_pts=include_pts, patch=active_patch):
         print("[OK] Generated dist/debugger.html (Debugger)")
 
+    # 10b. The game node viewer (static page; reads prepared files, no Pyodide needed)
+    if write_node_viewer(DIST_DIR):
+        print("[OK] Generated dist/node_viewer.html and dist/node_viewer/ (Node Viewer)")
+
     # 11. Rotation Chart Builder (100% static page; no Pyodide needed)
     if CHART_UI_PATH.is_file():
         shutil.copy2(CHART_UI_PATH, DIST_DIR / "rotation_chart.html")
@@ -349,6 +384,9 @@ if __name__ == "__main__":
         help="Optional output directory (defaults to dist/).",
     )
     args = parser.parse_args()
+    if args.dist_dir:
+        args.dist_dir = args.dist_dir.resolve()
+    os.chdir(SWTORSIM_ROOT)  # the data folders (data/extractor/...) are relative to it, whatever folder this was started from
     if args.maintenance:
         build_maintenance_release(dist_dir=args.dist_dir)
     else:

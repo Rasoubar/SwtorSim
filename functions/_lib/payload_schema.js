@@ -11,9 +11,11 @@ import { LEADERBOARD_RULES } from "./leaderboard_rules.generated.js";
 
 const MAX_NAME_LENGTH = 160;
 const MAX_POOL_ROWS = 100;
+const MAX_BLOCKS = 50;
 const MAX_NESTED_RULE_DEPTH = 4;
 const COMPARISONS = new Set(["lt", "lte", "eq", "gt", "gte", "<", "<=", "=", "==", ">", ">="]);
-const STEP_TYPES = new Set(["fixed", "optional", "priority_block", "loop_anchor"]);
+const CASTING_STEP_TYPES = ["fixed", "optional", "priority_block"];
+const STEP_TYPES = new Set([...CASTING_STEP_TYPES, "loop_anchor", "opener_return", "block_enter", "block_return"]);
 
 export class PayloadError extends Error {}
 
@@ -182,19 +184,54 @@ function cleanAbilityRow(raw, where) {
   return cleanTiming(raw, out, where);
 }
 
-function cleanStep(raw, index) {
-  const where = `Step ${index + 1}`;
+/** When an extra block is entered or left: an ability that was `used`, and `rules`. */
+function cleanBlockCondition(raw, where) {
+  const out = {};
+  if (raw.used) out.used = cleanName(raw.used, `${where}: used`);
+  const rules = cleanRules(raw.rules, where);
+  if (Object.keys(rules).length) out.rules = rules;
+  return out;
+}
+
+/** An extra block: steps outside the loop that the block_enter and block_return markers point to by name. */
+function cleanBlock(raw, index) {
+  const where = `Block ${index + 1}`;
+  if (!isPlainObject(raw)) fail(`${where} must be an object.`);
+  rejectUnknownKeys(raw, ["name", "steps", "leave"], where);
+  const name = cleanTitle(raw.name);
+  if (!name) fail(`${where} needs a name.`);
+  if (!Array.isArray(raw.steps)) fail(`${where}: steps must be a list.`);
+  const steps = raw.steps.map((step, i) => cleanStep(step, i, where));
+  if (steps.some((step) => !CASTING_STEP_TYPES.includes(step.type))) fail(`${where}: markers cannot be inside a block.`);
+  const out = { name, steps };
+  if (raw.leave !== undefined && raw.leave !== null) {
+    if (!isPlainObject(raw.leave)) fail(`${where}: leave must be an object.`);
+    rejectUnknownKeys(raw.leave, ["used", "rules"], `${where}: leave`);
+    const leave = cleanBlockCondition(raw.leave, `${where}: leave`);
+    if (Object.keys(leave).length) out.leave = leave;
+  }
+  return out;
+}
+
+function cleanStep(raw, index, block = "") {
+  const where = `${block ? `${block}, step` : "Step"} ${index + 1}`;
   if (!isPlainObject(raw)) fail(`${where} must be an object.`);
   const type = raw.type ?? "fixed";
   if (!STEP_TYPES.has(type)) fail(`${where}: unknown step type.`);
-  if (type === "loop_anchor") return { type };
+  if (type === "loop_anchor" || type === "opener_return") return { type };
+  if (type === "block_enter" || type === "block_return") {
+    rejectUnknownKeys(raw, type === "block_enter" ? ["type", "block", "used", "rules"] : ["type", "block"], where);
+    return { type, block: cleanTitle(raw.block), ...cleanBlockCondition(raw, where) };
+  }
   if (type === "priority_block") {
-    rejectUnknownKeys(raw, ["type", "name", "pool", "lead_time", "pre_cast_offset"], where);
+    rejectUnknownKeys(raw, ["type", "name", "pool", "optional", "lead_time", "pre_cast_offset"], where);
+    if (raw.optional !== undefined && typeof raw.optional !== "boolean") fail(`${where}: optional must be true or false.`);
     if (!Array.isArray(raw.pool) || raw.pool.length > MAX_POOL_ROWS) {
       fail(`${where}: pool must be a list of at most ${MAX_POOL_ROWS} abilities.`);
     }
     const pool = raw.pool.map((row, i) => cleanAbilityRow(row, `${where}, row ${i + 1}`));
-    return cleanTiming(raw, { type, name: cleanTitle(raw.name) || where, pool }, where);
+    const block = { type, name: cleanTitle(raw.name) || where, pool, ...(raw.optional ? { optional: true } : {}) };
+    return cleanTiming(raw, block, where);
   }
   const { type: _type, ...row } = raw;
   if (type === "fixed") {
@@ -244,7 +281,15 @@ export function cleanRotation(raw) {
   if (!Array.isArray(steps) || steps.length === 0) fail("rotation must contain a non-empty 'steps' array.");
   if (steps.length > maxSteps) fail(`rotation has too many steps (${steps.length} > ${maxSteps}).`);
 
-  const out = { steps: steps.map(cleanStep) };
+  const out = { steps: steps.map((step, i) => cleanStep(step, i)) };
+  if (raw.blocks !== undefined && raw.blocks !== null) {
+    if (!Array.isArray(raw.blocks) || raw.blocks.length > MAX_BLOCKS) fail(`blocks must be a list of at most ${MAX_BLOCKS}.`);
+    const blocks = raw.blocks.map(cleanBlock);
+    if (new Set(blocks.map((block) => block.name)).size < blocks.length) fail("Two blocks have the same name.");
+    const total = steps.length + blocks.reduce((sum, block) => sum + block.steps.length, 0);
+    if (total > maxSteps) fail(`rotation has too many steps (${total} > ${maxSteps}).`);
+    if (blocks.length) out.blocks = blocks;
+  }
   for (const [key, clean] of [["pre_combat", cleanPreCombatStep], ["weave", (w, i) => cleanAbilityRow(w, `Weave ${i + 1}`)]]) {
     if (raw[key] === undefined || raw[key] === null) continue;
     if (!Array.isArray(raw[key]) || raw[key].length > MAX_POOL_ROWS) fail(`${key} must be a short list.`);
@@ -275,10 +320,12 @@ const RUN_CONFIG_NUMBERS = [
   "target_end_hp_pct",
   "combat_distance",
   "gcd_stall",
+  "unlock_delay",
+  "player_max_health",
   "incoming_attack_interval",
   "apm",
 ];
-const RUN_CONFIG_FLAGS = ["training_dummy_armor_debuff", "enable_frame_timing", "enable_stem_matching", "in_flashpoint_operation"];
+const RUN_CONFIG_FLAGS = ["training_dummy_armor_debuff", "enable_frame_timing", "enable_channel_early_end", "enable_stem_matching", "in_flashpoint_operation"];
 
 function cleanNameList(value, label) {
   if (!Array.isArray(value) || value.length > 20) fail(`${label} must be a list of at most 20 names.`);

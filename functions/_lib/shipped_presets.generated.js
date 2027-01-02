@@ -5,7 +5,7 @@ export const SHIPPED_PRESETS = {
     "spec": "Advanced Prototype",
     "spec_path": "data/extractor/live/disciplines/powertech/advanced_prototype.json",
     "rotation_path": "data/rotations/powertech/advanced_prototype/Advanced_Prototype_Rotation.json",
-    "hash": "eab39304d6d2af34"
+    "hash": "ceb8b9bc71220a5a"
   },
   "Annihilation": {
     "class": "Marauder",
@@ -33,14 +33,14 @@ export const SHIPPED_PRESETS = {
     "spec": "Carnage",
     "spec_path": "data/extractor/live/disciplines/marauder/carnage.json",
     "rotation_path": "data/rotations/marauder/carnage/Carnage_Rotation.json",
-    "hash": "4ecb44b7f99b475e"
+    "hash": "01efae00ac6bfc39"
   },
   "Concealment": {
     "class": "Operative",
     "spec": "Concealment",
     "spec_path": "data/extractor/live/disciplines/operative/concealment.json",
     "rotation_path": "data/rotations/operative/concealment/Concealment_Rotation.json",
-    "hash": "491714d5b9143bda"
+    "hash": "c7000c501d8f00df"
   },
   "Corruption": {
     "class": "Sorcerer",
@@ -61,28 +61,28 @@ export const SHIPPED_PRESETS = {
     "spec": "Deception",
     "spec_path": "data/extractor/live/disciplines/assassin/deception.json",
     "rotation_path": "data/rotations/assassin/deception/Deception_Rotation.json",
-    "hash": "22546b1c00e53a6b"
+    "hash": "f2e0a695ee260ca6"
   },
   "Engineering": {
     "class": "Sniper",
     "spec": "Engineering",
     "spec_path": "data/extractor/live/disciplines/sniper/engineering.json",
     "rotation_path": "data/rotations/sniper/engineering/Engineering_Rotation.json",
-    "hash": "a160c80a1979d219"
+    "hash": "639751f3cfa2746d"
   },
   "Fury": {
     "class": "Marauder",
     "spec": "Fury",
     "spec_path": "data/extractor/live/disciplines/marauder/fury.json",
     "rotation_path": "data/rotations/marauder/fury/Fury_Rotation.json",
-    "hash": "2a583f66ac707b4e"
+    "hash": "6ef64ff29ad65c2e"
   },
   "Hatred": {
     "class": "Assassin",
     "spec": "Hatred",
     "spec_path": "data/extractor/live/disciplines/assassin/hatred.json",
     "rotation_path": "data/rotations/assassin/hatred/Hatred_Rotation.json",
-    "hash": "318d129864673aa1"
+    "hash": "5093b1758c5efab3"
   },
   "Immortal": {
     "class": "Juggernaut",
@@ -110,7 +110,7 @@ export const SHIPPED_PRESETS = {
     "spec": "Lightning",
     "spec_path": "data/extractor/live/disciplines/sorcerer/lightning.json",
     "rotation_path": "data/rotations/sorcerer/lightning/Lightning_Rotation.json",
-    "hash": "cac89a5dc692905c"
+    "hash": "0d065a009209a558"
   },
   "Madness": {
     "class": "Sorcerer",
@@ -124,7 +124,7 @@ export const SHIPPED_PRESETS = {
     "spec": "Marksmanship",
     "spec_path": "data/extractor/live/disciplines/sniper/marksmanship.json",
     "rotation_path": "data/rotations/sniper/marksmanship/Marksmanship_Rotation.json",
-    "hash": "b368e58336435a45"
+    "hash": "2dc519c8d3ead2a7"
   },
   "Medicine": {
     "class": "Operative",
@@ -138,14 +138,14 @@ export const SHIPPED_PRESETS = {
     "spec": "Pyrotech",
     "spec_path": "data/extractor/live/disciplines/powertech/firebug.json",
     "rotation_path": "data/rotations/powertech/firebug/Pyrotech_Rotation.json",
-    "hash": "ffd39ff0e0cbf877"
+    "hash": "1417d4f2e59304c5"
   },
   "Rage": {
     "class": "Juggernaut",
     "spec": "Rage",
     "spec_path": "data/extractor/live/disciplines/juggernaut/rage.json",
     "rotation_path": "data/rotations/juggernaut/rage/Rage_Rotation.json",
-    "hash": "cfbe96b0b16060ba"
+    "hash": "d647dfa03f8b495a"
   },
   "Shieldtech": {
     "class": "Powertech",
@@ -159,7 +159,7 @@ export const SHIPPED_PRESETS = {
     "spec": "Vengeance",
     "spec_path": "data/extractor/live/disciplines/juggernaut/vengeance.json",
     "rotation_path": "data/rotations/juggernaut/vengeance/Vengeance_Rotation.json",
-    "hash": "7391dfc2436e6aa1"
+    "hash": "38d9553cfe2a9dd8"
   },
   "Virulence": {
     "class": "Sniper",

@@ -58,6 +58,18 @@ class RotationParseTest(unittest.TestCase):
                 self.assertEqual(self.request("/api/rotation/parse", {"content": content}), saved)
                 self.assertEqual(json.loads(dispatch("PARSE_ROTATION", json.dumps({"content": content}))), saved)
 
+    def test_extra_blocks_survive_loading_and_importing(self):
+        content = {
+            "blocks": [{"name": "Execute", "steps": step(), "leave": {"used": "maul"}}],
+            "sequence": [*step(), {"type": "loop_anchor"}, {"type": "block_enter", "block": "Execute"}],
+        }
+        for loaded in (
+            self.request("/api/rotation/parse", {"content": content}),
+            json.loads(dispatch("PARSE_ROTATION", json.dumps({"content": content}))),
+        ):
+            self.assertEqual((loaded["steps"], loaded["blocks"]), (content["sequence"], content["blocks"]))
+        self.assertEqual(checked_rotation_file(content), (content, []))
+
     def test_text_is_refused_where_a_number_belongs(self):
         for name, content in {
             "lead": step(lead_time=HOSTILE),
@@ -91,6 +103,8 @@ class RotationParseTest(unittest.TestCase):
         for file in sorted((ROOT / "data" / "rotations").rglob("*.json")):
             with self.subTest(file=file.name):
                 content = json.loads(file.read_text(encoding="utf-8-sig"))
+                if isinstance(content, dict):
+                    content.pop("notes", None)  # a remark in the file that nothing reads
                 self.assertEqual(checked_rotation_file(content), (content, []))
 
 

@@ -1,8 +1,8 @@
 r"""Save and compare deterministic DPS baselines across saved run_config files.
 
 Usage:
-    .\tools\pyclean.exe tools\dps_baseline.py --save %TEMP%\swtorsim_dps_baseline.json
-    .\tools\pyclean.exe tools\dps_baseline.py --compare %TEMP%\swtorsim_dps_baseline.json
+    python tools/dps_baseline.py --save %TEMP%\swtorsim_dps_baseline.json
+    python tools/dps_baseline.py --compare %TEMP%\swtorsim_dps_baseline.json
 """
 
 from __future__ import annotations

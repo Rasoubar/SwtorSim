@@ -21,6 +21,8 @@
     --purple: #ff7818;
     --purple-bg: #ffeada;
     --amber: #d97706;
+    --block: #7c3aed;
+    --block-bg: rgba(124, 58, 237, 0.08);
     --amber-bg: #fef3c7;
     --green: #16a34a;
     --green-bg: #dcfce7;
@@ -46,6 +48,8 @@
     --purple: #ff7818;
     --purple-bg: rgba(255, 120, 24, 0.14);
     --amber: #f59e0b;
+    --block: #a78bfa;
+    --block-bg: rgba(167, 139, 250, 0.12);
     --amber-bg: rgba(245, 158, 11, 0.14);
     --green: #22c55e;
     --green-bg: rgba(34, 197, 94, 0.14);
@@ -923,6 +927,12 @@
     color: var(--accent);
   }
 
+  .badge-optional {
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid rgba(217, 119, 6, 0.4);
+  }
+
   .badge-opener {
     background: var(--cyan-bg);
     color: var(--cyan);
@@ -977,6 +987,22 @@
     border-left: 4px solid var(--purple);
   }
 
+  /* Optional priority block: skipped when nothing in it can cast. */
+  .step-card.step-priority.is-optional {
+    border-style: dashed;
+    border-color: var(--purple);
+  }
+
+  .block-optional-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
   .step-card.step-anchor {
     background: linear-gradient(90deg, rgba(22, 163, 74, 0.12), rgba(88, 171, 223, 0.2));
     border: 1px dashed var(--green);
@@ -985,6 +1011,24 @@
     align-items: center;
     justify-content: space-between;
   }
+
+  /* Extra blocks: the block's header and the markers where the rotation enters it and comes back */
+  .badge-block { background: var(--block-bg); color: var(--block); border: 1px solid var(--block); }
+  .step-card.step-block-head, .step-card.step-marker {
+    border: 1px dashed var(--block);
+    background: var(--block-bg);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .step-card.step-block-head { border-style: solid; border-left-width: 4px; margin-top: 18px; }
+  .step-card.in-block { margin-left: 18px; }
+  .block-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .block-line > strong { color: var(--block); }
+  .block-line select { max-width: 220px; font-size: 12px; padding: 2px 4px; }
 
   .step-header {
     padding: 8px 12px;
@@ -1695,7 +1739,7 @@
   }
 </style>
   <script>window.SWTORSIM_HAS_PTS = false;</script>
-  <script src="pyodide_client.js?v=1798896512"></script>
+  <script src="pyodide_client.js?v=1798906926"></script>
 </head>
 <body>
 
@@ -1873,6 +1917,8 @@ if (window.SWTORSIM_HAS_PTS === false) {
         <button class="btn-amber" onclick="addOptionalStep()">+ Optional Cast</button>
         <button class="btn-primary" onclick="addFixedStep()">+ Fixed Cast</button>
         <button onclick="addLoopAnchor()">+ End Of Opener</button>
+        <button onclick="addOpenerReturn()" title="Choose the loop step the opener goes on with. Only the first pass starts there.">+ Opener Enters Here</button>
+        <button onclick="addExtraBlock()" title="Extra steps outside the loop: the rotation enters them at a place you choose, repeats them until a rule is met, and comes back where you want">+ Extra Block</button>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
         <label style="font-size:11px;display:inline-flex;align-items:center;gap:3px;color:var(--text-muted);white-space:nowrap;" title="Seconds before the GCD ends that off-GCD abilities fire, for every step without its own lead. Leave empty for the engine default.">
@@ -2580,7 +2626,7 @@ async function onSelectExistingRotation(rotPath) {
   }
   renderTimeline();
   renderRightPanel();
-  showToast(`Loaded ${rotPath} (${rotationSteps.length} steps)`);
+  showToast(`Loaded ${rotPath} (${vizExecSteps(rotationSteps).exec.length} steps)`);
 }
 
 function triggerLocalFileImport() {
@@ -2871,19 +2917,18 @@ function quickAddAbilityToBlock(slug, fqn) {
   const abId = slug;
 
   // Always create a new priority block and make it active
-  rotationSteps.push({
+  appendMainStep({
     type: "priority_block",
     name: `Priority Window ${rotationSteps.filter(s => s.type === "priority_block").length + 1}`,
     pool: [{ ability_id: abId, rules: {} }]
   });
-  activeBlockIndex = rotationSteps.length - 1;
   renderTimeline();
   renderRightPanel();
 }
 
 function quickAddOptional(slug, fqn) {
   const abId = slug;
-  rotationSteps.push({
+  appendMainStep({
     type: "optional",
     ability_id: abId,
     rules: {}
@@ -2895,18 +2940,17 @@ function quickAddOptional(slug, fqn) {
 function addPriorityBlock() {
   const defaultFiller = (currentLoadout.abilities || []).find(a => a.slug.includes("saber_strike") || (a.cooldown === 0 && a.energy_cost === 0));
   const fillerId = defaultFiller ? preferredAbilityId(defaultFiller) : getDefaultAbilityId(false);
-  rotationSteps.push({
+  appendMainStep({
     type: "priority_block",
     name: `Window ${rotationSteps.filter(s => s.type === "priority_block").length + 1}`,
     pool: [{ ability_id: fillerId, rules: {} }]
   });
-  activeBlockIndex = rotationSteps.length - 1;
   renderTimeline();
   renderRightPanel();
 }
 
 function addOptionalStep() {
-  rotationSteps.push({
+  appendMainStep({
     type: "optional",
     ability_id: getDefaultAbilityId(true),
     rules: {}
@@ -2916,7 +2960,7 @@ function addOptionalStep() {
 }
 
 function addFixedStep() {
-  rotationSteps.push({
+  appendMainStep({
     type: "fixed",
     ability_id: getDefaultAbilityId(false)
   });
@@ -2930,7 +2974,7 @@ function addLoopAnchor() {
     showToast("An End Of Opener anchor already exists in the timeline. Move it using the Up/Down buttons or dragging.", true);
     return;
   }
-  rotationSteps.push({ type: "loop_anchor" });
+  appendMainStep({ type: "loop_anchor" });
   renderTimeline();
   renderRightPanel();
 }
@@ -3156,20 +3200,225 @@ function stopControlsHtml(holder, scope, idx, rIdx) {
       ${extras ? `<span class="badge badge-sub30" title="More stop conditions are set in the Raw JSON">+${extras} in JSON</span>` : ""}</label>`;
 }
 
+// ---------------------------------------------------------------------------
+// Extra blocks. The editor keeps everything in one list, rotationSteps: the main steps, then per block a
+// {type: "block_start", name, used, rules} entry (used / rules: when to leave it) and its steps. So every step edit works the
+// same inside a block, and counting the real steps gives the engine's step numbers. Files hold blocks separately
+// (rotation.py :: Rotation.build_blocks); joinBlocks / splitBlocks convert.
+// ---------------------------------------------------------------------------
+const STEP_TYPES = ["fixed", "optional", "priority_block"];
+const isRealStep = (s) => STEP_TYPES.includes(s.type);
+
+function joinBlocks(steps, blocks) {
+  const out = [...steps];
+  (Array.isArray(blocks) ? blocks : []).forEach((b) => {
+    if (!b || !b.name) return;
+    out.push({ type: "block_start", name: String(b.name), ...(b.leave || {}) }, ...(b.steps || []));
+  });
+  return out;
+}
+
+function splitBlocks(list) {
+  const end = mainEnd(list);
+  const blocks = [];
+  list.slice(end).forEach((s) => {
+    if (s.type !== "block_start") { blocks[blocks.length - 1].steps.push(s); return; }
+    const leave = {};
+    if (s.used) leave.used = s.used;
+    if (s.rules && Object.keys(s.rules).length) leave.rules = s.rules;
+    blocks.push({ name: s.name, steps: [], ...(Object.keys(leave).length ? { leave } : {}) });
+  });
+  return { steps: list.slice(0, end), blocks };
+}
+
+// Where the main steps end in the list: the first block, or the end.
+function mainEnd(list) {
+  const i = list.findIndex(s => s.type === "block_start");
+  return i === -1 ? list.length : i;
+}
+
+// Where the block that starts at idx ends.
+function blockEnd(list, idx) {
+  const i = list.findIndex((s, j) => j > idx && s.type === "block_start");
+  return i === -1 ? list.length : i;
+}
+
+// Markers only work between the main steps: one that was moved into a block goes to the end of the main steps.
+function tidyMarkers(list) {
+  const end = mainEnd(list);
+  const lost = list.filter((s, i) => i >= end && !isRealStep(s) && s.type !== "block_start");
+  if (!lost.length) return list;
+  return [...list.slice(0, end), ...lost, ...list.slice(end).filter(s => !lost.includes(s))];
+}
+
+function insertStep(at, step) {
+  rotationSteps.splice(at, 0, step);
+  if (activeBlockIndex !== null && activeBlockIndex >= at) activeBlockIndex++;
+  if (step.type === "priority_block") activeBlockIndex = at;
+}
+
+// Adds a step behind the last main step (blocks come after it in the list).
+function appendMainStep(step) {
+  insertStep(mainEnd(rotationSteps), step);
+}
+
+const blockNames = () => rotationSteps.filter(s => s.type === "block_start").map(s => s.name);
+
+function addExtraBlock() {
+  const names = blockNames();
+  let n = names.length + 1;
+  while (names.includes(`Block ${n}`)) n++;
+  const name = `Block ${n}`;
+  appendMainStep({ type: "block_enter", block: name });
+  rotationSteps.push({ type: "block_start", name }, { type: "fixed", ability_id: getDefaultAbilityId(false) });
+  renderTimeline();
+  renderRightPanel();
+  showToast(`Added ${name}. Drag its "Enter" marker to the place where it should start.`);
+}
+
+function addOpenerReturn() {
+  const anchor = rotationSteps.findIndex(s => s.type === "loop_anchor");
+  if (anchor === -1) return showToast("Add an End Of Opener first: without it there is no opener.", true);
+  if (rotationSteps.some(s => s.type === "opener_return")) return showToast("\"Opener enters here\" is already in the loop. Drag it to another step.", true);
+  insertStep(anchor + 1, { type: "opener_return" });
+  renderTimeline();
+  renderRightPanel();
+  showToast("Drag \"Opener enters here\" in front of the loop step the opener should go on with.");
+}
+
+// kind: "block_enter" or "block_return"
+function addBlockMarker(idx, kind) {
+  const name = rotationSteps[idx].name;
+  if (kind === "block_return" && rotationSteps.some(s => s.type === kind && s.block === name)) {
+    return showToast(`"${name}" already has a come-back marker. Drag it to another place.`, true);
+  }
+  appendMainStep({ type: kind, block: name });
+  renderTimeline();
+  renderRightPanel();
+  showToast("The marker is behind the last loop step. Drag it to its place.");
+}
+
+function addStepToBlock(idx, type) {
+  const step = type === "priority_block"
+    ? { type, name: `${rotationSteps[idx].name} priority`, pool: [{ ability_id: getDefaultAbilityId(false), rules: {} }] }
+    : type === "optional" ? { type, ability_id: getDefaultAbilityId(true), rules: {} } : { type, ability_id: getDefaultAbilityId(false) };
+  insertStep(blockEnd(rotationSteps, idx), step);
+  renderTimeline();
+  renderRightPanel();
+}
+
+function renameBlock(idx, value) {
+  const name = String(value).trim();
+  const old = rotationSteps[idx].name;
+  if (!name || (name !== old && blockNames().includes(name))) {
+    showToast(name ? `There is already a block called "${name}".` : "A block needs a name.", true);
+  } else {
+    rotationSteps.forEach(s => { if (s.block === old) s.block = name; });
+    rotationSteps[idx].name = name;
+  }
+  renderTimeline();
+  renderRightPanel();
+}
+
+function setBlockUsed(idx, value) {
+  if (value) rotationSteps[idx].used = value; else delete rotationSteps[idx].used;
+  renderTimeline();
+  renderRightPanel();
+}
+
+function usedSelectHtml(step, idx, none) {
+  const found = step.used ? resolveAbilityDisplay(step.used) : null;
+  const opts = (currentLoadout.abilities || []).map(a =>
+    `<option value="${escapeAttr(a.slug)}" ${found && found.fqn === a.fqn ? "selected" : ""}>${escapeHtml(a.name)}</option>`).join("");
+  return `<select onchange="setBlockUsed(${idx}, this.value)"><option value="">${none}</option>`
+    + (step.used && !found ? `<option value="${escapeAttr(step.used)}" selected>${escapeHtml(step.used)} (not in loadout)</option>` : "")
+    + `${opts}</select>`;
+}
+
+// Card of a block header or marker. Real steps and the End Of Opener have their own cards.
+function blockCardHtml(step, idx) {
+  const drag = `<span class="drag-handle" draggable="true" title="Drag to move" ondragstart="onStepDragStart(event, ${idx})" ondragend="onStepDragEnd(event)">⋮⋮</span>`;
+  const move = `
+    <button class="btn-sm" onclick="moveStep(${idx}, -1)" title="Move Up">&uarr;</button>
+    <button class="btn-sm" onclick="moveStep(${idx}, 1)" title="Move Down">&darr;</button>`;
+  const del = (title) => `<button class="btn-sm btn-danger" onclick="deleteStep(${idx})" title="${title}">&times;</button>`;
+  if (step.type === "block_start") {
+    return `
+      <div class="block-line">
+        <strong>EXTRA BLOCK</strong>
+        <input type="text" value="${escapeAttr(step.name)}" onchange="renameBlock(${idx}, this.value)" style="width:150px;font-weight:600;" title="Name of this block">
+        <span title="Checked before every step of the block. With nothing set, the steps run once.">repeat until this was used:</span>
+        ${usedSelectHtml(step, idx, "(no ability)")}
+        ${renderRulesHtml(step.rules || {}, idx, null, step.used ? "no other rule" : "No rule: runs once")}
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn-sm btn-primary" onclick="addStepToBlock(${idx}, 'fixed')">+ Fixed</button>
+        <button class="btn-sm btn-amber" onclick="addStepToBlock(${idx}, 'optional')">+ Optional</button>
+        <button class="btn-sm btn-purple" onclick="addStepToBlock(${idx}, 'priority_block')">+ Priority</button>
+        <button class="btn-sm" onclick="addBlockMarker(${idx}, 'block_enter')" title="One more place where this block can start">+ Entry</button>
+        <button class="btn-sm" onclick="addBlockMarker(${idx}, 'block_return')" title="Where the rotation goes on after this block. Without it: right after the entry.">+ Come Back At</button>
+        ${del("Delete this block, its steps and its markers")}
+      </div>`;
+  }
+  if (step.type === "opener_return") {
+    return `<div class="block-line">${drag}<strong>&#8627; OPENER ENTERS HERE</strong><span>The first pass starts at the step below. Later passes start at the top of the loop.</span></div>
+      <div style="display:flex;gap:4px;">${move}${del("Remove")}</div>`;
+  }
+  const known = blockNames();
+  const names = known.includes(step.block) ? known : [step.block, ...known];
+  const pick = `<select onchange="rotationSteps[${idx}].block = this.value; renderTimeline(); renderRightPanel();">${names.map(n =>
+    `<option value="${escapeAttr(n)}" ${n === step.block ? "selected" : ""}>${escapeHtml(n)}${known.includes(n) ? "" : " (missing)"}</option>`).join("")}</select>`;
+  const body = step.type === "block_enter"
+    ? `<strong>&#8618; ENTER BLOCK</strong>${pick}<span title="Used since this marker was last passed">if this was just used:</span>
+       ${usedSelectHtml(step, idx, "(no ability)")}${renderRulesHtml(step.rules || {}, idx, null, step.used ? "no other rule" : "No rule: always enters")}`
+    : `<strong>&#8617; COMES BACK HERE:</strong>${pick}<span>After the block the rotation goes on with the step below.</span>`;
+  return `<div class="block-line">${drag}${body}</div><div style="display:flex;gap:4px;">${move}${del("Remove this marker")}</div>`;
+}
+
+// Blocks and markers that can't do what they say.
+function lintBlocks(list, weave) {
+  const issues = [];
+  const names = list.filter(s => s.type === "block_start").map(s => s.name);
+  const end = mainEnd(list);
+  const anchor = list.findIndex(s => s.type === "loop_anchor");
+  const slug = (id) => { const m = resolveAbilityDisplay(id); return m ? m.slug : id; };
+  const casts = (steps) => steps.flatMap(s => (s.pool || [s]).map(p => slug(p.ability_id)));
+  list.forEach((s, i) => {
+    if (s.used && !resolveAbilityDisplay(s.used)) issues.push(`'${s.used}' (${s.name || s.block}) is not in the active loadout.`);
+    if ((s.type === "block_enter" || s.type === "block_return") && !names.includes(s.block)) {
+      issues.push(`A marker points to the block '${s.block}', which does not exist.`);
+    }
+    if (s.type === "opener_return" && (anchor === -1 || i < anchor)) issues.push("'Opener enters here' must be below the End Of Opener. It does nothing now.");
+    if (s.type === "block_return" && i < anchor && list.some((e, j) => e.type === "block_enter" && e.block === s.block && j > anchor)) {
+      issues.push(`'${s.block}' can't come back into the opener. After a pass of the loop it goes on right after its entry.`);
+    }
+    if (s.type !== "block_start") return;
+    const steps = list.slice(i + 1, blockEnd(list, i));
+    if (!steps.length) issues.push(`'${s.name}' has no steps, so it is never played.`);
+    if (!list.slice(0, end).some(e => e.type === "block_enter" && e.block === s.name)) issues.push(`'${s.name}' has no entry, so it is never played.`);
+    if (s.used && ![...casts(steps), ...casts(weave)].includes(slug(s.used))) {
+      issues.push(`'${s.name}' ends when '${s.used}' is used, but nothing in it (or in Use on Cooldown) casts that. It would run 20 times.`);
+    }
+  });
+  return issues;
+}
+
 function rotationFileData() {
-  if (!preCombatSteps.length && !hasPullGate() && !weaveSteps.length && defaultLeadTime === null) return rotationSteps;
+  const { steps, blocks } = splitBlocks(rotationSteps);
+  if (!preCombatSteps.length && !hasPullGate() && !weaveSteps.length && defaultLeadTime === null && !blocks.length) return steps;
   const data = {};
   if (preCombatSteps.length) data.pre_combat = preCombatSteps;
   Object.assign(data, pullGatePayload());
   Object.assign(data, defaultLeadPayload());
   if (weaveSteps.length) data.weave = weaveSteps;
-  data.sequence = rotationSteps;
+  if (blocks.length) data.blocks = blocks;
+  data.sequence = steps;
   return data;
 }
 
 // Puts rotation data from the server (a loaded file, or the answer of checkRotationData) into the editor.
 function applyLoadedRotation(data) {
-  rotationSteps = data.steps || [];
+  rotationSteps = joinBlocks(data.steps || [], data.blocks);
   preCombatSteps = Array.isArray(data.pre_combat) ? data.pre_combat : [];
   weaveSteps = Array.isArray(data.weave) ? data.weave : [];
   pullConditions = (data.pull_conditions && typeof data.pull_conditions === "object") ? data.pull_conditions : {};
@@ -3422,7 +3671,7 @@ function renderPreCombat() {
         <button class="btn-sm" onclick="addPreCombatStep('until')">+ Wait Until</button>
       </div>
     </div>
-    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage.</div>'}
+    ${preCombatSteps.length ? "" : '<div class="pre-combat-hint">Optional. Steps run in order on the sim clock before the rotation: casts and channels finish fully, cooldowns and buffs tick, and tactical swaps are instant (out of combat only). The fight clock (T0) starts at the first damage or lasting debuff on the target. Attacks here can hit and start it, except area attacks around you.</div>'}
     ${rows}
     ${preCombatSteps.some(s => s.swap_tactical) ? `<div class="pc-footer">Tactical at pull: <strong>${escapeHtml(tacticalDisplayName(pullTac))}</strong></div>` : ""}
     <div class="pull-gate-box">
@@ -3551,10 +3800,11 @@ function moveStep(idx, delta) {
   renderRightPanel();
 }
 
-function changeStepType(idx, newType) {
+// optional: only for newType "priority_block"; the new block is skipped when nothing in it can cast.
+function changeStepType(idx, newType, optional = false) {
   const step = rotationSteps[idx];
   if (!step || step.type === newType) return;
-  if (step.type === "loop_anchor" || newType === "loop_anchor") return;
+  if (!isRealStep(step) || !STEP_TYPES.includes(newType)) return;
 
   if (newType === "priority_block") {
     const ablId = step.ability_id || getDefaultAbilityId(false);
@@ -3568,8 +3818,9 @@ function changeStepType(idx, newType) {
       name: `Priority Window ${idx + 1}`,
       pool: [poolRow]
     };
+    if (optional) rotationSteps[idx].optional = true;
     activeBlockIndex = idx;
-    showToast(`Converted Step #${idx + 1} to Priority Block.`);
+    showToast(`Converted Step #${idx + 1} to ${optional ? "Optional " : ""}Priority Block.`);
   } else if (newType === "fixed") {
     let ablId;
     if (step.type === "priority_block") {
@@ -3691,7 +3942,7 @@ function onStepCardDragOver(e, idx) {
         card.classList.add("drag-over-upgrade");
         card.classList.remove("drag-over-top", "drag-over-bottom");
       }
-    } else if (step.type === "loop_anchor") {
+    } else {
       if (relY < 0.5) {
         card.classList.add("drag-over-top");
         card.classList.remove("drag-over-bottom", "drag-over-upgrade");
@@ -3966,6 +4217,16 @@ function updateStepLeadTime(idx, val) {
   renderRightPanel();
 }
 
+// Optional priority block: with "optional": true the rotation moves on when nothing in the pool can cast.
+function setBlockOptional(idx, on) {
+  const step = rotationSteps[idx];
+  if (!step || step.type !== "priority_block") return;
+  if (on) step.optional = true;
+  else delete step.optional;
+  renderTimeline();
+  renderRightPanel();
+}
+
 function duplicateStep(idx) {
   const clone = JSON.parse(JSON.stringify(rotationSteps[idx]));
   if (clone.type === "priority_block") {
@@ -3981,6 +4242,18 @@ function duplicateStep(idx) {
 }
 
 function deleteStep(idx) {
+  const step = rotationSteps[idx];
+  if (step && step.type === "block_start") {
+    // The block goes with its steps and its markers (Undo brings it back).
+    const end = blockEnd(rotationSteps, idx);
+    rotationSteps = rotationSteps.filter((s, i) => (i < idx || i >= end) && s.block !== step.name);
+    activeBlockIndex = null;
+    collapsedSteps.clear();
+    renderTimeline();
+    renderRightPanel();
+    showToast(`Deleted ${step.name} and its markers.`);
+    return;
+  }
   rotationSteps.splice(idx, 1);
   if (activeBlockIndex === idx) activeBlockIndex = null;
   else if (activeBlockIndex !== null && activeBlockIndex > idx) activeBlockIndex--;
@@ -4191,12 +4464,12 @@ function formatRulePillText(key, val) {
   }
 }
 
-function renderRulesHtml(rulesObj, stepIdx, poolIdx = null) {
+function renderRulesHtml(rulesObj, stepIdx, poolIdx = null, emptyText = "Always (No conditions)") {
   const entries = RuleForm.entries(rulesObj || {});
   let html = '<div class="rules-container">';
   const poolArg = poolIdx === null ? "null" : poolIdx;
   if (!entries.length) {
-    html += '<span class="rule-unconditional">Always (No conditions)</span>';
+    html += `<span class="rule-unconditional">${emptyText}</span>`;
   } else {
     entries.forEach(({ key: k, value: v }, ruleIdx) => {
       html += `
@@ -4391,6 +4664,7 @@ function insertSub30OptionalAt(index) {
 }
 
 function renderTimeline() {
+  rotationSteps = tidyMarkers(rotationSteps);
   queueMicrotask(vizOnRotationChanged);
   renderDefaultLeadControl();
   renderPreCombat();
@@ -4467,8 +4741,10 @@ function renderTimeline() {
 
   const anchorIdx = rotationSteps.findIndex(s => s.type === "loop_anchor");
   let execStepCounter = 0;
+  let blockName = null; // the block the cards below belong to
 
   rotationSteps.forEach((step, idx) => {
+    if (step.type === "block_start") blockName = step.name;
     // If in Sub 30 helper mode, render a gap insert button between steps
     if (isSub30Mode && idx > 0) {
       const gapBtn = document.createElement("button");
@@ -4480,7 +4756,9 @@ function renderTimeline() {
     }
 
     const isOpener = anchorIdx !== -1 && idx < anchorIdx;
-    const phaseBadge = isOpener
+    const phaseBadge = blockName !== null
+      ? `<span class="badge badge-block">${escapeHtml(blockName)}</span>`
+      : isOpener
       ? '<span class="badge badge-opener">OPENER</span>'
       : '<span class="badge badge-loop">LOOP</span>';
 
@@ -4514,12 +4792,18 @@ function renderTimeline() {
       return;
     }
 
-    execStepCounter++;
     const card = document.createElement("div");
     card.id = `step-card-${idx}`;
     card.ondragover = (e) => onStepCardDragOver(e, idx);
     card.ondragleave = (e) => onStepCardDragLeave(e, idx);
     card.ondrop = (e) => onStepCardDrop(e, idx);
+    if (!isRealStep(step)) {
+      card.className = `step-card ${step.type === "block_start" ? "step-block-head" : "step-marker"}`;
+      card.innerHTML = blockCardHtml(step, idx);
+      container.appendChild(card);
+      return;
+    }
+    execStepCounter++;
 
     if (step.type === "fixed") {
       card.className = "step-card step-fixed" + (isSub30Mode ? " sub30-step-highlight" : "");
@@ -4646,7 +4930,7 @@ function renderTimeline() {
     if (step.type === "priority_block") {
       const isCollapsed = collapsedSteps.has(idx);
       const isActive = activeBlockIndex === idx;
-      card.className = "step-card step-priority" + (isActive ? " active-block" : "") + (isSub30Mode && sub30Info.hasSub30 ? " sub30-active-card" : "");
+      card.className = "step-card step-priority" + (step.optional === true ? " is-optional" : "") + (isActive ? " active-block" : "") + (isSub30Mode && sub30Info.hasSub30 ? " sub30-active-card" : "");
       card.onclick = () => {
         if (activeBlockIndex !== idx) {
           activeBlockIndex = idx;
@@ -4766,7 +5050,12 @@ function renderTimeline() {
               <option value="priority_block" selected>Priority Block (${pool.length})</option>
             </select>
             ${sub30Badge}
+            ${step.optional === true ? '<span class="badge badge-optional">Optional</span>' : ""}
             <input type="text" value="${escapeAttr(step.name || "")}" onchange="rotationSteps[${idx}].name = this.value; renderRightPanel();" onclick="event.stopPropagation();" style="flex:1;min-width:160px;font-weight:600;">
+            <label class="block-optional-toggle" onclick="event.stopPropagation();" title="On: if nothing in this block can cast, the rotation moves on to the next step. Off: it waits here until something can.">
+              <input type="checkbox" ${step.optional === true ? "checked" : ""} onchange="setBlockOptional(${idx}, this.checked)">
+              Skip if nothing can cast
+            </label>
           </div>
           <div class="step-actions">
             <button class="btn-sm" onclick="event.stopPropagation(); saveStepToTemplates(${idx})" title="Save Block to Clipboard">Save Template</button>
@@ -4784,11 +5073,16 @@ function renderTimeline() {
     }
   });
 
+  // Steps of a block are set in under its header.
+  rotationSteps.slice(mainEnd(rotationSteps)).forEach((s, i) => {
+    if (isRealStep(s)) document.getElementById(`step-card-${mainEnd(rotationSteps) + i}`)?.classList.add("in-block");
+  });
+
   // Append drop zone at the bottom of the timeline
   const bottomDrop = document.createElement("div");
   bottomDrop.className = "timeline-drop-target";
   bottomDrop.id = "timelineBottomDrop";
-  bottomDrop.innerHTML = `<span>＋ Drop ability here to append to the end of the rotation</span>`;
+  bottomDrop.innerHTML = `<span>＋ Drop ability here to append to the end of the loop</span>`;
 
   bottomDrop.addEventListener("dragover", (e) => {
     if (!currentDragData) return;
@@ -4810,14 +5104,13 @@ function renderTimeline() {
     if (data.kind === "ability") {
       const abId = data.slug;
       if (data.triggers_gcd) {
-        rotationSteps.push({
+        appendMainStep({
           type: "priority_block",
           name: `Window ${rotationSteps.filter(s => s.type === "priority_block").length + 1}`,
           pool: [{ ability_id: abId, rules: sub30DropRules() }]
         });
-        activeBlockIndex = rotationSteps.length - 1;
       } else {
-        rotationSteps.push({
+        appendMainStep({
           type: "optional",
           ability_id: abId,
           rules: sub30DropRules()
@@ -4828,9 +5121,7 @@ function renderTimeline() {
       showToast(`Appended ${abId} to rotation.`);
     } else if (data.kind === "step") {
       const fromIdx = data.stepIndex;
-      if (fromIdx !== rotationSteps.length - 1) {
-        const [moved] = rotationSteps.splice(fromIdx, 1);
-        rotationSteps.push(moved);
+      if (vizMapMoveStep(fromIdx, mainEnd(rotationSteps))) {
         renderTimeline();
         renderRightPanel();
         showToast("Moved step to end of rotation.");
@@ -4990,7 +5281,8 @@ function runRotationLinter() {
       const last = pool[pool.length - 1];
       const lastRules = Object.keys(last.rules || {});
       const lastAbl = resolveAbilityDisplay(last.ability_id);
-      if (lastRules.length > 0 || (lastAbl && (lastAbl.cooldown > 0 || lastAbl.energy_cost > 0))) {
+      // An optional block is skipped instead of stalling, so it needs no filler at the bottom.
+      if (step.optional !== true && (lastRules.length > 0 || (lastAbl && (lastAbl.cooldown > 0 || lastAbl.energy_cost > 0)))) {
         issues.push(`Block '${step.name}' (#${idx + 1}): last fallback ability '${last.ability_id}' has conditions/cooldown/cost. Adding an unconditional basic attack (e.g. saber_strike) at the bottom prevents GCD stalls.`);
       }
       pool.forEach((row, rIdx) => {
@@ -5001,19 +5293,19 @@ function runRotationLinter() {
     }
   });
 
-  return issues;
+  return [...issues, ...lintBlocks(rotationSteps, weaveSteps)];
 }
 
 function renderRightPanel() {
   const container = document.getElementById("rightPanelBody");
   if (rightTab === "lint") {
     const issues = runRotationLinter();
-    let html = `<div style="font-weight:700;margin-bottom:8px;">Rotation Health Check (${rotationSteps.length} steps)</div>`;
+    let html = `<div style="font-weight:700;margin-bottom:8px;">Rotation Health Check (${vizExecSteps(rotationSteps).exec.length} steps)</div>`;
     if (!issues.length) {
       if (!currentLoadout || !currentLoadout.class_name || !currentLoadout.spec_name) {
         html += `<div class="lint-box" style="background:var(--card-bg);border:1px dashed var(--border);color:var(--text-muted);">Select a Class and Discipline above to lint steps against loadout abilities.</div>`;
       } else {
-        html += `<div class="lint-box lint-ok">[OK] All ${rotationSteps.length} steps validated cleanly against ${escapeHtml(currentLoadout.class_name)} // ${escapeHtml(currentLoadout.spec_name)}.</div>`;
+        html += `<div class="lint-box lint-ok">[OK] All ${vizExecSteps(rotationSteps).exec.length} steps validated cleanly against ${escapeHtml(currentLoadout.class_name)} // ${escapeHtml(currentLoadout.spec_name)}.</div>`;
       }
     } else {
       for (const issue of issues) {
@@ -5092,7 +5384,7 @@ function renderRightPanel() {
           ${(dryRunResult.tactical_swaps || []).length ? `<span><strong>Tactical at pull:</strong> ${escapeHtml(tacticalDisplayName(dryRunResult.final_tactical))}</span>` : ""}
           ${dryRunResult.pull_gate_wait !== null && dryRunResult.pull_gate_wait !== undefined ? `<span><strong>Pull gate held:</strong> ${dryRunResult.pull_gate_wait.toFixed(2)}s</span>` : ""}
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = first damage); negative times are pre-combat.</div>
+        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 6px;">Times are relative to the pull (0.00s = combat start); negative times are pre-combat.</div>
         <div style="max-height:460px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;">
           <table class="cast-table">
             <thead>
@@ -5172,15 +5464,20 @@ function vizIsStale() {
         || defaultLeadTime !== dryRunDefaultLead);
 }
 
-// Executable steps (no loop_anchor) with their index in rotationSteps.
+// Executable steps (no loop_anchor, no block markers) with their index in rotationSteps. mainCount: the ones before
+// the first block; blocks: per block the numbers of its first and last step.
 function vizExecSteps(steps) {
   const out = [];
+  const blocks = [];
   let loopStart = 0;
   (steps || []).forEach((s, editorIdx) => {
     if (s.type === "loop_anchor") { loopStart = out.length; return; }
+    if (s.type === "block_start") { blocks.push({ step: s, editorIdx, first: out.length + 1, last: out.length }); return; }
+    if (!isRealStep(s)) return;
     out.push({ seq: out.length + 1, editorIdx, step: s });
+    if (blocks.length) blocks[blocks.length - 1].last = out.length;
   });
-  return { exec: out, loopStart };
+  return { exec: out, loopStart, blocks, mainCount: blocks.length ? blocks[0].first - 1 : out.length };
 }
 
 function vizRuleList(rules) {
@@ -5220,7 +5517,12 @@ function vizRuleList(rules) {
 // Rotation Map window payload: the current rotation only. Dry-run results stay in the Cast Timeline;
 // the map looks the same before and after a preview.
 function vizMapPayload() {
-  const { exec, loopStart } = vizExecSteps(rotationSteps);
+  const { exec, loopStart, blocks, mainCount } = vizExecSteps(rotationSteps);
+  const abilityName = (id) => resolveAbilityDisplay(id)?.name || id;
+  const marker = (s, editorIdx) => ({
+    editorIdx, type: s.type, block: s.block || s.name || "", used: s.used ? abilityName(s.used) : "",
+    rules: vizRuleList(s.rules), rulesRaw: s.rules || {},
+  });
   return {
     type: "state",
     steps: exec.map(e => {
@@ -5246,9 +5548,15 @@ function vizMapPayload() {
         // (fixed steps carry none).
         editorIdx: e.editorIdx,
         canRules: s.type !== "fixed",
+        optional: s.type === "priority_block" && s.optional === true,
       };
     }),
     loopStart,
+    mainCount,
+    mainEndIdx: mainEnd(rotationSteps),
+    // Extra blocks (each gets its own lane) and the markers between the main steps
+    blocks: blocks.map(b => ({ ...marker(b.step, b.editorIdx), first: b.first, last: b.last, endIdx: blockEnd(rotationSteps, b.editorIdx) })),
+    markers: rotationSteps.map((s, i) => (["block_enter", "block_return", "opener_return"].includes(s.type) ? marker(s, i) : null)).filter(Boolean),
     // Loop-only "always weave" entries: the map lists them once above the Loop lane.
     weave: weaveSteps.map(w => {
       const m = resolveAbilityDisplay(w.ability_id);
@@ -5413,6 +5721,8 @@ function vizMapMoveStep(from, to) {
   let target = to;
   if (from < target) target--;
   if (target === from) return false;
+  // Block headers stay where they are; markers and the End Of Opener belong between the main steps.
+  if (rotationSteps[from].type === "block_start" || (!isRealStep(rotationSteps[from]) && to > mainEnd(rotationSteps))) return false;
   const [moved] = rotationSteps.splice(from, 1);
   rotationSteps.splice(target, 0, moved);
   if (activeBlockIndex === from) activeBlockIndex = target;
@@ -5444,7 +5754,7 @@ function vizMapApplyCommand(msg) {
       if (!isStep(msg.from) || !isSlot(msg.to)) return false;
       return vizMapMoveStep(msg.from, msg.to);
     case "anchor": {
-      if (!isSlot(msg.at)) return false;
+      if (!isSlot(msg.at) || msg.at > mainEnd(rotationSteps)) return false;
       const cur = rotationSteps.findIndex(s => s.type === "loop_anchor");
       if (cur !== -1) return vizMapMoveStep(cur, msg.at);
       rotationSteps.splice(msg.at, 0, { type: "loop_anchor" });
@@ -5514,11 +5824,17 @@ function vizMapApplyCommand(msg) {
     }
     case "type":
       if (!isStep(msg.step) || !["priority_block", "fixed", "optional"].includes(msg.newType)) return false;
-      if (rotationSteps[msg.step].type === msg.newType) return false;
-      changeStepType(msg.step, msg.newType);
+      if (rotationSteps[msg.step].type === msg.newType) {
+        // Same type: the only thing left to change is whether a priority block is optional.
+        if (msg.newType !== "priority_block" || typeof msg.optional !== "boolean") return false;
+        if ((rotationSteps[msg.step].optional === true) === msg.optional) return false;
+        setBlockOptional(msg.step, msg.optional);
+        return true;
+      }
+      changeStepType(msg.step, msg.newType, msg.optional === true);
       return true;
     case "dup":
-      if (!isStep(msg.step) || rotationSteps[msg.step].type === "loop_anchor") return false;
+      if (!isStep(msg.step) || !isRealStep(rotationSteps[msg.step])) return false;
       duplicateStep(msg.step);
       return true;
     case "del":
@@ -5533,7 +5849,7 @@ function vizMapApplyCommand(msg) {
       } else {
         if (!isStep(ctx.stepIndex)) return false;
         const step = rotationSteps[ctx.stepIndex];
-        if (ctx.poolIndex === null ? step.type !== "optional" : !(step.pool && step.pool[ctx.poolIndex])) return false;
+        if (ctx.poolIndex === null ? !["optional", "block_enter", "block_start"].includes(step.type) : !(step.pool && step.pool[ctx.poolIndex])) return false;
       }
       const host = ruleHostFor(ctx, true);
       if (msg.op === "delRule") {
@@ -5554,6 +5870,16 @@ function vizMapApplyCommand(msg) {
       }
       return true;
     }
+    case "blockAdd":
+      addExtraBlock();
+      return false; // it has drawn the new state itself
+    case "openerReturn":
+      addOpenerReturn();
+      return false;
+    case "blockMarker":
+      if (!isStep(msg.step) || rotationSteps[msg.step].type !== "block_start") return false;
+      addBlockMarker(msg.step, "block_return");
+      return false;
     case "weaveAdd": {
       const a = vizMapAbilityBySlug(msg.slug);
       if (!a) return false;
@@ -5603,6 +5929,15 @@ function vizSelectStep(seq, fromBuilder, entry = null) {
   if (!fromBuilder && vizMapChannel) vizMapChannel.postMessage({ type: "select", step: vizSelectedStep });
 }
 
+// Shows a card that is not a step (block header, marker) in the editor.
+function flashStepCard(idx) {
+  const card = document.getElementById(`step-card-${idx}`);
+  if (!card) return;
+  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  card.classList.add("viz-flash");
+  setTimeout(() => card.classList.remove("viz-flash"), 1200);
+}
+
 function vizStatePayload() {
   if (!dryRunResult) return { type: "state", result: null };
   const r = dryRunResult;
@@ -5616,7 +5951,7 @@ function vizStatePayload() {
     names[slug] = names[id];
     if (m && m.icon) icons[slug] = m.icon;
   };
-  (dryRunRotationSnapshot || []).forEach(s => (s.pool || [s]).forEach(p => remember(p.ability_id)));
+  (dryRunRotationSnapshot || []).forEach(s => (s.pool || [s]).forEach(p => remember(p.ability_id || p.used)));
   (r.casts || []).forEach(c => {
     remember(c.slug);
     if (!names[c.slug]) names[c.slug] = c.ability;
@@ -5677,6 +6012,7 @@ if (vizMapChannel) {
   vizMapChannel.onmessage = (ev) => {
     const msg = ev.data || {};
     if (msg.type === "hello") vizBroadcastMap();
+    else if (msg.type === "gotoCard") flashStepCard(msg.idx);
     else if (msg.type === "goto") vizSelectStep(msg.step, true, msg.entry ?? null);
     else if (msg.type === "cmd") vizMapCommand(msg);
   };
@@ -5748,7 +6084,7 @@ function openCastTimelineWindow(ev) {
 function insertSavedStepTemplate(tIdx) {
   const tmpl = savedTemplates[tIdx];
   if (!tmpl || tmpl.kind !== "step") return;
-  rotationSteps.push(JSON.parse(JSON.stringify(tmpl.data)));
+  appendMainStep(JSON.parse(JSON.stringify(tmpl.data)));
   renderTimeline();
   renderRightPanel();
   showToast(`Inserted '${tmpl.name}' at end of timeline.`);
@@ -5771,7 +6107,8 @@ async function runDryRunSimulation() {
         tactical_fqn: document.getElementById("tacticalSelect").value || "",
         legendary_fqns: getSelectedLegendaries(),
         relic_fqns: getSelectedRelics(),
-        rotation: rotationSteps,
+        rotation: splitBlocks(rotationSteps).steps,
+        blocks: splitBlocks(rotationSteps).blocks,
         pre_combat: preCombatSteps,
         weave: weaveSteps,
         ...pullGatePayload(),
@@ -5838,7 +6175,7 @@ async function saveRotationToDisk() {
       class_folder: classFolder,
       spec_folder: specFolder,
       filename: filename,
-      steps: rotationSteps,
+      ...splitBlocks(rotationSteps),
       pre_combat: preCombatSteps,
       weave: weaveSteps,
       ...pullGatePayload(),
@@ -5943,7 +6280,7 @@ async function mirrorRotationToDisk() {
         relic_fqns: relicFqns,
         filename: filename,
         target_filename: targetFilename,
-        steps: rotationSteps,
+        ...splitBlocks(rotationSteps),
         pre_combat: preCombatSteps,
         weave: weaveSteps,
         ...pullGatePayload(),
@@ -6031,7 +6368,7 @@ function builderRotationSnapshot() {
     if (a && !a.triggers_gcd) offGcd[slug] = true;
   };
   for (const step of rotationSteps) {
-    for (const p of (step && step.type === "priority_block" ? (step.pool || []) : [step])) remember(p && p.ability_id);
+    for (const p of (step && step.type === "priority_block" ? (step.pool || []) : [step])) remember(p && (p.ability_id || p.used));
   }
   for (const w of weaveSteps) remember(w && w.ability_id);
   for (const p of preCombatSteps) remember(p && p.ability);

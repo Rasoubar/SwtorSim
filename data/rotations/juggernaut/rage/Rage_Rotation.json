@@ -1,212 +1,211 @@
-[
-    {
-        "type": "fixed",
-        "ability_id": "force_charge"
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "fixed",
-        "ability_id": "raging_burst"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "furious_strike"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "force_scream"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "obliterate"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "vicious_throw"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "force_crush"
-    },
-    {
-        "type": "loop_anchor"
-    },
-    {
-        "type": "fixed",
-        "ability_id": "raging_burst"
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "fixed",
-        "ability_id": "furious_strike"
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "priority_block",
-        "name": "Priority Window 12",
-        "pool": [
-            {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_energy_above": 6
-                }
-            },
-            {
-                "ability_id": "force_scream",
-                "rules": {}
-            },
-            {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_has_buff": "Warmonger"
-                }
-            },
-            {
-                "ability_id": "retaliation",
-                "rules": {
-                    "caster_energy_above": 5
-                }
-            },
-            {
-                "ability_id": "vicious_slash",
-                "rules": {
-                    "caster_energy_above": 6
-                }
-            },
-            {
-                "ability_id": "sundering_assault",
-                "rules": {}
+{
+    "weave": [
+        {
+            "ability_id": "enrage",
+            "rules": {
+                "caster_buff_stacks": [
+                    "Dominate",
+                    2,
+                    "lt"
+                ]
             }
-        ]
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "optional",
-        "ability_id": "saber_throw",
-        "rules": {
-            "caster_energy_below": 3
         }
-    },
-    {
-        "type": "fixed",
-        "ability_id": "obliterate"
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "priority_block",
-        "name": "Priority Window 12 (Copy)",
-        "pool": [
-            {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_energy_above": 6
-                }
-            },
-            {
-                "ability_id": "force_scream",
-                "rules": {}
-            },
-            {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_has_buff": "Warmonger"
-                }
-            },
-            {
-                "ability_id": "retaliation",
-                "rules": {
-                    "caster_energy_above": 5
-                }
-            },
-            {
-                "ability_id": "vicious_slash",
-                "rules": {
-                    "caster_energy_above": 6
-                }
-            },
-            {
-                "ability_id": "sundering_assault",
-                "rules": {}
+    ],
+    "sequence": [
+        {
+            "type": "fixed",
+            "ability_id": "force_charge"
+        },
+        {
+            "type": "optional",
+            "ability_id": "sundering_assault",
+            "rules": {
+                "target_doesnt_have_debuff": "Sundered (Physical)"
             }
-        ]
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {}
-    },
-    {
-        "type": "priority_block",
-        "name": "Priority Window 13",
-        "pool": [
-            {
-                "ability_id": "force_crush",
-                "rules": {}
-            },
-            {
-                "ability_id": "sundering_assault",
-                "rules": {
-                    "caster_energy": {
-                        "value": 4,
-                        "comparison": "lte"
+        },
+        {
+            "type": "optional",
+            "ability_id": "enrage",
+            "rules": {}
+        },
+        {
+            "type": "fixed",
+            "ability_id": "raging_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "furious_strike"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_scream"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "obliterate"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "vicious_throw"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "force_crush"
+        },
+        {
+            "type": "loop_anchor"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "raging_burst"
+        },
+        {
+            "type": "fixed",
+            "ability_id": "furious_strike"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 12",
+            "pool": [
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Sundered (Physical)"
                     }
+                },
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 7,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "force_scream",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 2,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {
+                        "caster_has_buff": "Warmonger"
+                    }
+                },
+                {
+                    "ability_id": "retaliation",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 6,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 7,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {}
                 }
-            },
-            {
-                "ability_id": "force_charge",
-                "rules": {
-                    "caster_buff_stacks": [
-                        "Dominate",
-                        2,
-                        "lt"
-                    ]
+            ]
+        },
+        {
+            "type": "fixed",
+            "ability_id": "obliterate"
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 12 (Copy)",
+            "pool": [
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {
+                        "target_doesnt_have_debuff": "Sundered (Physical)"
+                    }
+                },
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 7,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "force_scream",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 2,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "vicious_throw",
+                    "rules": {
+                        "caster_has_buff": "Warmonger"
+                    }
+                },
+                {
+                    "ability_id": "retaliation",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 6,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "vicious_slash",
+                    "rules": {
+                        "caster_energy": {
+                            "value": 7,
+                            "comparison": "gte"
+                        }
+                    }
+                },
+                {
+                    "ability_id": "sundering_assault",
+                    "rules": {}
                 }
-            },
-            {
-                "ability_id": "vicious_throw",
-                "rules": {
-                    "caster_buff_stacks": [
-                        "Dominate",
-                        2,
-                        "eq"
-                    ]
+            ]
+        },
+        {
+            "type": "priority_block",
+            "name": "Priority Window 13",
+            "pool": [
+                {
+                    "ability_id": "force_crush",
+                    "rules": {}
+                },
+                {
+                    "ability_id": "force_charge",
+                    "rules": {
+                        "caster_buff_stacks": [
+                            "Dominate",
+                            2,
+                            "lt"
+                        ]
+                    }
+                },
+                {
+                    "ability_id": "ravage",
+                    "rules": {}
                 }
-            },
-            {
-                "ability_id": "ravage",
-                "rules": {}
-            }
-        ]
-    },
-    {
-        "type": "optional",
-        "ability_id": "enrage",
-        "rules": {
-            "caster_buff_stacks": [
-                "Dominate",
-                2,
-                "lt"
             ]
         }
-    }
-]
+    ]
+}

@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any
 from src.swtorsim.engine import Simulation, sim_log
 from src.swtorsim.abilities import Ability
-from src.swtorsim.entities import Player, Dummy
+from src.swtorsim.entities import Ally, Player, Dummy
+from src.swtorsim.run_config import TYPICAL_PLAYER_MAX_HEALTH
 from src.swtorsim.events import ResourceTick, PlayerReady, PreCombatRunner, DEFAULT_PRE_COMBAT_MAX_WAIT
 from src.swtorsim.combat_curves import player_standard_health
 from src.swtorsim.config_load import called_ability_fqns, expand_force_tech_power
@@ -289,6 +290,8 @@ def missing_rotation_abilities(rotation, ability_db) -> list[str]:
         for option in getattr(step, "pool", None) or []:
             if isinstance(option, dict) and option.get("ability_id"):
                 ids.append(option["ability_id"])
+    for entry in getattr(rotation, "_entries", []):  # abilities that start or end a block
+        ids.extend(c["used"] for c in (entry.condition, entry.block.leave) if c and c.get("used"))
     missing: list[str] = []
     for ability_id in ids:
         if ability_id not in ability_db and ability_id not in missing:
@@ -518,8 +521,15 @@ def prepare_simulation(
     target_start_hp_pct: float | None = None,
     target_end_hp_pct: float | None = None,
     starting_buffs: dict[str, int] | None = None,
+    healing_target: bool = False,
+    player_max_health: int | None = None,
 ):
     """Prepares simulation entities from unified loadout blueprints.
+
+    ``healing_target``: adds one ally for friendly casts to land on (``player.ally``). Heals on the player
+    always count.
+    ``player_max_health``: for self heals that are a share of max health. None reads ``config.player_max_health`` when a
+    run config is given, else ``run_config.TYPICAL_PLAYER_MAX_HEALTH``. The player is always at full health.
 
     ``target_start_hp_pct``: dummy HP at the fight start in % of ``dummy_hp`` (max HP stays ``dummy_hp``).
     None reads ``config.target_start_hp_pct`` when a run config is given, else 100 (full HP).
@@ -562,7 +572,8 @@ def prepare_simulation(
     player.recalculate_stats()
 
     # Set up dummy
-    target = Dummy("Target Dummy", hp=dummy_hp)
+    # The training dummy has the level of the fight.
+    target = Dummy("Target Dummy", hp=dummy_hp, level=player.level)
     if target_start_hp_pct is None:
         target_start_hp_pct = getattr(config, "target_start_hp_pct", 100.0) if config is not None else 100.0
     apply_target_start_hp(target, target_start_hp_pct)
@@ -583,6 +594,11 @@ def prepare_simulation(
     sim.incoming_attack_attacker = target
     sim.incoming_attack_victim = player
     player.current_target = target
+    if healing_target:
+        player.ally = Ally()
+    if player_max_health is None:
+        player_max_health = getattr(config, "player_max_health", TYPICAL_PLAYER_MAX_HEALTH)
+    player.max_hp = player.hp = int(player_max_health)
 
     from src.swtorsim.metrics import extract_effect_meta
     for eff_key, eff in target.effects.items():

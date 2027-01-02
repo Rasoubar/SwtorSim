@@ -22,7 +22,7 @@ SwtorSim operates in a **dual-mode architecture**:
   (localhost:8765 / CLI)                          (Static host / GitHub Pages)
           |                                                   |
   Node / OS Process                                   Multi-Core Web Worker Pool
-  CPython 3.13 Bare-Metal                             Pyodide 0.27.2 (WASM)
+  CPython Bare-Metal                                  Pyodide 314.0.8 (WASM)
   `multiprocessing.Pool`                              Chunked Slices & In-Memory Merging
 ```
 
@@ -110,7 +110,7 @@ Raw GOM node dumps (`data/extractor/extracted/`, ~400 MB) and Jedipedia hash bin
 
 Building the complete release requires a single command:
 
-```powershell
+```bash
 python tools/build_web_release.py
 ```
 
@@ -119,6 +119,7 @@ python tools/build_web_release.py
 2. Copies `tools/web/sim_worker.js` and `tools/web/pyodide_client.js` to `dist/`.
 3. Injects the client bridge into `tools/simulator_ui.html` and `data/rotation_builder_ui.html`.
 4. Outputs standalone static entrypoints into `dist/index.html` and `dist/rotation_builder.html`.
+5. Writes the Node Viewer: `dist/node_viewer.html` and its files in `dist/node_viewer/`. They come from the viewer database of this computer (`tools/node_viewer.py`; run it with `--refresh` after a game patch) and take a few minutes to write when the game data or the viewer's code changed. Without that database the files of the last release are kept.
 
 ---
 
@@ -126,7 +127,7 @@ python tools/build_web_release.py
 
 ### Local Static Preview
 To run the static web build locally without a Python backend server:
-```powershell
+```bash
 python -m http.server 8080 -d dist
 ```
 Navigate to [http://localhost:8080](http://localhost:8080).

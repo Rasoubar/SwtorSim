@@ -166,7 +166,7 @@ class ConvertedCastGcdTests(unittest.TestCase):
         self.assertAlmostEqual(self.player.calculate_gcd(1.5, ability=_ability(), converted_cast_time=1.5), 1.0)
 
     def test_multiplicative_scaling_under_polarity_and_five_focal_stacks(self):
-        # Mudk'ip & Lard: 10.52% Alacrity, Polarity (+0.20) + 5 Focal (+0.05) = +0.25.
+        # Mudk'ip & Player 8: 10.52% Alacrity, Polarity (+0.20) + 5 Focal (+0.05) = +0.25.
         # Ordinary: 1.5 / 1.3552 = 1.1068 -> 1.2; converted: 1.5 / (1.3552 * 1.25) = 0.8855 -> 0.9
         # (additive 1.5 / 1.6052 = 0.9345 would wrongly give 1.0).
         self._polarity_shift(value=0.25)

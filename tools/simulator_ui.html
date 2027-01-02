@@ -853,9 +853,23 @@
     border-color: #d89b2b;
     color: #d89b2b;
   }
+  .nv-link {
+    padding: 0 3px;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .nv-link:hover, .nv-link:focus-visible {
+    color: var(--accent);
+    background: var(--border-subtle);
+  }
   .st-row {
     display: grid;
-    grid-template-columns: 38px repeat(3, minmax(0, 1fr));
+    grid-template-columns: 38px repeat(3, minmax(0, 1fr)) 18px;
     gap: 6px;
     align-items: stretch;
     padding: 5px 0;
@@ -994,7 +1008,7 @@
   /* Mode Switcher */
   .mode-switch {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     background: var(--bg-input);
     padding: 3px;
@@ -1025,6 +1039,26 @@
     gap: 4px;
     flex-wrap: wrap;
   }
+
+  /* Boss HP range: the four line colors in fixed order (checked for color blindness on both card backgrounds). */
+  :root { --range-1: #257de0; --range-2: #f47230; --range-3: #00b894; --range-4: #f2a600; }
+  [data-theme="dark"] { --range-1: #338ced; --range-2: #e76624; --range-3: #00a888; --range-4: #d28e05; }
+  .range-box { display: flex; flex-direction: column; gap: 6px; }
+  .range-box[hidden] { display: none; }
+  .range-note { font-size: 11px; color: var(--text-muted); }
+  .range-note.is-problem { color: var(--red); font-weight: 600; }
+  .range-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; }
+  .range-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .range-key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; flex: none; }
+  .range-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; margin-bottom: 8px; }
+  .range-chart { position: relative; }
+  .range-chart svg { display: block; width: 100%; max-height: 360px; }
+  .range-tip {
+    position: absolute; top: 8px; pointer-events: none; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 9px; font-size: 11.5px; white-space: nowrap; z-index: 5;
+  }
+  .range-sub { font-size: 10.5px; color: var(--text-muted); font-weight: 400; }
+  .range-avg td { background: var(--bg-input); font-weight: 700; }
 
   .chip {
     background: var(--bg-input);
@@ -1210,13 +1244,29 @@
   /* KPI Strip */
   .kpi-strip {
     display: grid;
-    grid-template-columns: 1.9fr 0.85fr 0.85fr 0.85fr 1fr;
+    grid-template-columns: 1.9fr 0.85fr 0.85fr 0.85fr 0.85fr 1fr;
     grid-template-rows: auto auto;
     gap: 6px 10px;
     padding: 12px 16px;
     background: var(--bg-base);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
+  }
+
+  /* Not enough room for five small cards beside the DPS card: they take two rows. */
+  @media (min-width: 901px) and (max-width: 1500px) {
+    .main-panel > .kpi-strip {
+      grid-template-columns: minmax(210px, 1.5fr) repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto auto;
+    }
+
+    .main-panel > .kpi-strip > .kpi-card.primary {
+      grid-row: 1 / span 3;
+    }
+
+    .main-panel > .kpi-strip > .kpi-card:last-child {
+      grid-column: span 2;
+    }
   }
 
   .kpi-card {
@@ -1494,6 +1544,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
+  }
+
+  /* A table wider than its card scrolls sideways; the card would cut it off. */
+  .panel-card > div:has(> table.data-table) {
+    overflow-x: auto;
   }
 
   table.data-table {
@@ -2460,6 +2515,21 @@
   }
 
   /* Responsive Mobile & Narrow Tablet Layout */
+  /* Six tabs with their full names do not fit beside the two buttons: use the short names. */
+  @media (min-width: 901px) and (max-width: 1500px) {
+    .tabs-bar {
+      flex-wrap: wrap;
+    }
+
+    .tab-lbl-full {
+      display: none;
+    }
+
+    .tab-lbl-short {
+      display: inline;
+    }
+  }
+
   @media (max-width: 900px) {
     body {
       height: 100dvh;
@@ -2641,7 +2711,12 @@
       font-size: 10px;
     }
 
-    /* 5-column equal-width short tabs bar: zero sideways scroll */
+    /* An odd number of small cards: the last one takes the whole row. */
+    .main-panel > .kpi-strip > .kpi-card:last-child {
+      grid-column: 1 / -1;
+    }
+
+    /* 6-column equal-width short tabs bar: zero sideways scroll */
     .tabs-bar {
       padding: 0 6px;
       flex-wrap: wrap;
@@ -2651,7 +2726,7 @@
     .tabs-list {
       width: 100%;
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 2px;
       overflow: visible;
     }
@@ -3106,7 +3181,7 @@
     <a class="header-social-link" href="https://discord.gg/VWfDcjPqcg" target="_blank" rel="noopener" title="Join SwtorSim Discord" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg></a>
     <a class="header-social-link" href="https://github.com/Rasoubar/SwtorSim" target="_blank" rel="noopener" title="SwtorSim on GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
     <details class="header-menu" id="settingsMenu">
-      <summary class="btn btn-sm header-icon-btn" title="Settings &amp; tools: theme, Rotation Renderer, Debugger, guided tour" aria-label="Settings">&#9881;</summary>
+      <summary class="btn btn-sm header-icon-btn" title="Settings &amp; tools: theme, Rotation Renderer, Debugger, File explorer, Defensives guide, guided tour" aria-label="Settings">&#9881;</summary>
       <div class="header-menu-list settings-menu-list">
         <div class="settings-row">
           <span>Theme</span>
@@ -3117,6 +3192,8 @@
         <button class="btn btn-sm" id="openGalacticAxiomBtn" type="button" onclick="window.open('galactic_axiom.html', '_blank')" title="Open Galactic Axiom Rotation Showcase">Galactic Axiom &#8599;</button>
         <button class="btn btn-sm" id="openLeaderboardMenuBtn" type="button" onclick="window.open('dps_leaderboard.html', '_blank')" title="Open SwtorSim DPS Leaderboard">DPS Leaderboard &#8599;</button>
         <button class="btn btn-sm" id="openDebuggerBtn" type="button" title="Open this setup in the Debugger: a traced fight with a timeline, proc and damage details">Debugger &#8599;</button>
+        <button class="btn btn-sm" id="openNodeViewerBtn" type="button" title="Open your discipline in the Node Viewer: what it loads and what the game files say about it">File explorer &#8599;</button>
+        <button class="btn btn-sm" id="openDefensivesGuideBtn" type="button" title="Raid boss attacks and which of your defensive cooldowns work against them">Defensives guide &#8599;</button>
         <button class="btn btn-sm" id="replayWelcome80Btn" type="button" title="Show the Welcome to 8.0 splash screen">Replay 8.0 welcome</button>
         <button class="btn btn-sm" id="tutorialBtn" type="button" title="Open the Interactive Guided Tour">Tutorial</button>
       </div>
@@ -3265,12 +3342,29 @@
         <div class="mode-switch">
           <button type="button" class="mode-btn active" id="modeTestBtn" onclick="setSimMode('TEST')">TEST (Single Run)</button>
           <button type="button" class="mode-btn" id="modeBatchBtn" onclick="setSimMode('BATCH')">BATCH (Monte Carlo)</button>
+          <button type="button" class="mode-btn" id="modeRangeBtn" onclick="setSimMode('RANGE')">HP RANGE</button>
         </div>
+        <div class="range-note" id="hpRangeHelp" hidden>Runs a batch at each boss HP, so you can see how kill time changes your DPS. Add Compare to see which rotation wins.</div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="compareToggle" onchange="setCompare(this.checked)">
+          <span>Compare rotations</span>
+          <span class="sig-help" title="Runs up to four rotations of this discipline with the same setup and seeds, in any of the three modes, and shows which one wins and which abilities make the difference.">?</span>
+        </label>
+        <div class="range-box" id="compareBox" hidden>
+          <div class="form-row">
+            <label class="form-label" for="compareAdd"><span>Add rotations to compare (up to 3)</span></label>
+            <select id="compareAdd" onchange="addCompareRotation(this.value)"></select>
+          </div>
+          <div class="chip-row" id="compareChips"></div>
+        </div>
+        <div class="range-note" id="multiRunNote" hidden></div>
 
         <div id="batchIterationsRow" class="form-row" style="display:none;">
           <div class="form-label">
             <span>Monte Carlo Iterations</span>
             <div class="chip-row">
+              <span class="chip" onclick="setIterations(20)">20</span>
               <span class="chip" onclick="setIterations(25)">25</span>
               <span class="chip" onclick="setIterations(50)">50</span>
               <span class="chip" onclick="setIterations(100)">100</span>
@@ -3281,7 +3375,7 @@
           <input type="number" id="iterationsInput" value="50" min="1" max="10000" step="10">
         </div>
 
-        <div class="form-row">
+        <div class="form-row" id="dummyHpRow">
           <div class="form-label">
             <span>Target Dummy HP</span>
             <div class="chip-row">
@@ -3293,6 +3387,22 @@
             </div>
           </div>
           <input type="number" id="dummyHpInput" value="10000000" min="10000" step="500000">
+        </div>
+        <div class="range-box" id="hpRangeBox" hidden>
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label class="form-label" for="hpRangeFrom"><span>Boss HP from (M)</span></label>
+              <input type="number" id="hpRangeFrom" value="5" min="0.01" step="0.5">
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="hpRangeTo"><span>to (M)</span></label>
+              <input type="number" id="hpRangeTo" value="10" min="0.01" step="0.5">
+            </div>
+            <div class="form-row">
+              <label class="form-label" for="hpRangeStep"><span>every (M)</span></label>
+              <input type="number" id="hpRangeStep" value="0.25" min="0.01" step="0.05">
+            </div>
+          </div>
         </div>
 
         <div class="form-grid-3">
@@ -3365,27 +3475,27 @@
         </div>
 
         <div class="form-row">
-          <label class="form-label">Tactical Item</label>
+          <label class="form-label">Tactical Item <button type="button" class="nv-link" data-select="tacticalSelect" title="Open it in the Node Viewer" aria-label="Open the chosen Tactical Item in the Node Viewer">&#8599;</button></label>
           <select id="tacticalSelect"></select>
         </div>
 
         <div class="form-row">
-          <label class="form-label">Legendary Implant 1</label>
+          <label class="form-label">Legendary Implant 1 <button type="button" class="nv-link" data-select="legendary1Select" title="Open it in the Node Viewer" aria-label="Open the chosen Legendary Implant 1 in the Node Viewer">&#8599;</button></label>
           <select id="legendary1Select"></select>
         </div>
 
         <div class="form-row">
-          <label class="form-label">Legendary Implant 2</label>
+          <label class="form-label">Legendary Implant 2 <button type="button" class="nv-link" data-select="legendary2Select" title="Open it in the Node Viewer" aria-label="Open the chosen Legendary Implant 2 in the Node Viewer">&#8599;</button></label>
           <select id="legendary2Select"></select>
         </div>
 
         <div class="form-grid-2">
           <div class="form-row">
-            <label class="form-label">Relic 1</label>
+            <label class="form-label">Relic 1 <button type="button" class="nv-link" data-select="relic1Select" title="Open it in the Node Viewer" aria-label="Open the chosen Relic 1 in the Node Viewer">&#8599;</button></label>
             <select id="relic1Select"></select>
           </div>
           <div class="form-row">
-            <label class="form-label">Relic 2</label>
+            <label class="form-label">Relic 2 <button type="button" class="nv-link" data-select="relic2Select" title="Open it in the Node Viewer" aria-label="Open the chosen Relic 2 in the Node Viewer">&#8599;</button></label>
             <select id="relic2Select"></select>
           </div>
         </div>
@@ -3530,6 +3640,11 @@
           <span class="sig-help" title="Channel ticks, channel ends and cast bar ends land on the game's 0.1 s server steps, as combat logs show (e.g. Blazing Bolts gaps 1.0 / 0.9 / 0.9 s). A press one step before a channel's last tick ends it and fires that tick at once. A DoT tick or effect expiry due at the same time as a press runs first. Proc rate limits stay on exact time.">?</span>
         </label>
         <label class="checkbox-row">
+          <input type="checkbox" id="toggleChannelEarlyEnd" checked>
+          <span>Early Channel End (0.1 s)</span>
+          <span class="sig-help" title="Lets a different ability end a channel one 0.1 s step early without losing its last tick, as the game allows. The rotation does this every time; logged players manage it in about 35% of casts. Turn it off to let every channel run its full length. Recasting the same channel always waits for the full length. Needs Server Step Timing.">?</span>
+        </label>
+        <label class="checkbox-row">
           <input type="checkbox" id="toggleInOperation" checked>
           <span>In Flashpoint / Operation Instance</span>
           <span class="sig-help" title="Marks the fight as inside a Flashpoint or Operation instance for effects and passives that check instance state.">?</span>
@@ -3592,6 +3707,24 @@
 
         <div class="form-row" style="margin-top:4px;">
           <div class="form-label">
+            <span>Unlock Delay (s) <span class="sig-help" title="How long after an unlock an ability can be cast: your game has to hear about it before it accepts the press. Applies when you gain the buff an ability needs (e.g. Followthrough after Ambush), and when a cooldown is reset while you are free to act or channeling (e.g. Dual Saber Throw after Pulverize). Combat logs show about 0.2 s. 0 turns it off.">?</span></span>
+            <div class="chip-row">
+              <span class="chip" onclick="setUnlockDelay(0)">0 s</span>
+              <span class="chip" onclick="setUnlockDelay(0.2)">0.2 s</span>
+            </div>
+          </div>
+          <input type="number" id="unlockDelayInput" value="0.2" min="0" max="1" step="0.1">
+        </div>
+
+        <div class="form-row" style="margin-top:4px;">
+          <div class="form-label">
+            <span>Your max health <span class="sig-help" title="Used only for heals that are a percentage of your max health. Geared raiders at level 85 have about 640,000 to 790,000. It does not change your damage.">?</span></span>
+          </div>
+          <input type="number" id="playerMaxHealthInput" value="700000" min="1" step="1000">
+        </div>
+
+        <div class="form-row" style="margin-top:4px;">
+          <div class="form-label">
             <span>Gets attacked every (seconds) <span class="sig-help" title="Lands a melee swing on you on this interval so damage-taken abilities can proc. 0 means no swings. The swing deals no health damage and is not added to the damage log.">?</span></span>
             <div class="chip-row">
               <span class="chip" onclick="setIncomingAttackInterval(0)">0</span>
@@ -3641,6 +3774,12 @@
         <div class="kpi-title">Fight Duration &amp; Damage</div>
         <div class="kpi-value" id="kpiDurationValue">--</div>
         <div class="kpi-sub" id="kpiDamageSub">Total Damage: --</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-title"><span>Self-Healing / s <span class="sig-help" title="How much you would heal if you were always hurt. Overhealing is not taken off. Heals from other players are not included.">?</span></span></div>
+        <div class="kpi-value" id="kpiHealValue">--</div>
+        <div class="kpi-sub" id="kpiHealSub">Total Healing: --</div>
       </div>
 
       <div class="kpi-card">
@@ -3701,6 +3840,12 @@
         <button class="tab-btn" data-tab="tabMonteCarlo" onclick="switchTab('tabMonteCarlo')">
           <span class="tab-lbl-full">Monte Carlo Distribution</span><span class="tab-lbl-short">Batch</span> <span class="tab-badge" id="badgeBatch">BATCH</span>
         </button>
+        <button class="tab-btn" data-tab="tabHpRange" onclick="switchTab('tabHpRange')">
+          <span class="tab-lbl-full">Rotations &amp; HP Range</span><span class="tab-lbl-short">Rotas</span> <span class="tab-badge" id="badgeRange">0</span>
+        </button>
+        <button class="tab-btn" data-tab="tabHealing" onclick="switchTab('tabHealing')">
+          <span class="tab-lbl-full">Healing</span><span class="tab-lbl-short">Heal</span> <span class="tab-badge" id="badgeHealing">0</span>
+        </button>
         <button class="tab-btn" data-tab="tabBuffs" onclick="switchTab('tabBuffs')">
           <span class="tab-lbl-full">Buffs &amp; Debuffs</span><span class="tab-lbl-short">Buffs</span> <span class="tab-badge" id="badgeBuffs">0</span>
         </button>
@@ -3755,6 +3900,37 @@
       </div>
     </div>
 
+    <!-- BOSS HP RANGE -->
+    <div class="tab-content" id="tabHpRange">
+      <div id="hpRangeContent">
+        <div class="empty-state">Put up to four rotations side by side and see which abilities make the difference, or see your DPS at several boss HP values.<br><br>
+          <button type="button" class="btn btn-sm btn-accent" onclick="setCompare(true); openSidebarSection(0);">Compare rotations</button>
+          <button type="button" class="btn btn-sm btn-accent" onclick="setSimMode('RANGE'); openSidebarSection(0);">Set up an HP range</button></div>
+      </div>
+    </div>
+
+    <!-- SELF-HEALING -->
+    <div class="tab-content" id="tabHealing">
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Self-Healing</div>
+          <div style="font-size:11px;color:var(--text-muted);">How much you would heal if you were always hurt. Overhealing is not taken off. Heals from other players are not included.</div>
+        </div>
+        <div id="healingTableContainer">
+          <div class="empty-state">Run a simulation to see how much you heal yourself.</div>
+        </div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Absorbs</div>
+          <div style="font-size:11px;color:var(--text-muted);">The most your absorb shields could take if every one were used up. Not part of your healing. Abilities that absorb a share of each hit, like Saber Ward, are not included.</div>
+        </div>
+        <div id="absorbTableContainer">
+          <div class="empty-state">Run a simulation to see your absorb shields.</div>
+        </div>
+      </div>
+    </div>
+
     <!-- TAB 3: BUFFS & DEBUFFS -->
     <div class="tab-content" id="tabBuffs">
       <div id="buffsContent">
@@ -3772,6 +3948,8 @@
             <span class="chip" data-logfilter="cast" onclick="setLogFilter('cast')">Casts Only</span>
             <span class="chip" data-logfilter="damage" onclick="setLogFilter('damage')">Damage Hits</span>
             <span class="chip" data-logfilter="crit" onclick="setLogFilter('crit')">Critical Hits</span>
+            <span class="chip" data-logfilter="heal" onclick="setLogFilter('heal')">Heals</span>
+            <span class="chip" data-logfilter="absorb" onclick="setLogFilter('absorb')">Absorbs</span>
             <span class="chip" data-logfilter="miss" onclick="setLogFilter('miss')">Misses</span>
             <span class="chip" data-logfilter="execute" onclick="setLogFilter('execute')">Execute (&lt;30% HP)</span>
           </div>
@@ -3897,6 +4075,10 @@
   let CURRENT_MODE = "TEST";
   let BREAKDOWN_PHASE = "overall";
   let BREAKDOWN_SORT = { col: "dps", asc: false };
+  let HEALING_SORT = { col: "hps", asc: false };
+  let ABSORB_SORT = { col: "aps", asc: false };
+  let HISTORY_SORT = { col: "time", asc: false };
+  let COMPARE_SORT = { col: "cur_dps", asc: false };
   let LOG_FILTER = "all";
   let ACTIVE_RESULT = null;
   let PINNED_BASELINE = null;
@@ -3960,6 +4142,18 @@
     syncSidebarSections();
   }
 
+  // Optional boss HP range and rotation compare (see "Boss HP range and rotation compare" below).
+  // Declared here because the sidebar summary reads them at start-up.
+  let HP_RANGE_ON = false;
+  let COMPARE_ON = false;
+  let COMPARE_ROTATIONS = [];   // extra rotation paths to compare with the selected one
+  let RANGE_RESULT = null;      // the last range or compare run
+  // These runs are many batches, so they have their own, smaller fight count. The field shows one of the two counts.
+  let MULTI_ITERATIONS_SHOWN = false;
+  let OTHER_ITERATIONS = "20";  // the count that is not in the field now
+  const RANGE_MAX_ROTATIONS = 4;
+  const RANGE_MAX_POINTS = 101;
+
   // Closed sections show a one-line summary of their values (read-only text); the fields are in the opened section.
   const SECTION_SUMMARY_FMT = new Intl.NumberFormat("en-US");
   // Baseline for the "N edited" chips: every field of each section as it was when the last preset finished loading.
@@ -3999,10 +4193,12 @@
     const stat = name => num0(document.querySelector(`.stat-input[data-stat="${name}"]`)?.value);
     const num0 = v => SECTION_SUMMARY_FMT.format(Number(v) || 0);
     const hp = n => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}M` : n >= 1e3 ? `${Math.round(n / 100) / 10}k` : String(n));
-    const batch = $("modeBatchBtn")?.classList.contains("active");
+    const batch = CURRENT_MODE === "BATCH";
+    const each = COMPARE_ON ? " each" : "";
     const text = {
-      exec: [batch ? `Batch ${num("iterationsInput")} runs` : "Test, single run", `${num("durationInput")} s`,
-             `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].join(" \u00b7 "),
+      exec: [HP_RANGE_ON ? `HP range, ${num("iterationsInput")} runs each` : batch ? `Batch ${num("iterationsInput")} runs${each}` : `Test, single run${each}`,
+             COMPARE_ON ? `Compare ${compareRotations().length} rotation${compareRotations().length === 1 ? "" : "s"}` : "", `${num("durationInput")} s`,
+             HP_RANGE_ON ? `Dummy ${num("hpRangeFrom")}M to ${num("hpRangeTo")}M` : `Dummy ${hp(num("dummyHpInput"))}`, `Level ${num("levelInput")}`, `Seed ${$("seedInput")?.value}`].filter(Boolean).join(" \u00b7 "),
       loadout: [sel("classSelect"), sel("specSelect"), sel("rotationSelect"),
                 $("specSelect")?.value && !$("rotationSelect")?.value ? "Rotation none" : "",
                 // the relic names only: the option text also carries a "[Proc] (internal.id)" tail
@@ -4012,7 +4208,7 @@
       stats: [`Mastery ${stat("Mastery")}`, `Power ${stat("Power")}`, `Crit ${stat("Critical Rating")}`,
               `Alacrity ${stat("Alacrity Rating")}`, `Accuracy ${stat("Accuracy Rating")}`].join(" \u00b7 "),
       engine: (() => {
-        const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
+        const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleChannelEarlyEnd", "toggleInOperation"];
         const on = toggles.filter(id => $(id)?.checked).length;
         const ddTotal = document.querySelectorAll("#dummyDebuffsList button[data-dd]").length;
         const ddOn = readDummyDebuffs().length;
@@ -4041,7 +4237,8 @@
       });
     });
     // What stops a run, per section: shown as an amber chip (these are the same checks as the Run button and the run itself).
-    const problems = { loadout: loadoutProblem(), engine: engineProblem() };
+    syncMultiRun();
+    const problems = { loadout: loadoutProblem(), engine: engineProblem(), exec: isMultiRun() ? readMultiRun().problem : "" };
     // Start card (the ability panel before the first run): step 1 ticks when a config is loaded, step 2 when the loadout is
     // complete (the same checks as the amber chip). Step 3 is the run itself, so it never ticks: the first result replaces the card.
     if ($("startCard")) {
@@ -4121,10 +4318,11 @@
     const isOpen = idx => !document.querySelectorAll(".sidebar .config-section")[idx]?.querySelector(".section-body.collapsed");
     const card = (idx, title, status, body, problem) =>
       `<div class="sp-card${problem ? " is-problem" : ""}${isOpen(idx) ? " is-open" : ""}" role="button" tabindex="0" data-open="${idx}" title="Open this section on the left to edit it"><div class="sp-card-t"><span>${title}</span>${isOpen(idx) ? '<em class="sp-open">\u25c2 open on the left</em>' : ""}<i>${escHtml(status)}</i></div>${body}</div>`;
-    const batch = $("modeBatchBtn")?.classList.contains("active");
+    const batch = CURRENT_MODE === "BATCH";
     const hp = Number($("dummyHpInput")?.value) || 0;
-    const exec = row("Mode", batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
-      + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", `Dummy ${fmt(hp)}`)
+    const exec = row("Mode", HP_RANGE_ON ? `HP range, ${fmt($("iterationsInput")?.value)} runs per batch` : batch ? `Batch, ${fmt($("iterationsInput")?.value)} runs` : "Test, single run")
+      + (COMPARE_ON ? row("Compare", `${compareRotations().length} rotations`) : "")
+      + row("Duration", `${fmt($("durationInput")?.value)} s`) + row("Target", HP_RANGE_ON ? `Dummy ${$("hpRangeFrom")?.value}M to ${$("hpRangeTo")?.value}M` : `Dummy ${fmt(hp)}`)
       + row("Level", String($("levelInput")?.value || "")) + row("Seed", String($("seedInput")?.value || ""));
     const problem = loadoutProblem();
     const mh = `${fmt(stat("Main_hand_min"))}–${fmt(stat("Main_hand_max"))}`;
@@ -4140,7 +4338,7 @@
       .filter(([k, v]) => k && v && v !== "--");
     const stats = row("Build", sel("buildSelect")) + ratings.map(([k, l]) => row(l, fmt(stat(k)))).join("")
       + (sheet.length ? '<div class="sp-sub">Sheet</div>' + sheet.map(([k, v]) => row(k, v)).join("") : "");
-    const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleInOperation"];
+    const toggles = ["toggleArmorDebuff", "toggleStemMatching", "toggleFrameTiming", "toggleChannelEarlyEnd", "toggleInOperation"];
     const engine = toggles.map(id => {
       const name = ($(id)?.closest("label")?.querySelector("span")?.textContent || id).replace(/\s*\(.*$/, "").trim();
       if (id === "toggleArmorDebuff") {
@@ -4443,11 +4641,43 @@
     });
   }
 
+  // "RANGE" is a set of batches (see "Boss HP range" below), so the runs themselves still use the BATCH mode.
   function setSimMode(mode) {
-    CURRENT_MODE = mode;
+    HP_RANGE_ON = mode === "RANGE";
+    CURRENT_MODE = HP_RANGE_ON ? "BATCH" : mode;
     document.getElementById("modeTestBtn").classList.toggle("active", mode === "TEST");
     document.getElementById("modeBatchBtn").classList.toggle("active", mode === "BATCH");
-    document.getElementById("batchIterationsRow").style.display = mode === "BATCH" ? "flex" : "none";
+    document.getElementById("modeRangeBtn").classList.toggle("active", HP_RANGE_ON);
+    document.getElementById("batchIterationsRow").style.display = CURRENT_MODE === "BATCH" ? "flex" : "none";
+    document.getElementById("dummyHpRow").style.display = HP_RANGE_ON ? "none" : ""; // the range replaces the single value
+    document.getElementById("hpRangeBox").hidden = !HP_RANGE_ON;
+    document.getElementById("hpRangeHelp").hidden = !HP_RANGE_ON;
+    showMultiRunState();
+  }
+
+  // Compare is a switch of its own: it works in every mode and stays on when the mode changes.
+  function setCompare(on) {
+    COMPARE_ON = !!on;
+    document.getElementById("compareToggle").checked = COMPARE_ON;
+    document.getElementById("compareBox").hidden = !COMPARE_ON;
+    showMultiRunState();
+  }
+
+  function showMultiRunState() {
+    const input = document.getElementById("iterationsInput");
+    if (isMultiRun() !== MULTI_ITERATIONS_SHOWN) {
+      [input.value, OTHER_ITERATIONS] = [OTHER_ITERATIONS, input.value];
+      MULTI_ITERATIONS_SHOWN = !MULTI_ITERATIONS_SHOWN;
+    }
+    if (!SIM_RUNNING) document.getElementById("runSimBtn").textContent = idleRunLabel(); // a run sets it again when it ends
+    syncSidebarSections();
+  }
+
+  // The fight count of a normal batch: the one that run configs load and save.
+  const normalIterations = () => parseInt(MULTI_ITERATIONS_SHOWN ? OTHER_ITERATIONS : document.getElementById("iterationsInput").value, 10) || 50;
+  function setNormalIterations(val) {
+    if (MULTI_ITERATIONS_SHOWN) OTHER_ITERATIONS = String(val);
+    else document.getElementById("iterationsInput").value = val;
   }
 
   function setIterations(val) {
@@ -4495,6 +4725,10 @@
 
   function setGcdStall(pct) {
     document.getElementById("gcdStallInput").value = pct;
+  }
+
+  function setUnlockDelay(seconds) {
+    document.getElementById("unlockDelayInput").value = seconds;
   }
 
   function setIncomingAttackInterval(seconds) {
@@ -5175,6 +5409,8 @@
         };
         row.appendChild(btn);
       });
+      const chosen = (slots[String(CURRENT_CHOICES[lvl])] || [])[0];
+      if (chosen && chosen.fqn) row.insertAdjacentHTML("beforeend", nodeLinkButton("", chosen.fqn, chosen.name));
       container.appendChild(row);
     });
 
@@ -5444,7 +5680,7 @@
       updateChoicesBadge();
 
       setSimMode((rc.mode || "TEST").toUpperCase());
-      if (rc.iterations) document.getElementById("iterationsInput").value = rc.iterations;
+      if (rc.iterations) setNormalIterations(rc.iterations);
       if (rc.dummy_hp) document.getElementById("dummyHpInput").value = rc.dummy_hp;
       setTargetStartHpPct(rc.target_start_hp_pct !== undefined ? rc.target_start_hp_pct : 100);
       setTargetEndHpPct(rc.target_end_hp_pct !== undefined ? rc.target_end_hp_pct : 0);
@@ -5462,11 +5698,14 @@
       }
       document.getElementById("toggleStemMatching").checked = Boolean(rc.enable_stem_matching);
       document.getElementById("toggleFrameTiming").checked = rc.enable_frame_timing !== undefined ? Boolean(rc.enable_frame_timing) : true;
+      document.getElementById("toggleChannelEarlyEnd").checked = rc.enable_channel_early_end !== undefined ? Boolean(rc.enable_channel_early_end) : true;
       document.getElementById("toggleInOperation").checked = rc.in_flashpoint_operation !== undefined ? Boolean(rc.in_flashpoint_operation) : true;
       setTargetStates(rc.target_states || []);
       setStartingBuffs(rc.starting_buffs || {});
       document.getElementById("combatDistanceInput").value = rc.combat_distance !== undefined ? rc.combat_distance : 30.0;
+      document.getElementById("unlockDelayInput").value = rc.unlock_delay !== undefined ? Number(rc.unlock_delay) : 0.2;
       document.getElementById("gcdStallInput").value = rc.gcd_stall !== undefined ? Math.round(Number(rc.gcd_stall) * 1000) / 10 : 0;
+      document.getElementById("playerMaxHealthInput").value = rc.player_max_health !== undefined ? Number(rc.player_max_health) : 700000;
       document.getElementById("incomingAttackInput").value = rc.incoming_attack_interval !== undefined ? Number(rc.incoming_attack_interval) : 0;
       document.getElementById("incomingAvoidInput").value = rc.incoming_avoid_chance !== undefined ? Number(rc.incoming_avoid_chance) : 0;
       document.getElementById("incomingShieldInput").value = rc.incoming_shield_chance !== undefined ? Number(rc.incoming_shield_chance) : 0;
@@ -5512,7 +5751,7 @@
         legendary_fqns: [leg1, leg2].filter(Boolean),
         relic_fqns: relics,
         mode: CURRENT_MODE,
-        iterations: parseInt(document.getElementById("iterationsInput").value, 10) || 50,
+        iterations: normalIterations(),
         dummy_hp: parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000,
         target_start_hp_pct: readTargetStartHpPct(),
         target_end_hp_pct: readTargetEndHpPct(),
@@ -5525,9 +5764,12 @@
         starting_buffs: readStartingBuffs(),
       enable_stem_matching: document.getElementById("toggleStemMatching").checked,
       enable_frame_timing: document.getElementById("toggleFrameTiming").checked,
+      enable_channel_early_end: document.getElementById("toggleChannelEarlyEnd").checked,
       in_flashpoint_operation: document.getElementById("toggleInOperation").checked,
       combat_distance: parseFloat(document.getElementById("combatDistanceInput").value) || 30.0,
+      unlock_delay: (v => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.2)(parseFloat(document.getElementById("unlockDelayInput").value)),
       gcd_stall: Math.min(1, Math.max(0, (parseFloat(document.getElementById("gcdStallInput").value) || 0) / 100)),
+      player_max_health: Math.round(parseFloat(document.getElementById("playerMaxHealthInput").value)) || 700000,
       incoming_attack_interval: Math.max(0, parseFloat(document.getElementById("incomingAttackInput").value) || 0),
       incoming_avoid_chance: Math.min(100, Math.max(0, parseFloat(document.getElementById("incomingAvoidInput").value) || 0)),
       incoming_shield_chance: Math.min(100, Math.max(0, parseFloat(document.getElementById("incomingShieldInput").value) || 0)),
@@ -5687,9 +5929,10 @@
 
   async function runSimulation() {
     if (SIM_RUNNING) return; // a run is going (Ctrl+Enter must not start a second one)
+    if (isMultiRun()) return runMultiRun();
     const runBtn = document.getElementById("runSimBtn");
     let progressTimer = null;
-    const idleLabel = "▶ Run Simulation";
+    const idleLabel = idleRunLabel();
     let runTotal = 1;
     let outcome = null; // stays null when nothing started (for example the implant check below), so the bar keeps its last state
     try {
@@ -5793,6 +6036,386 @@
       runBtn.disabled = false;
       runBtn.textContent = idleLabel;
     }
+  }
+
+  // ---- Boss HP range and rotation compare --------------------------------------------------------------------------------
+  // Optional: runs the normal TEST or BATCH once per HP value and rotation, with the same seeds, and shows the results in
+  // their own tab. It does not touch the run history or the other result tabs, and it is not saved in run configs.
+
+  function isMultiRun() { // a function, not a const: the sidebar summary calls it at start-up
+    return HP_RANGE_ON || COMPARE_ON;
+  }
+  const idleRunLabel = () => (HP_RANGE_ON ? "\u25b6 Run HP Range" : COMPARE_ON ? "\u25b6 Run Comparison" : "\u25b6 Run Simulation");
+  const fmtRangeHp = hp => `${Number((hp / 1e6).toFixed(3))}M`;
+
+  // Every HP value from `from` to `to` (in millions) in steps of `step`. Whole HP numbers, so 0.1 steps do not drift.
+  function rangePoints(from, to, step) {
+    const a = Math.round(from * 1e6), b = Math.round(to * 1e6), s = Math.round(step * 1e6);
+    if (!(a > 0) || !(b > a) || !(s > 0)) return [];
+    return Array.from({ length: Math.floor((b - a) / s) + 1 }, (_, i) => a + i * s);
+  }
+
+  // The best cell of one row, its lead over the second best, and whether that lead is bigger than the noise of the two means.
+  function rangeBest(cells) {
+    const order = cells.map((c, i) => ({ c, i })).filter(x => x.c).sort((x, y) => y.c.dps - x.c.dps);
+    if (order.length < 2 || order.length < cells.length) return null;
+    const lead = order[0].c.dps - order[1].c.dps;
+    return { index: order[0].i, lead, clear: lead > Math.hypot(order[0].c.ci, order[1].c.ci) };
+  }
+
+  // Average over the HP values that every rotation has finished, so a stopped run still compares like with like.
+  // The same seeds are used at every HP, so the errors do not average out: the mean error is kept.
+  function rangeAverages(series, count) {
+    const done = Array.from({ length: count }, (_, i) => i).filter(i => series.every(s => s.cells[i]));
+    if (!done.length) return { count: 0, cells: series.map(() => null) };
+    const mean = (s, key) => done.reduce((sum, i) => sum + s.cells[i][key], 0) / done.length;
+    return { count: done.length, cells: series.map(s => ({ dps: mean(s, "dps"), ci: mean(s, "ci") })) };
+  }
+
+  // Per ability: its DPS, casts and hits per minute with each rotation, averaged over the HP values that every rotation has
+  // finished. Biggest difference first. An ability that a rotation never uses has null there.
+  function abilityDifferences(series, count) {
+    const done = Array.from({ length: count }, (_, i) => i).filter(i => series.every(s => s.cells[i]));
+    const rows = new Map();
+    series.forEach((s, n) => done.forEach(i => s.cells[i].abilities.forEach(a => {
+      if (!rows.has(a.name)) rows.set(a.name, series.map(() => null));
+      const cells = rows.get(a.name);
+      const sum = cells[n] || (cells[n] = { dps: 0, casts: 0, hits: 0 });
+      for (const key of ["dps", "casts", "hits"]) sum[key] += a[key] / done.length;
+    })));
+    const gap = cells => {
+      const dps = cells.map(c => (c ? c.dps : 0));
+      return Math.max(...dps) - Math.min(...dps);
+    };
+    return [...rows].map(([name, cells]) => ({ name, cells, gap: gap(cells) })).sort((x, y) => y.gap - x.gap);
+  }
+
+  // What the Run button will do: the HP values, the rotations, the mode and fights of each batch, and what stops it (if anything).
+  function readMultiRun() {
+    const val = id => parseFloat(document.getElementById(id).value);
+    const rotations = compareRotations();
+    const mode = CURRENT_MODE;
+    const iterations = mode === "BATCH" ? parseInt(document.getElementById("iterationsInput").value, 10) || 20 : 1;
+    let points = [parseInt(document.getElementById("dummyHpInput").value, 10) || 10000000];
+    let problem = "";
+    if (HP_RANGE_ON) {
+      const [from, to, step] = [val("hpRangeFrom"), val("hpRangeTo"), val("hpRangeStep")];
+      points = rangePoints(from, to, step);
+      if (!(from > 0) || !(step > 0)) problem = "HP and step must be above 0";
+      else if (!(to > from)) problem = "\"To\" must be above \"From\"";
+      else if (points.length > RANGE_MAX_POINTS) problem = `At most ${RANGE_MAX_POINTS} HP values`;
+    }
+    if (!problem && mode === "BATCH" && iterations < 2) problem = "At least 2 iterations are needed";
+    if (!problem && COMPARE_ON && rotations.length === 1) {
+      const others = [...document.getElementById("rotationSelect").options].filter(o => o.value).length > 1;
+      problem = others ? "Add a rotation to compare" : "This discipline has no second rotation";
+    }
+    return { points, rotations, mode, iterations, problem };
+  }
+
+  // The selected rotation first, then (with Compare on) the added ones that still exist for this discipline.
+  function compareRotations() {
+    const sel = document.getElementById("rotationSelect");
+    const labels = new Map([...sel.options].filter(o => o.value).map(o => [o.value, o.textContent.trim()]));
+    return [...new Set([sel.value, ...(COMPARE_ON ? COMPARE_ROTATIONS : [])])].filter(p => labels.has(p)).slice(0, RANGE_MAX_ROTATIONS)
+      .map(path => ({ path, label: labels.get(path) }));
+  }
+
+  function addCompareRotation(path) {
+    if (path && !COMPARE_ROTATIONS.includes(path)) COMPARE_ROTATIONS.push(path);
+    syncMultiRun();
+  }
+
+  function removeCompareRotation(path) {
+    COMPARE_ROTATIONS = COMPARE_ROTATIONS.filter(p => p !== path);
+    syncMultiRun();
+  }
+
+  // Keeps the compare list and the fight count in step with the form (called with the sidebar summaries). Lists are only rebuilt when they changed.
+  function syncMultiRun() {
+    const box = document.getElementById("compareBox");
+    const note = document.getElementById("multiRunNote");
+    note.hidden = !isMultiRun();
+    if (note.hidden) return;
+
+    const { points, rotations: chosen, mode, iterations, problem } = readMultiRun();
+    const all = [...document.getElementById("rotationSelect").options].filter(o => o.value);
+    const sig = JSON.stringify([chosen, all.map(o => [o.value, o.textContent])]);
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      const add = document.getElementById("compareAdd");
+      const full = chosen.length >= RANGE_MAX_ROTATIONS;
+      add.textContent = "";
+      add.disabled = full;
+      add.add(new Option(full ? `At most ${RANGE_MAX_ROTATIONS} rotations` : "-- Add a rotation --", ""));
+      all.filter(o => !chosen.some(c => c.path === o.value)).forEach(o => add.add(new Option(o.textContent.trim(), o.value)));
+      const chips = document.getElementById("compareChips");
+      chips.textContent = "";
+      chosen.forEach((r, i) => {
+        const chip = document.createElement(i ? "button" : "span");
+        chip.className = "chip range-chip";
+        const name = document.createElement("span");
+        name.textContent = i ? `${r.label} \u00d7` : r.label;
+        chip.appendChild(name);
+        chip.title = i ? `Remove ${r.label}` : `${r.label} (the selected rotation)`;
+        if (i) {
+          chip.type = "button";
+          chip.onclick = () => removeCompareRotation(r.path);
+        } else {
+          chip.style.cursor = "default";
+        }
+        chips.appendChild(chip);
+      });
+    }
+    const n = Math.max(1, chosen.length);
+    const total = points.length * n * iterations;
+    const parts = [HP_RANGE_ON ? `${points.length} HP values` : "", `${n} rotation${n === 1 ? "" : "s"}`,
+      mode === "BATCH" ? `${iterations} fights` : "1 fight"].filter(Boolean);
+    note.textContent = problem || `${parts.join(" x ")} = ${total.toLocaleString()} fights` +
+      (mode === "BATCH" ? "" : ". Luck can decide single fights; BATCH is more reliable.");
+    note.classList.toggle("is-problem", !!problem);
+  }
+
+  // Per minute, because the fights of two rotations do not last equally long.
+  function abilityRates(result) {
+    const perMinute = 60 / Math.max(1, Number(result.duration) || 0);
+    return (result.breakdown || []).map(a => ({ name: a.name, dps: Number(a.dps) || 0,
+      casts: (Number(a.casts) || 0) * perMinute, hits: (Number(a.hits) || 0) * perMinute }));
+  }
+
+  async function runMultiRun() {
+    const { points, rotations, mode, iterations, problem } = readMultiRun();
+    const base = buildPayloadFromForm();
+    if (problem) return alert(`${problem}.`);
+    if (!rotations.length) return alert("Please select a rotation before running.");
+    if (base.legendary_fqns.length !== 2 || base.legendary_fqns[0] === base.legendary_fqns[1]) {
+      return alert("Please select 2 unique Legendary Implants before running.");
+    }
+
+    const runBtn = document.getElementById("runSimBtn");
+    const total = points.length * rotations.length * iterations;
+    const run = {
+      points, mode, iterations, status: "running", spec: `${base.class} / ${base.spec}`,
+      series: rotations.map(r => ({ ...r, cells: points.map(() => null) })),
+    };
+    let finished = 0;  // fights of the batches that are done
+    let shown = 0;     // the bar never goes back
+    let inBatch = false;
+    let outcome = "done";
+    SIM_RUNNING = true;
+    SIM_CANCELLING = false;
+    SIM_ETA = null;
+    SIM_STOPPABLE = true;
+    SIM_LAST_COUNT_TEXT = "Idle";
+    document.getElementById("simProgressBox").classList.add("has-run");
+    setStatus("Simulating...", "running");
+    runBtn.textContent = "\u25a0 Stop";
+    updateSimProgressUI(0, total, true);
+    const showProgress = count => {
+      shown = Math.max(shown, count);
+      updateSimProgressUI(shown, total, true);
+      updateStopButton(shown, total);
+    };
+    const timer = setInterval(async () => {
+      const at = finished;
+      try {
+        const p = await (await fetch("/api/progress", { cache: "no-store" })).json();
+        // An answer that belongs to the batch before this one is dropped.
+        if (inBatch && at === finished && p && p.running && p.mode === "BATCH" && p.total === iterations) showProgress(finished + p.completed);
+      } catch (_e) {
+        // Ignore transient polling errors
+      }
+    }, 200);
+
+    try {
+      // One rotation at a time: the worker pool is rebuilt when the rotation changes, not when the HP changes.
+      for (const series of run.series) {
+        for (let i = 0; i < points.length; i++) {
+          if (SIM_CANCELLING) { outcome = "cancelled"; break; }
+          inBatch = true;
+          const res = await fetch("/api/simulate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...base, mode, iterations, dummy_hp: points[i], rotation_path: series.path }),
+          });
+          const result = await res.json();
+          inBatch = false;
+          if (result && result.cancelled) { outcome = "cancelled"; break; }
+          if (!res.ok || (result && result.error)) throw new Error(result.error || "Simulation failed");
+          if (!result || !Number.isFinite(result.dps)) throw new Error("The engine returned an incomplete result. Please run it again.");
+          series.cells[i] = { dps: result.dps, ci: Number(result.ci_95) || 0, duration: result.duration, abilities: abilityRates(result) };
+          finished += iterations;
+          showProgress(finished);
+          if (RANGE_RESULT !== run) { // the first value: only now replace the last range on screen
+            RANGE_RESULT = run;
+            leaveStartScreen();
+            switchTab("tabHpRange");
+          }
+          renderHpRange();
+        }
+        if (outcome === "cancelled") break;
+      }
+      setStatus(outcome === "done" ? "Complete" : "Cancelled", "ready");
+    } catch (err) {
+      console.error(err);
+      outcome = "error";
+      setStatus("Error", "error");
+      alert("Simulation Error:\n" + err.message);
+    } finally {
+      clearInterval(timer);
+      SIM_RUNNING = false;
+      SIM_STOPPABLE = false;
+      SIM_CANCELLING = false;
+      settleSimProgressUI(outcome, total);
+      runBtn.disabled = false;
+      runBtn.textContent = idleRunLabel();
+      run.status = outcome;
+      if (RANGE_RESULT === run) renderHpRange();
+    }
+  }
+
+  // Round axis steps: 1, 2 or 5 times a power of ten.
+  function rangeTicks(lo, hi, want) {
+    const raw = (hi - lo) / want;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 5, 10].map(m => m * pow).find(s => s >= raw);
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-6; v += step) out.push(v);
+    return out;
+  }
+
+  function rangeChartSvg(run) {
+    // Drawn at the width it is shown at (narrow on a phone), so the axis text stays readable.
+    const W = Math.min(860, Math.max(320, (document.getElementById("hpRangeContent").clientWidth || 894) - 34));
+    const H = W < 500 ? 240 : 320, L = 64, R = 18, T = 14, B = 44;
+    const cells = run.series.flatMap(s => s.cells).filter(Boolean);
+    let lo = Math.min(...cells.map(c => c.dps)), hi = Math.max(...cells.map(c => c.dps));
+    const pad = Math.max((hi - lo) * 0.1, hi * 0.002);
+    lo -= pad; hi += pad;
+    const first = run.points[0], last = run.points[run.points.length - 1];
+    const x = hp => L + (last === first ? 0.5 : (hp - first) / (last - first)) * (W - L - R);
+    const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    let svg = "";
+    rangeTicks(lo, hi, 5).forEach(v => {
+      svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border-subtle)"/>` +
+        `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--text-muted)">${Math.round(v).toLocaleString()}</text>`;
+    });
+    const every = Math.ceil(run.points.length / Math.floor((W - L - R) / 62));
+    run.points.forEach((hp, i) => {
+      if (i % every === 0) svg += `<text x="${x(hp)}" y="${H - B + 18}" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">${fmtRangeHp(hp)}</text>`;
+    });
+    svg += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--border)"/>` +
+      `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">Boss HP</text>`;
+    run.series.forEach((s, n) => {
+      const pts = s.cells.map((c, i) => (c ? [x(run.points[i]), y(c.dps)] : null)).filter(Boolean);
+      const color = `var(--range-${n + 1})`;
+      svg += `<polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`;
+      if (run.points.length <= 30) pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${color}" stroke="var(--bg-card)" stroke-width="2"/>`; });
+    });
+    svg += `<line id="hpRangeHair" y1="${T}" y2="${H - B}" stroke="var(--text-muted)" visibility="hidden"/>`;
+    return { x, W, html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="DPS at each boss HP; the same numbers are in the table below">${svg}</svg>` };
+  }
+
+  function renderHpRange() {
+    const run = RANGE_RESULT;
+    if (!run) return;
+    const count = run.points.length;
+    const done = run.series.reduce((n, s) => n + s.cells.filter(Boolean).length, 0);
+    const fmt = v => Math.round(v).toLocaleString();
+    const key = n => `<i class="range-key" style="background:var(--range-${n + 1})"></i>`;
+    const many = run.series.length > 1;
+    const verdict = cells => {
+      if (!many) return "";
+      const best = rangeBest(cells);
+      if (best && run.mode === "TEST") {
+        return `<td>${key(best.index)}${escHtml(run.series[best.index].label)}<div class="range-sub">one fight each, luck can decide</div></td><td class="num-col">+${fmt(best.lead)}</td>`;
+      }
+      if (!best) return '<td>--</td><td class="num-col">--</td>';
+      return `<td>${best.clear ? key(best.index) + escHtml(run.series[best.index].label) : '<span class="range-sub" title="The lead is smaller than the random spread of the two results. More iterations make it clearer.">Too close to call</span>'}</td>` +
+        `<td class="num-col">+${fmt(best.lead)}</td>`;
+    };
+    const cell = (c, sub) => (c ? `<td class="num-col">${fmt(c.dps)}<div class="range-sub">${sub}</div></td>` : '<td class="num-col">--</td>');
+    const avg = rangeAverages(run.series, count);
+    const rows = run.points.map((hp, i) => `<tr><td>${fmtRangeHp(hp)}</td>` +
+      run.series.map(s => cell(s.cells[i], s.cells[i] ? `${run.mode === "BATCH" ? `\u00b1${fmt(s.cells[i].ci)} \u00b7 ` : ""}${s.cells[i].duration.toFixed(0)} s` : "")).join("") +
+      verdict(run.series.map(s => s.cells[i])) + "</tr>").join("");
+    const status = { running: "Running: ", cancelled: "Stopped early: ", error: "Stopped by an error: ", done: "" }[run.status];
+    const progress = `${status}${run.mode === "BATCH" ? `${done} of ${count * run.series.length} batches, ${run.iterations} fights each` : `${done} of ${count * run.series.length} fights`} &middot; ${escHtml(run.spec)}`;
+    const isRange = count > 1; // a single HP value needs no chart and no average
+    const chart = isRange ? rangeChartSvg(run) : null;
+
+    // Why one wins: each ability against the selected rotation (the first column).
+    const rate = c => (c.casts > 0 ? `${c.casts.toFixed(1)} casts/min` : `${c.hits.toFixed(1)} hits/min`);
+    const abilityCell = (c, base, n) => {
+      if (!n) return cell(c, c ? rate(c) : "");
+      const diff = Math.round((c ? c.dps : 0) - (base ? base.dps : 0));
+      return `<td class="num-col"><b style="color:var(--${diff > 0 ? "green" : diff < 0 ? "red" : "text-muted"});">${diff > 0 ? "+" : ""}${fmt(diff)}</b>` +
+        `<div class="range-sub">${c ? `${fmt(c.dps)} DPS \u00b7 ${rate(c)}` : "not used"}</div></td>`;
+    };
+    const abilityRows = many ? abilityDifferences(run.series, count) : [];
+    const abilityCard = !many ? "" : `
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Why: DPS by Ability</div>
+          <div class="range-note">Difference to ${escHtml(run.series[0].label)}, biggest first${isRange ? `, average of ${avg.count} HP values` : ""}. Small differences can be luck.</div>
+        </div>
+        ${abilityRows.length ? `<div style="overflow-x:auto;"><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Ability</th>
+          ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}</tr></thead>
+          <tbody>${abilityRows.map(a => `<tr><td>${escHtml(a.name)}</td>${a.cells.map((c, n) => abilityCell(c, a.cells[0], n)).join("")}</tr>`).join("")}</tbody></table></div>`
+          : '<div class="empty-state">Fills in when every rotation has a result.</div>'}
+      </div>`;
+
+    document.getElementById("badgeRange").textContent = String(done);
+    const box = document.getElementById("hpRangeContent");
+    box.innerHTML = `${!isRange ? "" : `
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">DPS by Boss HP</div>
+          <div class="range-note">${progress}</div>
+        </div>
+        <div style="padding:14px 16px;">
+          <div class="range-legend">${run.series.map((s, n) => `<div>${key(n)}${escHtml(s.label)}</div>`).join("")}</div>
+          <div class="range-chart">${chart.html}<div class="range-tip" hidden></div></div>
+        </div>
+      </div>`}
+      <div class="panel-card">
+        <div class="panel-card-header">
+          <div class="panel-card-title">Results</div>
+          ${isRange ? "" : `<div class="range-note">${progress}</div>`}
+          <div class="range-note" title="The true average is within this distance of the shown DPS about 95 times out of 100. More iterations make it smaller." style="cursor:help;">${run.mode === "BATCH" ? "Mean DPS, 95% error (?) and average fight length" : "DPS and fight length"}</div>
+        </div>
+        <div><table class="data-table" style="white-space:nowrap;"><thead><tr><th style="cursor:default;">Boss HP</th>
+          ${run.series.map((s, n) => `<th class="num-col" style="cursor:default;text-transform:none;">${key(n)}${escHtml(s.label)}</th>`).join("")}
+          ${many ? '<th style="cursor:default;">Best</th><th class="num-col" style="cursor:default;">Lead</th>' : ""}</tr></thead>
+          <tbody>${!isRange ? "" : `<tr class="range-avg"><td>Average<div class="range-sub">${avg.count} of ${count} HP values</div></td>
+          ${avg.cells.map(c => cell(c, c ? `\u00b1${fmt(c.ci)}` : "")).join("")}${verdict(avg.cells)}</tr>`}${rows}</tbody></table></div>
+      </div>${abilityCard}`;
+    if (!isRange) return;
+
+    // Hover: a line at the nearest HP value and the numbers of every rotation there.
+    const area = box.querySelector(".range-chart");
+    const tip = area.querySelector(".range-tip");
+    const hair = area.querySelector("#hpRangeHair");
+    area.onpointermove = ev => {
+      const rect = area.getBoundingClientRect();
+      const svgBox = area.querySelector("svg").getScreenCTM();
+      const px = (ev.clientX - svgBox.e) / svgBox.a;
+      let i = 0;
+      run.points.forEach((hp, n) => { if (Math.abs(chart.x(hp) - px) < Math.abs(chart.x(run.points[i]) - px)) i = n; });
+      const at = chart.x(run.points[i]);
+      hair.setAttribute("x1", at);
+      hair.setAttribute("x2", at);
+      hair.setAttribute("visibility", "visible");
+      tip.innerHTML = `<b>${fmtRangeHp(run.points[i])}</b>` + run.series.map((s, n) =>
+        `<div>${key(n)}<b>${s.cells[i] ? fmt(s.cells[i].dps) : "--"}</b> <span class="range-sub">${escHtml(s.label)}</span></div>`).join("");
+      tip.hidden = false;
+      const left = at * svgBox.a + svgBox.e - rect.left;
+      tip.style.left = `${left > rect.width / 2 ? Math.max(0, left - tip.offsetWidth - 12) : left + 12}px`;
+    };
+    area.onpointerleave = () => {
+      tip.hidden = true;
+      hair.setAttribute("visibility", "hidden");
+    };
   }
 
   function formatDeltaBadge(currentVal, baseVal, suffix = "") {
@@ -5960,14 +6583,18 @@
       `${bars}<line x1="${mx.toFixed(1)}" y1="0" x2="${mx.toFixed(1)}" y2="${H}" style="stroke:var(--text-main)" stroke-width="1" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
-  function renderAllResultPanels(res) {
-    // The first result replaces the start card with the tabs.
+  // The first result replaces the start card with the tabs.
+  function leaveStartScreen() {
     document.querySelector(".main-panel")?.classList.remove("is-fresh");
     document.getElementById("startArea")?.remove();
     document.getElementById("mobileTabResults")?.classList.add("has-results");
     if (typeof setMobileView === "function" && window.matchMedia && window.matchMedia("(max-width: 900px)").matches) {
       setMobileView("results");
     }
+  }
+
+  function renderAllResultPanels(res) {
+    leaveStartScreen();
 
     // 1. Update KPI Strip
     const isBatch = res.mode === "BATCH";
@@ -6000,6 +6627,12 @@
     document.getElementById("kpiDamageSub").textContent =
       (isBatch ? "Avg Dmg: " : "Total Dmg: ") + Math.round(res.total_damage).toLocaleString();
 
+    document.getElementById("kpiHealValue").textContent =
+      res.self_hps.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    document.getElementById("kpiHealSub").textContent =
+      (isBatch ? `\u00b1${Math.round(res.self_hps_std_dev).toLocaleString()} SD | Avg: ` : "Total Healing: ") +
+      Math.round(res.total_self_healing).toLocaleString();
+
     if (res.execute_phase && res.execute_phase.active) {
       document.getElementById("kpiExecDpsValue").textContent =
         res.execute_phase.dps.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -6017,6 +6650,8 @@
 
     // Badges
     document.getElementById("badgeAbilities").textContent = (res.breakdown || []).length;
+    document.getElementById("badgeHealing").textContent =
+      res.self_healing_breakdown.length + res.self_absorb_breakdown.length;
     const dynamicBuffCount = (res.buffs || []).filter(b => !b.is_passive && !b.is_hidden && !b.is_lockout).length;
     document.getElementById("badgeBuffs").textContent = dynamicBuffCount || (res.buffs || []).length;
     document.getElementById("badgeLog").textContent = (res.combat_log || []).length;
@@ -6025,6 +6660,8 @@
     renderStallAlert(res);
     renderAbilityBreakdown();
     renderMonteCarloTab();
+    renderHealingTab();
+    renderAbsorbTable();
     renderBuffsTab();
     renderCombatLog();
     renderHistoryAndComparison();
@@ -6048,6 +6685,8 @@
     ["target_end_hp_pct", 0, "Target HP Range", "100-0%"],
     ["training_dummy_armor_debuff", true, "Training Dummy Operation Debuffs", "on"],
     ["enable_frame_timing", true, "Server Step Timing", "on"],
+    ["enable_channel_early_end", true, "Early Channel End", "on"],
+    ["unlock_delay", 0.2, "Unlock Delay", "0.2 seconds"],
     ["enable_stem_matching", false, "Ability Stem Matching", "off"],
     ["in_flashpoint_operation", true, "In Flashpoint / Operation Instance", "on"],
     ["gcd_stall", 0.15, "GCD Stall", "15%, as in the presets"],
@@ -6292,7 +6931,7 @@
         url = target.href;
       } catch (e) {
         if (w) w.close();
-        alert("Could not start the Debugger: " + e.message + "\n\nYou can start it by hand:\n  .\\tools\\pyclean.exe tools\\debugger.py");
+        alert("Could not start the Debugger: " + e.message + "\n\nYou can start it by hand:\n  python tools/debugger.py");
         return;
       }
       if (w) w.location.href = url;
@@ -6307,6 +6946,59 @@
     // A debugger that was already open does not announce itself again, so send the setup right away as well.
     try { w.postMessage(debuggerSetupMessage(), debuggerOrigin); } catch (e) { /* it announces itself once loaded */ }
   }  document.getElementById("openDebuggerBtn")?.addEventListener("click", openDebugger);
+
+  // -------------------------------------------------------------------------
+  // Node Viewer: node_viewer.html on the website, its own local server (started on demand) on a computer.
+  // -------------------------------------------------------------------------
+  // `params`: the viewer's own address parameters, e.g. { dis: "dis.assassin.hatred", node: "abl.x.y" }.
+  async function openNodeViewer(params) {
+    const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value));
+    const hash = `#/${query.size ? "?" + query : ""}`;
+    const inBrowser = window.__swtorsimBackend === "wasm";
+    // Opened first, while the click still counts, and pointed at the viewer once it is up.
+    const w = window.open(inBrowser ? `node_viewer.html${hash}` : "about:blank", "_blank");
+    if (!w) {
+      alert("The browser blocked the Node Viewer window. Allow pop-ups for this page.");
+      return;
+    }
+    if (inBrowser) return;
+    try {
+      const res = await fetch("/api/launch_node_viewer", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const data = await res.json();
+      if (!res.ok || !data.url) throw new Error(data.error || "no address returned");
+      w.location.href = `${data.url}?sim=${encodeURIComponent(window.location.origin)}${hash}`;
+    } catch (e) {
+      w.close();
+      alert("Could not start the Node Viewer: " + e.message + "\n\nYou can start it by hand:\n  python tools/node_viewer.py");
+    }
+  }
+  // data/extractor/live/disciplines/assassin/hatred.json -> dis.assassin.hatred
+  function selectedDisciplineFqn() {
+    const parts = document.getElementById("specSelect").value.replace(/\\/g, "/").replace(/\.json$/, "").split("/");
+    return parts.length > 2 ? `dis.${parts.slice(-2).join(".")}` : "";
+  }
+  const nodeLinkButton = (dis, node, name) =>
+    `<button type="button" class="nv-link" data-dis="${escapeHtmlAttr(dis || "")}" data-node="${escapeHtmlAttr(node)}" title="Open ${escapeHtmlAttr(name)} in the Node Viewer" aria-label="Open ${escapeHtmlAttr(name)} in the Node Viewer">&#8599;</button>`;
+  // For a name in the shown result. Runs from before this existed carry no nodes, and get no link.
+  function resultNodeLink(name) {
+    const node = (ACTIVE_RESULT?.node_fqns || {})[name];
+    return node ? " " + nodeLinkButton(ACTIVE_RESULT.discipline_fqn, node, name) : "";
+  }
+  document.getElementById("openNodeViewerBtn").addEventListener("click", () => openNodeViewer({ dis: selectedDisciplineFqn() }));
+  document.getElementById("openDefensivesGuideBtn").addEventListener("click", () => openNodeViewer({ bosses: 1, tank: selectedDisciplineFqn() }));
+  // In the capture phase, so that a click on the link does not also open the card or select the row it is in.
+  document.addEventListener("click", ev => {
+    const btn = ev.target.closest?.(".nv-link");
+    if (!btn) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const node = btn.dataset.select ? document.getElementById(btn.dataset.select).value : btn.dataset.node;
+    if (btn.dataset.select && !node) {
+      alert("Nothing is chosen here.");
+      return;
+    }
+    openNodeViewer({ dis: btn.dataset.dis || selectedDisciplineFqn(), node });
+  }, true);
 
   // -------------------------------------------------------------------------
   // Share Image: the PNG cards are drawn by tools/share_image.js (ShareImage, served as
@@ -6375,6 +7067,19 @@
     }
 
     const isBatch = res.mode === "BATCH";
+    // Extra blocks whose leave rule never came true (a stall is shown first: it is the worse problem)
+    const limits = Object.entries(stalls.block_limits || {});
+    if (limits.length && !(isBatch ? stalls.stalled_runs_count || stalls.deadlocked_runs_count : stalls.stall_count || stalls.permanent_stall)) {
+      banner.style.display = "flex";
+      banner.style.background = "var(--amber-bg)";
+      banner.style.border = "1px solid var(--amber)";
+      banner.style.color = "var(--amber)";
+      textEl.innerHTML = `<b>[WARN] Extra block never ended by itself:</b> ` + limits.map(([name, n]) =>
+        `${escHtml(name)} was left after 20 passes ${isBatch ? `in ${n} of ${res.iterations} fights` : `${n} time${n === 1 ? "" : "s"}`}`).join("; ")
+        + ". Check what should end it in the Rotation Builder.";
+      actionEl.innerHTML = "";
+      return;
+    }
     if (isBatch) {
       const deadlockedCount = stalls.deadlocked_runs_count || 0;
       const stalledCount = stalls.stalled_runs_count || 0;
@@ -6437,7 +7142,8 @@
     const input = document.getElementById("seedInput");
     if (input) input.value = seedVal;
     if (typeof setSimMode === "function") setSimMode("TEST");
-    triggerSimulation();
+    setCompare(false); // this looks at one fight of one rotation
+    runSimulation();
   }
 
   function setBreakdownPhase(phase) {
@@ -6521,7 +7227,7 @@
         : "";
       html += `
         <tr>
-          <td style="font-weight:700;">${escapeHtmlAttr(r.name)}</td>
+          <td style="font-weight:700;">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</td>
           <td><span class="${getDamageTypeBadgeClass(r.type_desc)}">${escapeHtmlAttr(r.type_desc)}</span></td>
           <td class="num-col" style="font-weight:700;color:var(--accent);">${dpsStr}</td>
           <td>
@@ -6548,7 +7254,7 @@
         <details class="m-ab-card">
           <summary>
             <div class="m-ab-top">
-              <span class="m-ab-name">${escapeHtmlAttr(r.name)}</span>
+              <span class="m-ab-name">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</span>
               <span class="m-ab-nums">
                 <span class="m-ab-dps">${dpsStr}</span>
                 <span class="m-ab-share">${r.share_pct.toFixed(1)}%</span>
@@ -6579,7 +7285,175 @@
 
   function setMobileBreakdownSort(col) {
     BREAKDOWN_SORT = { col, asc: col === "name" };
-    renderBreakdownTable();
+    renderAbilityBreakdown();
+  }
+
+  function sortHealingBy(col) {
+    const text = col === "name" || col === "kind";
+    HEALING_SORT = HEALING_SORT.col === col ? { col, asc: !HEALING_SORT.asc } : { col, asc: text };
+    renderHealingTab();
+  }
+
+  function renderHealingTab() {
+    const container = document.getElementById("healingTableContainer");
+    if (!ACTIVE_RESULT) return;
+    const { col, asc } = HEALING_SORT;
+    const rows = [...ACTIVE_RESULT.self_healing_breakdown].sort((a, b) =>
+      (typeof a[col] === "string" ? a[col].localeCompare(b[col]) : a[col] - b[col]) * (asc ? 1 : -1));
+    if (!rows.length) {
+      container.innerHTML = `<div class="empty-state">You did not heal yourself in this ${ACTIVE_RESULT.mode === "TEST" ? "fight" : "batch"}.</div>`;
+      return;
+    }
+
+    const isTest = ACTIVE_RESULT.mode === "TEST";
+    const maxShare = Math.max(...rows.map(r => r.share_pct), 0.0001);
+    let mobileHtml = `<div class="m-card-list">`;
+    let html = `
+      <table class="data-table desktop-only-table">
+        <thead>
+          <tr>
+            <th onclick="sortHealingBy('name')">Ability Name</th>
+            <th onclick="sortHealingBy('kind')">Kind</th>
+            <th class="num-col" onclick="sortHealingBy('hps')">Healing / s</th>
+            <th onclick="sortHealingBy('share_pct')">Share</th>
+            <th class="num-col" onclick="sortHealingBy('total_healing')">${isTest ? "Total Healing" : "Avg Healing"}</th>
+            <th class="num-col" onclick="sortHealingBy('heals')">${isTest ? "Heals" : "Avg Heals"}</th>
+            <th class="num-col" onclick="sortHealingBy('avg_heal')">Average</th>
+            <th class="num-col" onclick="sortHealingBy('crit_pct')">Crit %</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+    for (const r of rows) {
+      const barWidth = Math.min(100, (r.share_pct / maxShare) * 100);
+      const hps = r.hps.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const total = Math.round(r.total_healing).toLocaleString();
+      const average = Math.round(r.avg_heal).toLocaleString();
+      html += `
+        <tr>
+          <td style="font-weight:700;">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</td>
+          <td style="color:var(--text-muted);white-space:nowrap;">${r.kind}</td>
+          <td class="num-col" style="font-weight:700;color:var(--green);">${hps}</td>
+          <td>
+            <div class="share-cell">
+              <div class="share-bar-bg"><div class="share-bar-fill" style="width:${barWidth}%;background:var(--green);"></div></div>
+              <span class="share-pct">${r.share_pct.toFixed(1)}%</span>
+            </div>
+          </td>
+          <td class="num-col">${total}</td>
+          <td class="num-col">${r.heals.toLocaleString()}</td>
+          <td class="num-col">${average}</td>
+          <td class="num-col" style="color:var(--amber);font-weight:600;">${r.crit_pct.toFixed(1)}%</td>
+        </tr>
+      `;
+      mobileHtml += `
+        <details class="m-ab-card">
+          <summary>
+            <div class="m-ab-top">
+              <span class="m-ab-name">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</span>
+              <span class="m-ab-nums">
+                <span class="m-ab-dps" style="color:var(--green);">${hps}</span>
+                <span class="m-ab-share">${r.share_pct.toFixed(1)}%</span>
+              </span>
+            </div>
+            <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${barWidth}%;background:var(--green);"></div></div>
+            <div class="m-ab-sub">
+              <span>${r.kind}</span>
+              <span class="m-ab-sub-stats">
+                <span>Heals ${r.heals.toLocaleString()}</span>
+                <span style="color:var(--amber);font-weight:600;">Crit ${r.crit_pct.toFixed(1)}%</span>
+              </span>
+            </div>
+          </summary>
+          <div class="m-ab-detail">
+            <div class="m-ab-detail-item"><span>${isTest ? "Total" : "Avg Healing"}</span><b>${total}</b></div>
+            <div class="m-ab-detail-item"><span>Average</span><b>${average}</b></div>
+          </div>
+        </details>
+      `;
+    }
+    container.innerHTML = `${html}</tbody></table>${mobileHtml}</div>`;
+  }
+
+  function sortAbsorbBy(col) {
+    ABSORB_SORT = ABSORB_SORT.col === col ? { col, asc: !ABSORB_SORT.asc } : { col, asc: col === "name" };
+    renderAbsorbTable();
+  }
+
+  function renderAbsorbTable() {
+    const container = document.getElementById("absorbTableContainer");
+    if (!ACTIVE_RESULT) return;
+    const { col, asc } = ABSORB_SORT;
+    const rows = [...ACTIVE_RESULT.self_absorb_breakdown].sort((a, b) =>
+      (typeof a[col] === "string" ? a[col].localeCompare(b[col]) : a[col] - b[col]) * (asc ? 1 : -1));
+    const isTest = ACTIVE_RESULT.mode === "TEST";
+    if (!rows.length) {
+      container.innerHTML = `<div class="empty-state">You had no absorb shield in this ${isTest ? "fight" : "batch"}.</div>`;
+      return;
+    }
+
+    const maxShare = Math.max(...rows.map(r => r.share_pct), 0.0001);
+    let mobileHtml = `<div class="m-card-list">`;
+    let html = `
+      <table class="data-table desktop-only-table">
+        <thead>
+          <tr>
+            <th onclick="sortAbsorbBy('name')">Ability Name</th>
+            <th class="num-col" onclick="sortAbsorbBy('aps')">Absorb / s</th>
+            <th onclick="sortAbsorbBy('share_pct')">Share</th>
+            <th class="num-col" onclick="sortAbsorbBy('total_absorb')">${isTest ? "Total Absorb" : "Avg Absorb"}</th>
+            <th class="num-col" onclick="sortAbsorbBy('count')">${isTest ? "Shields" : "Avg Shields"}</th>
+            <th class="num-col" onclick="sortAbsorbBy('avg_absorb')">Average Size</th>
+            <th class="num-col" onclick="sortAbsorbBy('replaced')" title="How many were replaced by a new one while still up. In a real fight part of these would be wasted.">Replaced Early</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+    for (const r of rows) {
+      const barWidth = Math.min(100, (r.share_pct / maxShare) * 100);
+      const aps = r.aps.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      const total = Math.round(r.total_absorb).toLocaleString();
+      const average = Math.round(r.avg_absorb).toLocaleString();
+      html += `
+        <tr>
+          <td style="font-weight:700;">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</td>
+          <td class="num-col" style="font-weight:700;color:var(--cyan);">${aps}</td>
+          <td>
+            <div class="share-cell">
+              <div class="share-bar-bg"><div class="share-bar-fill" style="width:${barWidth}%;background:var(--cyan);"></div></div>
+              <span class="share-pct">${r.share_pct.toFixed(1)}%</span>
+            </div>
+          </td>
+          <td class="num-col">${total}</td>
+          <td class="num-col">${r.count.toLocaleString()}</td>
+          <td class="num-col">${average}</td>
+          <td class="num-col">${r.replaced.toLocaleString()}</td>
+        </tr>
+      `;
+      mobileHtml += `
+        <details class="m-ab-card">
+          <summary>
+            <div class="m-ab-top">
+              <span class="m-ab-name">${escapeHtmlAttr(r.name)}${resultNodeLink(r.name)}</span>
+              <span class="m-ab-nums">
+                <span class="m-ab-dps" style="color:var(--cyan);">${aps}</span>
+                <span class="m-ab-share">${r.share_pct.toFixed(1)}%</span>
+              </span>
+            </div>
+            <div class="m-ab-bar"><div class="m-ab-bar-fill" style="width:${barWidth}%;background:var(--cyan);"></div></div>
+            <div class="m-ab-sub">
+              <span>Shields ${r.count.toLocaleString()}</span>
+              <span class="m-ab-sub-stats"><span>Replaced early ${r.replaced.toLocaleString()}</span></span>
+            </div>
+          </summary>
+          <div class="m-ab-detail">
+            <div class="m-ab-detail-item"><span>${isTest ? "Total" : "Avg Absorb"}</span><b>${total}</b></div>
+            <div class="m-ab-detail-item"><span>Average size</span><b>${average}</b></div>
+          </div>
+        </details>
+      `;
+    }
+    container.innerHTML = `${html}</tbody></table>${mobileHtml}</div>`;
   }
 
   function renderMonteCarloTab() {
@@ -6899,7 +7773,7 @@
       const selCls = BUFF_SELECTED === rowKey ? " is-selected" : "";
       let segs = gridlinesHtml;
       for (const w of (b.windows || [])) {
-        // Times are fight-relative (0 = first damage); clip pre-pull parts of windows to the fight
+        // Times are fight-relative (0 = combat start); clip pre-pull parts of windows to the fight
         const visStart = Math.max(0, w.start);
         const visEnd = Math.min(dur, w.end);
         if (visEnd <= visStart) continue;
@@ -6963,7 +7837,7 @@
           <td style="font-weight:700;">
             <div style="display:flex;align-items:center;gap:6px;">
               ${_buffIconHtml(b.icon)}
-              <span>${escapeHtmlAttr(b.name)}</span>
+              <span>${escapeHtmlAttr(b.name)}${resultNodeLink(b.name)}</span>
             </div>
           </td>
           <td><span class="buff-cat-pill ${cat}">${cm.label}</span></td>
@@ -7024,8 +7898,10 @@
     return ACTIVE_RESULT.combat_log.filter(ev => {
       if (LOG_FILTER === "cast" && ev.category !== "cast") return false;
       if (LOG_FILTER === "damage" && ev.category !== "damage") return false;
+      if (LOG_FILTER === "heal" && ev.category !== "heal") return false;
+      if (LOG_FILTER === "absorb" && ev.category !== "absorb") return false;
       if (LOG_FILTER === "miss" && ev.category !== "miss") return false;
-      if (LOG_FILTER === "crit" && !ev.is_crit) return false;
+      if (LOG_FILTER === "crit" && !(ev.is_crit && ev.category === "damage")) return false;
       if (LOG_FILTER === "execute" && ev.target_hp_pct > 30.0) return false;
       if (q) {
         const hay = `${ev.ability} ${ev.text} ${ev.damage_type || ""}`.toLowerCase();
@@ -7075,16 +7951,22 @@
         catBadge = `<span class="cast-tag">CAST</span>`;
       } else if (ev.category === "miss") {
         catBadge = `<span class="tag" style="background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber);font-weight:700;padding:1px 5px;border-radius:3px;">MISS</span>`;
+      } else if (ev.category === "heal") {
+        catBadge = `<span class="tag" style="background:var(--green-bg);color:var(--green);border:1px solid var(--green);font-weight:700;padding:1px 5px;border-radius:3px;">HEAL</span>`;
+      } else if (ev.category === "absorb") {
+        catBadge = `<span class="tag" style="background:var(--cyan-bg);color:var(--cyan);border:1px solid var(--cyan);font-weight:700;padding:1px 5px;border-radius:3px;">ABSORB</span>`;
       } else {
         catBadge = ev.is_crit ? `<span class="crit-tag">CRIT HIT</span>` : `<span>HIT</span>`;
       }
+      const textStyle = ev.category === "heal" ? ' style="color:var(--green);"'
+        : ev.category === "absorb" ? ' style="color:var(--cyan);"' : "";
       const hpColor = ev.target_hp_pct <= 30 ? 'var(--red)' : 'var(--text-muted)';
       html += `
         <tr>
           <td style="color:var(--text-muted);">${ev.time.toFixed(2)}s${ev.time < 0 ? ' <span style="font-size:10px;opacity:0.8;">pre-pull</span>' : ''}</td>
           <td>${catBadge}</td>
           <td style="font-weight:600;">${escapeHtmlAttr(ev.ability)}</td>
-          <td class="${ev.is_crit ? 'crit-tag' : ''}">${escapeHtmlAttr(ev.text)}</td>
+          <td class="${ev.is_crit ? 'crit-tag' : ''}"${textStyle}>${escapeHtmlAttr(ev.text)}</td>
           <td class="num-col" style="color:${hpColor};">${ev.target_hp_pct.toFixed(1)}%</td>
           <td class="num-col" style="color:var(--cyan);">${ev.resource.toFixed(1)}</td>
         </tr>
@@ -7100,7 +7982,7 @@
             <span class="m-row-right" style="color:${hpColor};font-size:10.5px;">HP ${ev.target_hp_pct.toFixed(1)}%</span>
           </div>
           <div class="m-row-sub">
-            <span class="${ev.is_crit ? 'crit-tag' : ''}">${escapeHtmlAttr(ev.text)}</span>
+            <span class="${ev.is_crit ? 'crit-tag' : ''}"${textStyle}>${escapeHtmlAttr(ev.text)}</span>
             <span style="color:var(--cyan);flex-shrink:0;">Res ${ev.resource.toFixed(1)}</span>
           </div>
         </div>
@@ -7157,30 +8039,81 @@
     renderHistoryAndComparison();
   }
 
+  // The value each column of the two tables sorts by. null (no execute phase) always comes last.
+  const HISTORY_SORT_VALUES = {
+    time: (run, idx) => -idx, // the newest run is first in RUN_HISTORY
+    mode: run => (run.mode === "BATCH" ? run.iterations : 0),
+    spec: run => `${run.class_name} / ${run.spec}`,
+    rotation: run => run._rotationLabel,
+    dummy_hp: run => run.dummy_hp,
+    dps: run => run.dps,
+    exec_dps: run => (run.execute_phase && run.execute_phase.active ? run.execute_phase.dps : null),
+    crit: run => run.overall_crit_pct,
+  };
+  const COMPARE_SORT_VALUES = {
+    name: r => r.name,
+    base_dps: r => r.base.dps,
+    cur_dps: r => r.cur.dps,
+    delta: r => r.cur.dps - r.base.dps,
+    base_crit: r => r.base.crit_pct,
+    cur_crit: r => r.cur.crit_pct,
+  };
+
+  function compareForSort(a, b, asc) {
+    if (a === null || b === null) return (a === null) - (b === null);
+    return (typeof a === "string" ? a.localeCompare(b) : a - b) * (asc ? 1 : -1);
+  }
+
+  // A first click sorts numbers from high to low and text from A to Z; the next click turns it around.
+  function nextSort(sort, col, textCols) {
+    return { col, asc: sort.col === col ? !sort.asc : textCols.includes(col) };
+  }
+
+  function sortHistoryBy(col) {
+    HISTORY_SORT = nextSort(HISTORY_SORT, col, ["spec", "rotation"]);
+    renderHistoryAndComparison();
+  }
+
+  function sortComparisonBy(col) {
+    COMPARE_SORT = nextSort(COMPARE_SORT, col, ["name"]);
+    renderHistoryAndComparison();
+  }
+
+  function sortHeader(label, col, sort, handler, cls = "") {
+    const active = sort.col === col;
+    const arrow = active ? (sort.asc ? " \u25b2" : " \u25bc") : "";
+    return `<th class="${cls}" onclick="${handler}('${col}')"${active ? ` aria-sort="${sort.asc ? "ascending" : "descending"}"` : ""}>${label}${arrow}</th>`;
+  }
+
   function renderHistoryAndComparison() {
     const histContainer = document.getElementById("historyTableContainer");
     if (!RUN_HISTORY.length) {
       histContainer.innerHTML = `<div class="empty-state">No runs recorded in this session yet.</div>`;
     } else {
+      const historyHeader = (label, col, cls) => sortHeader(label, col, HISTORY_SORT, "sortHistoryBy", cls);
+      const historyValue = HISTORY_SORT_VALUES[HISTORY_SORT.col];
       let hHtml = `
         <table class="data-table desktop-only-table">
           <thead>
             <tr>
-              <th>Time</th>
-              <th>Mode</th>
-              <th>Class / Spec</th>
-              <th>Rotation</th>
-              <th class="num-col">Dummy HP</th>
-              <th class="num-col">DPS</th>
-              <th class="num-col">Execute DPS</th>
-              <th class="num-col">Crit %</th>
-              <th class="num-col">Actions</th>
+              ${historyHeader("Time", "time")}
+              ${historyHeader("Mode", "mode")}
+              ${historyHeader("Class / Spec", "spec")}
+              ${historyHeader("Rotation", "rotation")}
+              ${historyHeader("Dummy HP", "dummy_hp", "num-col")}
+              ${historyHeader("DPS", "dps", "num-col")}
+              ${historyHeader("Execute DPS", "exec_dps", "num-col")}
+              ${historyHeader("Crit %", "crit", "num-col")}
+              <th class="num-col" style="cursor:default;">Actions</th>
             </tr>
           </thead>
           <tbody>
       `;
       let mobileHistHtml = `<div class="m-card-list">`;
-      RUN_HISTORY.forEach((run, idx) => {
+      // idx stays the run's place in RUN_HISTORY, which the View and Pin buttons use.
+      const sortedRuns = RUN_HISTORY.map((run, idx) => ({ run, idx, value: historyValue(run, idx) }))
+        .sort((a, b) => compareForSort(a.value, b.value, HISTORY_SORT.asc));
+      sortedRuns.forEach(({ run, idx }) => {
         const isCurrent = run === ACTIVE_RESULT;
         const isPinned = run === PINNED_BASELINE;
         const modeLabel = `${run.mode}${run.mode === 'BATCH' ? ` (${run.iterations})` : ''}`;
@@ -7237,28 +8170,29 @@
     const curMap = {};
     (ACTIVE_RESULT.breakdown || []).forEach(r => { curMap[r.name] = r; });
     const allNames = Array.from(new Set([...Object.keys(baseMap), ...Object.keys(curMap)]));
-
-    allNames.sort((a, b) => ((curMap[b]?.dps || 0) - (curMap[a]?.dps || 0)));
+    const compareValue = COMPARE_SORT_VALUES[COMPARE_SORT.col];
+    const compareRows = allNames
+      .map(name => ({ name, base: baseMap[name] || { dps: 0, crit_pct: 0 }, cur: curMap[name] || { dps: 0, crit_pct: 0 } }))
+      .sort((a, b) => compareForSort(compareValue(a), compareValue(b), COMPARE_SORT.asc));
+    const compareHeader = (label, col, cls) => sortHeader(label, col, COMPARE_SORT, "sortComparisonBy", cls);
 
     let cHtml = `
       <table class="data-table desktop-only-table">
         <thead>
           <tr>
-            <th>Ability Name</th>
-            <th class="num-col">Baseline DPS</th>
-            <th class="num-col">Active Run DPS</th>
-            <th class="num-col">DPS Delta</th>
-            <th class="num-col">Baseline Crit %</th>
-            <th class="num-col">Active Crit %</th>
+            ${compareHeader("Ability Name", "name")}
+            ${compareHeader("Baseline DPS", "base_dps", "num-col")}
+            ${compareHeader("Active Run DPS", "cur_dps", "num-col")}
+            ${compareHeader("DPS Delta", "delta", "num-col")}
+            ${compareHeader("Baseline Crit %", "base_crit", "num-col")}
+            ${compareHeader("Active Crit %", "cur_crit", "num-col")}
           </tr>
         </thead>
         <tbody>
     `;
 
     let mobileCompHtml = `<div class="m-card-list">`;
-    for (const name of allNames) {
-      const bRow = baseMap[name] || { dps: 0, crit_pct: 0 };
-      const cRow = curMap[name] || { dps: 0, crit_pct: 0 };
+    for (const { name, base: bRow, cur: cRow } of compareRows) {
       const bDpsStr = bRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
       const cDpsStr = cRow.dps.toLocaleString(undefined, {minimumFractionDigits: 1, maximumFractionDigits: 1});
       const deltaHtml = formatDeltaBadge(cRow.dps, bRow.dps, "") || '<span style="color:var(--text-muted);">0.0</span>';
@@ -7328,9 +8262,12 @@
       ...(p.starting_buffs && Object.keys(p.starting_buffs).length ? { starting_buffs: p.starting_buffs } : {}),
       enable_stem_matching: p.enable_stem_matching,
       enable_frame_timing: p.enable_frame_timing,
+      enable_channel_early_end: p.enable_channel_early_end,
       in_flashpoint_operation: p.in_flashpoint_operation,
       combat_distance: p.combat_distance,
+      unlock_delay: p.unlock_delay,
       gcd_stall: p.gcd_stall,
+      player_max_health: p.player_max_health,
       incoming_attack_interval: p.incoming_attack_interval,
       incoming_avoid_chance: p.incoming_avoid_chance,
       incoming_shield_chance: p.incoming_shield_chance,
@@ -7555,7 +8492,7 @@
   // Config menu (Import / Save / Export / Refresh / Delete) and Settings cog: close on a click elsewhere and on Escape.
   // The config menu also closes after a choice; the cog stays open for Game data and Theme and closes for the tour.
   (function initConfigMenu() {
-    const menus = [["configMenu", "button"], ["settingsMenu", "#tutorialBtn, #openDebuggerBtn, #openChartBuilderBtn, #replayWelcome80Btn"]];
+    const menus = [["configMenu", "button"], ["settingsMenu", "#tutorialBtn, #openDebuggerBtn, #openNodeViewerBtn, #openDefensivesGuideBtn, #openChartBuilderBtn, #replayWelcome80Btn"]];
     for (const [id, closesOn] of menus) {
       const menu = document.getElementById(id);
       if (!menu) continue;
@@ -7814,8 +8751,27 @@
     loadCatalog(true);
   };
 
-  // Initialize
-  loadCatalog(false);
+  // Initialize. A link from the Node Viewer names a discipline (?spec=dis.assassin.hatred): its pre-set run config is loaded,
+  // or just the discipline when it has none.
+  loadCatalog(false).then(async () => {
+    const wanted = new URLSearchParams(window.location.search).get("spec") || "";
+    if (!/^dis\.\w+\.\w+$/.test(wanted) || !CATALOG) return;
+    const key = wanted.split(".").slice(1).join("/");
+    const preset = (CATALOG.run_configs || []).find(rc => rc.disc_key === key && !rc.is_custom);
+    if (preset) {
+      document.getElementById("presetConfigSelect").value = preset.path;
+      await applyPresetRunConfig(preset.path);
+      return;
+    }
+    for (const [cls, specs] of Object.entries(CATALOG.disciplines || {})) {
+      const path = Object.values(specs).find(p => p.replace(/\\/g, "/").endsWith(`/${key}.json`));
+      if (!path) continue;
+      document.getElementById("classSelect").value = cls;
+      populateSpecsForClass(cls, path);
+      document.getElementById("specSelect").dispatchEvent(new Event("change"));
+      return;
+    }
+  });
 
   if (window.SwtorTutorial) {
     // The tour's demo: load a sample preset if none is loaded, then run one single fight. Used by the "Run Your First
@@ -7832,6 +8788,7 @@
         await new Promise((r) => setTimeout(r, 350));
       }
       if (typeof setSimMode === "function") setSimMode("TEST");
+      if (typeof setCompare === "function") setCompare(false);
       if (typeof runSimulation === "function") await runSimulation();
     };
     const runDemoFirst = () => (ACTIVE_RESULT ? null : {
@@ -7897,7 +8854,7 @@
             const body = document.querySelector(".sidebar .config-section:nth-child(2) .section-body");
             if (body) body.classList.remove("collapsed");
           },
-          body: "<p><b>TEST (Single Run)</b> runs one deterministic fight using the RNG seed—great for inspecting exact casts and logs.</p><p><b>BATCH (Monte Carlo)</b> runs dozens or hundreds of fights to measure mean DPS, variance, and percentiles across Target Dummy HP presets.</p>",
+          body: "<p><b>TEST (Single Run)</b> runs one deterministic fight using the RNG seed—great for inspecting exact casts and logs.</p><p><b>BATCH (Monte Carlo)</b> runs dozens or hundreds of fights to measure mean DPS, variance, and percentiles.</p><p><b>HP RANGE</b> runs a batch at each boss HP and can compare up to four rotations.</p>",
         },
         {
           target: ".sidebar .config-section:nth-child(3)",
@@ -7939,7 +8896,7 @@
           onEnter: () => {
             if (typeof switchTab === "function") switchTab("tabBreakdown");
           },
-          body: "<p>The top summary cards show <b>Total / Mean DPS</b>, <b>Fight Duration</b>, <b>Execute (&lt;30% HP) DPS</b>, and <b>Crit Rate</b>.</p><p>Click <b>Pin Run</b> to lock a baseline and compare DPS deltas after changing gear or rotation.</p>",
+          body: "<p>The top summary cards show <b>Total / Mean DPS</b>, <b>Fight Duration</b>, <b>Self-Healing</b>, <b>Execute (&lt;30% HP) DPS</b>, and <b>Crit Rate</b>.</p><p>Click <b>Pin Run</b> to lock a baseline and compare DPS deltas after changing gear or rotation.</p>",
           get action() { return runDemoFirst(); },
         },
         {
@@ -7953,7 +8910,7 @@
           target: ".tabs-bar",
           placement: "bottom",
           title: "Deep Telemetry & Replay Anytime",
-          body: "<p>Explore <b>Ability Breakdown</b>, <b>Monte Carlo Distribution</b>, <b>Buffs &amp; Debuffs</b> uptimes, and the timestamped <b>Combat Event Log</b>.</p><p>Replay this tour anytime from the <b>&#9881;</b> menu: <b>Replay guided tour</b>.</p>",
+          body: "<p>Explore <b>Ability Breakdown</b>, <b>Monte Carlo Distribution</b>, <b>Healing</b>, <b>Buffs &amp; Debuffs</b> uptimes, and the timestamped <b>Combat Event Log</b>.</p><p>Replay this tour anytime from the <b>&#9881;</b> menu: <b>Replay guided tour</b>.</p>",
           get action() { return runDemoFirst(); },
         },
       ],

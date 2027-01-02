@@ -35,9 +35,11 @@ Plans were written on **2026-11-12** against branch `master` (last commit `7d871
 | 07 | [07_share_links.md](07_share_links.md) | Copy a link that restores the whole setup | S | None | none (extend after 01/06) |
 | 08 | [08_precision_mode_and_significance.md](08_precision_mode_and_significance.md) | "Run until +/- X DPS" and "is this difference real?" | S | None | 00 step 1 (stats helpers) |
 | 09 | [09_rotation_tuner.md](09_rotation_tuner.md) | Automatic rotation tuning (reorder priorities, tune thresholds) | L | Low (no engine change) | 00, 08 recommended |
-| 10 | [10_multi_target.md](10_multi_target.md) | Multi-target / cleave simulations | L | High (core execution path) | none, but do last |
+| 10 | [10_multi_target.md](10_multi_target.md) | Multi-target / cleave simulations; areas also reach the player and the ally | L | High (core execution path) | none, but do last |
 | 11 | [11_anonymous_run_sharing.md](11_anonymous_run_sharing.md) | On hold: record 60k+ DPS web runs (rotation + config) anonymously via a Cloudflare Pages Function + D1, with a re-simulating verify tool (full code in appendices) | S | None (web client only) | none |
 | 12 | [12_gear_stats_from_parse.md](12_gear_stats_from_parse.md) | Recover gear stats (Critical Rating, Mastery, Power) from a parse by reversing fixed-damage hits | M-L | Low (read-only on math) | 05 |
+| 13 | [13_healing_output.md](13_healing_output.md) | Healing output: heals, HoTs, crits and absorb bubbles on one ally, shown as HPS | L | Medium (new handler, cast targeting) | none |
+| 14 | [14_self_healing.md](14_self_healing.md) | Healing on the caster: leech and other self-heals next to DPS | M | Low-Medium | built 2026-12-27 |
 
 Sizes: S = under a day of focused agent work, M = one to two sessions, L = several sessions (each plan's phases are separate sessions).
 

@@ -124,6 +124,35 @@ class StackRefreshResetTests(unittest.TestCase):
         self.assertIsNotNone(applied)
         self.assertAlmostEqual(applied.expires_at, 6.0, places=3)
 
+    def _switch(self, first_args, second_args, first_uses):
+        """Stacks of the second effect after it replaces the first one, which was applied ``first_uses`` times."""
+        sim = Simulation(verbose=False, seed=1)
+        player = Player("assassin")
+        tag = "tag.test.shared_charge"
+        common = dict(scales=True, duration=15.0, tags=[tag], is_by_tag=True, relevant_tags=tag,
+                      slot_type="conSlotEffectPositive")
+        first = _make_ability("abl.test.first", *first_args, **common)
+        second = _make_ability("abl.test.second", *second_args, **common)
+        for _ in range(first_uses):
+            first.execute_effect(1, player, player, sim)
+        second.execute_effect(1, player, player, sim)
+        self.assertNotIn("abl.test.first:1", player.effects)
+        return player.effects["abl.test.second:1"].stacks
+
+    def test_by_tag_replacement_counts_on_from_the_old_stacks(self):
+        # Voltage of Lacerate and of Voltaic Slash (1 of 2), and a longer pool to see that exactly one is added.
+        self.assertEqual(self._switch((1, 2), (1, 2), first_uses=1), 2)
+        self.assertEqual(self._switch((1, 2), (1, 2), first_uses=2), 2)
+        self.assertEqual(self._switch((1, 5), (1, 5), first_uses=3), 4)
+
+    def test_by_tag_replacement_with_a_full_pool(self):
+        # Dark Protection: Stealth starts at 4 of 4, Harnessed Darkness at 1 of 4.
+        self.assertEqual(self._switch((4, 4), (1, 4), first_uses=1), 4)
+        self.assertEqual(self._switch((1, 4), (4, 4), first_uses=2), 4)
+
+    def test_by_tag_replacement_of_an_effect_without_stacks_starts_fresh(self):
+        self.assertEqual(self._switch((1, 1), (1, 3), first_uses=1), 1)
+
     def test_is_by_tag_replaces_same_slot_non_by_tag_effect(self):
         # e.g. Virulence Corrosive Dart Eff 2 (is_by_tag=True, conSlotEffectNegative) replaces its 5s linger
         # Eff 5 (is_by_tag=False, conSlotEffectNegative) sharing tag.abl.agent.corrosive_dart_dupe.

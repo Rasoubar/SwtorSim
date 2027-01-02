@@ -30,6 +30,8 @@ Unlike spreadsheet calculators or hardcoded rotation scripts, SwtorSim extracts 
 | Guide | Description |
 | :--- | :--- |
 | **[User Guide](docs/user_guide.md)** | Installing, running simulations (Web GUI & CLI), configuring `run_config.json`, character builds, skill-tree choices, and using the Rotation Builder. |
+| **[Start Here](docs/start_here.md)** | One ability followed through the engine from key press to damage, and what the words mean |
+| **[Findings](docs/findings.md)** | How we know what the game does: each rule with its test, the result and how sure we are (pilot: channels, cast bars, unlocks) |
 | **[Engine Mechanics](docs/engine_mechanics.md)** | The game rules the engine assumes, in the order it applies them, each tagged with its evidence (combat log, game data, or engine choice). The current behavior reference. |
 | **[Architecture Guide](docs/architecture.md)** | Deep dive into the discrete-event loop, entity hydration, ability/effect/branch execution, active effect stacking, proc triggers, and resource pools. |
 | **[Combat Math Reference](docs/combat_math.md)** | Complete mathematical formulas for bonus damage, diminishing returns, accuracy, base damage, armor mitigation, the 6 multiplicative damage buckets, and critical hits. |
@@ -43,19 +45,32 @@ Unlike spreadsheet calculators or hardcoded rotation scripts, SwtorSim extracts 
 
 ### Prerequisites
 
-- **Python 3.13+**
-- Install dependencies inside a virtual environment:
+- **Python 3.13+** on Windows, **3.14+** on Linux (3.13 starts batch workers in a way that can freeze the web GUI there)
+- Create a virtual environment, activate it and install the dependencies.
+
+  Windows (PowerShell):
   ```powershell
   python -m venv .venv
-  .\.venv\Scripts\pip install -r requirements.txt
+  .\.venv\Scripts\Activate.ps1
+  pip install -r requirements.txt
   ```
+  If Windows blocks the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+  Linux:
+  ```bash
+  python3.14 -m venv .venv
+  source .venv/bin/activate
+  pip install -r requirements.txt
+  ```
+
+Activate the environment again in each new terminal. The commands below are then the same on Windows and Linux.
 
 ### 1. Launch the Web GUI Dashboard (Recommended)
 
 Start the local web application (automatically opens `http://127.0.0.1:8787` in your browser):
 
-```powershell
-.\.venv\Scripts\python.exe main.py --web
+```bash
+python main.py --web
 ```
 
 From the Web GUI you can:
@@ -68,23 +83,23 @@ From the Web GUI you can:
 
 Run a simulation directly from `run_config.json`:
 
-```powershell
+```bash
 # Run using the default run_config.json
-.\.venv\Scripts\python.exe run_sim.py
+python run_sim.py
 
 # Or specify a custom config file
-.\.venv\Scripts\python.exe main.py --config run_config.json
+python main.py --config run_config.json
 
 # Or launch the interactive terminal wizard
-.\.venv\Scripts\python.exe main.py --interactive
+python main.py --interactive
 ```
 
 ### 3. Open the Standalone Rotation Builder
 
 Launch the browser-based Rotation Builder directly:
 
-```powershell
-.\.venv\Scripts\python.exe src/swtorsim/rotation_builder.py
+```bash
+python src/swtorsim/rotation_builder.py
 ```
 
 `--port` changes the listen port (default 8765). `--no-browser` starts the server without opening a tab.
@@ -93,27 +108,51 @@ Launch the browser-based Rotation Builder directly:
 
 `data/extractor/` is excluded from git by default. To extract or refresh blueprints from a local SWTOR client or PTS build:
 
-```powershell
+```bash
 # Interactive extractor menu
-.\.venv\Scripts\python.exe run_extractor.py
+python run_extractor.py
 
 # Direct CLI extraction from SWTOR Assets folder
-.\.venv\Scripts\python.exe src/extractor/main.py "C:\Program Files (x86)\Steam\steamapps\common\Star Wars - The Old Republic\Assets"
+python src/extractor/main.py --assets "C:\Program Files (x86)\Steam\steamapps\common\Star Wars - The Old Republic\Assets"
 
 # Extract PTS data to data/extractor/pts/ (Level 85)
-.\.venv\Scripts\python.exe src/extractor/main.py "C:\Path\To\PTS\Assets" --pts
+python src/extractor/main.py --assets "C:\Path\To\PTS\Assets" --pts
 ```
+
+On Linux, `run_extractor.py` finds the game in any Steam library (distro package, Flatpak or Snap). For the non-Steam launcher it looks in Wine's default prefix (`~/.wine`); if yours is elsewhere, pass `--live-assets "<path to Assets>"`.
 
 ### 5. Build the Standalone Browser (Pyodide) Release
 
 To package the simulator and all game data into a static `dist/` folder that runs entirely in the browser via WebAssembly:
 
-```powershell
-.\.venv\Scripts\python.exe tools/build_web_release.py
-.\.venv\Scripts\python.exe -m http.server 8080 --directory dist
+```bash
+python tools/build_web_release.py
+python -m http.server 8080 --directory dist
 ```
 
 ---
+
+### 6. Browse the Game's Nodes by Class
+
+```bash
+python tools/node_viewer.py
+```
+
+Pick a class and discipline to see everything it loads, what each entry does and what changes it. Each entry starts with what it does and which of your abilities it affects. The class map shows what acts on what; click a mark to read why, and each entry has a diagram of its effects. Pick talents above the diagram to see only what applies with them. "Show without class filter" at the top right shows an ability with every part, for all classes. Search opens any other node. "Raid bosses" shows the attacks of each raid boss and which defensive cooldowns of any class work on them, by the rules in the game files. The first start reads your game files, which takes several minutes. Add `--refresh` after a game patch.
+
+The simulator links to it: "Node Viewer" in the settings menu, and the small arrow next to abilities, buffs, gear and picked talents. The website has it too, without raw fields and without nodes outside player abilities, talents and gear effects.
+
+---
+
+### 7. Estimate a Player's Stats from a Log
+
+Double-click `stat_estimator.bat`, or:
+
+```bash
+python tools/estimator_page.py
+```
+
+Drop a combat log (`.txt`) or a saved Parsely Log View page, tick the fights you want and press Estimate. Results of several fights and files stand side by side. Orange values are rough; a red ? means that the log gave an impossible value. Everything runs on your computer. How it works: `docs/STAT_ESTIMATOR_HUMAN.md`.
 
 ## Repository Structure
 
@@ -174,8 +213,8 @@ SwtorSim/
 
 Execute the unit and integration test suite via `unittest`:
 
-```powershell
-.\tools\pyclean.exe -m unittest discover -s tests -p "*test*.py"
+```bash
+python -m unittest discover -s tests -p "*test*.py"
 ```
 
 ---

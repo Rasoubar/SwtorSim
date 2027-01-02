@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING #yellow warnings annoy me
 from src.swtorsim.combat_math import calculate_hit
 from src.swtorsim.effects import damage_stack_multiplier
 from src.swtorsim.engine import sim_log
+from src.swtorsim.healing_math import calculate_heal, calculate_leech, heal_kind, spell_type_of
 
 
 if TYPE_CHECKING:
@@ -17,6 +18,11 @@ if TYPE_CHECKING:
 
 class Event:
     """Purpose is mostly for tiebreaking in case of similar occurrence time."""
+    # Frame timing (engine.py :: Simulation._queue_order): when the event is exactly due, before rounding up to its
+    # frame (None = on the frame itself), and its place among events due at that same moment.
+    exact_due = None
+    same_due_rank = 1
+
     def __init__(self, name="EventName"):
         self.name = name
 
@@ -37,10 +43,36 @@ class AbilityCast(Event):
         from src.swtorsim.abilities import Ability
         Ability.cast(self.ability, self.source, self.target,sim)
 
+def start_combat(sim, source, target, can_reenter: bool = True) -> None:
+    """The one place a fight starts: called when damage lands and when the player puts a lasting debuff-slot effect
+    on the enemy (abilities.py :: Effect.execute), whichever comes first [log].
+
+    The first call sets T0 on the simulation and its metrics and arms the incoming attacks. The player enters combat
+    at the same moment (``on_enter_combat``). After an ``exit_combat`` a later call puts the player back in combat;
+    ``can_reenter=False`` (periodic damage) does not."""
+    if sim is None:
+        return
+    first = getattr(sim, "combat_start_time", None) is None
+    if first:
+        sim.combat_start_time = sim.current_time
+        tracker = getattr(sim, "tracker", None)
+        if tracker is not None and getattr(tracker, "combat_start_time", None) is None:
+            tracker.combat_start_time = sim.current_time
+        interval = float(getattr(sim, "incoming_attack_interval", 0.0) or 0.0)
+        attacker = getattr(sim, "incoming_attack_attacker", None)
+        victim = getattr(sim, "incoming_attack_victim", None)
+        if interval > 0.0 and attacker is not None and victim is not None:
+            sim.schedule_relative(interval, IncomingAttack(attacker, victim, interval))
+    if (first or can_reenter) and getattr(source, "is_player", False) and not getattr(source, "in_combat", False):
+        source.in_combat = True
+        if hasattr(sim, "triggers"):
+            sim.triggers.dispatch("on_enter_combat", sim, {"caster": source, "target": target, "actor": source})
+
+
 class ApplyDamageLand(Event):
     """Applies pre-calculated damage to the target. Needed because of impact_delay, when damage is calculated earlier
     than it is applied."""
-    def __init__(self, source, target, final_damage, is_crit, ability_name, attack_type=None, damage_type=None, math_audit=None):
+    def __init__(self, source, target, final_damage, is_crit, ability_name, attack_type=None, damage_type=None, math_audit=None, is_periodic=False):
         super().__init__()
         self.source = source
         self.target = target
@@ -50,17 +82,12 @@ class ApplyDamageLand(Event):
         self.attack_type = attack_type
         self.damage_type = damage_type
         self.math_audit = math_audit
+        self.is_periodic = is_periodic
 
     def resolve(self, sim):
         """Applies pre-calculated damage to the target, logs it into metrics."""
         crit_string = " (CRITICAL!)" if self.is_crit else ""
-        if sim is not None and getattr(sim, "combat_start_time", None) is None:
-            sim.combat_start_time = sim.current_time
-            interval = float(getattr(sim, "incoming_attack_interval", 0.0) or 0.0)
-            attacker = getattr(sim, "incoming_attack_attacker", None)
-            victim = getattr(sim, "incoming_attack_victim", None)
-            if interval > 0.0 and attacker is not None and victim is not None:
-                sim.schedule_relative(interval, IncomingAttack(attacker, victim, interval))
+        start_combat(sim, self.source, self.target, can_reenter=not self.is_periodic)
         sim.tracker.log_damage(
             self.ability_name,
             self.final_damage,
@@ -207,17 +234,10 @@ class DamageHit(Event):
         self.from_proc = from_proc
         self.ability_fqn = ability_fqn
         self.is_crit = False
-        # A hit on its own source never lands, at any time (e.g. the DoT of a damaging pre-combat step aimed at
-        # the player, ticking after the pull): it would start the fight clock and count as damage dealt.
-        self.self_hit_dropped = source is target
 
     def resolve(self, sim):
         """Calls damage calculation, determines when to apply damage, calls for damage to land,
         calls for proc evaluation."""
-        if self.self_hit_dropped:
-            if self.group is not None and self.counted:
-                self.group.hit_resolved(sim)
-            return
         action_with_ctx = dict(self.action_data)
         action_with_ctx["tags"] = self.tags
         action_with_ctx["ability_fqn"] = self.ability_fqn
@@ -272,6 +292,12 @@ class DamageHit(Event):
             sim.triggers.dispatch("on_pre_damage_dealt", sim, ctx)
             sim.triggers.dispatch("on_pre_damage_taken", sim, ctx)
 
+        # The leech heal comes before the damage in every log.
+        leech = calculate_leech(self.source, self.target, final_damage, self.action_data, self.ability_fqn, self.tags)
+        if leech > 0:
+            HealHit(self.source, self.source, self.action_data, self.ability_name, self.tags, self.ability_fqn,
+                    is_periodic=is_periodic, amount=leech, spell_type=spell_type).resolve(sim)
+
         instant_land = ApplyDamageLand(
             self.source,
             self.target,
@@ -281,6 +307,7 @@ class DamageHit(Event):
             attack_type=resolved_at,
             damage_type=resolved_dt,
             math_audit=action_with_ctx.get("_audit"),
+            is_periodic=is_periodic,
         )
         instant_land.resolve(sim)
 
@@ -295,6 +322,64 @@ class DamageHit(Event):
                 sim.triggers.dispatch("on_damage_dealt", sim, ctx)
         if self.group is not None and self.counted:
             self.group.hit_resolved(sim)
+
+class HealHit(Event):
+    """One heal, the healing counterpart of DamageHit: calculates it, logs it and fires the healing triggers.
+
+    Lands on the player or the ally of a healing run. The ally's health never changes, so nothing is overhealing. The
+    first heal on the ally starts the fight; a heal over time does not put the player back in combat.
+    ``amount``: size of a leech heal, already known from the damage; it is never a crit [log].
+    A heal on the player before the fight starts is not counted, because healing per second uses the fight's length
+    [choice]; the leech of the first hit is."""
+
+    def __init__(self, source, target, action, ability_name, tags=frozenset(), ability_fqn=None,
+                 stack_multiplier=1.0, is_periodic=False, amount=None, spell_type=None):
+        super().__init__(f"{ability_name} Heal")
+        self.source = source
+        self.target = target
+        self.action = action
+        self.ability_name = ability_name
+        self.tags = frozenset(tags)
+        self.ability_fqn = ability_fqn
+        self.stack_multiplier = stack_multiplier
+        self.is_periodic = is_periodic
+        self.amount = amount
+        self.spell_type = spell_type_of(action) if spell_type is None else spell_type
+
+    def resolve(self, sim):
+        """Trigger order as for damage: dealt, taken before the heal lands; taken, dealt after it [choice]."""
+        if self.amount is not None:
+            amount, is_crit = self.amount, False
+        else:
+            amount, is_crit = calculate_heal(
+                self.source, self.target, self.action, self.ability_fqn, self.tags, self.stack_multiplier
+            )
+        ctx = {
+            "caster": self.source,
+            "target": self.target,
+            "enemy_target": getattr(self.source, "current_target", None),
+            "tags": self.tags,
+            "is_crit": is_crit,
+            "spell_type": self.spell_type,
+            "is_periodic": self.is_periodic,
+            "final_healing": amount,
+        }
+        sim.triggers.dispatch("on_pre_healing_dealt", sim, ctx)
+        sim.triggers.dispatch("on_pre_healing_taken", sim, ctx)
+
+        on_self = self.target is self.source
+        if not on_self:
+            start_combat(sim, self.source, self.target, can_reenter=not self.is_periodic)
+        if not on_self or self.amount is not None or sim.combat_start_time is not None:
+            kind = "leech" if self.amount is not None else heal_kind(self.action)
+            sim.tracker.log_heal(self.ability_name, amount, is_crit, on_self=on_self, kind=kind)
+        if getattr(sim, "verbose", True):
+            crit_string = " (CRITICAL!)" if is_crit else ""
+            sim_log(sim, f"{self.ability_name} heals {self.target.name} for {amount}{crit_string}")
+
+        sim.triggers.dispatch("on_healing_taken", sim, ctx)
+        sim.triggers.dispatch("on_healing_dealt", sim, ctx)
+
 
 MAX_PRE_COMBAT_SECONDS: float = 300.0
 DEFAULT_PRE_COMBAT_MAX_WAIT: float = 60.0
@@ -326,7 +411,7 @@ def is_pre_combat_active(player) -> bool:
 @contextmanager
 def _pre_combat_origin(player, active: bool):
     """While ``active``, the player counts as in pre-combat: an event scheduled by a pre-combat cast that resolves after
-    the pull (e.g. Lacerate's 0.25 s timer branch) lands no hit and applies nothing to the enemy, like the cast itself."""
+    the pull (e.g. Lacerate's 0.25 s timer branch) finds no target for its sphere / cone AoEs, like the cast itself."""
     if not active or player is None:
         yield
         return
@@ -623,6 +708,8 @@ class PlayerReady(Event):
         curr = getattr(rot, "current_step", 0)
         if curr >= len(seq):
             return f"End of sequence ({curr}/{len(seq)})"
+        if getattr(rot, "idle_pass", False):
+            return "Every loop step was skipped"
         step = seq[curr]
         step_cls = step.__class__.__name__
         if hasattr(step, "ability_id"):
@@ -644,7 +731,10 @@ class PlayerReady(Event):
             return  # superseded by a later schedule_next_decision hand-off
         acted = self.player.rotation.evaluate(self.player, self.target, sim)
         if acted:
-            if getattr(self.player, "_is_stalled", False):
+            # A skipped step is not an action: the stall lasts until something casts.
+            if getattr(self.player, "_is_stalled", False) and not getattr(
+                self.player.rotation, "last_step_skipped", False
+            ):
                 if hasattr(sim, "tracker"):
                     sim.tracker.log_rotation_stall_end(sim.current_time)
                 self.player._is_stalled = False
@@ -690,14 +780,15 @@ class PlayerReady(Event):
 
 class EffectExpire(Event):
     """Handles the expiration of player buffs."""
-    # Frame timing: at the same time as a press, the expiry runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
-    runs_first_at_same_time = True
+    # Frame timing: things due at the very moment the effect ends still count [log] (engine.py :: _queue_order).
+    same_due_rank = 2
 
     def __init__(self, entity: "Entity", effect_name: str, instance_ref: "ActiveEffect"):
         super().__init__(f"{effect_name} Expired")
         self.entity = entity
         self.effect_name = effect_name
         self.instance_ref = instance_ref
+        self.exact_due = getattr(instance_ref, "due_at", None)
 
     def resolve(self, sim):
         """Removes the buff if it's instance is the one for the scheduled event (wasn't refreshed/removed already)."""
@@ -747,16 +838,30 @@ class EffectExpire(Event):
 
 class DotTick(Event):
     """Represents a Dot Tick. Handles action execution, tick's value decrease and following tick scheduling."""
-    # Frame timing: at the same time as a press, the tick runs first [log] (engine.py :: _SAME_TIME_FIRST_OFFSET).
-    runs_first_at_same_time = True
+    # Frame timing: a tick due at the same moment as a press runs first [log] (engine.py :: _queue_order).
+    same_due_rank = 0
 
-    def __init__(self, source: "Player", target: "Dummy", instance_ref, effect_key: str = None):
+    def __init__(
+        self, source: "Player", target: "Dummy", instance_ref, effect_key: str = None, frame_anchor: float = None
+    ):
         super().__init__(f"DoT Tick: {instance_ref.name}")
+        self.frame_anchor = frame_anchor  # frame timing: ticks count from here; None = exact times
+        self.ticks_done = 0  # since frame_anchor
         self.source = source
         self.target = target
         self.instance_ref = instance_ref
         self.effect_key = effect_key or instance_ref.name
         self.tick_generation = getattr(instance_ref, "tick_generation", 0)
+
+    def next_tick_time(self, now: float) -> float:
+        """Time of the next tick: one interval after ``now``, or with frame timing the frame of the next exact due
+        time, counted from the application so the rounding never adds up."""
+        interval = self.instance_ref.tick_interval
+        if self.frame_anchor is None:
+            return now + interval
+        offset = (self.ticks_done + 1) * interval
+        self.exact_due = self.frame_anchor + offset
+        return frame_time(self.frame_anchor, offset)
 
     def resolve(self, sim):
         """If it's instance's DoT has not been overlapped:
@@ -794,42 +899,50 @@ class DotTick(Event):
                 tick_number=current_tick,
                 context=context,
             )
+            self.ticks_done += 1
             if getattr(self.instance_ref, "passive_tick_base", None) is not None:
                 # Passive ticking effect: no duration, never expires; the tick length was fixed when it was applied.
-                sim.schedule_absolute(sim.current_time + self.instance_ref.tick_interval, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
                 return
+
+            # This tick's time and the effect's end; the exact ones with frame timing, so rounding to frames cannot
+            # change how many ticks fit.
+            now = sim.current_time
+            ends_at = getattr(self.instance_ref, "expires_at", None)
+            if self.frame_anchor is not None:
+                now = self.frame_anchor + self.ticks_done * (self.instance_ref.tick_interval or 0.0)
+                if ends_at is not None and getattr(self.instance_ref, "due_at", None) is not None:
+                    ends_at = self.instance_ref.due_at
 
             self.instance_ref.ticks_remaining -= 1
             if self.instance_ref.ticks_remaining > 0 and self.instance_ref.tick_interval:
-                next_tick_time = sim.current_time + self.instance_ref.tick_interval
-                sim.schedule_absolute(next_tick_time, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
             elif (
                 getattr(self.instance_ref, "ends_on_timer", False)
-                and getattr(self.instance_ref, "expires_at", None) is not None
-                and sim.current_time < self.instance_ref.expires_at - 1e-6
+                and ends_at is not None
+                and now < ends_at - 1e-6
             ):
                 # Unscaled ticks inside a scaled duration (entities.py :: apply_effect): only whole ticks that fit
                 # before the end run; then the effect ends on its timer with no extra tick [log] (Supercharged Burn).
-                rem_time = self.instance_ref.expires_at - sim.current_time
+                rem_time = ends_at - now
                 more = int(math.floor(rem_time / self.instance_ref.tick_interval + 1e-6))
                 if more >= 1:
                     self.instance_ref.ticks_remaining = more
-                    sim.schedule_absolute(sim.current_time + self.instance_ref.tick_interval, self)
+                    sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
                 else:
                     sim.schedule_absolute(
                         self.instance_ref.expires_at,
                         EffectExpire(self.target, dot_name, self.instance_ref),
                     )
             elif (
-                getattr(self.instance_ref, "expires_at", None) is not None
-                and sim.current_time < self.instance_ref.expires_at - 1e-6
+                ends_at is not None
+                and now < ends_at - 1e-6
                 and self.instance_ref.tick_interval
                 and self.instance_ref.tick_interval > 0
             ):
-                rem_time = self.instance_ref.expires_at - sim.current_time
+                rem_time = ends_at - now
                 self.instance_ref.ticks_remaining = max(1, int(round(rem_time / self.instance_ref.tick_interval)))
-                next_tick_time = sim.current_time + self.instance_ref.tick_interval
-                sim.schedule_absolute(next_tick_time, self)
+                sim.schedule_absolute(self.next_tick_time(sim.current_time), self)
             else:
                 run_timer_expired_branches(sim, self.target, self.instance_ref)  # same order as EffectExpire
                 if (
@@ -885,63 +998,69 @@ class DotTick(Event):
             if getattr(sim, "verbose", True):
                 sim_log(sim, f"DoT expired and cleared: {dot_name}")
 
-# The channel's length is rounded to 4 decimals (calculate_channel_duration) and its effect's tick is not, so the
-# tick that lands on the channel's end can come out up to 0.00005 s after it. A tick within this margin of the end
-# still counts. The first tick that must NOT count lands at least ~0.3 s after the end (every channel in the data).
+# A tick this close after the channel's end still counts. The channel's length is rounded to 4 decimals and the tick
+# time is not, so the last tick can come out a hair (up to 0.00005 s) late. This never saves a tick that should be
+# lost: the nearest one in the game data is about 0.3 s past the end.
 CHANNEL_END_MARGIN = 1e-4
 
-# Frame timing (run config enable_frame_timing): the game's server works in 0.1 s frames. A channel's tick k lands on
-# the first frame at or after its exact time, counted from the channel's start [log] (combat logs: Blazing Bolts at a
-# 0.93 s tick logs gaps of 1.0 / 0.9 / 0.9 s), and so does the channel's end [log]: in channels that run out on their
-# own the last tick lands on its frame, after the exact end where the two can be told apart (Marksmanship: 28 of 42),
-# and no press ever comes before it (docs/frame_timing_evidence.md 4.5). The start itself is not moved: the server's
-# frame phase is unknown, so frames are counted from each channel's own start. Only placement changes; the duration,
-# tick interval and tick count come from the same formulas.
+# The game's server only acts every 0.1 s. We call such a moment a step (the code says "frame"). Something due between
+# two steps happens on the next one. We count steps from the channel's own start, because the logs don't show when the
+# server's steps fall. Only the moment moves: lengths and tick counts stay the same.
+# How we know: STEP-1, CHANNEL-1 and CHANNEL-2 in docs/findings.md. Switch: run config enable_frame_timing.
 SERVER_FRAME = 0.1
 
 
 def frame_ceil(seconds: float) -> float:
-    """``seconds`` rounded up to a whole number of server frames (a time within 1e-6 frame of a frame stays on it)."""
+    """Rounds ``seconds`` up to the next step. A time already on a step (give or take float noise) stays there."""
     return math.ceil(seconds / SERVER_FRAME - 1e-6) * SERVER_FRAME
 
 
-def channel_frame_time(channel, offset: float) -> float:
-    """Sim time of the frame on which something due ``offset`` seconds after the channel's start lands.
+def frame_time(anchor: float, offset: float) -> float:
+    """The step on which something lands when it is due ``offset`` seconds after ``anchor``. Steps count from ``anchor``.
 
-    Rounded to 9 decimals only to clean float noise (35.400000000000006 -> 35.4), so a frame time compares equal to
-    the same frame reached another way.
+    Rounded to 9 decimals so that the same step, reached by two different sums, compares as equal.
+    """
+    return round(anchor + frame_ceil(offset), 9)
+
+
+def frame_effect_end(instance, anchor: float, exact_end: float | None) -> float | None:
+    """Moves an effect's end to its step. ``due_at`` keeps the exact end; ``expires_at`` gets the step, also returned."""
+    instance.frame_anchor = anchor
+    instance.due_at = exact_end
+    instance.expires_at = None if exact_end is None else frame_time(anchor, exact_end - anchor)
+    return instance.expires_at
+
+
+def channel_frame_time(channel, offset: float) -> float:
+    """The step on which something lands when it is due ``offset`` seconds after the channel started.
+
+    Rounded to 9 decimals so that 35.400000000000006 and 35.4 count as the same moment.
     """
     return round(channel.started_at + frame_ceil(offset), 9)
 
 
 def cast_finish_time(started_at: float, cast_time: float, on_frames: bool) -> float:
-    """Sim time a cast bar started at ``started_at`` finishes.
+    """When a cast bar that started at ``started_at`` finishes.
 
-    With frame timing the bar ends on the first frame at or after its exact cast time, counted from its start [log]:
-    queued cast bars run step + exact cast time rounded up to the step (Lethal Shot 1.3886 s -> 1.4 s in 20 of 21,
-    Tracer Missile 1.1574 s -> 1.2 s in 5 of 5; docs/frame_timing_evidence.md 8.3). Only the finish moves; the cast
-    time comes from the same formula (entities.py :: Player.calculate_cast_time). Without frame timing: start + cast time.
+    The bar ends on the first step at or after its exact cast time, so a 1.389 s cast takes 1.4 s. The cast time itself
+    doesn't change. With step timing off, the bar ends at its exact time. How we know: CAST-2 in docs/findings.md.
     """
     if on_frames:
         return round(started_at + frame_ceil(cast_time), 9)
     return started_at + cast_time
 
 
-# Early end of a channel (frame timing) [log]: a press this many frames before a channel's last tick ends the channel
-# and fires that tick at once, so nothing is lost but the wait for the end. In the logs the pulled last tick lands one
-# frame before its frame in 151 of 185 casts (two frames in 7, lost in 3; docs/frame_timing_evidence.md 4.7), and the
-# user's in-game test pulled Depredating Volts one frame early (8.1). An earlier press cuts the channel and loses it.
-# The GCD of an instant the press starts counts from the later of the press and the last tick's exact due time, and ends
-# on the first frame after it; cast bars, cooldowns and recharge count from the channel's normal end
-# (abilities.py :: Ability.apply_cooldown_locks) [log] (8.3).
-EARLY_END_FRAMES = 1
+# Ending a channel early. Press your next ability up to 0.1 s before a channel's last tick, and the game ends the
+# channel at once but still gives you that tick. The sim presses at that moment whenever it can. It treats any earlier
+# press as losing the tick: two steps early kept the tick in some of our tests and lost it in others.
+# How we know: CHANNEL-3 in docs/findings.md.
+EARLY_END_FRAMES = 1  # steps of 0.1 s
 
 
 def channel_normal_end(channel) -> float | None:
-    """Frame on which ``channel`` ends if left to run out (frame timing only), or ``None``.
+    """When ``channel`` ends if nothing cuts it short: the step of its last tick, or its own end if that comes first.
 
-    That is the frame of its last counted tick, or its end if that comes first. ``None`` without frame timing or
-    before the channel's ticks are known.
+    ``None`` when step timing is off or the channel's ticks aren't known yet.
     """
     if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
         return None
@@ -957,10 +1076,10 @@ def channel_normal_end(channel) -> float | None:
 
 
 def channel_exact_end(channel) -> float | None:
-    """Exact time ``channel``'s last counted tick is due (frame timing only), before rounding to a frame, or ``None``.
+    """The exact time ``channel``'s last tick is due, before it is moved to a step.
 
-    The start plus total ticks x tick interval. The GCD of an instant that ends the channel early counts from the later
-    of the press and this time [log] (abilities.py :: Ability.apply_cooldown_locks).
+    After an early end, an instant's GCD can't start counting before this time (CHANNEL-4 in docs/findings.md).
+    ``None`` when step timing is off or the channel's ticks aren't known yet.
     """
     if not getattr(channel, "on_frames", False) or getattr(channel, "started_at", None) is None:
         return None
@@ -972,10 +1091,9 @@ def channel_exact_end(channel) -> float | None:
 
 
 def channel_pull_time(channel) -> float | None:
-    """Earliest time a press ends ``channel`` and still fires its last tick (frame timing only), or ``None``.
+    """The earliest moment a press can end ``channel`` and still get its last tick (CHANNEL-3 in docs/findings.md).
 
-    That is EARLY_END_FRAMES frames before ``channel_normal_end``. ``None`` without frame timing, before the
-    channel's ticks are known, or when that moment would not come after the channel's start.
+    ``None`` when step timing is off, the ticks aren't known yet, or that moment isn't after the channel's start.
     """
     last = channel_normal_end(channel)
     if last is None:
@@ -985,12 +1103,13 @@ def channel_pull_time(channel) -> float | None:
 
 
 class ChannelEffectTick(Event):
-    """One tick of a channel's own effect: the passive ("during channel") effect with a tick interval.
+    """One tick of a channel.
 
-    The effect ticks itself on the channel's clock (abilities.py :: channel_tick_interval) while it is on its holder
-    and the channel is active. It never removes itself: the channel's end does (finish_channel). Its branches hit the
-    channel's target, so ground / self channels whose effect sits on the caster still hit the enemy.
+    In the game data a channel is only a timer. The ticks belong to an effect that the channel puts on someone and that
+    lasts exactly as long as the channel ("during channel"). This event repeats for as long as both are active. The
+    tick always hits the channel's target, even when the effect sits on the caster, as it does for ground channels.
     """
+    same_due_rank = 0  # as DotTick
 
     def __init__(self, channel, holder, effect_key, instance, interval: float, counts_for_channel: bool = True):
         super().__init__(f"Channel Tick: {getattr(channel, 'name', 'Channel')}")
@@ -1006,6 +1125,8 @@ class ChannelEffectTick(Event):
 
     def schedule(self, sim, at: float) -> None:
         self.due_at = at
+        if getattr(self.channel, "on_frames", False):
+            self.exact_due = self.channel.started_at + (self.ticks_done + 1) * self.interval
         sim.schedule_absolute(at, self)
 
     def is_live(self) -> bool:
@@ -1017,8 +1138,10 @@ class ChannelEffectTick(Event):
         )
 
     def run_early(self, sim) -> None:
-        """Runs the pending tick now: ChannelEndEvent does this for a tick due within CHANNEL_END_MARGIN after the
-        end. The queued copy of that tick then finds nothing pending and does nothing."""
+        """Runs the waiting tick now instead of at its own time. The copy still in the queue then does nothing.
+
+        Used when the channel ends a hair before its last tick, and when a press ends the channel early.
+        """
         self._early = True
         try:
             self.resolve(sim)
@@ -1056,8 +1179,8 @@ class ChannelEffectTick(Event):
                 tick_number=self.ticks_done,
             )
 
-        # ability_cancel during the tick (e.g. a failed resource check) ended the channel; it already removed the
-        # channel's effects. Resume the rotation on the caster's enemy target, as after any channel.
+        # The tick itself cancelled the channel, for example because the resource ran out. Clear up what is left and let
+        # the rotation go on, aimed at the caster's enemy as after any other channel.
         if getattr(self.channel, "is_finished", False) or getattr(self.source, "active_channel", None) is not self.channel:
             self.channel.is_finished = True
             from src.swtorsim.abilities import cleanup_channel_effects
@@ -1067,9 +1190,8 @@ class ChannelEffectTick(Event):
 
         ends_at = getattr(self.channel, "ends_at", None)
         if getattr(self.channel, "on_frames", False):
-            # Tick k is due k intervals after the start (exact), and lands on its frame; it counts when its exact
-            # time is within the channel's exact length, as without frames. The end is on a frame too, so a counted
-            # tick never lands after it; a tick on the end's frame runs before the channel ends (ChannelEndEvent).
+            # The exact time decides whether a tick counts: it has to fit in the channel's exact length. Only then is it
+            # moved to its step. The channel's end is on a step too, so it never cuts off a tick that counts.
             offset = (self.ticks_done + 1) * self.interval
             if offset <= self.channel.duration + CHANNEL_END_MARGIN:
                 self.schedule(sim, min(channel_frame_time(self.channel, offset), ends_at))
@@ -1080,7 +1202,7 @@ class ChannelEffectTick(Event):
 
 
 class ChannelEndEvent(Event):
-    """The channel's time is up: runs a tick of its effect that is due now, then ends the channel (successful)."""
+    """The channel ran its full length: a tick that is due now still lands, then the channel ends as completed."""
 
     def __init__(self, channel):
         super().__init__(f"Channel End: {getattr(channel, 'name', 'Channel')}")
@@ -1102,12 +1224,13 @@ class ChannelEndEvent(Event):
         finish_channel(channel, sim, successful=True, schedule_next=True)
 
 class ChannelStopEvent(Event):
-    """A channel step's ``stop`` policy ends its own channel (rotation.py :: parse_stop_policy, arm_channel_stop).
+    """Ends a channel on purpose, because the rotation step has a ``stop`` setting (rotation.py :: parse_stop_policy).
 
-    Exact and free [choice: the user's call; stopping a channel in game is a key press with no cost]: at the stop time
-    a tick due now lands first (as at a normal end), then the channel ends unsuccessfully through ``finish_channel``
-    and the next decision runs. With ``rules`` the stop waits until they pass, checked every 0.1 s until the channel's
-    own end. A channel already ended (clipped, cancelled, interrupted) makes this a no-op.
+    A tick due at that moment still lands. Then the channel ends as not completed and the rotation goes on. If the
+    setting has rules, the stop waits until they pass, checking every 0.1 s until the channel ends by itself. If the
+    channel is already over, this does nothing.
+
+    Stopping is exact and costs nothing. That is our choice: in game it is just a key press.
     """
 
     def __init__(self, channel, rules=None):
@@ -1164,6 +1287,7 @@ class CastFinishEvent(Event):
 
         self.caster.active_cast = None
         self.caster.is_casting = False
+        self.caster.cast_finished_at = sim.current_time  # a held press goes off now (unlocks.py)
 
         # Timed casts pay their resource cost on completion (cost modifiers evaluated now).
         # If the pool can no longer cover the cost, the cast fails without executing effects.
@@ -1190,6 +1314,12 @@ class CastFinishEvent(Event):
 
         if getattr(sim, "verbose", True):
             sim_log(sim, f"{self.caster.name} finished casting {self.ability.name}")
+
+        # The cooldown starts now, when the bar finishes, not at the press (CAST-1 in docs/findings.md). It starts before
+        # the cast's own effects run, so an effect that changes cooldowns also changes this one. That order is our
+        # choice; we have no log that shows it.
+        if hasattr(self.ability, "start_cooldown"):
+            self.ability.start_cooldown(self.caster, sim.current_time)
 
         activation = object()
         prev_activation = getattr(sim, "current_activation", None) if sim is not None else None
@@ -1222,9 +1352,8 @@ class CastFinishEvent(Event):
 class ResourceTick(Event):
     """Passive resource regen tick.
 
-    Fires every `regen_tick_base / (1 + Alacrity)` s (pool's base: 1.0 s), with
-    Alacrity read at each tick. Each tick adds `rate x regen_tick_base`, so the rate per second
-    stays `rate x (1 + Alacrity)`.
+    Fires every `regen_tick_base` s (1.0 s for every pool), whatever the Alacrity. Each tick adds
+    `rate x (1 + Alacrity) x regen_tick_base`, with Alacrity read at each tick.
     """
     def __init__(self, player: "Player"):
         super().__init__(f"Resource Passive Tick")
@@ -1232,19 +1361,19 @@ class ResourceTick(Event):
 
     @staticmethod
     def base_interval(player: "Player") -> float:
-        """The pool's tick spacing at 0 Alacrity."""
+        """The pool's tick spacing."""
         return float(getattr(getattr(player, "resource", None), "regen_tick_base", 1.0))
 
     @staticmethod
     def next_interval(player: "Player") -> float:
-        """Seconds until the next tick at the player's current Alacrity."""
-        alacrity_pct = player.stats.get("Alacrity", 0.0)
-        return ResourceTick.base_interval(player) / (1.0 + alacrity_pct)
+        """Seconds until the next tick. Alacrity makes the ticks bigger, not faster."""
+        return ResourceTick.base_interval(player)
 
     def resolve(self, sim):
         """Generates one tick of resource and schedules the next tick."""
         old_val = getattr(self.player.resource, "current", 0.0)
-        self.player.resource.tick_passive_regen(self.base_interval(self.player), 1.0, player=self.player) #generate
+        alacrity_mod = 1.0 + self.player.stats.get("Alacrity", 0.0)
+        self.player.resource.tick_passive_regen(self.base_interval(self.player), alacrity_mod, player=self.player) #generate
         if getattr(sim, "tracer", None) is not None:
             sim.tracer.record_resource_change(
                 timestamp=sim.current_time,
@@ -1303,6 +1432,7 @@ class ChargeRestoreEvent(Event):
 
 class DelayedBranchEvent(Event):
     """Executes an ability branch after a delay (e.g. on_timer_expired secondary strikes)."""
+    same_due_rank = 2  # an effect timer running out, as EffectExpire
 
     def __init__(self, branch, caster, target, ability=None, context=None):
         super().__init__(f"Delayed Branch: {getattr(ability, 'name', 'Ability')}")

@@ -112,7 +112,7 @@ def _load_parsed_nodes(parsed_dir: Path) -> dict[str, dict[str, Any]]:
         sub_dir = parsed_dir / sub
         if not sub_dir.is_dir():
             continue
-        for json_file in sub_dir.rglob("*.json"):
+        for json_file in sorted(sub_dir.rglob("*.json")):  # disk order differs per system; the first match wins
             try:
                 data = json.loads(json_file.read_text(encoding="utf-8"))
             except Exception:

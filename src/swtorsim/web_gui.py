@@ -55,6 +55,7 @@ from src.swtorsim.metrics import (
 )
 from src.swtorsim.rotation_builder import checked_rotation_file
 from src.swtorsim.run_config import (
+    TYPICAL_PLAYER_MAX_HEALTH,
     BUILDS_DIR,
     DISCIPLINES_DIR,
     GEAR_PATH,
@@ -91,6 +92,8 @@ from src.swtorsim.settings import (
     set_default_combat_distance,
     set_default_discipline,
     set_frame_timing,
+    set_channel_early_end,
+    set_unlock_delay,
     set_in_flashpoint_operation,
     is_projectile_flight_time_enabled,
     set_projectile_flight_time,
@@ -233,12 +236,11 @@ def _to_workspace_rel(path: str | Path) -> str:
         return p.as_posix()
 
 
-def _write_json_crlf(target_path: Path, data: Any) -> None:
-    """Writes JSON to disk with canonical Windows CRLF line endings (Rule #6)."""
+def _write_json(target_path: Path, data: Any) -> None:
+    """Writes JSON to disk with this OS's line endings (Rule #6)."""
     target_path.parent.mkdir(parents=True, exist_ok=True)
     formatted = json.dumps(data, indent=2, ensure_ascii=False)
-    formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"
-    target_path.write_bytes(formatted_crlf.encode("utf-8"))
+    target_path.write_text(formatted + "\n", encoding="utf-8")
 
 
 def _annotate_run_configs(items: list[dict[str, Any]]) -> None:
@@ -725,6 +727,9 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     starting_buffs = normalize_starting_buffs(payload.get("starting_buffs"))
     enable_stem_matching = bool(payload.get("enable_stem_matching", False))
     enable_frame_timing = bool(payload.get("enable_frame_timing", True))
+    enable_channel_early_end = bool(payload.get("enable_channel_early_end", True))
+    raw_unlock_delay = payload.get("unlock_delay")
+    unlock_delay = 0.2 if raw_unlock_delay is None else min(1.0, max(0.0, float(raw_unlock_delay)))
     in_flashpoint_operation = bool(payload.get("in_flashpoint_operation", True))
     combat_distance = max(0.0, float(payload.get("combat_distance", 30.0)))
     gcd_stall = min(1.0, max(0.0, float(payload.get("gcd_stall") or 0.0)))
@@ -739,6 +744,11 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         if isinstance(raw_chance, bool) or not isinstance(raw_chance, (int, float)):
             raw_chance = 0.0
         incoming_chances[key] = min(100.0, max(0.0, float(raw_chance or 0.0)))
+
+    raw_max_health = payload.get("player_max_health")
+    if isinstance(raw_max_health, bool) or not isinstance(raw_max_health, (int, float)) or raw_max_health < 1:
+        raw_max_health = TYPICAL_PLAYER_MAX_HEALTH  # missing or empty field
+    player_max_health = int(raw_max_health)
 
     # Resolve choices
     choices_data = {}
@@ -773,12 +783,15 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
         starting_buffs=starting_buffs,
         enable_stem_matching=enable_stem_matching,
         enable_frame_timing=enable_frame_timing,
+        enable_channel_early_end=enable_channel_early_end,
+        unlock_delay=unlock_delay,
         in_flashpoint_operation=in_flashpoint_operation,
         combat_distance=combat_distance,
         gcd_stall=gcd_stall,
         incoming_attack_interval=incoming_attack_interval,
         incoming_avoid_chance=incoming_chances["incoming_avoid_chance"],
         incoming_shield_chance=incoming_chances["incoming_shield_chance"],
+        player_max_health=player_max_health,
         level=level,
         seed=seed,
         environment=env,
@@ -789,6 +802,8 @@ def _resolve_simulation_inputs_from_payload(payload: dict[str, Any]) -> tuple[Ru
     set_stem_matching(config.enable_stem_matching)
     set_projectile_flight_time(True)  # always on; the page and saved configs no longer carry the option
     set_frame_timing(config.enable_frame_timing)
+    set_channel_early_end(config.enable_channel_early_end)
+    set_unlock_delay(config.unlock_delay)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
@@ -927,6 +942,50 @@ def _format_ability_breakdown_rows(
     return rows
 
 
+HEAL_KIND_LABELS = {"leech": "Leech", "max_health": "Max health %", "heal": "Heal"}
+
+
+def _format_healing_rows(
+    breakdown: dict[str, dict[str, Any]], duration: float, iterations: int = 1,
+) -> list[dict[str, Any]]:
+    """Self-healing per ability, biggest first. ``breakdown`` and ``duration`` are summed over all ``iterations``."""
+    total = sum(data["total_healing"] for data in breakdown.values())
+    rows = []
+    for name, data in sorted(breakdown.items(), key=lambda item: -item[1]["total_healing"]):
+        healing, heals, crits = data["total_healing"], data["hit_count"], data["crit_count"]
+        rows.append({
+            "name": name,
+            "kind": " + ".join(label for kind, label in HEAL_KIND_LABELS.items() if kind in data["kinds"]),
+            "total_healing": round(healing / iterations, 1),
+            "hps": round(healing / duration, 1) if duration > 0 else 0.0,
+            "share_pct": round(healing / total * 100.0, 2) if total else 0.0,
+            "heals": round(heals / iterations, 1) if iterations > 1 else heals,
+            "crit_pct": round(crits / heals * 100.0, 1) if heals else 0.0,
+            "avg_heal": round(healing / heals, 0) if heals else 0.0,
+        })
+    return rows
+
+
+def _format_absorb_rows(
+    breakdown: dict[str, dict[str, Any]], duration: float, iterations: int = 1,
+) -> list[dict[str, Any]]:
+    """Absorb bubbles on the player, biggest first, at full size. Summed like ``_format_healing_rows``."""
+    total = sum(data["total_absorb"] for data in breakdown.values())
+    rows = []
+    for name, data in sorted(breakdown.items(), key=lambda item: -item[1]["total_absorb"]):
+        absorb, count, replaced = data["total_absorb"], data["count"], data["replaced"]
+        rows.append({
+            "name": name,
+            "total_absorb": round(absorb / iterations, 1),
+            "aps": round(absorb / duration, 1) if duration > 0 else 0.0,
+            "share_pct": round(absorb / total * 100.0, 2) if total else 0.0,
+            "count": round(count / iterations, 1) if iterations > 1 else count,
+            "replaced": round(replaced / iterations, 1) if iterations > 1 else replaced,
+            "avg_absorb": round(absorb / count, 0) if count else 0.0,
+        })
+    return rows
+
+
 def _run_single_test_detailed(
     config: RunConfig,
     sim_inputs: dict[str, Any],
@@ -1062,6 +1121,58 @@ def _run_single_test_detailed(
 
         sim.tracker.log_damage = _wrapped_log_damage
 
+        orig_log_heal = sim.tracker.log_heal
+
+        def _wrapped_log_heal(ability_name: str, amount: int, is_crit: bool, on_self: bool = False, kind: str = "heal"):
+            orig_log_heal(ability_name, amount, is_crit, on_self=on_self, kind=kind)
+            if not on_self:
+                return
+            combat_events.append({
+                "time": round(float(sim.current_time), 4),
+                "category": "heal",
+                "ability": ability_name,
+                "damage": 0.0,
+                "healing": int(amount),
+                "is_crit": bool(is_crit),
+                "damage_type": "",
+                "target_hp": round(float(target.hp), 0),
+                "target_hp_pct": round(float(target.hp_ratio) * 100.0, 1),
+                "resource": round(float(getattr(player.resource, "current_value", 0.0)), 1),
+                "text": f"{ability_name} heals you for {amount:,.0f}" + (" (CRIT!)" if is_crit else ""),
+            })
+
+        sim.tracker.log_heal = _wrapped_log_heal
+
+        orig_log_absorb = sim.tracker.log_absorb
+        orig_log_absorb_replaced = sim.tracker.log_absorb_replaced
+
+        def _wrapped_log_absorb(name: str, amount: int, on_self: bool = False):
+            orig_log_absorb(name, amount, on_self)
+            if not on_self:
+                return
+            combat_events.append({
+                "time": round(float(sim.current_time), 4),
+                "category": "absorb",
+                "ability": name,
+                "damage": 0.0,
+                "absorb": int(amount),
+                "is_crit": False,
+                "damage_type": "",
+                "target_hp": round(float(target.hp), 0),
+                "target_hp_pct": round(float(target.hp_ratio) * 100.0, 1),
+                "resource": round(float(getattr(player.resource, "current_value", 0.0)), 1),
+                "text": f"{name} shields you for up to {amount:,.0f}",
+            })
+
+        def _wrapped_log_absorb_replaced(name: str, amount: int, on_self: bool, at_once: bool):
+            orig_log_absorb_replaced(name, amount, on_self, at_once)
+            if on_self and at_once:  # taken out of the totals, so out of the log too
+                last = max(i for i, e in enumerate(combat_events) if e["category"] == "absorb" and e["ability"] == name)
+                del combat_events[last]
+
+        sim.tracker.log_absorb = _wrapped_log_absorb
+        sim.tracker.log_absorb_replaced = _wrapped_log_absorb_replaced
+
         # Wrap stall logging to record structured stall & deadlock events in the combat log
         orig_stall_end = sim.tracker.log_rotation_stall_end
         def _wrapped_stall_end(timestamp: float):
@@ -1156,6 +1267,11 @@ def _run_single_test_detailed(
         cast_counts=sim.tracker.cast_counts,
     )
 
+    total_self_healing = sim.tracker.total_self_healing
+    self_hps = total_self_healing / fight_duration if fight_duration > 0 else 0.0
+    total_self_absorb = sim.tracker.total_self_absorb
+    self_aps = total_self_absorb / fight_duration if fight_duration > 0 else 0.0
+
     exec_start_raw = getattr(sim.tracker, "execute_start_time", None)
     exec_start = (float(exec_start_raw) - time_origin) if exec_start_raw is not None else None
     exec_total_dmg = float(getattr(sim.tracker, "total_execute_damage", 0.0))
@@ -1232,6 +1348,12 @@ def _run_single_test_detailed(
         "pre_combat_duration": round(max(0.0, time_origin), 2),
         "total_damage": round(total_damage, 0),
         "dps": round(dps, 1),
+        "self_hps": round(self_hps, 1),
+        "total_self_healing": round(total_self_healing, 0),
+        "self_healing_breakdown": _format_healing_rows(sim.tracker.self_healing_breakdown, fight_duration),
+        "self_aps": round(self_aps, 1),
+        "total_self_absorb": round(total_self_absorb, 0),
+        "self_absorb_breakdown": _format_absorb_rows(sim.tracker.self_absorb_breakdown, fight_duration),
         "total_hits": total_hits,
         "total_crits": total_crits,
         "overall_crit_pct": round(overall_crit_pct, 1),
@@ -1250,6 +1372,8 @@ def _run_single_test_detailed(
             "total_stalled_time": round(sim.tracker.total_stalled_time, 2),
             "stall_count": len(sim.tracker.stall_events),
             "permanent_stall": sim.tracker.permanent_stall,
+            # Blocks left because their leave rule never came true (only when it happened): name -> times
+            **({"block_limits": dict(player.rotation.block_limits)} if player.rotation.block_limits else {}),
             "events": [
                 {
                     **ev,
@@ -1375,6 +1499,8 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
     set_stem_matching(settings_dict["enable_stem_matching"])
     set_projectile_flight_time(settings_dict["enable_projectile_flight_time"])
     set_frame_timing(settings_dict.get("enable_frame_timing", True))
+    set_channel_early_end(settings_dict.get("enable_channel_early_end", True))
+    set_unlock_delay(settings_dict.get("unlock_delay", 0.2))
     set_default_combat_distance(settings_dict["combat_distance"])
     set_default_discipline(settings_dict.get("discipline_fqn"))
     set_in_flashpoint_operation(settings_dict["in_flashpoint_operation"])
@@ -1399,6 +1525,7 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
             incoming_attack_interval=settings_dict.get("incoming_attack_interval", 0.0),
             incoming_avoid_chance=settings_dict.get("incoming_avoid_chance", 0.0),
             incoming_shield_chance=settings_dict.get("incoming_shield_chance", 0.0),
+            player_max_health=settings_dict.get("player_max_health"),
             target_start_hp_pct=settings_dict.get("target_start_hp_pct", 100.0),
             target_end_hp_pct=settings_dict.get("target_end_hp_pct", 0.0),
             starting_buffs=settings_dict.get("starting_buffs") or {},
@@ -1442,18 +1569,25 @@ def _batch_worker_task(args: tuple) -> dict[str, Any]:
 
     return {
         "cast_counts": dict(sim.tracker.cast_counts),
+        "pre_combat_casts": sim.tracker.pre_combat_casts,
         "execute_cast_counts": dict(sim.tracker.execute_cast_counts),
         "run_id": run_id + 1,
         "dps": calculated_dps,
         "total_damage": float(sim.tracker.total_damage),
         "elapsed": elapsed_time,
         "abilities": ability_data_summary,
+        "self_healing": {
+            name: {**data, "kinds": sorted(data["kinds"])}
+            for name, data in sim.tracker.self_healing_breakdown.items()
+        },
+        "self_absorb": {name: dict(data) for name, data in sim.tracker.self_absorb_breakdown.items()},
         "total_execute_damage": float(getattr(sim.tracker, "total_execute_damage", 0.0)),
         "execute_duration": float(execute_dur),
         "execute_abilities": execute_data_summary,
         "stall_count": len(getattr(sim.tracker, "stall_events", [])),
         "total_stalled_time": float(getattr(sim.tracker, "total_stalled_time", 0.0)),
         "permanent_stall": bool(getattr(sim.tracker, "permanent_stall", False)),
+        "block_limits": dict(player.rotation.block_limits),
         "seed": worker_seed,
     }
 
@@ -1509,6 +1643,8 @@ def _run_batch_monte_carlo_detailed(
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
+        "enable_channel_early_end": getattr(config, "enable_channel_early_end", True),
+        "unlock_delay": getattr(config, "unlock_delay", 0.2),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
@@ -1517,6 +1653,7 @@ def _run_batch_monte_carlo_detailed(
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
+        "player_max_health": getattr(config, "player_max_health", TYPICAL_PLAYER_MAX_HEALTH),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
         "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
         "starting_buffs": dict(getattr(config, "starting_buffs", None) or {}),
@@ -1535,6 +1672,8 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["enable_stem_matching"],
         settings_dict["enable_projectile_flight_time"],
         settings_dict["enable_frame_timing"],
+        settings_dict["enable_channel_early_end"],
+        settings_dict["unlock_delay"],
         settings_dict["combat_distance"],
         settings_dict["in_flashpoint_operation"],
         settings_dict["environment"],
@@ -1542,6 +1681,7 @@ def _run_batch_monte_carlo_detailed(
         settings_dict["incoming_attack_interval"],
         settings_dict["incoming_avoid_chance"],
         settings_dict["incoming_shield_chance"],
+        settings_dict["player_max_health"],
         settings_dict["target_start_hp_pct"],
         settings_dict["target_end_hp_pct"],
         tuple(sorted((settings_dict.get("starting_buffs") or {}).items())),
@@ -1641,7 +1781,11 @@ def _aggregate_batch_results(
 
     macro_breakdown: dict[str, dict[str, Any]] = {}
     macro_exec_breakdown: dict[str, dict[str, Any]] = {}
+    macro_healing: dict[str, dict[str, Any]] = {}
+    macro_absorb: dict[str, dict[str, Any]] = {}
+    all_self_hps: list[float] = []
     macro_cast_counts: dict[str, int] = {}
+    macro_pre_combat_casts = 0
     macro_exec_cast_counts: dict[str, int] = {}
     total_exec_damage = 0.0
     total_exec_duration = 0.0
@@ -1649,10 +1793,27 @@ def _aggregate_batch_results(
     for result in harvested:
         total_exec_damage += result.get("total_execute_damage", 0.0)
         total_exec_duration += result.get("execute_duration", 0.0)
+        macro_pre_combat_casts += result.get("pre_combat_casts", 0)
         for name, n in result.get("cast_counts", {}).items():
             macro_cast_counts[name] = macro_cast_counts.get(name, 0) + n
         for name, n in result.get("execute_cast_counts", {}).items():
             macro_exec_cast_counts[name] = macro_exec_cast_counts.get(name, 0) + n
+
+        run_healing = 0.0
+        for name, data in result.get("self_healing", {}).items():
+            entry = macro_healing.setdefault(
+                name, {"total_healing": 0, "hit_count": 0, "crit_count": 0, "kinds": set()}
+            )
+            for key in ("total_healing", "hit_count", "crit_count"):
+                entry[key] += data[key]
+            entry["kinds"].update(data["kinds"])
+            run_healing += data["total_healing"]
+        all_self_hps.append(run_healing / result["elapsed"] if result["elapsed"] > 0 else 0.0)
+
+        for name, data in result.get("self_absorb", {}).items():
+            entry = macro_absorb.setdefault(name, {"total_absorb": 0, "count": 0, "replaced": 0})
+            for key in entry:
+                entry[key] += data[key]
 
         for name, data in result["abilities"].items():
             entry = macro_breakdown.setdefault(
@@ -1694,6 +1855,11 @@ def _aggregate_batch_results(
     max_dps = max(all_dps)
     std_dev = math.sqrt(sum((x - avg_dps) ** 2 for x in all_dps) / len(all_dps))
     avg_duration = total_time / len(all_dps)
+    # Over all fight time, as in the rows of the table, so they add up to it.
+    total_self_healing = sum(data["total_healing"] for data in macro_healing.values())
+    self_hps = total_self_healing / total_time if total_time > 0 else 0.0
+    total_self_absorb = sum(data["total_absorb"] for data in macro_absorb.values())
+    self_aps = total_self_absorb / total_time if total_time > 0 else 0.0
     avg_total_damage = total_damage_all / len(all_dps)
 
     sorted_dps = sorted(all_dps)
@@ -1749,6 +1915,10 @@ def _aggregate_batch_results(
     stalled_seeds = [r["seed"] for r in stalled_runs if r.get("seed") is not None]
     deadlocked_seeds = [r["seed"] for r in deadlocked_runs if r.get("seed") is not None]
     total_stalled_time = sum(float(r.get("total_stalled_time", 0.0)) for r in harvested)
+    block_limits: dict[str, int] = {}  # block -> fights in which it ran out of passes
+    for r in harvested:
+        for name in r.get("block_limits") or {}:
+            block_limits[name] = block_limits.get(name, 0) + 1
 
     return {
         "mode": "BATCH",
@@ -1763,9 +1933,16 @@ def _aggregate_batch_results(
         "seed": config.seed,
         "elapsed_wall_ms": wall_ms,
         "duration": round(avg_duration, 2),
-        "apm": round(sum(macro_cast_counts.values()) / (total_time / 60.0), 2) if total_time > 0 else 0.0,
+        "apm": round((sum(macro_cast_counts.values()) - macro_pre_combat_casts) / (total_time / 60.0), 2) if total_time > 0 else 0.0,
         "total_damage": round(avg_total_damage, 0),
         "dps": round(avg_dps, 1),
+        "self_hps": round(self_hps, 1),
+        "self_hps_std_dev": round(statistics.pstdev(all_self_hps), 1),
+        "total_self_healing": round(total_self_healing / iterations, 0),
+        "self_healing_breakdown": _format_healing_rows(macro_healing, total_time, iterations),
+        "self_aps": round(self_aps, 1),
+        "total_self_absorb": round(total_self_absorb / iterations, 0),
+        "self_absorb_breakdown": _format_absorb_rows(macro_absorb, total_time, iterations),
         "avg_dps": round(avg_dps, 1),
         "median_dps": round(median_dps, 1),
         "min_dps": round(min_dps, 1),
@@ -1790,6 +1967,7 @@ def _aggregate_batch_results(
         "rotation_snapshot": rotation_snapshot,
         "stalls": {
             "stalled_runs_count": len(stalled_runs),
+            **({"block_limits": block_limits} if block_limits else {}),
             "deadlocked_runs_count": len(deadlocked_runs),
             "stalled_seeds": stalled_seeds[:50],
             "deadlocked_seeds": deadlocked_seeds[:50],
@@ -1801,9 +1979,30 @@ def _aggregate_batch_results(
 def execute_simulation_from_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Resolves the payload and runs either TEST or BATCH simulation."""
     config, sim_inputs = _resolve_simulation_inputs_from_payload(payload)
-    if config.mode == "BATCH":
-        return _run_batch_monte_carlo_detailed(config, sim_inputs)
-    return _run_single_test_detailed(config, sim_inputs)
+    run = _run_batch_monte_carlo_detailed if config.mode == "BATCH" else _run_single_test_detailed
+    return {**run(config, sim_inputs), **node_links(config, sim_inputs)}
+
+
+def node_links(config: RunConfig, sim_inputs: dict[str, Any]) -> dict[str, Any]:
+    """Where the page's links to the node viewer go: the discipline, and the game node behind each name in the results.
+
+    Results only carry display names. When nodes share a name, one the loadout lists itself comes before one that another
+    ability sets off, then an ability before a passive or talent. A name that only an effect has leads to its ability.
+    """
+    listed = set(sim_inputs["selected_fqns"])
+    nodes: dict[str, str] = {}
+    blueprints = sorted(
+        sim_inputs["loadout_blueprints"].values(),
+        key=lambda bp: (bp.fqn not in listed, not bp.fqn.startswith("abl."), bp.type != "active"),
+    )
+    for bp in blueprints:
+        nodes.setdefault(bp.name, bp.fqn)
+    for bp in blueprints:
+        for effect in bp.effects.values():
+            if getattr(effect, "name", None):
+                nodes.setdefault(effect.name, bp.fqn)
+    return {"discipline_fqn": discipline_fqn_for_spec(config.spec_path), "node_fqns": nodes}
+
 
 def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
     """Runs a chunk/slice of Monte Carlo runs for a Web Worker thread in parallel."""
@@ -1815,6 +2014,8 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "enable_stem_matching": config.enable_stem_matching,
         "enable_projectile_flight_time": is_projectile_flight_time_enabled(),
         "enable_frame_timing": getattr(config, "enable_frame_timing", True),
+        "enable_channel_early_end": getattr(config, "enable_channel_early_end", True),
+        "unlock_delay": getattr(config, "unlock_delay", 0.2),
         "combat_distance": config.combat_distance,
         "discipline_fqn": discipline_fqn_for_spec(getattr(config, "spec_path", "")),
         "in_flashpoint_operation": config.in_flashpoint_operation,
@@ -1823,6 +2024,7 @@ def execute_simulation_slice(payload: dict[str, Any]) -> dict[str, Any]:
         "incoming_attack_interval": getattr(config, "incoming_attack_interval", 0.0),
         "incoming_avoid_chance": getattr(config, "incoming_avoid_chance", 0.0),
         "incoming_shield_chance": getattr(config, "incoming_shield_chance", 0.0),
+        "player_max_health": getattr(config, "player_max_health", TYPICAL_PLAYER_MAX_HEALTH),
         "target_start_hp_pct": getattr(config, "target_start_hp_pct", 100.0),
         "target_end_hp_pct": getattr(config, "target_end_hp_pct", 0.0),
         "starting_buffs": dict(getattr(config, "starting_buffs", None) or {}),
@@ -1878,10 +2080,11 @@ def aggregate_batch_slices(payload: dict[str, Any]) -> dict[str, Any]:
         computed_stats = _extract_computed_player_stats(player0)
 
     all_harvested.sort(key=lambda r: r.get("run_id", 0))
-    return _aggregate_batch_results(
+    result = _aggregate_batch_results(
         all_harvested, config, wall_ms, total_iterations, computed_stats,
         rotation_snapshot=rotation_snapshot(sim_inputs["rotation_config"], player0),
     )
+    return {**result, **node_links(config, sim_inputs)}
 
 
 
@@ -2020,6 +2223,70 @@ def ensure_debugger_running(host: str = "127.0.0.1", default_port: int = 8770) -
             time.sleep(0.3)
         proc.terminate()
         raise RuntimeError("The Debugger did not start within 30 seconds.")
+
+
+_VIEWER_LOCK = threading.Lock()
+_VIEWER_PROC: Any = None
+_VIEWER_PORT: int | None = None
+
+
+def _viewer_answers(host: str, port: int) -> bool:
+    """True if the game node viewer answers on host:port."""
+    try:
+        with urllib.request.urlopen(f"http://{host}:{port}/api/home", timeout=1.0) as resp:
+            home = json.loads(resp.read(1_000_000))
+        return isinstance(home, dict) and "disciplines" in home and "nodes" in home
+    except Exception:
+        return False
+
+
+def stop_node_viewer() -> None:
+    """Stops the node viewer this server started (also runs when this server exits)."""
+    global _VIEWER_PROC, _VIEWER_PORT
+    proc, _VIEWER_PROC, _VIEWER_PORT = _VIEWER_PROC, None, None
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+
+
+def ensure_node_viewer_running(host: str = "127.0.0.1", default_port: int = 8790) -> str:
+    """Ensures the game node viewer (tools/node_viewer.py) is running as its own process and returns its URL."""
+    import subprocess
+
+    global _VIEWER_PROC, _VIEWER_PORT
+    with _VIEWER_LOCK:
+        for port in (_VIEWER_PORT, default_port):  # the one started here, or one started by hand
+            if port is not None and _viewer_answers(host, port):
+                return f"http://{host}:{port}/"
+        stop_node_viewer()
+        if not (SWTORSIM_ROOT / "data" / "extractor" / "viewer" / "live.db").is_file():
+            raise RuntimeError("The node viewer has not read your game files yet, which takes a while the first time.")
+        port = None
+        for candidate in range(default_port, default_port + 20):
+            # Windows' SO_REUSEADDR lets bind() succeed on an occupied port, so probe first.
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                probe.settimeout(0.25)
+                if probe.connect_ex((host, candidate)) != 0:
+                    port = candidate
+                    break
+        if port is None:
+            raise RuntimeError(f"No free port for the node viewer in {default_port}-{default_port + 19}.")
+        proc = subprocess.Popen(
+            [sys.executable, str(SWTORSIM_ROOT / "tools" / "node_viewer.py"), "--no-browser", "--port", str(port)],
+            cwd=str(SWTORSIM_ROOT), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        deadline = time.time() + 30.0
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                raise RuntimeError("The node viewer stopped right after starting.")
+            if _viewer_answers(host, port):
+                _VIEWER_PROC, _VIEWER_PORT = proc, port
+                atexit.register(stop_node_viewer)
+                print(f"[OK] Started the node viewer at http://{host}:{port}/")
+                return f"http://{host}:{port}/"
+            time.sleep(0.3)
+        proc.terminate()
+        raise RuntimeError("The node viewer did not start within 30 seconds.")
 
 
 class SimulatorRequestHandler(LocalRequestHandler):
@@ -2359,7 +2626,7 @@ class SimulatorRequestHandler(LocalRequestHandler):
                 prune_unchanged_stats_override(rc_obj)
 
                 target_file = RUN_CONFIG_DIR / filename
-                _write_json_crlf(target_file, rc_obj)
+                _write_json(target_file, rc_obj)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Saved run config to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
@@ -2393,7 +2660,7 @@ class SimulatorRequestHandler(LocalRequestHandler):
 
                 builds_dir = _resolve_workspace_path(BUILDS_DIR)
                 target_file = builds_dir / filename
-                _write_json_crlf(target_file, clean_stats)
+                _write_json(target_file, clean_stats)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Saved build stats to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": filename})
@@ -2435,7 +2702,7 @@ class SimulatorRequestHandler(LocalRequestHandler):
                 if question:
                     self._send_json(question, status=409)
                     return
-                _write_json_crlf(target_file, content)
+                _write_json(target_file, content)
                 rel_saved = _to_workspace_rel(target_file)
                 print(f"[OK] Imported custom {category} to {rel_saved}")
                 self._send_json({"ok": True, "path": rel_saved, "filename": target_file.name, "warnings": warnings})
@@ -2468,6 +2735,13 @@ class SimulatorRequestHandler(LocalRequestHandler):
             if route == "/api/launch_debugger":
                 try:
                     self._send_json({"ok": True, "url": ensure_debugger_running()})
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, status=500)
+                return
+
+            if route == "/api/launch_node_viewer":
+                try:
+                    self._send_json({"ok": True, "url": ensure_node_viewer_running()})
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, status=500)
                 return
@@ -2580,7 +2854,7 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
             if not rot_name.endswith(".json"):
                 rot_name += ".json"
             rot_out_file = rot_dir / Path(rot_name).name
-            _write_json_crlf(rot_out_file, rot_res.data)
+            _write_json(rot_out_file, rot_res.data)
             rot_saved_rel = rot_out_file.relative_to(root).as_posix()
             mirrored_cfg["rotation_path"] = rot_saved_rel
         else:
@@ -2594,7 +2868,7 @@ def mirror_and_save_run_config(payload: dict[str, Any], root: Path = SWTORSIM_RO
     custom_cfg_dir = root / "data" / "run_config" / "custom"
     custom_cfg_dir.mkdir(parents=True, exist_ok=True)
     target_cfg_file = custom_cfg_dir / filename
-    _write_json_crlf(target_cfg_file, mirrored_cfg)
+    _write_json(target_cfg_file, mirrored_cfg)
 
     cfg_saved_rel = target_cfg_file.relative_to(root).as_posix()
     dedup_warnings = list(dict.fromkeys(warnings))

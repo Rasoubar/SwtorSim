@@ -791,6 +791,8 @@ def _mirror_step_list(
             cloned["ability_id"] = _translate_ability_slug(
                 cloned["ability_id"], maps, mirror_index, target_faction, warnings
             )
+        if isinstance(cloned.get("used"), str):  # block entry marker
+            cloned["used"] = _translate_ability_slug(cloned["used"], maps, mirror_index, target_faction, warnings)
         if "rules" in cloned and isinstance(cloned["rules"], dict):
             cloned["rules"] = _mirror_rules(cloned["rules"], maps, mirror_index, target_faction, warnings)
         for policy_key in ("clip", "stop"):
@@ -882,6 +884,11 @@ def mirror_rotation_data(
 
     if isinstance(out.get("weave"), list):
         out["weave"] = _mirror_step_list(out["weave"], maps, mirror_index, target_faction, warnings)
+
+    for block in out.get("blocks") or []:
+        block["steps"] = _mirror_step_list(block.get("steps") or [], maps, mirror_index, target_faction, warnings)
+        if isinstance(block.get("leave"), dict):
+            block["leave"] = _mirror_step_list([block["leave"]], maps, mirror_index, target_faction, warnings)[0]
 
     # Deduplicate warnings while preserving order.
     dedup_warnings = list(dict.fromkeys(warnings))

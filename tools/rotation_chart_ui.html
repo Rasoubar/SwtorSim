@@ -1438,6 +1438,7 @@ function setActiveTab(tabName) {
 }
 
 const imageCache = new Map();
+const failedImageUrls = new Set();
 let renderSeq = 0;
 
 function createBlankSpec() {
@@ -1509,16 +1510,38 @@ function resolveIconUrl(skillKey, faction) {
   return facMap[nk] || sharedMap[nk] || "";
 }
 
-function loadImageCached(url) {
-  if (!url) return Promise.resolve(null);
-  if (imageCache.has(url)) return imageCache.get(url);
-  const p = new Promise(resolve => {
+function loadImageOnce(url) {
+  return new Promise(resolve => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = url;
   });
+}
+
+// A failed download is retried and never cached, so one network hiccup cannot
+// leave an ability on its fallback badge until the page is reloaded.
+function loadImageCached(url) {
+  if (!url) return Promise.resolve(null);
+  if (imageCache.has(url)) return imageCache.get(url);
+  // An icon that already failed gets one try per render, so it does not slow every render.
+  const retryDelays = failedImageUrls.has(url) ? [] : [250, 750];
+  const p = (async () => {
+    let img = await loadImageOnce(url);
+    for (const ms of retryDelays) {
+      if (img) break;
+      await new Promise(r => setTimeout(r, ms));
+      img = await loadImageOnce(url);
+    }
+    if (img) {
+      failedImageUrls.delete(url);
+    } else {
+      failedImageUrls.add(url);
+      imageCache.delete(url);
+    }
+    return img;
+  })();
   imageCache.set(url, p);
   return p;
 }

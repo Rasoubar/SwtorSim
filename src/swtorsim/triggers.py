@@ -343,7 +343,7 @@ class TriggerManager:
                 "owner_id": sub["owner_id"],
                 "owner_effect_key": sub["effect_key"],
                 "owner_entity": sub["target"],
-                "effect_tags": set(context.get("effect_tags") or ()) | set(sub.get("effect_tags") or ()),
+                "effect_tags": set(sub.get("effect_tags") or ()),  # the proc's own, not the triggering hit's [log]
                 "proc_caller_tags": sub["effect_tags"],
                 "is_proc": True,
                 "trigger_name": event_name,

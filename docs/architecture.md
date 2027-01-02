@@ -26,7 +26,7 @@ flowchart TD
     end
 
     subgraph Runtime["3. Discrete-Event Loop (engine.py & events.py)"]
-        PREP --> HEAP["SimulationEngine Priority Queue (heapq, T0 = first damage)"]
+        PREP --> HEAP["SimulationEngine Priority Queue (heapq, T0 = combat start)"]
         PRE -->|"PreCombatEvent / Tactical Swaps"| HEAP
         HEAP -->|"Pop next (timestamp, Event)"| RESOLVE["Event.resolve(sim)"]
         RESOLVE -->|"PlayerReady"| ROT["Rotation.evaluate() (Opener / Loop / Weave) -> Ability.cast()"]
@@ -100,7 +100,7 @@ flowchart TD
 5. **Pre-Combat & Initial Timeline Seeding**:
    - `prepare_tactical_swaps()` pre-hydrates any tacticals referenced by pre-combat steps so `swap_tactical()` can swap passives/effects cleanly before pull.
    - If pre-combat steps or `pull_conditions` are configured (`normalize_pre_combat`), `PreCombatRunner` (`events.py`) executes `ability`, `swap_tactical`, `wait`, and `wait_until` steps and enforces the pull gate (raising `PullConditionsNotMetError` if unmet after `pull_max_wait`) before calling `PreCombatRunner.finish()` to schedule the first `PlayerReady`. Otherwise, `PlayerReady(player, target)` is scheduled directly at `t = 0.0s`.
-   - Schedules the first `ResourceTick(player)` at a random time within one tick interval (`ResourceTick.next_interval`: the pool's `regen_tick_base` / (1 + Alacrity)).
+   - Schedules the first `ResourceTick(player)` at a random time within one tick interval (`ResourceTick.next_interval`: the pool's `regen_tick_base`, 1.0 s).
 
 ---
 
@@ -114,9 +114,9 @@ flowchart TD
 - `tracker: Metrics`
 - `triggers: TriggerManager`
 
-Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With `enable_frame_timing` on (the default), `_queue_order` resolves `DotTick` and `EffectExpire` before other events at the same timestamp; ties preserve scheduling order.
+Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With `enable_frame_timing` on (the default), `_queue_order` orders events at the same timestamp by their exact due time (`Event.exact_due`, before rounding up to the 0.1 s step), then `Event.same_due_rank` (ticks, other events, expiries and timers); ties preserve scheduling order.
 
-`run_timed(duration, target)` loops while `event_queue` is non-empty (measuring fight duration from `time_origin()`, i.e. `T0` = first damage, so pre-combat steps have negative `relative_time()` and do not count against `duration`):
+`run_timed(duration, target)` loops while `event_queue` is non-empty (measuring fight duration from `time_origin()`, i.e. `T0` = combat start (first damage or first lasting debuff-slot effect on the dummy), so pre-combat steps have negative `relative_time()` and do not count against `duration`):
 1. Pops `(timestamp, event)`.
 2. Stops if `timestamp > _stop_time` (where `_stop_time` is anchored to `T0 + duration` once combat starts) or `target.hp <= 0`.
 3. Advances `self.current_time = timestamp` and calls `event.resolve(self)`.
@@ -139,9 +139,9 @@ Events are ordered by `(timestamp, _queue_order(event), sequence_number)`. With 
 | **`DotTick`** | `Entity.apply_effect` (when `tick_interval > 0`) and self-rescheduling | Verifies the effect instance hasn't expired or been overwritten, computes `current_tick` and `stack_multiplier`, executes `on_tick` branches on the `Effect`, decrements `ticks_remaining`, and either reschedules at `+tick_interval` or cleans up the expired DoT/HoT. |
 | **`EffectExpire`** | `Entity.apply_effect`, `handle_reset_timer`, `handle_modify_active_duration` | Verifies `entity.effects.get(effect_name) is self.instance_ref`, executes `on_pre_remove` branches once (`ActiveEffect.pre_remove_fired`), and removes the effect via `entity.cleanup_expired_effects()`. (Early removal via `remove_effect_firing_pre_remove` uses the same guard.) |
 | **`ChargeRestoreEvent`** | `Ability.apply_cooldown_locks` / `Ability.restore_charge` | Restores 1 ability charge when `ability.active_charge_event is self`, rescheduling itself if `charges < max_charges`. |
-| **`ResourceTick`** | `prepare_simulation` (random `t` within one interval) and self-rescheduling | Ticks passive regeneration on `player.resource` for the pool's `regen_tick_base` (1.0 s for every pool) and schedules the next tick in `regen_tick_base / (1 + Alacrity)` s, Alacrity read at each tick. |
+| **`ResourceTick`** | `prepare_simulation` (random `t` within one interval) and self-rescheduling | Ticks passive regeneration on `player.resource` every `regen_tick_base` s (1.0 s for every pool); Alacrity, read at each tick, scales the amount, not the spacing. |
 | **`ResourceGainEvent`** | `handle_resource_gain_action` (with `delay > 0`) | Calls `player.resource.generate(amount)`. |
-| **`IncomingAttack`** | First landed damage (when `incoming_attack_interval > 0`) and self-rescheduling | Dispatches `on_pre_damage_taken` and `on_damage_taken` on the player for a 0-damage AoE melee swing (with optional temporary `effResultParry` / `effResultGlance` result from `incoming_attack_result`), then reschedules at `+interval`. |
+| **`IncomingAttack`** | Combat start (when `incoming_attack_interval > 0`) and self-rescheduling | Dispatches `on_pre_damage_taken` and `on_damage_taken` on the player for a 0-damage AoE melee swing (with optional temporary `effResultParry` / `effResultGlance` result from `incoming_attack_result`), then reschedules at `+interval`. |
 
 ---
 

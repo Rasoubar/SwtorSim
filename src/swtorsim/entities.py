@@ -17,7 +17,15 @@ from src.swtorsim.combat_math import calc_dr
 from src.swtorsim.settings import get_default_combat_distance, get_default_discipline
 from src.swtorsim.run_config import is_target_state_effect
 from src.swtorsim.modifiers import LIMIT_MAX
-from src.swtorsim.effects import ActiveEffect, EffectCollection, _effect_charge_mods, reconcile_charge_caps
+from src.swtorsim.effects import (
+    ActiveEffect,
+    EffectCollection,
+    _effect_charge_mods,
+    base_effect_key,
+    reconcile_charge_caps,
+    runs_side_by_side,
+)
+from src.swtorsim.unlocks import blocked_by_missing_buff, note_buff_unlocks
 
 # Crowd-control tags the operation training dummy's in-game buff grants immunity to (Grant Immunity actions).
 DUMMY_IMMUNITY_TAGS = frozenset({
@@ -33,6 +41,12 @@ DUMMY_IMMUNITY_TAGS = frozenset({
     "tag.abl.debuff.lift",
     "tag.abl.debuff.hindered",
 })
+
+
+def _bubble_name(bubble) -> str:
+    """The effect's own name when it has a real one (Emergency Power), else its ability's, as for damage and heals."""
+    from src.swtorsim.metrics import has_proper_effect_name
+    return bubble.name.strip() if has_proper_effect_name(bubble.name) else bubble.ability_ref.name
 
 
 class Entity:
@@ -119,8 +133,28 @@ class Entity:
         if getattr(eff, "modifiers", None) and hasattr(self, "recalculate_stats"):
             self.recalculate_stats()
 
+    def _count_absorb(self, sim, caster, bubble, replaced) -> None:
+        """Adds an absorb bubble that just went up on the player, or on the ally of a healing run, to the totals.
+
+        It counts at full size: incoming attacks deal no damage, so nothing drains it. Counted from the start of the
+        fight, like heals [choice]. ``replaced``: the effect it took the place of while that was still up."""
+        if getattr(sim, "loading", False) or sim.combat_start_time is None:
+            return
+        on_self = self is caster
+        if not on_self and self is not getattr(caster, "ally", None):
+            return
+        if replaced is not None and replaced.absorb_counted_at is not None:
+            at_once = replaced.absorb_counted_at == sim.current_time
+            sim.tracker.log_absorb_replaced(_bubble_name(replaced), replaced.absorb_pool, on_self, at_once)
+        bubble.absorb_counted_at = sim.current_time
+        sim.tracker.log_absorb(_bubble_name(bubble), bubble.absorb_pool, on_self)
+        if getattr(sim, "verbose", True):
+            from src.swtorsim.engine import sim_log
+            sim_log(sim, f"{_bubble_name(bubble)} on {self.name} can absorb {bubble.absorb_pool}")
+
     def apply_effect(self, sim, ability, effect, caster=None, extra_dispatch_tags=None, initial_stacks_override: Optional[int] = None): #can be improved on the refresh
         """Applies or refreshes an extracted ActiveEffect, calculates expiration, and triggers stat updates if needed."""
+        from src.swtorsim.events import frame_effect_end
         current_time = sim.current_time if sim is not None else 0.0
         raw_duration = float(getattr(effect, "duration", 0.0) or 0.0)
         if caster is not None and hasattr(caster, "calculate_effect_duration"):
@@ -147,7 +181,7 @@ class Entity:
             duration = base_duration
 
         is_passive = bool(getattr(effect, "is_passive", False))
-        expires_at = (current_time + duration) if (duration > 0.0 and not is_passive) else None
+        expires_at = (current_time + duration) if duration > 0.0 else None
 
         effect_instance = ActiveEffect.from_effect(
             ability=ability,
@@ -173,8 +207,17 @@ class Entity:
         else:
             canonical_id = raw_effect_name or effect_instance.name or f"effect_{id(effect_instance)}"
 
+        # An effect without a stack limit gets a slot of its own next to its running copies (effects.py ::
+        # runs_side_by_side); everything below then treats it as a fresh application.
         effect_key = canonical_id
-        display_name = raw_effect_name or effect_instance.name or effect_key
+        copy_number = 1
+        while True:
+            running = dict.get(self.effects, effect_key)
+            if running is None or getattr(running, "is_expired", False) or not runs_side_by_side(effect, running):
+                break
+            copy_number += 1
+            effect_key = f"{canonical_id}#{copy_number}"
+        display_name = raw_effect_name or effect_instance.name or canonical_id
 
         raw_tick = float(getattr(effect, "tick_interval", 0.0) or 0.0)
         if raw_tick > 0.0 and caster is not None and hasattr(caster, "calculate_effect_tick"):
@@ -210,6 +253,7 @@ class Entity:
         effect_instance.ticks_remaining = total_ticks
 
         existing = self.effects.get(effect_key)
+        replaced = existing if existing is not None and not getattr(existing, "is_expired", False) else None
         if (
             existing is not None
             and not getattr(existing, "is_expired", False)
@@ -232,8 +276,15 @@ class Entity:
             effect_instance.expires_at = expires_at
         stack_charge = getattr(effect, "stack_charge", None) or {}
         is_by_tag = bool(stack_charge.get("is_by_tag", False))
+        # Ask this before the new buff replaces an old one below. If Penetrating Blasts' Followthrough buff only takes the
+        # place of the one from Snipe, nothing new was unlocked and there is no delay (unlocks.py).
+        newly_unlocked = (
+            blocked_by_missing_buff(self, sim, getattr(effect_instance, "tags", ()), effect_instance.fqn)
+            if isinstance(self, Player) else ()
+        )
         nr_occurances = int(stack_charge.get("nr_occurances", 1) or 1)
         rel_tags_raw = stack_charge.get("relevant_tags")
+        carried_stacks = None
 
         if is_by_tag and rel_tags_raw and existing is None:
             rel_tags = {rel_tags_raw} if isinstance(rel_tags_raw, str) else set(rel_tags_raw)
@@ -259,6 +310,9 @@ class Entity:
                 eff_tags = getattr(existing_eff, "tags", frozenset())
                 if rel_tags & set(eff_tags):
                     if nr_occurances == 1:
+                        replaced = existing_eff
+                        if not is_dummy_debuff and getattr(existing_eff, "max_stacks", 1) > 1:
+                            carried_stacks = getattr(existing_eff, "stacks", 1)
                         self._drop_replaced_effect(existing_k, existing_eff, sim)
                     if is_dummy_debuff or nr_occurances != 1:
                         existing = existing_eff
@@ -286,6 +340,24 @@ class Entity:
                 effect_instance.expires_at = max(existing.expires_at, expires_at)
             # A refresh does not re-run on_apply, so what that first application granted stays with the effect.
             effect_instance.immunities |= set(getattr(existing, "immunities", ()) or ())
+        elif carried_stacks is not None and effect_instance.initial_stacks < effect_instance.max_stacks:
+            # Replacing another ability's effect by tag counts on from its stacks, like a refresh (Voltage of Lacerate
+            # and Voltaic Slash, Dark Protection of Stealth and Harnessed Darkness). The log line says "1 charges", but
+            # the next application adds none: 0 of 400 and 0 of 1,119, against 83% and 93% after a fresh one.
+            effect_instance.stacks = min(effect_instance.max_stacks, carried_stacks + 1)
+
+        if getattr(sim, "frame_timing", False):
+            existing_due = None
+            if existing is not None and not getattr(existing, "is_expired", False):
+                existing_due = getattr(existing, "due_at", None)
+            if existing_due is not None and expires_at is not None and existing_due > expires_at:
+                # The refresh does not outlast the running application: its end (already on a frame) stays.
+                effect_instance.frame_anchor = current_time
+                effect_instance.due_at = existing_due
+                effect_instance.expires_at = existing.expires_at
+            else:
+                exact_end = expires_at if existing_due is not None else effect_instance.expires_at
+                frame_effect_end(effect_instance, current_time, exact_end)
 
         owner_id = f"{id(self)}:{effect_key}"
         effect_instance.owner_id = owner_id
@@ -303,11 +375,15 @@ class Entity:
         else:
             effect_instance.applied_activation = getattr(sim, "current_activation", None) if sim is not None else None
         self.effects[effect_key] = effect_instance
+        if effect_instance.absorb_pool and sim is not None:
+            self._count_absorb(sim, caster, effect_instance, replaced)
         if _effect_charge_mods(effect_instance):
             reconcile_charge_caps(self)
         if initial_stacks_override is not None:
             effect_instance.set_stacks(max(1, int(initial_stacks_override)))
         self.consider_recalculation(effect_instance)
+        if newly_unlocked:
+            note_buff_unlocks(self, sim, newly_unlocked)
 
         if sim is not None:
             self._sim_ref = sim
@@ -380,10 +456,10 @@ class Entity:
 
             if (total_ticks > 0 or getattr(effect_instance, "passive_tick_base", None) is not None) and scaled_tick is not None:
                 from src.swtorsim.events import DotTick
-                sim.schedule_absolute(
-                    current_time + scaled_tick,
-                    DotTick(caster, self, effect_instance, effect_key=effect_key),
+                tick = DotTick(
+                    caster, self, effect_instance, effect_key=effect_key, frame_anchor=effect_instance.frame_anchor
                 )
+                sim.schedule_absolute(tick.next_tick_time(current_time), tick)
             elif effect_instance.expires_at is not None:
                 from src.swtorsim.events import EffectExpire
                 sim.schedule_absolute(
@@ -426,6 +502,14 @@ class Entity:
         """Override in subclasses to perform entity-specific stat math."""
         pass
 
+    def _has_running_copy(self, effect_key) -> bool:
+        """Whether another side-by-side copy of this effect is still up."""
+        base = base_effect_key(effect_key)
+        return any(
+            not getattr(eff, "is_expired", False) and base_effect_key(key) == base
+            for key, eff in self.effects.items()
+        )
+
     def cleanup_expired_effects(self, expired_keys: list):
         """Removes expired effects and triggers stat recalculation if any affected stats."""
         if not expired_keys:
@@ -441,9 +525,10 @@ class Entity:
             if hasattr(popped_effect, "is_expired"):
                 popped_effect.is_expired = True
             display_name = getattr(popped_effect, "name", None) or getattr(popped_effect, "fqn", None) or r_id
-            if sim_ref is not None and hasattr(sim_ref, "tracker") and sim_ref.tracker is not None and hasattr(sim_ref.tracker, "log_effect_removed"):
+            still_shown = self._has_running_copy(r_id)  # side-by-side copies share one uptime row
+            if not still_shown and sim_ref is not None and hasattr(sim_ref, "tracker") and sim_ref.tracker is not None and hasattr(sim_ref.tracker, "log_effect_removed"):
                 sim_ref.tracker.log_effect_removed(self.name, display_name, getattr(sim_ref, "current_time", 0.0))
-            if sim_ref is not None and getattr(sim_ref, "tracer", None) is not None:
+            if not still_shown and sim_ref is not None and getattr(sim_ref, "tracer", None) is not None:
                 sim_ref.tracer.record_buff_expired(getattr(sim_ref, "current_time", 0.0), self.name, display_name)
             owner_id = getattr(popped_effect, "owner_id", None)
             if owner_id and sim_ref is not None and hasattr(sim_ref, "triggers"):
@@ -477,6 +562,9 @@ class Player(Entity):
     def __init__(self, name: str, abilities: dict = None, passives: dict = None, resource: str = "Force"):
         super().__init__(name)
         self.next_gcd = 0.0
+        self.gcd_ends_at = 0.0  # end of the last GCD an on-GCD ability started (unlocks.py)
+        self.cast_finished_at = 0.0  # end of the last completed cast bar
+        self.unlock_waits: dict[str, float] = {}  # ability name -> when its unlock lets it be cast (unlocks.py)
         self.cooldowns = {}
         self.procs = {}
         self.proc_registry: dict[str, dict[str, Any]] = {}
@@ -1337,10 +1425,42 @@ def _effect_has_stat(effect, stats: frozenset) -> bool:
     return not stats.isdisjoint(getter())
 
 
+# Operations Training Dummy base armor by level: (minimum level, armor), highest first. Not in the extracted data.
+# 85: measured in live logs 2026-12-22, 19,051 to 19,058 fits (CHANGELOG). 80: calibrated against logs.
+# Only 80 and 85 are measured; other levels use the nearest entry at or below them (80 for anything lower).
+DUMMY_ARMOR_BY_LEVEL = ((85, 19054), (80, 17225))
+
+
+class Ally(Entity):
+    """The one ally of a healing run: another player who always needs healing. Its health never changes."""
+    MAX_HP = 282_291  # the user's level 85 Sorcerer [log]; only heals that are a share of max health use it
+    HP_PERCENT = 50.0  # [choice] decides which low-health bonuses are active
+
+    def __init__(self, name: str = "Healing Target"):
+        super().__init__(name)
+        self.is_ally = True
+        self.max_hp = self.MAX_HP
+        self.hp = int(self.MAX_HP * self.HP_PERCENT / 100.0)
+        self.creature_type = 4  # player character
+        self.in_combat = True
+
+    @property
+    def hp_ratio(self) -> float:
+        return self.hp / self.max_hp
+
+
+def dummy_base_armor(level: int) -> int:
+    """Base armor of the Operations Training Dummy at ``level``, before armor debuffs."""
+    for min_level, armor in DUMMY_ARMOR_BY_LEVEL:
+        if level >= min_level:
+            return armor
+    return DUMMY_ARMOR_BY_LEVEL[-1][1]
+
+
 class Dummy(Entity):
-    """Represents a dummy and all it entails."""
+    """Represents a dummy and all it entails. ``level`` picks its base armor."""
     RECALCULATE_STATS = {"Armor Rating"}
-    def __init__(self, name: str, hp: int):
+    def __init__(self, name: str, hp: int, level: int = 80):
         super().__init__(name)
         self.max_hp = hp
         self.hp = hp
@@ -1362,7 +1482,7 @@ class Dummy(Entity):
         self.is_in_portable_cover = False
         self.is_stealthed = False
         self.base_stats = {
-            "Armor" : 17225
+            "Armor" : dummy_base_armor(level)
         }
         self.stats = self.base_stats.copy()
 

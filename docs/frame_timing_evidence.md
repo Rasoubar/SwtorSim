@@ -18,7 +18,8 @@ With the switch on:
 3. **Same-moment tick on a clip / cancel / interrupt lands [log].** A tick due at the same time as the cancel
    (within 0.0001 s) lands first. Every later tick is dropped, as without steps.
 4. **Proc rate limits stay on exact time [log].** `(interval_61 + stat 229) / (1 + Alacrity)`, never rounded.
-5. **Same-time order [log].** A DoT tick or effect expiry due at the same time as another event resolves first.
+5. **Same-time order [log].** Events on one step resolve in the order they were exactly due (since 2026-12-22; before, DoT
+   ticks and effect expiries always went first). Counts: `engine_mechanics.md` section 2.
 6. **Early end [log]** (added 2026-12-09, 8.2). A press from one step before a channel's last tick's step ends
    the channel and fires that tick at once (the "early pull", 4.7, 8.1); rotations press at that moment.
 
@@ -27,7 +28,7 @@ With the switch on:
 8. **Cast bars end on their step [log]** (added 2026-12-10, 8.3). A cast bar ends on the first step at or after its
    exact cast time, counted from its start.
 
-What it does **not** claim: DoT ticks on steps, the late start of a cast bar that cuts a channel short, an early end
+What it does **not** claim: DoT ticks on steps (added 2026-12-22, `docs/engine_mechanics.md` 7.5), the late start of a cast bar that cuts a channel short, an early end
 of two steps (all open in `TODO.md`).
 
 ## 2. Data
@@ -818,3 +819,29 @@ on the usual pattern.
 
 **Log timestamps.** Events land on 0.1 s steps with about +-15 ms of scatter, and the phase drifts within a fight;
 these checks use tolerances of 0.02-0.035 s.
+
+### 8.4 Recasting the same channel (2026-12-24)
+
+4.7 counted early ends without separating the next press by ability. Checked on 128 of the user's raw logs (every group
+member): Force Lightning, Maddening Torrent and Telekinetic Throw casts with all 4 hits where the next GCD press
+came right at the last tick. "Early" = a cancel line within 0.006 s of the last tick; "no cancel" = none, and the
+press within 0.05 s of the last tick.
+
+| Next press | Early | No cancel | Early share |
+|---|---|---|---|
+| Another ability | 1,004 | 1,833 | 35% |
+| The same channel | 19 | 2,208 | 1% |
+
+Recounted the same day: the first count (47% against 1%) took the next cast's own first hit for the old channel's last
+tick when a channel was recast into itself. Only hits written before the next press count now. Penetrating Blasts is
+left out: recast into itself it comes about 0.4 s after its last tick, so it says nothing about this rule.
+
+Without Polarity Shift, Torrent into Torrent (2 players, 3 logs, 1.4 s GCD, so a 1.87 s channel that ends on the 1.9 s
+step) came at about 1.8 s in 5 of 271 casts; the most common short gap is 1.9 s. Why the same ability does not end its
+channel is not known. The players' exact Alacrity is not known.
+
+### 8.5 Unlock delay (2026-12-24)
+
+An ability unlocked by a buff goes off about 0.2 s after the buff is gained; one whose cooldown is reset goes off at once if the
+GCD or a cast bar was still running, else about 0.2 s later. Tests, counts, the check against logging delay and the open points:
+`docs/unlock_delay_case.md`.

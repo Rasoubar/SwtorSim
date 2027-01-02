@@ -110,7 +110,7 @@ class TargetsEnemyTests(unittest.TestCase):
 
     def test_self_cast_whose_damage_only_listens_for_later_hits_is_not_aggressive(self):
         # Deadly Saber: rule self, tagged aggressive_action; the cast gives the caster stacks, its bleed damage runs
-        # from an on_damage_dealt branch. Axeposed's Annihilation parse: Force Camouflage stays and Channel Hatred
+        # from an on_damage_dealt branch. Player 13's Annihilation parse: Force Camouflage stays and Channel Hatred
         # (needs out of combat) is cast 4.6 s after a pre-pull Deadly Saber.
         saber = _ability("sith_warrior/skill/annihilation/deadly_saber.json")
         self.assertEqual(saber.blueprint.target_rule, "self")

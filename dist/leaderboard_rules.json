@@ -56,6 +56,8 @@
       "target_end_hp_pct": 0,
       "training_dummy_armor_debuff": true,
       "enable_frame_timing": true,
+      "enable_channel_early_end": true,
+      "unlock_delay": 0.2,
       "enable_stem_matching": false,
       "in_flashpoint_operation": true,
       "gcd_stall": 0.15,

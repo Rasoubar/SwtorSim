@@ -12,10 +12,16 @@ from src.swtorsim.settings import (
     set_stem_matching,
     set_projectile_flight_time,
     set_frame_timing,
+    set_channel_early_end,
+    set_unlock_delay,
     set_default_combat_distance,
     set_default_discipline,
     set_in_flashpoint_operation,
 )
+
+# Max health of the player when a run config names none [choice]: geared raiders in level 85 logs have about 640,000 to
+# 790,000, whatever their role.
+TYPICAL_PLAYER_MAX_HEALTH = 700_000
 
 DISCIPLINES_DIR = "data/extractor/live/disciplines"
 BUILDS_DIR = "data/builds"
@@ -233,6 +239,10 @@ class RunConfig:
     enable_stem_matching: bool = False
     # Channel ticks / ends on the game's 0.1 s server frames, timed effects before presses on the same time (on by default [log]).
     enable_frame_timing: bool = True
+    # Another ability may end a channel one frame early, last tick included (on by default [log]).
+    enable_channel_early_end: bool = True
+    # Wait in seconds before an ability unlocked while the player is free to act can be cast (0 = off) [log].
+    unlock_delay: float = 0.2
     in_flashpoint_operation: bool = True
     combat_distance: float = 30.0
     gcd_stall: float = 0.0
@@ -240,6 +250,8 @@ class RunConfig:
     # TEMPORARY stand-in for a defense / shield roll (see TODO.md): % of incoming attacks avoided / shielded.
     incoming_avoid_chance: float = 0.0
     incoming_shield_chance: float = 0.0
+    # Only heals that are a share of max health use it; the build files have no Endurance to work it out from.
+    player_max_health: int = TYPICAL_PLAYER_MAX_HEALTH
     level: int = 85
     seed: int = 42
     environment: str = "live"
@@ -418,6 +430,8 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
             raw, "enable_stem_matching", False
         ),
         enable_frame_timing=_optional_config_bool(raw, "enable_frame_timing", True),
+        enable_channel_early_end=_optional_config_bool(raw, "enable_channel_early_end", True),
+        unlock_delay=_require_non_negative_float(raw, "unlock_delay", 0.2),
         in_flashpoint_operation=_optional_config_bool(
             raw, "in_flashpoint_operation", True
         ),
@@ -430,6 +444,7 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
         ),
         incoming_avoid_chance=_require_non_negative_float(raw, "incoming_avoid_chance", 0.0),
         incoming_shield_chance=_require_non_negative_float(raw, "incoming_shield_chance", 0.0),
+        player_max_health=_optional_config_int(raw, "player_max_health", TYPICAL_PLAYER_MAX_HEALTH),
         level=_optional_config_int(raw, "level", 85),
         seed=_optional_config_int(raw, "seed", 42),
         environment=active_env,
@@ -440,6 +455,8 @@ def load_run_config(path: str, environment: str | None = None) -> RunConfig:
     # Projectile flight time is always on; an old `enable_projectile_flight_time` key in a saved config is ignored.
     set_projectile_flight_time(True)
     set_frame_timing(config.enable_frame_timing)
+    set_channel_early_end(config.enable_channel_early_end)
+    set_unlock_delay(config.unlock_delay)
     set_default_combat_distance(config.combat_distance)
     set_default_discipline(discipline_fqn_for_spec(config.spec_path))
     set_in_flashpoint_operation(config.in_flashpoint_operation)
@@ -479,6 +496,7 @@ def validate_run_config(
         ("duration", config.duration),
         ("dummy_hp", config.dummy_hp),
         ("level", config.level),
+        ("player_max_health", config.player_max_health),
     ):
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             errors.append(f"{label} must be a positive integer.")

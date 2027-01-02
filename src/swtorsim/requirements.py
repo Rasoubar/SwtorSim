@@ -2,6 +2,9 @@
 
 import random
 from typing import Any, TYPE_CHECKING
+
+from src.swtorsim.effects import base_effect_key
+
 if TYPE_CHECKING:
     from entities import Player, Dummy
 
@@ -142,7 +145,7 @@ def _ability_for_cooldown_rule(caster, name: str):
 
 
 def remaining_ability_cooldown(name: str, caster, sim) -> float:
-    """Seconds until ``name`` can be cast again.
+    """Seconds until ``name`` can be cast again, 0 when it is ready.
 
     A normal ability stores its ready time in ``caster.cooldowns`` under the display name.
     A charge ability does not: spending the last charge records ``recharge_target_time`` on the
@@ -163,7 +166,7 @@ def remaining_ability_cooldown(name: str, caster, sim) -> float:
                 recharge_at = getattr(ability, "recharge_target_time", None)
                 if recharge_at is not None:
                     ready_at = max(ready_at, float(recharge_at))
-    return ready_at - now
+    return max(0.0, ready_at - now)
 
 
 def check_ability_cooldown(data: dict, caster: "Player", _target: "Dummy", sim, **_kwargs) -> bool:
@@ -366,7 +369,7 @@ def get_caster_buff_stacks(caster: "Player", buff_name: str | None = None, tags:
             if (
                 target_norm == str(eff_name).strip().lower().replace("_", " ")
                 or target_norm == str(eff_fqn).strip().lower().replace("_", " ")
-                or target_norm == str(eff_key).strip().lower().replace("_", " ")
+                or target_norm == base_effect_key(eff_key).strip().lower().replace("_", " ")
             ):
                 st = int(getattr(eff, "stacks", None) or getattr(eff, "charges", 1) or 1)
                 best_stacks = max(best_stacks, st)
@@ -442,7 +445,7 @@ def _effect_name_matches(eff, key, name: str) -> bool:
     return target_norm in {
         str(eff_name).strip().lower().replace("_", " "),
         str(eff_fqn).strip().lower().replace("_", " "),
-        str(key).strip().lower().replace("_", " "),
+        base_effect_key(key).strip().lower().replace("_", " "),
     }
 
 
@@ -579,6 +582,16 @@ def owner_effect_stacks(context) -> int | None:
     return None if eff is None else getattr(eff, "stacks", None)
 
 
+def is_ally_of(actor, caster) -> bool:
+    """True for the ally of a healing run (setup.py :: prepare_simulation ``healing_target``)."""
+    return actor is not None and actor is getattr(caster, "ally", None)
+
+
+def is_enemy_of(target, caster) -> bool:
+    """True for anyone but the caster and the ally of a healing run."""
+    return target is not None and target is not caster and not is_ally_of(target, caster)
+
+
 def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "Dummy", sim=None, context=None) -> bool:
     """Evaluates an individual atomic condition record from an extracted condition list."""
     cond_type = item.get("type")
@@ -680,10 +693,10 @@ def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "D
         res = compare_values(actual if actual is not None else 0, comparison, amount)  # None = not a charge ability
 
     elif cond_type == "is_player":
-        res = bool(getattr(actor, "is_player", False))
+        res = bool(getattr(actor, "is_player", False)) or is_ally_of(actor, caster)
 
     elif cond_type == "is_not_player":
-        res = not bool(getattr(actor, "is_player", False))
+        res = not (bool(getattr(actor, "is_player", False)) or is_ally_of(actor, caster))
 
     elif cond_type == "if_primary_target":
         res = True
@@ -703,8 +716,12 @@ def evaluate_single_extracted_condition(item: dict, caster: "Player", target: "D
     elif cond_type == "if_spell_hit":
         res = True
 
+    # These name no actor in the data: they ask about the target.
     elif cond_type in ("is_party_member", "is_friend"):
-        res = (actor is caster)
+        res = target is caster or is_ally_of(target, caster)
+
+    elif cond_type == "is_enemy":
+        res = is_enemy_of(target, caster)
 
     elif cond_type == "has_melee_weapon":
         res = getattr(actor, "stats", {}).get("Main_hand_max", 0) > 0

@@ -9,7 +9,13 @@ ENABLE_STEM_MATCHING: bool = False
 # Always on [log]: distance-based projectiles land after distance / (speed x 10). There is no run-config or UI option for it;
 # set_projectile_flight_time stays only as a developer switch (tests, tools/ability_sheet.py).
 ENABLE_PROJECTILE_FLIGHT_TIME: bool = True
+# Things happen on the server's 0.1 s steps instead of at their exact time (STEP-1 in docs/findings.md).
 ENABLE_FRAME_TIMING: bool = True
+# Another ability may end a channel one step early and still get its last tick (CHANNEL-3 in docs/findings.md).
+ENABLE_CHANNEL_EARLY_END: bool = True
+# Seconds before an ability can be cast after a buff or a late cooldown reset unlocked it (UNLOCK-1 and UNLOCK-2 in
+# docs/findings.md). 0.2 s was the most common delay in the logs, not a hard limit.
+UNLOCK_DELAY: float = 0.2
 DEFAULT_COMBAT_DISTANCE: float = 30.0
 DEFAULT_DISCIPLINE_FQN: str | None = None
 IN_FLASHPOINT_OPERATION: bool = True
@@ -86,14 +92,36 @@ def is_projectile_flight_time_enabled() -> bool:
 
 
 def set_frame_timing(enabled: bool) -> None:
-    """Configures whether channel ticks, channel ends and same-time ordering follow the game's 0.1 s server frames."""
+    """Turns the server's 0.1 s steps on or off, for ticks, channel and cast bar ends, and effects running out."""
     global ENABLE_FRAME_TIMING
     ENABLE_FRAME_TIMING = bool(enabled)
 
 
 def is_frame_timing_enabled() -> bool:
-    """Returns True if the 0.1 s server-frame timing is enabled (see docs/engine_mechanics.md)."""
+    """Returns True if things happen on the server's 0.1 s steps (see STEP-1 in docs/findings.md)."""
     return ENABLE_FRAME_TIMING
+
+
+def set_channel_early_end(enabled: bool) -> None:
+    """Turns the early end of channels on or off. Casting the same channel again never ends it early, either way."""
+    global ENABLE_CHANNEL_EARLY_END
+    ENABLE_CHANNEL_EARLY_END = bool(enabled)
+
+
+def is_channel_early_end_enabled() -> bool:
+    """Returns True if another ability may end a channel early. Only works with step timing on."""
+    return ENABLE_CHANNEL_EARLY_END
+
+
+def set_unlock_delay(seconds: float) -> None:
+    """Sets how long an ability has to wait after something unlocks it (0 turns the wait off). See unlocks.py."""
+    global UNLOCK_DELAY
+    UNLOCK_DELAY = max(0.0, float(seconds))
+
+
+def get_unlock_delay() -> float:
+    """Returns the unlock delay in seconds (see unlocks.py)."""
+    return UNLOCK_DELAY
 
 
 def set_default_combat_distance(distance: float) -> None:
@@ -135,6 +163,8 @@ def snapshot_engine_settings() -> dict:
         "enable_stem_matching": ENABLE_STEM_MATCHING,
         "enable_projectile_flight_time": ENABLE_PROJECTILE_FLIGHT_TIME,
         "enable_frame_timing": ENABLE_FRAME_TIMING,
+        "enable_channel_early_end": ENABLE_CHANNEL_EARLY_END,
+        "unlock_delay": UNLOCK_DELAY,
         "combat_distance": DEFAULT_COMBAT_DISTANCE,
         "discipline_fqn": DEFAULT_DISCIPLINE_FQN,
         "in_flashpoint_operation": IN_FLASHPOINT_OPERATION,
@@ -147,6 +177,8 @@ def apply_engine_settings(snapshot: dict) -> None:
     set_stem_matching(snapshot["enable_stem_matching"])
     set_projectile_flight_time(snapshot["enable_projectile_flight_time"])
     set_frame_timing(snapshot.get("enable_frame_timing", True))
+    set_channel_early_end(snapshot.get("enable_channel_early_end", True))
+    set_unlock_delay(snapshot.get("unlock_delay", 0.2))
     set_default_combat_distance(snapshot["combat_distance"])
     set_default_discipline(snapshot.get("discipline_fqn"))
     set_in_flashpoint_operation(snapshot["in_flashpoint_operation"])

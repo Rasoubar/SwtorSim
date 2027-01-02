@@ -155,24 +155,21 @@ tick's own step (27 casts in the parses).
 **Test:** B (casts where your press lands on the tick's own step). **DPS:** rare in the sim, whose rotations
 press one step earlier (3.7).
 
-### 3.6 DoT ticks and effect expiries run first at the same moment
+### 3.6 Events on one step run in the order they were due
 
-**In plain words.** When a DoT tick or the end of an effect is due at the same moment as something else (a press,
-a channel tick), it runs first.
+(Replaces "DoT ticks and effect expiries run first at the same moment", 2026-12-22.)
 
-**Code.** `events.py :: DotTick` and `EffectExpire` set `runs_first_at_same_time = True`;
-`engine.py :: Simulation._queue_order` puts them first:
+**In plain words.** Two things that happen on the same 0.1 s step still have an order: whichever was due first, by
+its exact time before rounding up to the step, goes first.
 
-```python
-if self.frame_timing and getattr(event, "runs_first_at_same_time", False):
-    return self.event_counter - _SAME_TIME_FIRST_OFFSET
-```
+**Code.** Ticks, expiries and effect timers carry `Event.exact_due`; `engine.py :: Simulation._queue_order` sorts by
+it, then by `Event.same_due_rank` (ticks, other events, expiries and timers), then by scheduling order.
 
-**Evidence for.** Two cases in the Hatred logs: Crushed keeps its 6th tick when a new Eradicate lands on that step
-(5.98 ticks per cast), and Raze procs are never closer than 8.40 s, exactly its lockout (evidence 3.8).
-**Evidence against.** Thin: two abilities, one spec. No case of an effect's end against a press.
-**Test:** D. **DPS:** 0.00% in every saved config. Turning it off changes nothing for Dirty Fighting or Arsenal
-either (20 seeds): in the sim, a DoT tick rarely falls on exactly the same moment as a press.
+**Evidence for.** 149 raw logs: DoT ticks against effects ending on the same step go from 0% to 100% "tick first" as
+the tick's due time moves from after the end to before it (227 cases). A Virulence dummy test (5 of 5) and the
+Lethality Dart re-apply follow from the same rule, as do the two Hatred cases the old rule was built on.
+**Evidence against / open.** Presses: they count as due on their step, which is a choice (`engine_mechanics.md`
+section 2). Most of the logged evidence is DoT ticks; channel ticks rest on the Virulence test.
 
 ### 3.7 Early end
 
@@ -541,7 +538,7 @@ All in `TODO.md`, "0.1 s server steps: open items":
 - Early ends two steps early: they work in game (7 of 7); the engine pulls from one step only (`EARLY_END_FRAMES` = 1).
 - Timers of a whole number of steps end one step later: worth +1.3% for Dirty Fighting (section 5). This touches
   the frozen timing formulas.
-- DoT and buff ticks on steps: not done.
+- DoT and buff ticks on steps: done 2026-12-22 (`docs/engine_mechanics.md` 7.5).
 - What an off-GCD press does to a channel (3.9): test C.
 - Arsenal: ending Blazing Bolts early costs DPS through Burning (section 5); whether a rotation should let it run out
   is a rotation choice.

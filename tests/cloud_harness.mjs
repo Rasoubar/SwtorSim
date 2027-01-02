@@ -77,7 +77,7 @@ const readJson = (rel) => JSON.parse(readText(rel).replace(/^\uFEFF/, ""));
 
 /** A shipped setup: its run config, stats and rotation, the last in the form the engine loads it. */
 export function preset(name) {
-  const config = { target_end_hp_pct: 0, ...readJson(`data/run_config/${name}.json`) };
+  const config = { target_end_hp_pct: 0, enable_channel_early_end: true, unlock_delay: 0.2, ...readJson(`data/run_config/${name}.json`) };
   const file = config.rotation_path ? readJson(config.rotation_path) : { steps: null };
   const { sequence, ...rotation } = Array.isArray(file) ? { steps: file } : file;
   return { config, stats: readJson(config.stats_path), rotation: { ...rotation, steps: sequence ?? rotation.steps } };

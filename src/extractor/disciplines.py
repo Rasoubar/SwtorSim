@@ -210,6 +210,23 @@ def _drop_skill_tree_abilities(
     active_abilities[:] = [ability for ability in active_abilities if ability not in tree_abilities]
 
 
+def _class_base_entries(records_by_fqn: dict[str, NodeRecord], class_base: str) -> list[str]:
+    """The class base package's baseline entries: its talents, none of its `abl.*` abilities.
+
+    Every ability the game still gives is also granted by the combat style package, the discipline package or
+    the utility package (tree choices). What only the class base package lists is gone in game: Thermal Sensor
+    Override, Reserve Powercell, the class buff actives (their `_passive` copies come from the combat style
+    package), Sprint, and ones a combat style lost or has its own copy of (Evasion on Sniper, Hydraulic
+    Overrides on Powertech, which has `hydraulic_overrides_powertech` in its tree). User check in live
+    2026-12-21: every ability the class base package alone gave is missing in game.
+    """
+    return [
+        entry
+        for entry in _active_abilities_from_apc(records_by_fqn.get(class_base))
+        if not entry.startswith("abl.")
+    ]
+
+
 def _apc_bases_from_discipline_apc(discipline_apc: str) -> tuple[str, str]:
     parts = discipline_apc.split(".")
     if len(parts) < 4 or parts[0] != "apc":
@@ -244,11 +261,11 @@ def _build_discipline_payload(
     mods_apc = _field_value(record, "disDisciplineUtilityPackageId")
     class_base, style_base = _apc_bases_from_discipline_apc(discipline_apc)
 
-    active_abilities = _union_active_abilities(
-        records_by_fqn,
-        class_base,
-        style_base,
-        discipline_apc,
+    active_abilities = _class_base_entries(records_by_fqn, class_base)
+    active_abilities.extend(
+        ability
+        for ability in _union_active_abilities(records_by_fqn, style_base, discipline_apc)
+        if ability not in active_abilities
     )
 
     abilities_list = _lookup_list_to_dict(

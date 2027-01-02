@@ -5,9 +5,9 @@ interactive standalone HTML dashboard covering initial loadout, passives,
 combat timeline, rotation candidate trees, and hit math equations.
 
 Usage:
-    .\\tools\\pyclean.exe tools/debug_sim.py Hatred
-    .\\tools\\pyclean.exe tools/debug_sim.py Hatred --hp 100k
-    .\\tools\\pyclean.exe tools/debug_sim.py hatred_13gcd --output report.html --no-browser
+    python tools/debug_sim.py Hatred
+    python tools/debug_sim.py Hatred --hp 100k
+    python tools/debug_sim.py hatred_13gcd --output report.html --no-browser
 """
 
 import argparse

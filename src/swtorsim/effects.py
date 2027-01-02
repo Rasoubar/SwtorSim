@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from src.swtorsim.healing_math import calculate_absorb
 from src.swtorsim.modifiers import Modifier, extract_targets
 
 _CHARGE_MAX_STATS = frozenset({"61", "STAT_eff_charges_max"})
@@ -112,6 +113,17 @@ def _branch_parts(branch: Any):
         return branch.get("triggers") or [], branch.get("conditions"), branch.get("actions") or []
     return (getattr(branch, "triggers", None) or [], getattr(branch, "conditions", None),
             getattr(branch, "actions", None) or [])
+
+
+def _absorb_pool(raw_branches, ability, tags, caster, target) -> int:
+    """Size of the absorb bubble an effect puts up, 0 when it has none. Its ``absorb_damage`` action waits for a hit on
+    the owner, so the size is worked out here, when the effect goes up."""
+    for branch in raw_branches:
+        for action in _branch_parts(branch)[2]:
+            if action.get("action_type") == "absorb_damage":
+                all_tags = frozenset(tags) | frozenset(getattr(ability, "tags", None) or ())
+                return calculate_absorb(caster, action, target, getattr(ability, "fqn", None), all_tags)
+    return 0
 
 
 def _mentions_stack_condition(node: Any) -> bool:
@@ -435,10 +447,16 @@ class ActiveEffect:
     # Unscaled ticks inside an Alacrity-scaled duration (entities.py :: apply_effect, Supercharged Burn): the effect
     # ends on its own timer after the last whole tick, not on that tick (events.py :: DotTick).
     ends_on_timer: bool = False
+    # Frame timing (events.py :: frame_effect_end): exact end before rounding to a server frame, and the time frames
+    # are counted from. None = expires_at is exact.
+    due_at: Optional[float] = None
+    frame_anchor: Optional[float] = None
     owner_id: Optional[str] = None
     effect_blueprint: Any = field(default=None, repr=False, compare=False)
     ability_ref: Any = field(default=None, repr=False, compare=False)
     caster_ref: Any = field(default=None, repr=False, compare=False)
+    absorb_pool: int = 0  # size of the absorb bubble this effect is; 0 = no bubble
+    absorb_counted_at: Optional[float] = None  # when it was added to the totals (entities.py :: _count_absorb)
     # on_pre_remove runs once per instance, whichever path removes the effect (expiry, remove_effect, dispel, 0 stacks)
     pre_remove_fired: bool = field(default=False, repr=False, compare=False)
     # on_timer_expired branches armed by the application that made this instance (caster, ability, context,
@@ -555,7 +573,7 @@ class ActiveEffect:
 
         duration = float(effect_node.get("duration", 0.0) or 0.0)
 
-        if is_passive:
+        if is_passive and duration <= 0.0:  # a passive effect with a duration ends [log] (Contracted Defense_3)
             computed_expires_at = None
         elif expires_at is not None:
             computed_expires_at = expires_at
@@ -625,7 +643,7 @@ class ActiveEffect:
         is_passive = bool(getattr(effect, "is_passive", False))
         duration = float(getattr(effect, "duration", 0.0) or 0.0)
 
-        if is_passive:
+        if is_passive and duration <= 0.0:  # a passive effect with a duration ends [log] (Contracted Defense_3)
             computed_expires_at = None
         elif expires_at is not None:
             computed_expires_at = expires_at
@@ -710,6 +728,7 @@ class ActiveEffect:
             is_passive=is_passive,
             is_hidden=bool(getattr(effect, "is_hidden", False)),
             icon=eff_icon,
+            absorb_pool=_absorb_pool(raw_branches, ability, eff_tags, caster, target),
             effect_blueprint=effect,
             ability_ref=ability,
             caster_ref=caster,
@@ -758,6 +777,25 @@ def parse_tags(raw_tags) -> frozenset | None:
     if isinstance(raw_tags, str):
         return frozenset([raw_tags])
     return frozenset(raw_tags)
+
+
+def runs_side_by_side(effect, existing) -> bool:
+    """Whether applying ``effect`` leaves its running instance ``existing`` alone and adds another one next to it.
+
+    The game's stack limit (effStackLimit, parsed as ``stack_charge["nr_occurances"]``) says how many instances may
+    exist; 1 refreshes the running one. A timed effect without a limit runs once per application, each with its own
+    timer and its own on_apply / on_pre_remove [log: Dual Saber Throw, Dark Echo, Hyper, Contracted Defense].
+    Permanent effects (no duration, or an instance that never ends) keep refreshing [log: Thundering Blast_7]."""
+    return (
+        float(getattr(effect, "duration", 0.0) or 0.0) > 0.0
+        and not (getattr(effect, "stack_charge", None) or {}).get("nr_occurances")
+        and getattr(existing, "expires_at", None) is not None
+    )
+
+
+def base_effect_key(key) -> str:
+    """The canonical id (``<fqn>:<number>``) of an effect key: side-by-side copies are stored as ``<id>#2``, ``#3``..."""
+    return str(key).split("#", 1)[0]
 
 
 class EffectCollection(dict):

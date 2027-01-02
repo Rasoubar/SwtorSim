@@ -141,6 +141,7 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             file_data = build_rotation_file_data(
                 steps, data.get("pre_combat"), data.get("pull_conditions"), data.get("pull_max_wait"),
                 weave=data.get("weave"), default_lead_time=data.get("default_lead_time"),
+                blocks=data.get("blocks"),
             )
             result = {"ok": True, "content": json.dumps(file_data, indent=4, ensure_ascii=False)}
 
@@ -161,6 +162,7 @@ def dispatch(action: str, payload_json: str = "{}") -> str:
             file_data = build_rotation_file_data(
                 steps, data.get("pre_combat"), data.get("pull_conditions"), data.get("pull_max_wait"),
                 weave=data.get("weave"), default_lead_time=data.get("default_lead_time"),
+                blocks=data.get("blocks"),
             )
             formatted =json.dumps(file_data, indent=4, ensure_ascii=False)
             formatted_crlf = formatted.replace("\r\n", "\n").replace("\n", "\r\n") + "\r\n"

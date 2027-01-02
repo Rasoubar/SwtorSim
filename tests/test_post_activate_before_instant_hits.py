@@ -121,6 +121,7 @@ class CorrosiveReturnCastTests(_CwdMixin, unittest.TestCase):
     def _give_stacks(self, n):
         for _ in range(n):
             self.ta.execute_effect(2, self.player, self.player, self.sim)
+        self.player.unlock_waits.clear()  # cast at the same moment: these tests are not about the unlock delay
         self.assertEqual(self._stacks(), n)
 
     def _cast_corrosive_assault(self):

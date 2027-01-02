@@ -75,6 +75,44 @@ await runTests({
       [],
     ]) assert.throws(() => cleanRotation(bad));
   },
+  "extra blocks and optional priority blocks are kept as they are"() {
+    const fixed = { type: "fixed", ability_id: "thrash" };
+    const rotation = {
+      steps: [
+        fixed,
+        { type: "loop_anchor" },
+        { type: "opener_return" },
+        { type: "block_enter", block: "Execute", used: "maul", rules: { target_hp_below_pct: 30 } },
+        { type: "priority_block", name: "Filler", pool: [{ ability_id: "maul", rules: {} }], optional: true },
+        { type: "block_return", block: "Execute" },
+      ],
+      blocks: [{ name: "Execute", steps: [fixed], leave: { used: "maul", rules: { caster_has_buff: "Dark Embrace" } } }],
+    };
+    assert.deepEqual(cleanRotation(rotation), rotation);
+    const withBlock = (block) => ({ steps: [fixed], blocks: [block] });
+    for (const bad of [
+      { steps: [fixed], blocks: MARK },
+      { steps: [{ type: "block_enter", block: "A", html: MARK }] },
+      { steps: [fixed], blocks: [{ name: "A", steps: [] }, { name: "A", steps: [] }] },
+      withBlock({ name: "", steps: [fixed] }),
+      withBlock({ name: "A", steps: [{ type: "loop_anchor" }] }),
+      withBlock({ name: "A", steps: [fixed], html: MARK }),
+      withBlock({ name: "A", steps: [fixed], leave: { rules: { [MARK]: 1 } } }),
+      withBlock({ name: "A", steps: [{ type: "fixed", ability_id: MARK }] }),
+      withBlock({ name: "A", steps: Array(300).fill(fixed) }),
+    ]) assert.throws(() => cleanRotation(bad));
+    for (const bad of poisoned(rotation)) {
+      let clean = "";
+      try { clean = JSON.stringify(cleanRotation(bad)); } catch (_e) { /* refused */ }
+      assert.doesNotMatch(clean, /[<>`]|\\"/);
+    }
+  },
+  async "an ability of another class inside a block is refused"() {
+    const steps = [{ type: "fixed", ability_id: "thrash" }, { type: "block_enter", block: "A" }];
+    const send = (ability_id) => post(makeEnv(), submission({ rotation: { steps, blocks: [{ name: "A", steps: [{ type: "fixed", ability_id }] }] } }));
+    assert.equal((await send("thrash")).status, 201);
+    assert.equal((await send("rail_shot")).status, 400);
+  },
   "all shipped rotations are accepted without losing a step or rule"() {
     const dir = new URL("data/rotations/", ROOT);
     const files = fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(".json"));

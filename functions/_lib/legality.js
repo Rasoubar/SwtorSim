@@ -57,9 +57,9 @@ export function isStatCombinationFeasible(mastery, power, tertiary, budget = LEA
   return false;
 }
 
-/** The abilities a rebuilt rotation uses: steps, priority rows, weaves and the pre-combat sequence. */
-function rotationAbilities({ steps, weave = [], pre_combat = [] }) {
-  const rows = [...steps, ...weave].flatMap((row) => row.pool ?? [row]);
+/** The abilities a rebuilt rotation uses: steps, extra blocks, priority rows, weaves and the pre-combat sequence. */
+function rotationAbilities({ steps, blocks = [], weave = [], pre_combat = [] }) {
+  const rows = [...steps, ...blocks.flatMap((block) => block.steps), ...weave].flatMap((row) => row.pool ?? [row]);
   return new Set([...rows.map((row) => row.ability_id), ...pre_combat.map((step) => step.ability)].filter(Boolean));
 }
 

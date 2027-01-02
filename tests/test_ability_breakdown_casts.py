@@ -129,6 +129,12 @@ class BreakdownCastIntegrationTests(unittest.TestCase):
         for r in cast_rows:
             self.assertAlmostEqual(r["casts"], summed[r["name"]] / 2, delta=0.06)
 
+    def test_apm_leaves_out_casts_before_the_pull(self):
+        before = sum(h["pre_combat_casts"] for h in self.harvested)
+        self.assertGreater(before, 0)  # the Marksmanship opener casts Ambush first
+        casts = sum(sum(h["cast_counts"].values()) for h in self.harvested)
+        self.assertAlmostEqual(self.batch_result["apm"], (casts - before) / (self.batch_result["duration"] * 2 / 60.0), delta=0.2)
+
     def test_execute_casts_never_exceed_full_fight_casts(self):
         full = {r["name"]: r["casts"] for r in self.batch_result["breakdown"] if r["casts"] is not None}
         for r in self.batch_result["execute_breakdown"]:

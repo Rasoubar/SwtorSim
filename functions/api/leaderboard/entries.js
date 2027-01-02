@@ -100,10 +100,13 @@ function analyzeRotation(rotationJson) {
       rules += countRuleClauses(w.rules);
     }
 
-    for (const step of steps) {
+    const blocks = Array.isArray(parsed && parsed.blocks) ? parsed.blocks : [];
+    for (const block of blocks) rules += countRuleClauses(block && block.leave && block.leave.rules);
+    for (const step of [...steps, ...blocks.flatMap((block) => (block && block.steps) || [])]) {
       if (!step || typeof step !== "object") continue;
       const t = String(step.type || "").toLowerCase();
-      if (t === "loop_anchor") continue;
+      if (t === "block_enter") rules += countRuleClauses(step.rules);
+      if (["loop_anchor", "opener_return", "block_enter", "block_return"].includes(t)) continue;
 
       if (step.ability_id) abilities.add(String(step.ability_id));
       rules += countRuleClauses(step.rules);

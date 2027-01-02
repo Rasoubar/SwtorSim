@@ -20,9 +20,17 @@ def ability_name_to_slug(name: str, fqn: str = "") -> str:
 
 
 def rotation_steps_of(rotation_config: Any) -> list[dict]:
-    """Returns the step list of a rotation config (plain list, or dict with 'sequence' / 'steps')."""
+    """Returns the step list of a rotation config (plain list, or dict with 'sequence' / 'steps').
+
+    Blocks follow the main steps, each behind a ``{"type": "block_start", "name", "used", "rules"}`` entry with its leave
+    rule. Without the markers this is the engine's step order (``Rotation.sequence``), so step numbers match.
+    """
     if isinstance(rotation_config, dict):
-        return list(rotation_config.get("sequence") or rotation_config.get("steps") or [])
+        steps = list(rotation_config.get("sequence") or rotation_config.get("steps") or [])
+        for block in rotation_config.get("blocks") or []:
+            steps.append({"type": "block_start", "name": block.get("name"), **(block.get("leave") or {})})
+            steps.extend(block.get("steps") or [])
+        return steps
     return list(rotation_config or [])
 
 
@@ -256,7 +264,7 @@ class CastTimelineRecorder:
 
         for step in rotation_steps or []:
             for p in step.get("pool") or [step]:
-                aid = p.get("ability_id")
+                aid = p.get("ability_id") or p.get("used")  # "used": the ability a block marker waits for
                 if aid and aid not in slugs:
                     remember(aid, lookup(aid))
         for row in self.rows:

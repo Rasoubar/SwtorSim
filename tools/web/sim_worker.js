@@ -5,9 +5,10 @@
  * Handles blueprint hydration, catalog discovery, stat recalculations, and simulations.
  */
 
-/* global importScripts, loadPyodide, self */
+/* global self */
 
-importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js");
+// Pyodide 314+ only runs in module workers: create this one with { type: "module" }.
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
 let pyodideInstance = null;
 let isReady = false;
@@ -20,9 +21,7 @@ const shippedFiles = new Map(); // full path -> content of bundled files that a 
 async function initPyodideWorker(assetsUrl = "swtorsim_assets.zip") {
   try {
     self.postMessage({ type: "STATUS", text: "Initializing Python WebAssembly environment..." });
-    pyodideInstance = await loadPyodide({
-      indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/"
-    });
+    pyodideInstance = await loadPyodide();
 
     self.postMessage({ type: "STATUS", text: "Fetching game data & blueprints (~4.8 MB)..." });
     const resp = await fetch(assetsUrl, { cache: "no-cache" });

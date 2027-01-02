@@ -9,8 +9,9 @@
   "enable_stem_matching": false,
   "seed": 42,
   "sweep": {"stat": "Crit Rating", "min": 0, "max": 9000},
-  "jitter": {"Mastery": 2000, "Power": 2000},
-  "samples_per_variant": 1000,
+  "jitter": {"Mastery": 4500},
+  "samples_per_variant": 4000,
+  "power_crit_check_samples": 600,
   "relics": {
     "Mastery": "abl.itm.relic.onhit.primary_stat.scales_with_item_rating",
     "Power": "abl.itm.relic.onhit.dps_power.scales_with_item_rating",

@@ -63,6 +63,7 @@ class PassiveEffectTickTests(unittest.TestCase):
             verbose=False,
             seed=4242,
         )
+        self.sim.frame_timing = False  # exact-time rules; the 0.1 s frames are in tests/test_effect_frame_timing.py
         # Isolate the passive: drop the rotation / regen events and give the player a heat pool.
         self.sim.queue.clear()
         self.sim.current_time = 0.0

@@ -80,6 +80,8 @@ REQUIRED_SETTINGS = {
     "target_end_hp_pct": 0,
     "training_dummy_armor_debuff": True,
     "enable_frame_timing": True,
+    "enable_channel_early_end": True,
+    "unlock_delay": 0.2,
     "enable_stem_matching": False,
     "in_flashpoint_operation": True,
     "gcd_stall": 0.15,

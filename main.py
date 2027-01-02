@@ -5,18 +5,18 @@ via command-line arguments, or through the local Web GUI Dashboard.
 
 Usage Examples:
     # 1. Launch the local Web GUI Dashboard (Browser)
-    .\\tools\\pyclean.exe main.py --web
+    python main.py --web
 
     # 2. Launch the interactive selection menu (select saved config or Web GUI)
-    .\\tools\\pyclean.exe main.py
+    python main.py
 
     # 3. Run a specific configuration directly with custom flags
-    .\\tools\\pyclean.exe main.py Hatred --hp 6.5m --mode TEST
-    .\\tools\\pyclean.exe main.py hatred_13gcd --hp 6m --mode BATCH --iterations 50
-    .\\tools\\pyclean.exe main.py --config run_config.json
+    python main.py Hatred --hp 6.5m --mode TEST
+    python main.py hatred_13gcd --hp 6m --mode BATCH --iterations 50
+    python main.py --config run_config.json
 
     # 4. Launch the terminal loadout wizard to build a configuration from scratch
-    .\\tools\\pyclean.exe main.py --wizard
+    python main.py --wizard
 """
 
 import argparse
@@ -194,6 +194,7 @@ def run(config):
         target_start_hp_pct=getattr(config, "target_start_hp_pct", 100.0),
         target_end_hp_pct=getattr(config, "target_end_hp_pct", 0.0),
         starting_buffs=getattr(config, "starting_buffs", None) or {},
+        player_max_health=getattr(config, "player_max_health", None),
     )
 
     if config.mode == "TEST":
@@ -294,6 +295,9 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if sys.platform == "linux" and sys.version_info < (3, 14):
+        print("[WARN] Use Python 3.14+ on Linux: older versions start batch workers with fork, which can freeze the web GUI.")
 
     # 0. Debug HTML dashboard mode
     if args.debug:
