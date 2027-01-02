@@ -10,6 +10,8 @@ relic_fqns are replaced for the two arms:
 Relic FQNs default to the Mastery / Crit / Power entries in dr_config.json.
 After each spec the script reports rotation stalls and deadlocks for both
 the 1.3 and 1.4 arms when they occur. Average stalled time below 1s is ignored.
+Deadlocked fights are excluded from the average DPS and the stall figures; an arm
+with no other fight shows n/a.
 
 Usage:
     python3 tools/compare_13_14_builds.py
@@ -77,20 +79,39 @@ def _format_seeds(seeds: list[Any] | None) -> str:
     return f"; seeds {shown}{extra}"
 
 
-def _stall_deadlock_warnings_from_batch(summary: dict[str, Any], iterations: int) -> list[str]:
-    """Build stall / deadlock warning lines from a Monte Carlo summary."""
+def _batch_dps_and_warnings(
+    harvested: list[dict[str, Any]], iterations: int
+) -> tuple[float | None, list[str]]:
+    """Average DPS and warnings for a BATCH arm, leaving out deadlocked fights."""
+    finished = [r for r in harvested if not r.get("permanent_stall", False)]
+    deadlocked = [r for r in harvested if r.get("permanent_stall", False)]
+    summary = Tester._aggregate_results(finished) if finished else {}
+    dps = float(summary["avg_dps"]) if finished else None
+    deadlocked_seeds = [r["seed"] for r in deadlocked if r.get("seed") is not None]
+    return dps, _stall_deadlock_warnings_from_batch(
+        summary, len(finished), len(deadlocked), deadlocked_seeds, iterations
+    )
+
+
+def _stall_deadlock_warnings_from_batch(
+    summary: dict[str, Any],
+    finished: int,
+    deadlocked: int,
+    deadlocked_seeds: list[Any],
+    iterations: int,
+) -> list[str]:
+    """Build stall / deadlock warning lines; ``summary`` covers the finished fights."""
     warnings: list[str] = []
     stalled = int(summary.get("stalled_runs_count", 0) or 0)
-    deadlocked = int(summary.get("deadlocked_runs_count", 0) or 0)
     if stalled > 0:
         avg = float(summary.get("avg_stalled_time", 0.0) or 0.0)
         if avg >= MIN_REPORTED_STALL_SECONDS:
-            msg = f"stalls detected ({stalled}/{iterations} runs, avg {avg:.2f}s stalled)"
+            msg = f"stalls detected ({stalled}/{finished} runs, avg {avg:.2f}s stalled)"
             msg += _format_seeds(list(summary.get("stalled_seeds") or []))
             warnings.append(msg)
     if deadlocked > 0:
         msg = f"deadlock detected ({deadlocked}/{iterations} runs)"
-        msg += _format_seeds(list(summary.get("deadlocked_seeds") or []))
+        msg += _format_seeds(deadlocked_seeds)
         warnings.append(msg)
     return warnings
 
@@ -124,7 +145,7 @@ def _stall_deadlock_warnings_from_sim(sim: Any, seed: Any = None) -> list[str]:
     return warnings
 
 
-def _run_cfg(cfg: Any) -> tuple[float, list[str]]:
+def _run_cfg(cfg: Any) -> tuple[float | None, list[str]]:
     random.seed(getattr(cfg, "seed", None))
     mode = (getattr(cfg, "mode", "TEST") or "TEST").upper()
     seed = getattr(cfg, "seed", 42)
@@ -147,13 +168,12 @@ def _run_cfg(cfg: Any) -> tuple[float, list[str]]:
         if mode == "BATCH":
             iterations = int(getattr(cfg, "iterations", 50) or 50)
             harvested = tester._run_parallel_tests(iterations)
-            summary = Tester._aggregate_results(harvested)
-            return float(summary["avg_dps"]), _stall_deadlock_warnings_from_batch(
-                summary, iterations
-            )
+            return _batch_dps_and_warnings(harvested, iterations)
         if mode == "TEST":
             sim, _player, _target = tester.run_test(show_buffs=False)
-            return _dps_from_sim(sim), _stall_deadlock_warnings_from_sim(sim, seed)
+            deadlocked = getattr(sim.tracker, "permanent_stall", False)
+            dps = None if deadlocked else _dps_from_sim(sim)
+            return dps, _stall_deadlock_warnings_from_sim(sim, seed)
         raise ValueError(f"unsupported mode {mode!r}")
 
 
@@ -241,7 +261,7 @@ def main() -> int:
     print(f"[OK] 1.3: {BUILD_13} + Mastery/Crit")
     print(f"[OK] 1.4: {BUILD_14} + Mastery/Power")
 
-    rows: list[tuple[str, float, float]] = []
+    rows: list[tuple[str, float | None, float | None]] = []
     skipped_override = 0
     failed = 0
     stalled_arms = 0
@@ -278,9 +298,12 @@ def main() -> int:
             failed += 1
 
     name_w = max(4, max((len(r[0]) for r in rows), default=4))
-    col_14 = [_format_dps(r[1]) for r in rows]
-    col_13 = [_format_dps(r[2]) for r in rows]
-    col_d = [_format_delta(r[1] - r[2]) for r in rows]
+    col_14 = ["n/a" if r[1] is None else _format_dps(r[1]) for r in rows]
+    col_13 = ["n/a" if r[2] is None else _format_dps(r[2]) for r in rows]
+    col_d = [
+        "n/a" if r[1] is None or r[2] is None else _format_delta(r[1] - r[2])
+        for r in rows
+    ]
     w14 = max(6, max((len(s) for s in col_14), default=6))
     w13 = max(6, max((len(s) for s in col_13), default=6))
     wd = max(4, max((len(s) for s in col_d), default=4))
