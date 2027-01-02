@@ -1,7 +1,7 @@
 """Measures the DPS of the presets that ship with the site, for the presets page.
 
-Writes `functions/_lib/preset_dps.generated.js`. Each preset runs `FIGHTS` fights with its own settings, like the page does
-when a member compares two versions. About half a minute per preset, so only presets that changed are measured again;
+Writes `functions/_lib/preset_dps.generated.js`. Each preset runs `FIGHTS` fights. Its settings are the standard
+fight of its discipline (build_shipped_presets.py), in which the page measures members' presets too. About half a minute per preset, so only presets that changed are measured again;
 after an engine change use --all.
 
 Usage:

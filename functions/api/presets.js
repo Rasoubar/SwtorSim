@@ -10,7 +10,7 @@ import { resolveRoles, roleRefusal } from "../_lib/roles.js";
 import { jsonResponse, verifyOrigin } from "../_lib/security.js";
 import { cleanDisplayName, getSession } from "../_lib/session.js";
 import { PRESET_DPS } from "../_lib/preset_dps.generated.js";
-import { presetDps, presetFiles, presetName, shippedPreset, storedProblems } from "../_lib/shared_presets.js";
+import { presetDps, presetFiles, presetName, hasStandardFight, shippedPreset, standardFight, storedProblems } from "../_lib/shared_presets.js";
 import { SHIPPED_PRESETS } from "../_lib/shipped_presets.generated.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
@@ -65,6 +65,7 @@ async function listPresets(request, env) {
       changed,
       dps: changed ? presetDps(name, files) : shipped ? shippedDps(name) : null,
       saved_at: row ? row.saved_at : 0,
+      standard_fight: !changed || hasStandardFight(name, files),
     };
     if (roles.axiom) {
       Object.assign(preset, {
@@ -200,13 +201,14 @@ async function storedName(env, raw) {
   return row ? row.name : name;
 }
 
-/** Save a preset for everyone: { name, base_version, run_config, rotation, stats, dps }. With `check` it only says whether it could. */
+/** Save a preset for everyone: { name, base_version, run_config, rotation, stats, dps }. With `check` it only says whether
+ *  it could, and which fight settings the preset would get. */
 export function onRequestPut(context) {
   const { env } = context;
   return write(context, async (body) => {
     const name = await storedName(env, body.name);
     const files = JSON.stringify(presetFiles(name, body));
-    if (body.check) return { refused: jsonResponse({ ok: true }) };
+    if (body.check) return { refused: jsonResponse({ ok: true, fight: standardFight(body.run_config.spec_path) }) };
     if (!shippedPreset(name)) {
       const { n } = await env.DB.prepare("SELECT COUNT(DISTINCT name) AS n FROM shared_presets WHERE name <> ?").bind(name).first();
       if (n >= MAX_ADDED_PRESETS) return { refused: jsonResponse({ error: "There are too many presets." }, 400) };

@@ -49,8 +49,8 @@ export const PRESET_DPS = {
     "dps": 56094.3
   },
   "Immortal": {
-    "hash": "04a5a57422f928c4",
-    "dps": 19183.9
+    "hash": "9cc7ea39fabf4f25",
+    "dps": 23384.7
   },
   "Innovative_Ordnance": {
     "hash": "4fb2f98cbf03b081",

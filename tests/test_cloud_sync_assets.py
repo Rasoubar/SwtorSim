@@ -227,12 +227,16 @@ class CloudSyncAssetsTests(unittest.TestCase):
 
     def test_shipped_preset_list_is_up_to_date(self):
         """Changed a preset, rotation or build? Run tools/build_shipped_presets.py (the web build does it too)."""
-        from tools.build_shipped_presets import build_shipped_presets
+        from src.swtorsim.run_config import TRAINING_DUMMY_DEBUFF_IDS
+        from tools.build_shipped_presets import build_shipped_presets, build_standard_fights
 
         js = (SWTORSIM_ROOT / "functions" / "_lib" / "shipped_presets.generated.js").read_text(encoding="utf-8")
         presets, builds = build_shipped_presets()
         self.assertIn(f"SHIPPED_PRESETS = {json.dumps(presets, indent=2)};", js)
         self.assertIn(f"SHIPPED_BUILDS = {json.dumps(builds, indent=2)};", js)
+        self.assertIn(f"STANDARD_FIGHTS = {json.dumps(build_standard_fights(), indent=2)};", js)
+        page = (SWTORSIM_ROOT / "tools" / "presets_ui.html").read_text(encoding="utf-8")
+        self.assertIn(f"DUMMY_DEBUFFS = {len(TRAINING_DUMMY_DEBUFF_IDS)};", page)
 
     def test_gitignore_protects_dev_vars(self):
         gitignore = (SWTORSIM_ROOT / ".gitignore").read_text(encoding="utf-8")

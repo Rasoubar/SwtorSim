@@ -6,7 +6,7 @@ import * as cloud from "../functions/api/cloud/files.js";
 import * as leaderboard from "../functions/api/leaderboard/entries.js";
 import * as presets from "../functions/api/presets.js";
 import { resolveRoles } from "../functions/_lib/roles.js";
-import { SHIPPED_PRESETS } from "../functions/_lib/shipped_presets.generated.js";
+import { SHIPPED_PRESETS, STANDARD_FIGHTS } from "../functions/_lib/shipped_presets.generated.js";
 import { Browser } from "./cloud_browser.mjs";
 import { createSessionToken } from "../functions/_lib/session.js";
 import { MOD as ADMIN, ORIGIN, USER_A, USER_B, call, makeEnv, readText, runTests } from "./cloud_harness.mjs";
@@ -125,7 +125,7 @@ await runTests({
       const config = JSON.parse(files[`data/run_config/${name}.json`]);
       const { stats_override, stats_path, rotation_path, ...settings } = sent.run_config;
       const { stats_path: newStats, rotation_path: newRotation, ...newSettings } = config;
-      assert.deepEqual(newSettings, settings, name);
+      assert.deepEqual(newSettings, { ...STANDARD_FIGHTS[settings.spec_path], ...settings }, `${name} already has its standard fight`);
       assert.notEqual(newRotation, rotation_path, "the built-in rotation stays as it is for setups that use it");
       assert.deepEqual(files[newStats] ? JSON.parse(files[newStats]) : readJson(newStats), sent.stats, name);
       if (!stats_override) assert.equal(newStats, stats_path, "unchanged built-in stats are not copied");
@@ -216,6 +216,32 @@ await runTests({
     assert.equal((await put(env, USER_A, { ...payload(), check: true })).status, 200);
     assert.deepEqual(await publicFiles(env), {}, "nothing was saved, not by a check either");
   },
+  async "every preset gets the standard fight of its discipline"() {
+    const env = setup();
+    const easy = payload();
+    Object.assign(easy.run_config, {
+      dummy_hp: 1000000, target_start_hp_pct: 30, gcd_stall: 0, seed: 7, iterations: 1, incoming_attack_interval: 0.5,
+      target_states: ["damage_over_time"], starting_buffs: { "Dark Embrace": 1 }, unlock_delay: 0, duration: 20,
+    });
+    const check = await put(env, USER_A, { ...easy, check: true });
+    assert.equal(check.data.fight.dummy_hp, 10000000);
+    await put(env, USER_A, easy);
+    const stored = JSON.parse((await publicFiles(env))[CONFIG]);
+    for (const [key, value] of Object.entries(STANDARD_FIGHTS[stored.spec_path])) assert.deepEqual(stored[key], value, key);
+    assert.equal(stored.combat_distance, 4, "the distance belongs to the rotation");
+    assert.equal((await listed(env, VISITOR, "Hatred")).standard_fight, true);
+    env.sqlite.exec("UPDATE shared_presets SET files_json = replace(files_json, '10000000', '2500000')");
+    assert.equal((await listed(env, VISITOR, "Hatred")).standard_fight, false, "saved before the rule, or the standard has changed since");
+    easy.run_config.combat_distance = 60;
+    assert.match((await put(env, USER_A, { ...easy, name: "Far" })).data.error, /Combat Distance/);
+  },
+  "both factions have a standard fight for every discipline, and twins have the same one"() {
+    const fight = (path) => STANDARD_FIGHTS[`data/extractor/live/disciplines/${path}.json`];
+    assert.equal(Object.keys(STANDARD_FIGHTS).length, 48);
+    assert.deepEqual(fight("shadow/balance") ?? fight("shadow/serenity"), fight("assassin/hatred"));
+    assert.deepEqual([fight("guardian/defense").incoming_attack_interval, fight("guardian/defense").dummy_hp], [1.5, 6000000]);
+    assert.deepEqual(fight("commando/combat_medic").target_states, ["damage_over_time"]);
+  },
   async "a stored preset that is not possible any more is marked and cannot be restored"() {
     const env = setup();
     const first = (await put(env, USER_A, payload())).data.version;
@@ -241,11 +267,11 @@ await runTests({
     const env = setup();
     const first = (await put(env, USER_A, payload())).data.version;
     const changed = payload();
-    changed.run_config.seed = 7;
+    changed.run_config.combat_distance = 7;
     const second = (await put(env, USER_B, { ...changed, base_version: first })).data.version;
-    assert.equal(JSON.parse((await publicFiles(env))[CONFIG]).seed, 7);
+    assert.equal(JSON.parse((await publicFiles(env))[CONFIG]).combat_distance, 7);
     const back = (await restore(env, USER_A, { name: "hatred", base_version: second, restore: first })).data.version;
-    assert.equal(JSON.parse((await publicFiles(env))[CONFIG]).seed, 42);
+    assert.equal(JSON.parse((await publicFiles(env))[CONFIG]).combat_distance, 4);
     const removed = (await remove(env, USER_B, { name: "Hatred", base_version: back })).data.version;
     assert.deepEqual(await publicFiles(env), {});
     assert.equal((await remove(env, USER_B, { name: "Hatred", base_version: removed })).status, 404);
@@ -386,7 +412,7 @@ await runTests({
     const browser = new Browser(env);
     await browser.signIn(USER_A);
     const mine = "data/run_config/custom/mine.json";
-    browser.files = { [mine]: JSON.stringify({ ...readJson(CONFIG), seed: 99, stats_override: { Mastery: 12345 } }), "data/builds/custom/x.json": "{}" };
+    browser.files = { [mine]: JSON.stringify({ ...readJson(CONFIG), combat_distance: 9, stats_override: { Mastery: 12345 } }), "data/builds/custom/x.json": "{}" };
     const tab = await browser.open({ pathname: "/presets" });
     assert.equal(tab.workers, 0, "looking at the page starts no engine");
     const page = tab.window.SwtorPresets;
@@ -400,7 +426,7 @@ await runTests({
     await page.request("PUT", { name: "Hatred", base_version: 0, ...setupRead.content, dps: 50000 });
     await tab.settle();
     const saved = JSON.parse((await publicFiles(env))[CONFIG]);
-    assert.equal(saved.seed, 99);
+    assert.equal(saved.combat_distance, 9);
     assert.equal(JSON.parse((await publicFiles(env))[saved.stats_path]).Mastery, 12345);
     assert.equal(tab.workerFiles[CONFIG], (await publicFiles(env))[CONFIG], "the member's own page has it at once");
     await assert.rejects(page.request("PUT", { name: "Hatred", base_version: 0, ...setupRead.content }), /changed by someone else/);

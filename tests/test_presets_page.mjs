@@ -33,6 +33,11 @@ await runTests({
   "a setting that only names the usual value is no difference"() {
     assert.deepEqual(compare(setup(), setup((c) => Object.assign(c, { unlock_delay: 0.2, enable_channel_early_end: true, player_max_health: 700000, target_end_hp_pct: 0 }))).rows, []);
   },
+  "the full list of dummy debuffs is the same as none named"() {
+    const all = ["a", "b", "c", "d", "e", "f", "g"];
+    assert.deepEqual(compare(setup(), setup((c) => { c.training_dummy_debuffs = all; })).rows, []);
+    assert.equal(row(compare(setup(), setup((c) => { c.training_dummy_debuffs = ["a"]; })), "Fight settings")[1], "Training dummy debuffs: all");
+  },
   "gear, skill tree, stats, weapons and fight settings are named"() {
     const result = compare(setup(), setup((config, stats) => {
       config.tactical_fqn = "abl.itm.tactical.other";

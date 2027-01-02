@@ -6132,3 +6132,11 @@ Tests: full suite 1096 OK (no new test; checked with debug_api.run_trace on Hatr
 - **Problem:** a replaced preset overwrote the built-in rotation file, so every saved setup that used that rotation changed with it. A setup based on an added preset would have lost its rotation when the preset was deleted.
 - **Fix:** an online preset always has files of its own (`functions/_lib/shared_presets.js`, `<name>_Preset.json`); saving or importing a setup that uses them copies them to the user's files (`tools/web/pyodide_client.js :: withOwnFiles`). Presets published before this keep the old path until they are published again.
 - **Tests:** one more in `tests/test_cloud_presets.mjs` (24).
+
+## 2027-01-02 - One standard fight for presets
+- **Why:** members could publish a preset with an easier fight or extra buffs, and its DPS in the list could not be compared.
+- **Rule:** a published preset gets the fight settings of its discipline's built-in preset, or of the twin on the other faction (`tools/build_shipped_presets.py :: build_standard_fights`, `functions/_lib/shared_presets.js :: standardFight`). So damage dealers all have the 10M dummy, healers the 6M one, tanks the 6M one that attacks. Changing a built-in preset changes the standard.
+- **Free:** Combat Distance, 0 to 35 m, because it belongs to the rotation.
+- **Page:** the editor says which settings were replaced and measures both versions in the standard fight, once each. A preset saved with another fight is marked.
+- **Fixed (user's decision):** the Immortal and Shieldtech presets had avoid and shield chances of 0.4 and 0.5; the engine reads percent, so they are 40 and 50 now. Immortal DPS: 19,184 -> 23,385 (100 fights).
+- **Tests:** two more in `tests/test_cloud_presets.mjs` (26), one in `tests/test_presets_page.mjs` (9).

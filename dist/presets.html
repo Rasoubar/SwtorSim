@@ -69,7 +69,7 @@
     <input type="search" id="search" placeholder="Search" aria-label="Search presets">
     <button type="button" id="addBtn" hidden>Add preset</button>
   </div>
-  <p class="muted">Ready-made setups with gear, skill tree, stats, rotation and fight settings. DPS is the average of 100 fights with the preset's own settings.</p>
+  <p class="muted">Ready-made setups with gear, skill tree, stats, rotation and fight settings. DPS is the average of 100 fights. All damage dealers have the same fight; tanks get attacked, and tanks and healers fight a smaller dummy.</p>
   <div id="notice" class="status" role="status"></div>
   <div id="addPanel"></div>
   <div id="list"></div>
@@ -80,12 +80,11 @@
 
   // --- What differs between two setups ---
 
-  // Settings of a fight, with the value the simulator uses when a setup does not name one. Two versions are measured in
-  // the same fight, so these say when their own ones differ.
+  // Settings of a fight, with the value the simulator uses when a setup does not name one.
   const FIGHT_SETTINGS = {
     level: 85, duration: 1000, dummy_hp: 10000000, target_start_hp_pct: 100, target_end_hp_pct: 0, seed: 42, combat_distance: 4,
     gcd_stall: 0, unlock_delay: 0.2, enable_channel_early_end: true, enable_frame_timing: true, enable_stem_matching: false,
-    training_dummy_armor_debuff: true, training_dummy_debuffs: null, target_states: [], starting_buffs: {}, in_flashpoint_operation: true,
+    training_dummy_armor_debuff: true, training_dummy_debuffs: "all", target_states: [], starting_buffs: {}, in_flashpoint_operation: true,
     incoming_attack_interval: 0, incoming_avoid_chance: 0, incoming_shield_chance: 0, player_max_health: 700000,
   };
   const words = (key) => key.replace(/_/g, " ").replace(/\b(hp|gcd)\b/g, (c) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
@@ -94,8 +93,12 @@
   const show = (value) => (value === true ? "on" : value === false ? "off" : typeof value === "number" ? number(value)
     : value === null || same(value, []) || same(value, {}) ? "none" : typeof value === "object" ? JSON.stringify(value).replace(/["[\]{}]/g, "").replace(/,/g, ", ") : String(value));
 
+  const DUMMY_DEBUFFS = 7; // how many there are (TRAINING_DUMMY_DEBUFF_IDS in run_config.py)
+
   function fightSettings(config) {
-    return Object.fromEntries(Object.entries(FIGHT_SETTINGS).map(([key, usual]) => [key, config[key] ?? usual]));
+    const settings = Object.fromEntries(Object.entries(FIGHT_SETTINGS).map(([key, usual]) => [key, config[key] ?? usual]));
+    if (settings.training_dummy_debuffs.length === DUMMY_DEBUFFS) settings.training_dummy_debuffs = "all"; // the simulator lists them
+    return settings;
   }
 
   function rotationParts(rotation) {
@@ -241,6 +244,7 @@
     if (preset.spec && preset.spec.toLowerCase() !== title(preset.name).toLowerCase()) name.appendChild(el("span", ` ${preset.spec}`, "muted"));
     if (preset.changed) name.appendChild(el("span", preset.built_in ? "Changed" : "Added", "tag"));
     if (preset.built_in_is_newer) name.appendChild(el("div", "The site has a newer built-in version, which this one hides.", "muted warn"));
+    if (!preset.standard_fight) name.appendChild(el("div", "Its DPS is from a fight with other settings.", "muted warn"));
     if (preset.problems && preset.problems.length) name.appendChild(el("div", `Not possible in the game: ${preset.problems.join(" ")}`, "muted bad"));
     const actions = el("div", "", "actions");
     if (preset.changed || preset.built_in) {
@@ -390,7 +394,7 @@
       for (const row of rows) line(row, "td");
     }
 
-    /** Shows what would change, then measures both versions in the fight of the one in use. */
+    /** Shows what would change, then measures both versions in the standard fight. */
     async function compare() {
       stopMeasuring();
       const run = state.run;
@@ -403,7 +407,11 @@
       const names = await relics();
       const next = await window.SwtorPresets.read(select.value);
       // Before the measuring, which takes a while.
-      await window.SwtorPresets.request("PUT", { check: true, name: inUse ? preset.name : "New preset", ...next.content });
+      const { fight } = await window.SwtorPresets.request("PUT", { check: true, name: inUse ? preset.name : "New preset", ...next.content });
+      const own = next.content.run_config;
+      const [asked, standard] = [fightSettings(own), fightSettings(fight)];
+      const replaced = Object.keys(FIGHT_SETTINGS).filter((key) => key in fight && !same(asked[key], standard[key]));
+      next.content.run_config = { ...own, ...fight };
       const path = `data/run_config/${preset ? preset.name : ""}.json`;
       // A built-in preset without a rotation has nothing to compare with.
       const now = inUse ? await window.SwtorPresets.read(path).catch(() => null) : null;
@@ -417,10 +425,11 @@
         rows = Object.entries(gearOf(next, names));
         if (inUse) rows = rows.map(([label, value]) => [label, "", value]);
       }
+      if (replaced.length) {
+        unchanged.textContent += ` Your setup has other fight settings. The preset gets the standard ones: ${replaced.map((key) => `${words(key)} ${show(standard[key])}`).join(", ")}.`;
+      }
       state.next = next;
       state.measuring = true;
-      const fight = now ? fightSettings(now.content.run_config) : {};
-      const own = fightSettings(next.content.run_config);
       const progress = (label) => (done) => run === state.run && tell(`${label}: ${done} of ${FIGHTS} fights`);
       try {
         const nowText = now ? "measuring..." : "-";
@@ -432,10 +441,7 @@
         const nextDps = await measure(next, fight, progress("Measuring the new version"));
         if (run !== state.run) return;
         drawTable(rows, nowDps, nextDps, nowText);
-        // The list shows each preset in its own fight.
-        const listed = now && !same(fight, own) ? await measure(next, {}, progress("Measuring the new version with its own fight settings")) : nextDps;
-        if (run !== state.run) return;
-        state.dps = listed.dps;
+        state.dps = nextDps.dps;
         tell(next.warnings.length ? `The rotation has warnings: ${next.warnings.slice(0, 5).join(" ")}` : "", "warn");
       } finally {
         if (run === state.run) state.measuring = false;

@@ -8,7 +8,7 @@
 import { setupViolations } from "./legality.js";
 import { PayloadError, cleanRotation, cleanRunConfig, cleanStats } from "./payload_schema.js";
 import { VALID_DISCIPLINES } from "./security.js";
-import { SHIPPED_BUILDS, SHIPPED_PRESETS } from "./shipped_presets.generated.js";
+import { SHIPPED_BUILDS, SHIPPED_PRESETS, STANDARD_FIGHTS } from "./shipped_presets.generated.js";
 
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/;
 const SPEC_PATH_RE = /^data\/extractor\/live\/disciplines\/([a-z_]+)\/([a-z_]+)\.json$/;
@@ -31,6 +31,20 @@ export function presetName(raw) {
 
 export function shippedPreset(name) {
   return Object.hasOwn(SHIPPED_PRESETS, name) ? SHIPPED_PRESETS[name] : null;
+}
+
+const MAX_DISTANCE = 35; // as on the leaderboard
+
+/** The fight that every preset of this discipline has, so that their DPS can be compared. */
+export function standardFight(specPath) {
+  return Object.hasOwn(STANDARD_FIGHTS, specPath) ? STANDARD_FIGHTS[specPath] : null;
+}
+
+/** False for a preset that was saved with other fight settings than the ones in force now. */
+export function hasStandardFight(name, files) {
+  const config = JSON.parse(files[`data/run_config/${name}.json`]);
+  const fight = standardFight(config.spec_path);
+  return Boolean(fight) && Object.entries(fight).every(([key, value]) => JSON.stringify(config[key] ?? null) === JSON.stringify(value));
 }
 
 function cleanStartingBuffs(raw) {
@@ -98,6 +112,11 @@ export function presetFiles(name, body) {
   }
   const shipped = shippedPreset(name);
   if (shipped && shipped.spec_path !== config.spec_path) fail(`${name} is a preset for another discipline.`);
+
+  const fight = standardFight(config.spec_path);
+  if (!fight) fail("There is no standard fight for this discipline.");
+  Object.assign(config, fight);
+  if (!(config.combat_distance >= 0 && config.combat_distance <= MAX_DISTANCE)) fail(`Combat Distance must be 0 to ${MAX_DISTANCE} meters.`);
 
   const rotation = cleanRotation(Array.isArray(body.rotation) ? { steps: body.rotation } : body.rotation);
   const stats = cleanStats(body.stats);
