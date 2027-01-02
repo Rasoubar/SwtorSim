@@ -2,8 +2,9 @@
 
 Each spec names a simulator run config. The loadout (discipline, build, rotation,
 choices, weapons, tactical, legendaries, and the equipped relic pair) comes from
-that file. Fight length, dummy HP, level, seed, stem matching, and the armor
-debuff stay on the DR config and apply to every spec.
+that file; the relic pair is replaced by the pairs the chart compares. Fight
+length, dummy HP, level, seed, stem matching, and the armor debuff stay on the
+DR config and apply to every spec.
 """
 
 from dataclasses import dataclass, replace
@@ -12,26 +13,18 @@ from src.swtorsim.config_load import load_json_file
 from src.swtorsim.run_config import RunConfig, load_run_config, validate_run_config
 
 RELIC_STATS = ("Mastery", "Power", "Crit")
-JITTER_STATS = ("Mastery", "Power")
+JITTER_STATS = ("Mastery",)
 # Config labels that differ from the stat key stored on a build and in the sim.
 BUILD_STAT_NAMES = {"Crit Rating": "Critical Rating"}
 
-VARIANT_ORDER = ("none", "mastery_power", "mastery_crit", "power_crit")
+# The two pairs on the chart, then the pair that is only checked.
+CHART_PAIRS = ("mastery_crit", "mastery_power")
+CHECK_PAIR = "power_crit"
+VARIANT_ORDER = (*CHART_PAIRS, CHECK_PAIR)
 VARIANT_STATS = {
-    "none": (),
-    "mastery_power": ("Mastery", "Power"),
     "mastery_crit": ("Mastery", "Crit"),
+    "mastery_power": ("Mastery", "Power"),
     "power_crit": ("Power", "Crit"),
-}
-PAIR_LABELS = {
-    "mastery_power": "Mastery & Power",
-    "mastery_crit": "Mastery & Crit",
-    "power_crit": "Power & Crit",
-}
-PAIR_COLORS = {
-    "mastery_power": "blue",
-    "mastery_crit": "orange",
-    "power_crit": "red",
 }
 
 
@@ -41,8 +34,8 @@ def build_stat_name(name: str) -> str:
 
 
 def relic_line(pair_key: str) -> str:
-    """The equipped pair, as a plot subtitle such as 'Mastery + Power Relics'."""
-    return " + ".join(VARIANT_STATS[pair_key]) + " Relics"
+    """A relic pair as plot text, such as 'Mastery + Power relics'."""
+    return " + ".join(VARIANT_STATS[pair_key]) + " relics"
 
 
 def format_stat_points(value: float) -> str:
@@ -50,11 +43,6 @@ def format_stat_points(value: float) -> str:
     if float(value).is_integer():
         return str(int(value))
     return f"{value:g}"
-
-
-def mpc_relic_subtitle(alacrity_rating: float, pair_key: str) -> str:
-    """drMPC second subtitle line: '5994 Alacrity | Mastery + Crit Relics'."""
-    return f"{format_stat_points(alacrity_rating)} Alacrity | {relic_line(pair_key)}"
 
 
 def alacrity_rating_of(run_config: RunConfig) -> float:
@@ -75,11 +63,10 @@ def alacrity_rating_of(run_config: RunConfig) -> float:
 
 @dataclass
 class SpecEntry:
-    """One discipline to sweep, plus the relic pair used for its derivative plot."""
+    """One discipline to sweep."""
 
     name: str
     run_config: RunConfig
-    pair_key: str
 
 
 @dataclass
@@ -93,15 +80,15 @@ class DrConfig:
     sweep_min: float
     sweep_max: float
     jitter_mastery: float
-    jitter_power: float
     samples_per_variant: int
+    power_crit_check_samples: int
     level: int
     relics: dict[str, str]
     seed: int
     specs: list[SpecEntry]
 
     def variant_relics(self) -> dict[str, list[str]]:
-        """The four relic setups, in run order. Values are relic FQNs."""
+        """The relic setups, in run order. Values are relic FQNs."""
         relics = self.relics
         return {
             key: [relics[stat] for stat in VARIANT_STATS[key]]
@@ -126,8 +113,9 @@ def load_dr_config(path: str) -> DrConfig:
     stem_matching = _require_bool(raw, "enable_stem_matching", errors)
     seed = _require_int(raw, "seed", errors)
     sweep_stat, sweep_min, sweep_max = _require_sweep(raw.get("sweep"), errors)
-    jitter_mastery, jitter_power = _require_jitter(raw.get("jitter"), errors)
+    jitter_mastery = _require_jitter(raw.get("jitter"), errors)
     samples = _require_positive_int(raw, "samples_per_variant", errors)
+    check_samples = _require_positive_int(raw, "power_crit_check_samples", errors)
     relics = _require_relics(raw.get("relics"), errors)
     spec_rows = raw.get("specs")
     if not isinstance(spec_rows, list) or not spec_rows:
@@ -161,8 +149,8 @@ def load_dr_config(path: str) -> DrConfig:
         sweep_min=sweep_min,
         sweep_max=sweep_max,
         jitter_mastery=jitter_mastery,
-        jitter_power=jitter_power,
         samples_per_variant=samples,
+        power_crit_check_samples=check_samples,
         level=level,
         relics=relics,
         seed=seed,
@@ -229,15 +217,6 @@ def _load_spec(
         level=level,
         seed=seed,
     )
-    relic_fqns = list(run_config.relic_fqns)
-    known = set(relics.values())
-    if len(relic_fqns) != 2 or len(set(relic_fqns)) != 2 or any(fqn not in known for fqn in relic_fqns):
-        names = ", ".join(RELIC_STATS)
-        raise ValueError(
-            f"Invalid DR config '{path}':\n"
-            f"- {label} '{name}' relic_fqns must be two of the relics listed under 'relics' ({names})."
-        )
-
     stats_path = run_config.stats_path
     stats = load_json_file(stats_path)
     if not isinstance(stats, dict):
@@ -255,8 +234,7 @@ def _load_spec(
     for fqns in _variant_lists(relics):
         validate_run_config(with_relics(run_config, fqns))
 
-    pair_key = _pair_key(relic_fqns, relics)
-    return SpecEntry(name=name, run_config=run_config, pair_key=pair_key)
+    return SpecEntry(name=name, run_config=run_config)
 
 
 def _run_config_environment(raw: dict) -> str:
@@ -268,16 +246,6 @@ def _run_config_environment(raw: dict) -> str:
 
 def _variant_lists(relics: dict[str, str]) -> list[list[str]]:
     return [[relics[stat] for stat in VARIANT_STATS[key]] for key in VARIANT_ORDER]
-
-
-def _pair_key(relic_fqns: list[str], relics: dict[str, str]) -> str:
-    wanted = set(relic_fqns)
-    for key, stats in VARIANT_STATS.items():
-        if key == "none":
-            continue
-        if {relics[stat] for stat in stats} == wanted:
-            return key
-    raise ValueError("Could not match relic_fqns to a Mastery/Power/Crit pair.")
 
 
 def _require_sweep(value, errors: list[str]) -> tuple[str, float, float]:
@@ -297,23 +265,17 @@ def _require_sweep(value, errors: list[str]) -> tuple[str, float, float]:
     return stat, low if low is not None else 0.0, high if high is not None else 1.0
 
 
-def _require_jitter(value, errors: list[str]) -> tuple[float, float]:
+def _require_jitter(value, errors: list[str]) -> float:
     if not isinstance(value, dict):
-        errors.append("'jitter' must be an object with positive Mastery and Power widths.")
-        return 1.0, 1.0
-    widths = []
-    for stat in JITTER_STATS:
-        width = _optional_float(value, stat, errors, "jitter")
-        if width is None:
-            widths.append(1.0)
-            continue
-        if width <= 0:
-            errors.append(f"'jitter.{stat}' must be a positive number.")
-        widths.append(width)
+        errors.append("'jitter' must be an object with a positive Mastery width.")
+        return 1.0
+    width = _optional_float(value, "Mastery", errors, "jitter")
+    if width is not None and width <= 0:
+        errors.append("'jitter.Mastery' must be a positive number.")
     extra = sorted(set(value) - set(JITTER_STATS))
     if extra:
-        errors.append("'jitter' only supports Mastery and Power, got: " + ", ".join(extra) + ".")
-    return widths[0], widths[1]
+        errors.append("'jitter' only supports Mastery, got: " + ", ".join(extra) + ".")
+    return width if width is not None else 1.0
 
 
 def _require_relics(value, errors: list[str]) -> dict[str, str]:

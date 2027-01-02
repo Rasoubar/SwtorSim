@@ -4,18 +4,18 @@
 
 ## Completed Fixes
 
-### 164. The web release builds from any folder (`tools/build_web_release.py`)
+### 165. The web release builds from any folder (`tools/build_web_release.py`)
 - **Problem:** started from `tools/` (as PyCharm does), the build stopped at the node viewer with `No such file or directory: 'data\\extractor\\gom.js'`. The file was there; the data paths are relative to `SwtorSim/`.
 - **New:** the script switches to `SwtorSim/` first, like `web_gui.py` and `rotation_builder.py`. A relative `--dist-dir` still counts from the folder it was started in.
 - **Checked:** a full build started from `tools/` into a temporary folder. No automated test. No engine or combat-math change.
 
-### 163. A called effect that fails its conditions still passes on the calling proc's tags (`src/swtorsim/abilities.py`)
+### 164. A called effect that fails its conditions still passes on the calling proc's tags (`src/swtorsim/abilities.py`)
 - **Problem:** in a duel log (2027-01-02) a hit that broke Mind Trap restarted Gyroscopic Alignment Jets in 2 of 2 cases. In the sim it did not: Mind Trap calls Sapped Mind, which fails its condition (Insulation, which no class gets), and the call ended silently.
 - **New:** when a proc on the event bus called the effect and its conditions fail, `Effect._announce_passed_on_tags` dispatches `on_effect_received` with the calling proc's tags **[log]**. The failed effect's own tags stay silent, and a target immune to the effect hears nothing. That the failed call is the cause is inferred.
 - **Scope:** only Mind Trap and Mind Maze reach it in the live data. All 23 saved presets that load give the same DPS to the cent (Shieldtech has no rotation and was skipped). Critical Tactics is unchanged and still open in `TODO.md`.
 - **Tests:** `tests/test_failed_call_passes_tags.py` (5). Full suite: the same 33 failures before and after. Traced engine copy regenerated. No combat-math change.
 
-### 162. Node viewer: moves without damage are sorted by what they do in the fight plan (`src/extractor/viewer_story.py`, `src/extractor/viewer_fights.py`, `src/extractor/viewer_attacks.py`, `tools/node_viewer_ui.html`)
+### 163. Node viewer: moves without damage are sorted by what they do in the fight plan (`src/extractor/viewer_story.py`, `src/extractor/viewer_fights.py`, `src/extractor/viewer_attacks.py`, `tools/node_viewer_ui.html`)
 - **Problem:** Zorn's Emboldened stood only in "Moves without damage", though it makes every player within 30m Fearful (+100% damage received from several attacks in 8 Veteran). Reported by the user.
 - **New:** `gives` tells the visible effects of a move without damage: on whom, how long, what they do, else the game's own text. Visible means its own icon and not marked as hidden (`visible`) **[data]**; there is no limit on the duration.
 - **Also a line** for what hidden effects do: pulls, stuns, teleports, kills, enrages, heals, and damage that only the attack page found (`gives` entries without a `name`). About 160 moves more.
@@ -23,6 +23,16 @@
 - Results name "movement speed" instead of `aiwalkspeed`, `airunspeed` and `airunbackspeed`.
 - Kept fight plans are also worked out again after a change to `viewer_story.py` or `viewer_effects.py`.
 - **Tests:** `test_moves_without_damage_that_give_an_effect`, `test_what_players_see` (`tests/test_node_viewer_fights.py`). No engine or combat-math change, no database rebuild. The website shows it after the next export.
+
+### 162. Crit or Mastery: one chart per spec instead of the two diminishing-return plots (`src/diminishing_returns/`, `data/diminishing_returns/dr_config.json`)
+- **New chart** `figures/dr/crit_vs_mastery_<spec>.png` replaces `drMPC_*` and `relics_*`: DPS per stat point moved from Mastery to Crit for the run config's build, Mastery + Crit relics in red and Mastery + Power in blue, each with its 95% band, a red-to-blue gradient covering both pairs where the relic switch is uncertain, and the Crit stop. A console table lists switch and stop with ranges.
+- **Fit fixed:** the old surface had no x^2 term (crit chance times crit damage). Level and Mastery terms are now linear in 1, x, x^2, and only the constant may be negative **[choice]**: a stat never lowers DPS and Mastery never loses value to more Crit.
+- **Relics are compared at their own stop:** the old derivative plot used the run config's pair at every Crit Rating. The chart switches to the better pair.
+- **Sampling:** 4000 fights per pair, Mastery jitter only (+/-4500); the "no relics" runs are gone; 600 Power + Crit fights are a check with a `[WARN]`.
+- **Command line:** `--spec`, `--refit` takes several files, fights are always saved, `--debug` removed. Old `raw_*.npz` files are refused. A spec's run config no longer has to wear two of the three relics.
+- **Removed** the unused square-root and LOESS fits.
+- **Locked-up fights are left out** with a `[WARN]` and a count **[choice]**: on Annihilation, Carnage, Rage and Vengeance, 0.2-0.4% of fights stall for good and deal 4-20% of normal DPS, which skewed their results. The cutoff is half the fitted DPS. The cause of the stalls is not fixed.
+- **Tests:** new `tests/test_diminishing_returns.py`. No engine or combat-math change, so simulator DPS cannot change.
 
 ### 161. Node viewer: no hand-made parts in the sums against accurate bosses (`src/extractor/viewer_bosses.py`, `src/extractor/viewer_data.py`, `tools/node_viewer_ui.html`)
 - **Sizes are sent as numbers:** the page read percentages, stacks and "once it ends" out of its own display text. `protection_size` now sends `kind`, `amount`, `stacks`, `most` and `late` with every protection, and all estimates of the page use those. Checked on all 1,186 protections of the 48 disciplines, with and without gear: the same numbers as the text.
