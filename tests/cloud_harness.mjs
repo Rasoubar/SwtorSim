@@ -33,8 +33,9 @@ class Statement {
   }
 }
 
-export function makeEnv(schema = readText("cloudflare/schema.sql")) {
-  const sqlite = new DatabaseSync(":memory:");
+/** `file` keeps the database on disk, for tools/test_website.mjs. */
+export function makeEnv(schema = readText("cloudflare/schema.sql"), file = ":memory:") {
+  const sqlite = new DatabaseSync(file);
   sqlite.exec(schema);
   return {
     sqlite,

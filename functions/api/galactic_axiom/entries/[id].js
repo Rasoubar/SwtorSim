@@ -1,4 +1,4 @@
-import { canManageAxiomEntry, isAxiomUploader } from "../../../_lib/roles.js";
+import { canManageAxiomEntry, resolveRoles, roleRefusal } from "../../../_lib/roles.js";
 import {
   MAX_AXIOM_IMAGE_BYTES,
   VALID_DISCIPLINES,
@@ -21,8 +21,10 @@ export async function onRequestPatch(context) {
   if (!session) {
     return jsonResponse({ error: "Authentication required." }, 401);
   }
-  if (!isAxiomUploader(session.sub, env)) {
-    return jsonResponse({ error: "Not authorized to edit Galactic Axiom entries." }, 403);
+  const roles = await resolveRoles(session.sub, env);
+  if (!roles.axiom) {
+    const { status, error } = roleRefusal(roles, "Not authorized to edit Galactic Axiom entries.");
+    return jsonResponse({ error }, status);
   }
   if (!env.DB) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
@@ -39,7 +41,7 @@ export async function onRequestPatch(context) {
   if (!existing) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
-  if (!canManageAxiomEntry(session.sub, existing, env)) {
+  if (!canManageAxiomEntry(session.sub, existing, roles)) {
     return jsonResponse({ error: "You can only change images you uploaded." }, 403);
   }
 
@@ -204,8 +206,10 @@ export async function onRequestDelete(context) {
   if (!session) {
     return jsonResponse({ error: "Authentication required." }, 401);
   }
-  if (!isAxiomUploader(session.sub, env)) {
-    return jsonResponse({ error: "Not authorized to delete Galactic Axiom entries." }, 403);
+  const roles = await resolveRoles(session.sub, env);
+  if (!roles.axiom) {
+    const { status, error } = roleRefusal(roles, "Not authorized to delete Galactic Axiom entries.");
+    return jsonResponse({ error }, status);
   }
   if (!env.DB) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
@@ -223,7 +227,7 @@ export async function onRequestDelete(context) {
     return jsonResponse({ error: "Entry not found." }, 404);
   }
 
-  if (!canManageAxiomEntry(session.sub, existing, env)) {
+  if (!canManageAxiomEntry(session.sub, existing, roles)) {
     return jsonResponse({ error: "You can only delete images you uploaded." }, 403);
   }
 

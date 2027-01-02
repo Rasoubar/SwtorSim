@@ -167,7 +167,8 @@ export async function onRequestDelete(context) {
   if (deleteAll) {
     statements.push(
       env.DB.prepare("DELETE FROM dps_leaderboard WHERE submitter_id = ?").bind(session.sub),
-      env.DB.prepare("UPDATE dps_leaderboard SET reviewed_by = NULL WHERE reviewed_by = ?").bind(session.sub)
+      env.DB.prepare("UPDATE dps_leaderboard SET reviewed_by = NULL WHERE reviewed_by = ?").bind(session.sub),
+      env.DB.prepare("UPDATE shared_presets SET saved_by = '', saved_by_name = '' WHERE saved_by = ?").bind(session.sub)
     );
   }
   const results = await env.DB.batch(statements);

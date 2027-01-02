@@ -5,11 +5,20 @@ DISCORD_CLIENT_ID=your_discord_client_id
 DISCORD_CLIENT_SECRET=your_discord_client_secret
 # Generate with: python -c "import secrets; print(secrets.token_urlsafe(32))"
 SESSION_SECRET=replace_with_random_32_plus_byte_secret
-# Comma-separated Discord numeric user IDs allowed to upload Galactic Axiom images and manage their own
+# Optional. Leave these three empty to use only the lists below. Before you fill them in, say on the privacy page
+# (tools/privacy.html) that the bot asks Discord about the role.
+# The Axiom role on your Discord server: whoever has it can upload Galactic Axiom images, change the presets everyone gets
+# and review leaderboard entries. Needs a bot that is a member of the server (no permissions or intents needed).
+# Right-click the server / the role in Discord and choose "Copy ID" (with Developer Mode on).
+DISCORD_BOT_TOKEN=
+DISCORD_GUILD_ID=
+DISCORD_AXIOM_ROLE_ID=
+# Optional: comma-separated Discord numeric user IDs who get the same rights without having the role
 AXIOM_UPLOADERS=
-# Optional: comma-separated Discord numeric user IDs allowed to upload, and to manage everyone's Galactic Axiom images
+# Optional: comma-separated Discord numeric user IDs allowed to upload, and to manage everyone's Galactic Axiom images, and to delete
+# presets that members added
 AXIOM_ADMINS=
-# Optional: comma-separated Discord numeric user IDs allowed to moderate DPS leaderboard (defaults to AXIOM_UPLOADERS too)
+# Optional: comma-separated Discord numeric user IDs allowed to moderate DPS leaderboard (Axiom members always may)
 LEADERBOARD_MODS=
 # Optional: comma-separated extra allowed Origins for local dev (e.g. http://localhost:8788)
 ALLOWED_ORIGINS=http://localhost:8788,http://127.0.0.1:8788

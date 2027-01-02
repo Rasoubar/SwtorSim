@@ -131,6 +131,11 @@ python -m http.server 8080 -d dist
 ```
 Navigate to [http://localhost:8080](http://localhost:8080).
 
+### Local Test of the Whole Website
+`test_website.bat` also runs the server code in `functions/`: sign-in, cloud saves, presets for everyone, Galactic Axiom and the leaderboard.
+It needs Node.js or Visual Studio Code. Discord is replaced by a list of made-up people, and the database is a local file.
+It shows what is in `dist/`, so rebuild that first after changing a page. Real Discord sign-in can only be tried on a Cloudflare preview.
+
 ### Deploying to Production
 Publish the contents of `dist/` directly to any static web hosting provider:
 - **GitHub Pages**: Set source directory to `dist/` or deploy via GitHub Actions.

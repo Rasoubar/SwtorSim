@@ -1,0 +1,98 @@
+/**
+ * Presets that Axiom members changed for everyone: what a saved preset may contain and which files it becomes.
+ *
+ * A preset is a run config with its own rotation and stats. The files go to every visitor, so they are rebuilt from the
+ * same allowlist as leaderboard submissions (payload_schema.js), and their paths are decided here, never by the page.
+ */
+
+import { PayloadError, cleanRotation, cleanRunConfig, cleanStats } from "./payload_schema.js";
+import { VALID_DISCIPLINES } from "./security.js";
+import { SHIPPED_BUILDS, SHIPPED_PRESETS } from "./shipped_presets.generated.js";
+
+const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,59}$/;
+const SPEC_PATH_RE = /^data\/extractor\/live\/disciplines\/([a-z_]+)\/([a-z_]+)\.json$/;
+
+// Run config settings that leaderboard runs do not use, but presets do.
+const EXTRA_NUMBERS = ["incoming_avoid_chance", "incoming_shield_chance"];
+// Sent by the page, and decided or already worked in here.
+const REPLACED_KEYS = ["class", "mode", "off_hand", "starting_buffs", "stats_path", "rotation_path", "stats_override"];
+
+function fail(message) {
+  throw new PayloadError(message);
+}
+
+/** The preset's name as it is stored: built-in presets keep their own spelling. Throws for a name that cannot be used. */
+export function presetName(raw) {
+  const name = String(raw ?? "").trim().replace(/\.json$/i, "");
+  if (!NAME_RE.test(name)) fail("A preset name has 1 to 60 letters, numbers, spaces, - or _, and starts with a letter or number.");
+  return Object.keys(SHIPPED_PRESETS).find((shipped) => shipped.toLowerCase() === name.toLowerCase()) ?? name;
+}
+
+export function shippedPreset(name) {
+  return Object.hasOwn(SHIPPED_PRESETS, name) ? SHIPPED_PRESETS[name] : null;
+}
+
+function cleanStartingBuffs(raw) {
+  const entries = Object.entries(raw);
+  if (Array.isArray(raw) || typeof raw !== "object" || entries.length > 20) fail("starting_buffs must be a short list of buffs.");
+  for (const [name, stacks] of entries) {
+    if (!/^[\w .:'()-]{1,160}$/.test(name) || !Number.isInteger(stacks) || stacks < 1) fail("starting_buffs has an invalid entry.");
+  }
+  return Object.fromEntries(entries);
+}
+
+function cleanPresetConfig(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("run_config must be a JSON object.");
+  const config = cleanRunConfig({ ...raw, off_hand: raw.off_hand ?? undefined, starting_buffs: undefined });
+  for (const key of EXTRA_NUMBERS) {
+    if (raw[key] === undefined || raw[key] === null) continue;
+    if (typeof raw[key] !== "number" || !Number.isFinite(raw[key]) || raw[key] < 0) fail(`${key} must be a number.`);
+    config[key] = raw[key];
+  }
+  if (raw.starting_buffs && Object.keys(raw.starting_buffs).length) config.starting_buffs = cleanStartingBuffs(raw.starting_buffs);
+  // Dropping a setting without a word would publish a preset that runs differently from the one that was tested.
+  const unknown = Object.keys(raw).filter((key) => !(key in config) && !REPLACED_KEYS.includes(key) && raw[key] !== null);
+  if (unknown.length) fail(`The setup has a setting that presets cannot have: ${unknown[0].slice(0, 60)}.`);
+  delete config.apm; // a result, not a setting
+  return { ...config, mode: raw.mode === "TEST" ? "TEST" : "BATCH", off_hand: config.off_hand ?? null };
+}
+
+const sameStats = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/** Checks a preset sent by an Axiom member and returns its files as { path: content }. Throws PayloadError. */
+export function presetFiles(name, body) {
+  const config = cleanPresetConfig(body.run_config);
+  const spec = SPEC_PATH_RE.exec(config.spec_path || "");
+  // Some files have an older name than the discipline (Pyrotech is firebug.json); the built-in presets know them.
+  const sameSpec = Object.values(SHIPPED_PRESETS).find((preset) => preset.spec_path === config.spec_path);
+  const isDiscipline = spec && (sameSpec || VALID_DISCIPLINES[spec[2]]?.combat_style === spec[1]);
+  if (config.environment !== "live" || !isDiscipline) {
+    fail("Presets must use a discipline of the live game.");
+  }
+  const shipped = shippedPreset(name);
+  if (shipped && shipped.spec_path !== config.spec_path) fail(`${name} is a preset for another discipline.`);
+
+  const rotation = cleanRotation(Array.isArray(body.rotation) ? { steps: body.rotation } : body.rotation);
+  const stats = cleanStats(body.stats);
+  if (!Object.keys(stats).length) fail("The preset has no stats.");
+
+  // No built-in file ends in "_Preset", so a member's preset never lands on a file that another one uses. Built-in
+  // builds are shared by many presets: changed stats get a file of their own.
+  const rotationPath = (shipped && shipped.rotation_path) || `data/rotations/${spec[1]}/${spec[2]}/${name}_Preset.json`;
+  const builtInStats = Object.keys(SHIPPED_BUILDS).find((path) => sameStats(SHIPPED_BUILDS[path], stats));
+  const statsPath = builtInStats || `data/builds/${name}_Preset.json`;
+
+  const title = (id) => id.split("_").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+  const json = (value) => JSON.stringify(value, null, 2);
+  return {
+    [`data/run_config/${name}.json`]: json({
+      class: sameSpec ? sameSpec.class : title(spec[1]),
+      spec: sameSpec ? sameSpec.spec : title(spec[2]),
+      ...config,
+      stats_path: statsPath,
+      rotation_path: rotationPath,
+    }),
+    [rotationPath]: json(rotation),
+    ...(builtInStats ? {} : { [statsPath]: json(stats) }),
+  };
+}

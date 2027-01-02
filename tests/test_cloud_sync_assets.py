@@ -1,5 +1,6 @@
 """Verification tests for Cloudflare Pages Functions, D1 SQL schema, and frontend cloud sync wiring."""
 
+import json
 import pathlib
 import sqlite3
 import unittest
@@ -69,7 +70,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
     def test_pages_functions_files_and_exports_exist(self):
         expected_handlers = {
             "functions/_lib/security.js": ["verifyOrigin", "validateCustomFilesMap", "detectImageFormat"],
-            "functions/_lib/roles.js": ["isAxiomUploader", "isLeaderboardMod"],
+            "functions/_lib/roles.js": ["resolveRoles", "DISCORD_AXIOM_ROLE_ID"],
             "functions/_lib/legality.js": ["isStatCombinationFeasible", "validateLeaderboardLegality"],
             "functions/_lib/leaderboard_rules.generated.js": ["LEADERBOARD_RULES"],
             "functions/_lib/session.js": ["createSessionToken", "verifySessionToken", "getSession"],
@@ -77,6 +78,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
             "functions/api/auth/callback.js": ["onRequestGet", "token/revoke", 'grantedScope !== "identify"'],
             "functions/api/auth/logout.js": ["onRequestPost"],
             "functions/api/auth/me.js": ["onRequestGet", "is_leaderboard_mod"],
+            "functions/api/presets.js": ["onRequestGet", "onRequestPut", "onRequestPost", "onRequestDelete"],
             "functions/api/cloud/files.js": ["onRequestGet", "onRequestPut", "onRequestDelete"],
             "functions/api/galactic_axiom/entries.js": ["onRequestGet", "onRequestPost"],
             "functions/api/galactic_axiom/entries/[id].js": ["onRequestPatch", "onRequestDelete"],
@@ -96,6 +98,7 @@ class CloudSyncAssetsTests(unittest.TestCase):
         for marker in (
             'urlStr.startsWith("/api/auth/")',
             'urlStr.startsWith("/api/cloud/")',
+            'urlStr.startsWith("/api/presets")',
             'urlStr.startsWith("/api/galactic_axiom/")',
             'urlStr.startsWith("/api/leaderboard/")',
             "initCloudAuthAndSync",
@@ -222,6 +225,15 @@ class CloudSyncAssetsTests(unittest.TestCase):
         # Cheater adding +200 extra Tertiary beyond max Proficient Stim MUST fail
         self.assertFalse(feasible(23098, 18498, 11903 + 200))
 
+    def test_shipped_preset_list_is_up_to_date(self):
+        """Changed a preset, rotation or build? Run tools/build_shipped_presets.py (the web build does it too)."""
+        from tools.build_shipped_presets import build_shipped_presets
+
+        js = (SWTORSIM_ROOT / "functions" / "_lib" / "shipped_presets.generated.js").read_text(encoding="utf-8")
+        presets, builds = build_shipped_presets()
+        self.assertIn(f"SHIPPED_PRESETS = {json.dumps(presets, indent=2)};", js)
+        self.assertIn(f"SHIPPED_BUILDS = {json.dumps(builds, indent=2)};", js)
+
     def test_gitignore_protects_dev_vars(self):
         gitignore = (SWTORSIM_ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn(".dev.vars", gitignore)
@@ -243,6 +255,8 @@ class CloudSyncAssetsTests(unittest.TestCase):
         self.assertIn('searchParams.set("scope", "identify")', read("functions/api/auth/login.js"))
         self.assertIn("now - 30 * 24 * 60 * 60 * 1000", read("functions/api/galactic_axiom/entries.js"))
         self.assertIn("restored for 30 days", page)
+        self.assertIn("VERSIONS_KEPT = 30;", read("functions/api/presets.js"))
+        self.assertIn("last 30 versions", page)
         client = read("tools/web/pyodide_client.js")
         for button in ("Delete Cloud Saves", "Delete All My Data", "Sign Out & Remove My Files"):
             self.assertIn(f'makeMenuBtn("{button}"', client)

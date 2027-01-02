@@ -1,4 +1,4 @@
-import { canManageAxiomEntry, isAxiomAdmin, isAxiomUploader } from "../../_lib/roles.js";
+import { canManageAxiomEntry, resolveRoles, roleRefusal } from "../../_lib/roles.js";
 import {
   MAX_AXIOM_IMAGE_BYTES,
   VALID_DISCIPLINES,
@@ -60,9 +60,11 @@ export async function onRequestGet(context) {
   }
   const session = await getSession(request, env);
   const userId = session ? session.sub : "";
+  const roles = await resolveRoles(userId, env);
   const showDeleted = new URL(request.url).searchParams.get("deleted") === "true";
-  if (showDeleted && !isAxiomUploader(userId, env)) {
-    return jsonResponse({ error: "Not authorized to view deleted entries." }, 403);
+  if (showDeleted && !roles.axiom) {
+    const { status, error } = roleRefusal(roles, "Not authorized to view deleted entries.");
+    return jsonResponse({ error }, status);
   }
 
   // Deleted entries are listed only to those who can restore them: the uploader, or an admin.
@@ -70,7 +72,7 @@ export async function onRequestGet(context) {
   let where = "deleted_at IS NULL";
   if (showDeleted) {
     where = "deleted_at IS NOT NULL";
-    if (!isAxiomAdmin(userId, env)) {
+    if (!roles.admin) {
       where += " AND uploaded_by = ?";
       binds.push(userId);
     }
@@ -86,7 +88,7 @@ export async function onRequestGet(context) {
     .all();
 
   return jsonResponse({
-    entries: (results || []).map((row) => rowToPublicEntry(row, canManageAxiomEntry(userId, row, env))),
+    entries: (results || []).map((row) => rowToPublicEntry(row, canManageAxiomEntry(userId, row, roles))),
     cloud_available: true,
   });
 }
@@ -100,8 +102,10 @@ export async function onRequestPost(context) {
   if (!session) {
     return jsonResponse({ error: "Authentication required." }, 401);
   }
-  if (!isAxiomUploader(session.sub, env)) {
-    return jsonResponse({ error: "Your Discord account is not authorized to upload Galactic Axiom images." }, 403);
+  const roles = await resolveRoles(session.sub, env);
+  if (!roles.axiom) {
+    const { status, error } = roleRefusal(roles, "Your Discord account is not authorized to upload Galactic Axiom images.");
+    return jsonResponse({ error }, status);
   }
   if (!env.DB) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);

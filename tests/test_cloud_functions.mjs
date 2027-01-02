@@ -6,7 +6,7 @@ import {
   validateCustomFilesMap,
   verifyOrigin,
 } from "../functions/_lib/security.js";
-import { isAxiomUploader, parseUploaderAllowlist } from "../functions/_lib/roles.js";
+import { parseDiscordIdList, resolveRoles } from "../functions/_lib/roles.js";
 import {
   constantTimeEqual,
   createSessionToken,
@@ -70,9 +70,9 @@ async function run() {
 
   // 5. Role allowlist
   const envRoles = { AXIOM_UPLOADERS: "123456789012345678, 987654321098765432, invalid_id" };
-  assert.equal(parseUploaderAllowlist(envRoles).size, 2);
-  assert.equal(isAxiomUploader("123456789012345678", envRoles), true);
-  assert.equal(isAxiomUploader("111111111111111111", envRoles), false);
+  assert.equal(parseDiscordIdList(envRoles.AXIOM_UPLOADERS).size, 2);
+  assert.equal((await resolveRoles("123456789012345678", envRoles)).axiom, true);
+  assert.equal((await resolveRoles("111111111111111111", envRoles)).axiom, false);
 
   // 6. Session token HMAC round-trip, tamper detection, and expiration
   const secret = "test-secret-with-at-least-32-characters-123456";

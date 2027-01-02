@@ -72,3 +72,16 @@ CREATE INDEX IF NOT EXISTS idx_lb_rank
   ON dps_leaderboard (status, patch, discipline, dummy_hp, dps DESC);
 CREATE INDEX IF NOT EXISTS idx_lb_submitter
   ON dps_leaderboard (submitter_id, discipline, patch);
+
+-- 4. Presets that Axiom members changed for everyone. Every save is a new row; the newest row of a name counts.
+CREATE TABLE IF NOT EXISTS shared_presets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- The version: newer is higher, and a number is never used twice
+  name TEXT NOT NULL COLLATE NOCASE, -- e.g. 'Hatred' (file name of the run config)
+  files_json TEXT,                -- JSON map of path to content. NULL: back to the built-in preset, or deleted
+  shipped_hash TEXT NOT NULL DEFAULT '', -- The built-in version at that time (see shipped_presets.generated.js)
+  saved_by TEXT NOT NULL,         -- Discord numeric ID (internal only)
+  saved_by_name TEXT NOT NULL,    -- Discord display name (shown to Axiom members only)
+  saved_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shared_presets_name ON shared_presets (name, id DESC);

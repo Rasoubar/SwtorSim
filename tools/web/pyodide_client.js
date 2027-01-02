@@ -258,6 +258,7 @@
     isReady: isNativeServer,
     readyPromise: isNativeServer ? Promise.resolve() : readyPromise,
     customFiles: loadCustomFilesFromStorage(),
+    sharedFiles: {}, // path -> content of the presets that Axiom members changed for everyone
     latestProgress: { running: false, mode: "TEST", completed: 0, total: 1, pct: 0.0 },
     cancelRequested: false
   };
@@ -517,7 +518,7 @@
 
       if (data.type === "READY") {
         wState.sentFiles = new Map();
-        syncCustomFilesToWorker(wState).catch(err => {
+        sharedPresetsSettled.then(() => syncCustomFilesToWorker(wState)).catch(err => {
           console.error(`Error syncing custom files to worker #${index}:`, err);
         }).finally(() => {
           wState.isReady = true;
@@ -625,10 +626,26 @@
     state.latestProgress.pct = pct;
   }
 
-  // Tells a worker what changed in the user's files since it was last told. The messages go out at once and in order,
+  // Resolves once the shared presets are here. The simulator does not wait long for them: without them it starts with
+  // the built-in ones, and takes them over when they do arrive.
+  let sharedPresetsSettled = Promise.resolve();
+
+  // Gets the presets that Axiom members changed (functions/api/presets.js). Any failure leaves things as they are.
+  async function loadSharedPresets() {
+    try {
+      const res = await originalFetch("/api/presets");
+      if (!res.ok) return;
+      const { files } = await res.json();
+      if (!files || typeof files !== "object" || JSON.stringify(files) === JSON.stringify(state.sharedFiles)) return;
+      state.sharedFiles = files;
+      if (state.workers.some((w) => w.sentFiles)) await publishFiles();
+    } catch (_e) {} // no server functions (a plain static copy of the site), or offline
+  }
+
+  // Tells a worker what changed in the shared presets and in the user's files since it was last told. The messages go out at once and in order,
   // so a call that overlaps another one cannot leave an older version behind.
   async function syncCustomFilesToWorker(wState) {
-    const files = state.customFiles;
+    const files = { ...state.sharedFiles, ...state.customFiles };
     const sent = wState.sentFiles;
     const changed = [...new Set([...sent.keys(), ...Object.keys(files)])].filter((vPath) => sent.get(vPath) !== files[vPath]);
     await Promise.all(changed.map((vPath) => {
@@ -1015,6 +1032,7 @@
     const isCloudRoute =
       urlStr.startsWith("/api/auth/") ||
       urlStr.startsWith("/api/cloud/") ||
+      urlStr.startsWith("/api/presets") ||
       urlStr.startsWith("/api/galactic_axiom/") ||
       urlStr.startsWith("/api/leaderboard/");
 
@@ -1409,6 +1427,7 @@
   // --- Boot Primary Worker Immediately ---
   if (state.mode === "pyodide") {
     showLoadingOverlay("Initializing Python WebAssembly environment...");
+    sharedPresetsSettled = Promise.race([loadSharedPresets(), new Promise((resolve) => setTimeout(resolve, 5000))]);
     try {
       const primaryWorker = createWorkerInstance(0);
       state.workers.push(primaryWorker);
@@ -1993,6 +2012,9 @@
       return btn;
     }
 
+    if (cloudState.user && cloudState.user.is_axiom_uploader) {
+      menu.appendChild(makeMenuBtn("Presets for Everyone", openPresetManager, false));
+    }
     if (cloudState.syncEnabled) {
       menu.appendChild(makeMenuBtn("Sync Now", () => {
         setCloudStatus("syncing");
@@ -2017,6 +2039,254 @@
     cloudMenu = menu;
     container.appendChild(trigger);
     container.appendChild(menu);
+  }
+
+  // --- Presets for everyone (Axiom members; functions/api/presets.js checks the role and the files again) ---
+
+  async function presetRequest(method, body) {
+    const res = await originalFetch("/api/presets", {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    await loadSharedPresets();
+    return data;
+  }
+
+  async function readEngineFile(path) {
+    const { content } = await callPrimaryWorker("READ_VIRTUAL_FILE", { path });
+    return JSON.parse(content.replace(/^\uFEFF/, ""));
+  }
+
+  // A run config of the user together with its rotation and stats, after the engine could load it.
+  async function gatherPreset(path) {
+    await syncWorkers();
+    const config = await readEngineFile(path);
+    if (!config.rotation_path) throw new Error("This setup has no rotation. Pick one in the simulator and save the setup again.");
+    const loaded = await callPrimaryWorker("LOAD_RUN_CONFIG", { path, env: "live" });
+    if (loaded.error !== undefined) throw new Error(`The simulator cannot load this setup: ${loaded.error}`);
+    const rotation = await readEngineFile(config.rotation_path);
+    const checked = await callPrimaryWorker("CHECK_ROTATION_FILE", { content: rotation });
+    if (checked.error !== undefined) throw new Error(`The rotation has a problem: ${checked.error}`);
+    const file = await readEngineFile(config.stats_path);
+    const stats = { ...(file.stats || file), ...config.stats_override };
+    for (const key of ["Main_hand_min", "Main_hand_max", "Off_hand_min", "Off_hand_max"]) delete stats[key];
+    return { run_config: config, rotation, stats, warnings: checked.warnings || [] };
+  }
+
+  const NEW_PRESET = "+new";
+
+  async function openPresetManager() {
+    const make = (tag, text, css) => {
+      const el = document.createElement(tag);
+      if (text) el.textContent = text;
+      if (css) el.style.cssText = css;
+      return el;
+    };
+    const field = "width:100%; box-sizing:border-box; padding:6px 8px; margin:3px 0 10px; border-radius:4px; font-size:13px;"
+      + "border:1px solid var(--border, #334155); background:var(--bg-input, #1e293b); color:inherit;";
+    const small = "padding:3px 8px; border-radius:4px; font-size:12px; cursor:pointer;"
+      + "border:1px solid var(--border, #334155); background:var(--bg-input, #1e293b); color:inherit;";
+    const muted = "font-size:12px; color:var(--text-muted, #94a3b8);";
+
+    const backdrop = make("div", "", "position:fixed; inset:0; z-index:10001; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.55);");
+    const box = make("div", "", "width:min(560px, calc(100vw - 24px)); max-height:calc(100vh - 48px); overflow:auto; box-sizing:border-box; padding:18px;"
+      + "border-radius:8px; border:1px solid var(--border, #334155); background:var(--bg-panel, #0f172a); color:var(--text-main, #f1f5f9); font-size:13px; line-height:1.45;");
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", "Presets for everyone");
+    const close = () => backdrop.remove();
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+    backdrop.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+
+    const top = make("div", "", "display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;");
+    const closeBtn = make("button", "Close", small);
+    closeBtn.addEventListener("click", close);
+    top.append(make("strong", "Presets for everyone", "font-size:15px;"), closeBtn);
+
+    const setupSelect = make("select", "", field);
+    const targetSelect = make("select", "", field);
+    const nameInput = make("input", "", field);
+    nameInput.placeholder = "Name of the new preset";
+    nameInput.maxLength = 60;
+    nameInput.setAttribute("aria-label", "Name of the new preset");
+    const publish = make("button", "Update for everyone", `${small} padding:7px 14px; font-weight:600; background:var(--accent, #ff7818); color:#fff;`);
+    const status = make("div", "", "min-height:20px; margin:8px 0;");
+    status.setAttribute("role", "status");
+    const list = make("div");
+
+    const labelled = (text, control) => {
+      const label = make("label", text, "display:block; font-weight:600;");
+      label.appendChild(control);
+      return label;
+    };
+    box.append(
+      top,
+      make("p", "Pick a setup you saved. Its rotation and stats go along, and everyone who opens the site gets it.", `${muted} margin:0 0 12px;`),
+      labelled("Your saved setup", setupSelect),
+      labelled("Preset to replace", targetSelect),
+      nameInput, publish, status,
+      make("strong", "Changed online"),
+      list
+    );
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    closeBtn.focus?.();
+
+    const option = (value, text) => {
+      const el = make("option", text);
+      el.value = value;
+      return el;
+    };
+    const say = (text, isError) => {
+      status.textContent = text;
+      status.style.color = isError ? "var(--red, #f87171)" : "var(--green, #22c55e)";
+    };
+    const when = (ms) => new Date(ms).toLocaleString();
+    const files = ownFiles(currentFiles());
+    let presets = [];
+    let busy = false;
+
+    const showName = () => { nameInput.style.display = targetSelect.value === NEW_PRESET ? "block" : "none"; };
+    targetSelect.addEventListener("change", showName);
+    // Starts with the built-in preset of the chosen setup's discipline.
+    const suggestTarget = () => {
+      let spec = "";
+      try { spec = JSON.parse(files[setupSelect.value]).spec_path; } catch (_e) {}
+      const match = presets.find((preset) => preset.built_in && preset.spec_path === spec);
+      targetSelect.value = match ? match.name : NEW_PRESET;
+      showName();
+    };
+    setupSelect.addEventListener("change", suggestTarget);
+
+    // One thing at a time: a second click while the first is being saved would only run into a conflict.
+    const run = async (work) => {
+      if (busy) return;
+      busy = true;
+      publish.disabled = true;
+      try {
+        const done = await work();
+        if (done) say(done);
+      } catch (err) {
+        say(String((err && err.message) || err), true);
+      }
+      try {
+        await refresh();
+      } catch (err) {
+        say(String((err && err.message) || err), true);
+      }
+      busy = false;
+      publish.disabled = !setupSelect.value;
+    };
+
+    async function fetchManaged(query) {
+      const res = await originalFetch(`/api/presets?${query}`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    async function showHistory(preset, place) {
+      const { versions } = await fetchManaged(`history=${encodeURIComponent(preset.name)}`);
+      place.textContent = "";
+      for (const version of versions) {
+        const row = make("div", "", "display:flex; justify-content:space-between; gap:8px; align-items:center; padding:3px 0 3px 12px;");
+        const what = version.removed ? (preset.built_in ? "built-in version" : "deleted") : "saved";
+        row.appendChild(make("span", `${when(version.saved_at)}: ${what}${version.saved_by ? ` by ${version.saved_by}` : ""}`, muted));
+        if (version.id === preset.version) {
+          row.appendChild(make("span", "In use", muted));
+        } else if (!version.removed) {
+          const restore = make("button", "Restore", small);
+          restore.addEventListener("click", () => run(async () => {
+            if (!window.confirm(`Give everyone the ${preset.name} preset from ${when(version.saved_at)}?`)) return "";
+            await presetRequest("POST", { name: preset.name, base_version: preset.version, restore: version.id });
+            return `${preset.name} is restored for everyone.`;
+          }));
+          row.appendChild(restore);
+        }
+        place.appendChild(row);
+      }
+    }
+
+    async function refresh() {
+      presets = (await fetchManaged("manage=1")).presets;
+      const chosen = targetSelect.value;
+      targetSelect.textContent = "";
+      for (const preset of presets) targetSelect.appendChild(option(preset.name, preset.name.replace(/_/g, " ")));
+      targetSelect.appendChild(option(NEW_PRESET, "+ Add a new preset"));
+      if (chosen) targetSelect.value = chosen;
+      showName();
+
+      list.textContent = "";
+      const touched = presets.filter((preset) => preset.version > 0);
+      if (!touched.length) list.appendChild(make("div", "None yet. Everyone has the built-in presets.", muted));
+      for (const preset of touched) {
+        const row = make("div", "", "padding:8px 0; border-bottom:1px solid var(--border, #334155);");
+        const line = make("div", "", "display:flex; gap:6px; align-items:center; flex-wrap:wrap;");
+        const text = make("span", "", "flex:1 1 200px;");
+        const now = preset.changed ? "changed" : preset.built_in ? "back to the built-in version" : "deleted";
+        text.append(
+          make("strong", preset.name.replace(/_/g, " ")),
+          make("span", ` ${now}${preset.saved_by ? ` by ${preset.saved_by}` : ""}, ${when(preset.saved_at)}`, muted)
+        );
+        const versions = make("div");
+        const historyBtn = make("button", "History", small);
+        historyBtn.addEventListener("click", () => {
+          showHistory(preset, versions).catch((err) => say(String((err && err.message) || err), true));
+        });
+        line.append(text, historyBtn);
+        if (preset.can_remove) {
+          const remove = make("button", preset.built_in ? "Use built-in" : "Delete", small);
+          remove.addEventListener("click", () => run(async () => {
+            const question = preset.built_in
+              ? `Give everyone the built-in ${preset.name} preset again?`
+              : `Delete the ${preset.name} preset for everyone?`;
+            if (!window.confirm(`${question} You can undo this under History.`)) return "";
+            await presetRequest("DELETE", { name: preset.name, base_version: preset.version });
+            return preset.built_in ? `Everyone has the built-in ${preset.name} preset again.` : `${preset.name} is deleted.`;
+          }));
+          line.appendChild(remove);
+        }
+        row.appendChild(line);
+        if (preset.built_in_is_newer) {
+          row.appendChild(make("div", "The site has a newer built-in version, which this one hides.", "font-size:12px; color:var(--amber, #f59e0b);"));
+        }
+        row.appendChild(versions);
+        list.appendChild(row);
+      }
+    }
+
+    publish.addEventListener("click", () => run(async () => {
+      const isNew = targetSelect.value === NEW_PRESET;
+      const name = isNew ? nameInput.value.trim() : targetSelect.value;
+      if (!name) throw new Error("Give the new preset a name.");
+      const existing = presets.find((preset) => preset.name.toLowerCase() === name.toLowerCase());
+      if (isNew && existing && (existing.built_in || existing.changed)) {
+        throw new Error(`There already is a preset named ${existing.name}. Pick it from the list to replace it.`);
+      }
+      say("Checking the setup...");
+      const { warnings, ...content } = await gatherPreset(setupSelect.value);
+      const notes = warnings.length ? `\n\nThe rotation has warnings:\n${warnings.slice(0, 5).join("\n")}` : "";
+      const question = isNew ? `Add ${name} as a preset for everyone?` : `Replace the ${name} preset for everyone?`;
+      if (!window.confirm(`${question}${notes}`)) {
+        say("");
+        return "";
+      }
+      await presetRequest("PUT", { name, base_version: existing ? existing.version : 0, ...content });
+      return `${name} is now live for everyone. Pages that are already open get it when they are reloaded.`;
+    }));
+
+    for (const path of Object.keys(files).filter((p) => p.startsWith("data/run_config/custom/")).sort()) {
+      setupSelect.appendChild(option(path, baseName(path).replace(/\.json$/, "")));
+    }
+    // The setup that is open in the simulator, if it is one of the user's own.
+    const open = document.getElementById("presetConfigSelect");
+    if (open && files[open.value] !== undefined) setupSelect.value = open.value;
+    await run(async () => "");
+    suggestTarget();
+    if (!setupSelect.value) say("You have no saved setups yet. Save one in the simulator with Save Config first.", true);
   }
 
   // Remembers that the cloud has exactly these files. A deletion stays noted while the cloud still has the file.

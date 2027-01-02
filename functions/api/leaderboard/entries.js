@@ -5,7 +5,7 @@ import {
   cleanRunConfig,
   cleanStats,
 } from "../../_lib/payload_schema.js";
-import { isLeaderboardMod } from "../../_lib/roles.js";
+import { resolveRoles } from "../../_lib/roles.js";
 import {
   VALID_DISCIPLINES,
   jsonResponse,
@@ -202,7 +202,7 @@ export async function onRequestGet(context) {
   }
 
   const viewerSession = await getSession(request, env);
-  const viewerIsMod = Boolean(viewerSession && isLeaderboardMod(viewerSession.sub, env));
+  const viewerIsMod = Boolean(viewerSession && (await resolveRoles(viewerSession.sub, env)).moderator);
 
   // Non-moderators can only query approved entries
   if (requestedStatus !== "approved" && !viewerIsMod) {
@@ -391,7 +391,7 @@ export async function onRequestPost(context) {
   // Always the signed-in Discord account's name: a name typed by the submitter could impersonate someone.
   const playerName = cleanDisplayName(session.username) || session.handle;
   const notes = String(body.notes || "").trim().slice(0, 1000);
-  const isMod = isLeaderboardMod(session.sub, env);
+  const isMod = (await resolveRoles(session.sub, env)).moderator;
   const status = isMod ? "approved" : "pending";
   const reviewedBy = isMod ? session.sub : null;
   const id = crypto.randomUUID();

@@ -1,5 +1,5 @@
 import { cleanStoredPayloads } from "../../../_lib/payload_schema.js";
-import { isLeaderboardMod } from "../../../_lib/roles.js";
+import { resolveRoles, roleRefusal } from "../../../_lib/roles.js";
 import { jsonResponse, verifyOrigin } from "../../../_lib/security.js";
 import { getSession } from "../../../_lib/session.js";
 
@@ -25,7 +25,7 @@ export async function onRequestGet(context) {
   }
 
   const session = await getSession(request, env);
-  const isMod = Boolean(session && isLeaderboardMod(session.sub, env));
+  const isMod = Boolean(session && (await resolveRoles(session.sub, env)).moderator);
 
   if (row.status !== "approved") {
     const allowed = Boolean(session && (session.sub === row.submitter_id || isMod));
@@ -66,8 +66,10 @@ export async function onRequestPatch(context) {
   if (!session) {
     return jsonResponse({ error: "Authentication required." }, 401);
   }
-  if (!isLeaderboardMod(session.sub, env)) {
-    return jsonResponse({ error: "Moderator authorization required." }, 403);
+  const roles = await resolveRoles(session.sub, env);
+  if (!roles.moderator) {
+    const { status, error } = roleRefusal(roles, "Moderator authorization required.");
+    return jsonResponse({ error }, status);
   }
   if (!env.DB) {
     return jsonResponse({ error: "Cloud database binding (DB) is not configured." }, 503);
@@ -133,7 +135,7 @@ export async function onRequestDelete(context) {
   }
 
   const isOwner = existing.submitter_id === session.sub;
-  const isMod = isLeaderboardMod(session.sub, env);
+  const isMod = (await resolveRoles(session.sub, env)).moderator;
   if (!isOwner && !isMod) {
     return jsonResponse({ error: "Only the submitter or a moderator can delete this entry." }, 403);
   }

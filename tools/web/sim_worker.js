@@ -12,6 +12,7 @@ importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js");
 let pyodideInstance = null;
 let isReady = false;
 let bridgeModule = null; // src.swtorsim.pyodide_bridge
+const shippedFiles = new Map(); // full path -> content of bundled files that a shared preset has replaced
 
 /**
  * Initializes Pyodide, downloads the bundled game assets, and hydrates the engine.
@@ -102,6 +103,9 @@ self.onmessage = async function (event) {
           pyodideInstance.FS.mkdirTree(dir);
         } catch (_e) {}
       }
+      if (!shippedFiles.has(fullPath) && !fullPath.includes("/custom/") && pyodideInstance.FS.analyzePath(fullPath).exists) {
+        shippedFiles.set(fullPath, pyodideInstance.FS.readFile(fullPath));
+      }
       const dataStr = typeof content === "string" ? content : JSON.stringify(content, null, 2);
       pyodideInstance.FS.writeFile(fullPath, dataStr);
       self.postMessage({ id, result: { ok: true, path: vPath } });
@@ -112,13 +116,27 @@ self.onmessage = async function (event) {
     return;
   }
 
+  if (action === "READ_VIRTUAL_FILE") {
+    try {
+      const content = pyodideInstance.FS.readFile(`/home/pyodide/SwtorSim/${payload.path}`, { encoding: "utf8" });
+      self.postMessage({ id, result: { content } });
+    } catch (_err) {
+      self.postMessage({ id, error: `File not found: ${payload && payload.path}` });
+    }
+    return;
+  }
+
   if (action === "DELETE_VIRTUAL_FILE") {
     try {
       const { path: vPath } = payload || {};
       const fullPath = vPath.startsWith("/") ? vPath : `/home/pyodide/SwtorSim/${vPath}`;
-      try {
-        pyodideInstance.FS.unlink(fullPath);
-      } catch (_e) {}
+      if (shippedFiles.has(fullPath)) {
+        pyodideInstance.FS.writeFile(fullPath, shippedFiles.get(fullPath)); // back to the bundled version
+      } else {
+        try {
+          pyodideInstance.FS.unlink(fullPath);
+        } catch (_e) {}
+      }
       self.postMessage({ id, result: { ok: true, path: vPath } });
     } catch (err) {
       console.error("Error in DELETE_VIRTUAL_FILE:", err);

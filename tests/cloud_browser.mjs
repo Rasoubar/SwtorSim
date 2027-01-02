@@ -5,10 +5,11 @@ import { createSessionToken } from "../functions/_lib/session.js";
 import * as logout from "../functions/api/auth/logout.js";
 import * as me from "../functions/api/auth/me.js";
 import * as cloud from "../functions/api/cloud/files.js";
+import * as presets from "../functions/api/presets.js";
 import { ORIGIN, readText } from "./cloud_harness.mjs";
 
 const CLIENT = new vm.Script(readText("tools/web/pyodide_client.js"), { filename: "pyodide_client.js" });
-const ROUTES = { "/api/auth/me": me, "/api/auth/logout": logout, "/api/cloud/files": cloud };
+const ROUTES = { "/api/auth/me": me, "/api/auth/logout": logout, "/api/cloud/files": cloud, "/api/presets": presets };
 const nextTick = () => new Promise((resolve) => setImmediate(resolve));
 
 class FakeElement {
@@ -104,7 +105,8 @@ class Tab {
           setImmediate(() => {
             if (action === "WRITE_VIRTUAL_FILE") tab.workerFiles[payload.path] = payload.content;
             if (action === "DELETE_VIRTUAL_FILE") delete tab.workerFiles[payload.path];
-            this.onmessage({ data: action === "INIT" ? { type: "READY" } : { id, result: {} } });
+            const result = action === "READ_VIRTUAL_FILE" ? { content: tab.workerFiles[payload.path] ?? readText(payload.path) } : {};
+            this.onmessage({ data: action === "INIT" ? { type: "READY" } : { id, result } });
             browser.pending -= 1;
           });
         }

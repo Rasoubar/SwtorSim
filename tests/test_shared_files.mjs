@@ -199,7 +199,10 @@ await runTests({
     };
     const stored = {};
     const localStorage = { getItem: (key) => stored[key] ?? null, setItem: (key, value) => void (stored[key] = value), removeItem: (key) => delete stored[key] };
-    const page = loadPage("rotation_map_ui.html", ["web/pyodide_client.js"], { Worker, localStorage, Response });
+    const page = loadPage("rotation_map_ui.html", ["web/pyodide_client.js"], {
+      Worker, localStorage, Response,
+      fetch: async () => new Response("{}", { status: 404 }), // no shared presets here
+    });
     const send = async (body) => {
       const response = await page.run("fetch('/api/custom_file/import', { method: 'POST', body: BODY })", { BODY: JSON.stringify(body) });
       return [response.status, await response.json()];

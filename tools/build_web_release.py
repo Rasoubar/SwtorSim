@@ -53,6 +53,7 @@ sys.path.insert(0, str(SWTORSIM_ROOT))
 from src.swtorsim.settings import get_game_patch, stamp_game_patch
 from tools.build_chart_catalog import write_chart_data
 from tools.build_leaderboard_rules import write_leaderboard_rules
+from tools.build_shipped_presets import write_shipped_presets
 from tools.bundle_pyodide_assets import build_asset_bundle
 
 
@@ -285,6 +286,8 @@ def build_web_release(
         print("[OK] Copied dist/dps_leaderboard.html (DPS Leaderboard)")
     else:
         print(f"[FAIL] dps_leaderboard_ui.html not found at {LEADERBOARD_UI_PATH}")
+
+    print(f"[OK] Listed {write_shipped_presets()} presets in functions/_lib/shipped_presets.generated.js")
 
     lb_rules = write_leaderboard_rules(env="live", patch=active_patch, dist_dir=DIST_DIR)
     print(
